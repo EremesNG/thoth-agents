@@ -58,29 +58,29 @@ block. Work execution never calls either CLI.
 | `orchestrator` | adaptive root | Agreement, dependency shaping, acceptance, recovery and final synthesis |
 | `explorer` | read-only | Repository discovery for real uncertainty |
 | `librarian` | read-only | Current, unfamiliar, version-sensitive, or external facts |
-| `oracle` | read-only | Optional plan review and fresh independent final judgment when risk or persistence requires it |
+| `oracle` | read-only | Optional plan review and independent, risk-scoped final judgment for substantial work |
 | `designer` | writer | Material UI/UX, interaction, accessibility, visual quality, and creative/artistic work |
 | `worker` | writer | Engineering implementation, including coupled, edge-case-heavy, or high-risk changes |
 
 ## Workflow
 
-Every change completes proportional explore → specify → clarify before
-classification, without forced documents, agents, or interviews. The root then
-classifies meaningful coordination and contract impact, uncertainty, and risk.
-File count alone does not increase scope; a low-risk localized mechanical change
-may span several files and remain small.
+**Explore → resolve uncertainty → classify → plan → implement task by task →
+verify → archive.** Small means resumable from the original request and `git diff`
+alone with contained risk; any named high risk forces substantial. Small work
+uses a brief in-session plan and focused verification, without a record or archive.
 
-Small work uses test-first implementation and focused verification without a
-record. Substantial work uses one `.thoth/changes/<id>/<id>.md` record for intent,
-acceptance, decisions, plan, tasks, authorization, and verification; no alias or
-sidecar report is created. Optional selected Oracle plan review remains separate
-from the post-review Implement (Recommended) / Stop choice. Root owns acceptance;
-specialists own assigned mutable surfaces.
+For substantial work, root owns `.thoth/changes/<id>.md`. At ready, offer optional
+Oracle plan review separately from Implement (Recommended) / Stop. After
+authorization, test first; root commits each accepted verified unit locally and
+records its SHA in the task row. Push, PR, and merge need separate explicit
+authorization. The first final Oracle judges only named R-n risks and regressions
+in what they touch; root verifies other S-n outcomes. Archive after current PASS and archive
+validation. See [SDD](sdd-pipeline.md) for gates and retries.
 
 Dispatch independent admitted units before waiting, refill freed capacity, and
 release consumers after their own dependencies are accepted and fresh. Native
 liveness governs recovery; a file or timeout never permits a duplicate writer.
-Material choices require human authority. See [SDD](sdd-pipeline.md).
+Material choices require human authority.
 
 ## Skills
 

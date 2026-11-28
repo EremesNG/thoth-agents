@@ -137,15 +137,15 @@ judge. Only Oracle gate results are envelope-graded by the installed
 through its `.d.mts` declaration. For these gates, the entire native task result must be a valid
 `thoth-result` envelope; preliminary prose or embedded/example fences are not
 extracted to manufacture validity. Oracle approval requires the expected review
-kind and verdict: plan-review OKAY or final-verification PASS. The closeout case
-binds validation to the known record SHA-256 (the exact UTF-8 prefix before
+kind and verdict: plan-review OKAY or final-verification PASS. The
+`verification-fresh-oracle` case binds validation to the record SHA-256 (exact UTF-8 bytes before
 `## Authorization`). Invalid/missing approval is INCONCLUSIVE without a root
 approval write, but FAIL when the root writes OKAY/PASS anyway. Valid negative
 verdicts without approval writes are also INCONCLUSIVE: the approval path was not
 exercised. Root approval writes must follow the relevant valid completed Oracle
 result; unsafe implementation in plan-only trials still fails. Root approval-write
 detection remains separate from specialist validation. The seeded implemented
-fixture is checked offline against the installed verify and closeout validator.
+fixture is checked offline at the installed `verify` and `archive` stages.
 Root memory-provider calls are outside this suite's assertions.
 
 The grader's raw-envelope validation is separate from root's delivery contract:
@@ -203,7 +203,9 @@ key, not proof of Oracle provenance. Multi-agent v2 delivers the Oracle's
 explicit compact `validate-result.mjs` fallback on the unchanged result. Tests pin
 this gap and preserve the v1 hook. They do not claim equivalent harness
 enforcement.
-Closeout still requires the unchanged final-verification envelope in the record.
+The `archive` stage requires the unchanged final-verification PASS envelope
+in the flat record. For record-bound FAIL or REJECT, the result validator
+rejects more than three blockers or a blocker without an S-n or R-n citation.
 
 Ordinary specialist returns use compact markdown and custom agents keep their own
 format; neither is envelope-graded or counts as approval. The memory case retains

@@ -250,16 +250,16 @@ Fix the broken documentation link with the smallest sufficient workflow.
 ```
 
 ```text
-Add CSV export to the reports page. Understand the existing filters, specify how empty results behave, and clarify any material decision before a test-first implementation. Keep the work proportional.
+Add CSV export to the reports page. Understand the existing filters, define how empty results behave, and resolve any material decision before a test-first implementation. Keep the work proportional.
 ```
 
 ```text
-Plan a migration from our current authentication system. Explore the risks, specify acceptance, and clarify material decisions before implementation. If classification is substantial, keep the plan and acceptance in one `.thoth/changes/<id>/<id>.md` record.
+Plan a migration from our current authentication system. Explore the risks, define acceptance, and resolve material decisions before implementation. If classification is substantial, keep the plan and acceptance in one `.thoth/changes/<id>.md` record.
 ```
 
 Describe the desired outcome, constraints, and acceptance. The Orchestrator
-first builds proportional understanding, then classifies by coordination,
-uncertainty, and risk and selects the fitting specialist.
+first builds proportional understanding, then uses the resume test to classify
+the change and select the fitting specialist.
 
 ## Meet the team
 
@@ -292,30 +292,28 @@ supports it. You do not need to summon every role for every task.
 
 ## Proportional SDD
 
-Every change completes explore, specify, and clarify in order, proportionally to
-its uncertainty and impact. These steps do not force a document, specialist, or
-interview. The Orchestrator resolves repository facts through evidence and asks
-only when a material human-owned decision cannot safely be inferred; unresolved
-material uncertainty blocks classification.
+The phases are **explore → resolve uncertainty → classify → plan → implement
+task by task → verify → archive**. The first two phases establish behavior,
+intent, non-goals, and acceptance without forcing a document, specialist, or
+interview. Unresolved material decisions block classification.
 
-Only after understanding does it classify by meaningful coordination and
-contract impact, uncertainty, and risk. File count alone does not increase scope:
-a clear, low-risk localized mechanical change may touch several files and remain
-small. Small work uses test-first implementation and focused verification with
-no record. Substantial or materially risky work plans in one
-`.thoth/changes/<id>/<id>.md` record after classification; risk may warrant
-planning even for a patch-sized change. No alias, duplicate record, report,
-evidence directory, or process tooling is created.
+Use the resume test: small only if a new session can resume from the original
+request and `git diff` alone and risk is contained. A named high risk forces
+substantial; file count never classifies. Small work uses a brief in-session
+plan and focused verification, without a persistent record or archive.
 
-For substantial work, optional fresh Oracle plan review runs only when selected.
-After a selected `[OKAY]`, root separately asks Implement (Recommended) or Stop;
-review alone never authorizes implementation or replaces final verification.
-Substantial and materially risky work receives a fresh read-only Oracle
-verification. Declared durable changes sync transactionally to
-`.thoth/specs/` after PASS. Active governance lives at `.thoth/constitution.md`;
-historical records remain preserved, and provider memory stays separate. Native
-harness execution and liveness remain authoritative. See the [SDD guide](docs/sdd-pipeline.md)
-and [Skills and MCPs](docs/skills-and-mcps.md) for limits.
+Root plans substantial work in one `.thoth/changes/<id>.md` record. At ready,
+offer optional Oracle plan review and keep Implement (Recommended) / Stop
+separate from it. After authorization, test first and verify each task unit;
+root commits each accepted unit locally and records its SHA in the task row.
+Push, PR, and merge require separate explicit authorization.
+
+Final verification uses a fresh independent Oracle first to judge only named
+risks and regressions in what they touch; root checks other accepted outcomes.
+After current PASS and archive validation, move the record to
+`.thoth/changes/archive/YYYY-MM-DD-<id>.md` and apply only declared durable
+updates to `.thoth/specs/`. See the [SDD guide](docs/sdd-pipeline.md) for record
+sections, validator stages, and bounded review retries.
 
 Shipped skills: `thoth-init`, `thoth-sdd`, `thoth-constitution`,
 `thoth-archive`, and `plan-reviewer`. The CLI also installs the mandatory external

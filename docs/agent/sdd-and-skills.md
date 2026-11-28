@@ -11,9 +11,9 @@ for the end-to-end lifecycle.
   risk-aware classification, phase prerequisites, and verification decisions.
 - `src/agents/prompt-sections.ts`: root SDD and bounded phase-dispatch guidance.
 - `skills/thoth-sdd/`: current phase references, ID-named record template, and
-  maintained readiness/verify/closeout validator.
+  maintained `explore | plan | verify | archive` validator.
 - `skills/thoth-archive/`: transactional declared `.thoth/specs` updates and
-  stable-filename archive.
+  flat dated archive at `.thoth/changes/archive/YYYY-MM-DD-<id>.md`.
 - `skills/thoth-constitution/`: explicit versioned governance lifecycle.
 - `skills/thoth-init/`: offline, preserving initialization of minimum `.thoth`
   governance.
@@ -25,24 +25,25 @@ for the end-to-end lifecycle.
 
 ## Product workflow ownership
 
-The product classifies work after proportional understanding. Before delegating
-or implementing small work, root states a brief in-session plan (scope, owner,
-focused verification), without a persistent record. For substantial work, root
-alone creates, edits, validates, and corrects the ID-named record at every stage.
-Record authorship is coordination outside the direct-work allowances, not
-permission for source discovery or substantive implementation. During planning,
-specialists supply context within their full role scope and never write SDD files.
-Worker and Designer refuse `.thoth/changes/` writes and start implementation only
-after authorization.
+The phases are explore → resolve uncertainty → classify → plan → implement
+task by task → verify → archive. The resume test classifies work as small only
+if the original request and `git diff` suffice and risk is contained. A named
+high risk forces substantial. Small work needs a brief in-session plan (scope,
+owner, focused verification), not a persistent record or archive.
 
-Plan review remains optional. When selected review returns REJECT, root repairs
-the same record, reruns affected gates, and requests a fresh Oracle, repeating
-until OKAY or a human-owned material blocker stops the round. Review does not
-authorize implementation; the separate Implement/Stop decision remains.
-Phase contracts also cover independent verification and transactional archive of
-declared durable deltas. Initialization preserves existing project governance.
-These behaviors are delivered by installed skills, not by this repository's
-development documentation.
+For substantial work, root alone authors `.thoth/changes/<id>.md` at every stage;
+specialists supply context without writing SDD files. Record authorship is not
+permission for direct discovery or substantive implementation. Worker and
+Designer start only after authorization. Root commits each accepted verified
+unit locally and records its SHA; push, PR, and merge require separate explicit
+authorization.
+
+Plan review is optional at ready, and never authorizes implementation. The first
+final judgment uses a fresh Oracle to judge only named R-n risks and regressions in what they touch;
+root closes other S-n outcomes with focused checks. Archive uses the unchanged
+PASS envelope and current evidence. The [pipeline guide](../sdd-pipeline.md)
+lists record sections, validator stages, and the bounded gate retry rules.
+These contracts ship in installed skills, not in this development documentation.
 
 Owners: `src/harness/core/sdd.ts` (`classifySddChange`,
 `SDD_PHASE_PROTOCOLS`, `getSddFinalVerificationDecision`),
@@ -68,11 +69,3 @@ for touched-area typechecks/tests, repository checks, and conditional build or
 release-tooling tests; the full suite is the post-push/PR CI safety net, not a
 local blocker. Tests show rendered guidance and structural behavior, not automatic
 model compliance or provenance of claimed independent review.
-
-## REJECT and FAIL repair ownership
-
-Plan review OKAY/REJECT judges the record; root repairs REJECT. Final verification PASS/FAIL judges the implementation.
-
-Root records remaining acceptance-linked work in the substantial record when one exists, otherwise in the brief in-session small plan; the owning Worker or Designer repairs each affected surface; root coordinates and does not repair implementation unless the user explicitly instructs direct work; even then, never self-approve and report unavailable independent review.
-
-Repeat independent verification as the change's verification level requires; substantial or materially risky work uses a fresh Oracle. Material changes in intent, scope or risk reopen understanding and planning before further implementation.

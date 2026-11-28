@@ -147,13 +147,14 @@ remains CLI-owned.
 
 ## Delegation and proportional SDD
 
-Every change completes proportional explore, specify, and clarify before
-classification; no phase forces a document, agent, or interview. The root
-classifies by meaningful coordination, uncertainty, and risk. File count alone
-does not increase scope: clear low-risk localized mechanical work may touch
-several files and stay small. Small work uses test-first implementation and
-focused verification without a record. Substantial work uses one
-`.thoth/changes/<id>/<id>.md` record; no alias or sidecar report is permitted.
+**Explore → resolve uncertainty → classify → plan → implement task by task →
+verify → archive.** The first two phases force no document, agent, or interview.
+Small work is resumable from the original request and `git diff` alone with
+contained risk; a named high risk forces substantial. Small work uses an
+in-session plan and focused verification. Substantial work uses one flat
+`.thoth/changes/<id>.md` record, with no aliases or sidecars. Root commits each
+accepted verified unit locally and records its SHA in the task row; push, PR,
+and merge require separate explicit authorization.
 
 Optional selected Oracle plan review remains separate from the post-review
 Implement (Recommended) / Stop decision; review never grants authorization or
@@ -164,17 +165,20 @@ before consumers start. Spawn with `fork_turns: "none"` so children receive
 role context from hooks, not inherited root history; bound parallel spawns by
 observed free native capacity. A completed child may receive `followup_task`
 only for the same role, objective and SDD phase, with the same mutable surface
-(or read-only work) and no independent judgment. Every Oracle plan review and
-verification uses a fresh child; never `send_message` to a completed child.
+(or read-only work) and no independent judgment. The first Oracle judgment of each
+gate uses a fresh child. Only a same-gate retry may use `followup_task` for that
+Oracle, scoped to prior findings and repair-diff regressions. Never `send_message`
+to a completed child.
 On `agent thread limit reached`, inspect `list_agents`, reconcile running and
 terminal children, and report the native limit truthfully rather than looping
 spawns or inventing cleanup tools. The six-child setting does not fix upstream
 slot leaks or change capacity in an already-running session.
 
 Resume reads the compact record and current owned files,
-then reconciles native liveness before assigning another writer. A fresh
-read-only Oracle verifies substantial or materially risky work; see [SDD](sdd-pipeline.md)
-for evidence and limits.
+then reconciles native liveness before assigning another writer. Substantial
+final Oracle verification covers only named risks and regressions in what they
+touch; root checks other outcomes. See [SDD](sdd-pipeline.md) for validator stages,
+the three-round escalation rule, and archive.
 
 Standalone TOMLs are native Codex configuration layers, but role selection and
 some permission constraints remain instruction-level in the collaboration

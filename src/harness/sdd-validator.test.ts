@@ -14,8 +14,31 @@ import { afterEach, describe, expect, test } from 'vitest';
 
 const script = join(process.cwd(), 'skills/thoth-sdd/scripts/validate.mjs');
 const roots: string[] = [];
-const digest = (text: string) =>
-  createHash('sha256').update(text).digest('hex');
+const digest = (bytes: string | Buffer) =>
+  createHash('sha256').update(bytes).digest('hex');
+
+function oraclePass(id: string, reviewedRecordSha256: string) {
+  return `\`\`\`thoth-result
+${JSON.stringify({
+  schemaVersion: 1,
+  role: 'oracle',
+  status: 'complete',
+  conclusion: 'Verified.',
+  evidence: [],
+  verification: [],
+  risks: [],
+  openQuestions: [],
+  nextAction: null,
+  review: {
+    kind: 'final-verification',
+    verdict: 'PASS',
+    reviewedRecord: `.thoth/changes/${id}.md`,
+    reviewedRecordSha256,
+  },
+})}
+\`\`\``;
+}
+
 function fixture(
   id = 'example',
   deltas = '- None.',
@@ -106,26 +129,9 @@ ${
 }**Implementation**: ${implementationAuthorization}
 
 `;
-  const envelope = `\`\`\`thoth-result
-${JSON.stringify({
-  schemaVersion: 1,
-  role: 'oracle',
-  status: 'complete',
-  conclusion: 'Verified.',
-  evidence: [],
-  verification: [],
-  risks: [],
-  openQuestions: [],
-  nextAction: null,
-  review: {
-    kind: 'final-verification',
-    verdict: 'PASS',
-    reviewedRecord: `.thoth/changes/${id}.md`,
-    reviewedRecordSha256: digest(before.split('## Authorization')[0]),
-  },
-})}
-\`\`\``;
-  const verification = `## Verification\n\n**Reviewer**: oracle\n**Independent from implementer**: Yes\n**Verdict**: PASS\n**Reviewed record SHA-256**: ${digest(before.split('## Authorization')[0])}\n\n- S-1: PASS | pnpm test | behavior observed\n- Source: source.txt | sha256:${digest('verified implementation\n')}\n${reviewedSpecs.length ? `${reviewedSpecs.join('\n')}\n` : ''}\n**Archive**: READY\n`;
+  const reviewedDigest = digest(before.split('## Authorization')[0]);
+  const envelope = oraclePass(id, reviewedDigest);
+  const verification = `## Verification\n\n**Reviewer**: oracle\n**Independent from implementer**: Yes\n**Verdict**: PASS\n**Reviewed record SHA-256**: ${reviewedDigest}\n\n- S-1: PASS | pnpm test | behavior observed\n- Source: source.txt | sha256:${digest('verified implementation\n')}\n${reviewedSpecs.length ? `${reviewedSpecs.join('\n')}\n` : ''}\n**Archive**: READY\n`;
   const boundVerification = includeEnvelope
     ? verification.replace(
         '**Archive**: READY',
@@ -736,6 +742,62 @@ ${f.envelope}`,
     ]);
   });
 
+  test('Verification-only bookkeeping after Oracle PASS unblocks archive without a new digest', () => {
+    const f = fixture('verification-bookkeeping');
+    const source = `- Source: source.txt | sha256:${digest(readFileSync(join(f.root, 'source.txt')))}`;
+    const beforeVerification = f.before.replace(/^ {2}- Commit: .*\n/m, '');
+    writeFileSync(
+      f.change,
+      `${beforeVerification}## Verification\n\n${source}\n`,
+    );
+
+    expect(validate(f.change, 'verify')).toMatchObject({
+      status: 0,
+      report: { valid: true, errors: [] },
+    });
+    expect(validate(f.change, 'archive')).toMatchObject({
+      status: 1,
+      report: {
+        valid: false,
+        errors: [
+          { code: 'SDD-VERIFICATION' },
+          { code: 'SDD-VERIFICATION-STALE' },
+          { code: 'SDD-ORACLE-ENVELOPE-MISSING' },
+          { code: 'SDD-VERIFICATION-COVERAGE' },
+          { code: 'SDD-ARCHIVE-READINESS' },
+        ],
+      },
+    });
+
+    const reviewedRecord = readFileSync(f.change);
+    const reviewedDigest = digest(
+      reviewedRecord.subarray(0, reviewedRecord.indexOf('## Authorization')),
+    );
+    const envelope = oraclePass(f.id, reviewedDigest);
+    const verification = `## Verification
+
+**Reviewer**: oracle
+**Independent from implementer**: Yes
+**Verdict**: PASS
+**Reviewed record SHA-256**: ${reviewedDigest}
+
+- S-1: PASS | pnpm test | behavior observed
+${source}
+
+**Oracle envelope**:
+
+${envelope}
+
+**Archive**: READY
+`;
+    // The root leaves the completed Plan tasks and Authorization untouched.
+    writeFileSync(f.change, beforeVerification + verification);
+    expect(validate(f.change, 'archive')).toMatchObject({
+      status: 0,
+      report: { valid: true, errors: [] },
+    });
+  });
+
   test('verify accepts final-review and Archive placeholders with complete tasks and reviewed sources', () => {
     const f = fixture();
     const placeholders = f.verification
@@ -787,16 +849,14 @@ ${f.envelope}`,
     }
   });
 
-  test('rejects any pre-Authorization edit after PASS as stale', () => {
+  test.each([
+    ['the request', 'Deliver explicit behavior.', 'Deliver changed behavior.'],
+    ['a Plan task', '  - Commit: 76bb34ad', '  - Commit: 014a9ee3'],
+    ['boundary whitespace', '\n## Authorization', '\n\n## Authorization'],
+  ])('archive rejects edits to %s before Authorization after PASS', (_surface, before, after) => {
     const f = fixture();
     expect(validate(f.change, 'archive').report.valid).toBe(true);
-    writeFileSync(
-      f.change,
-      f.before.replace(
-        'Deliver explicit behavior.',
-        'Deliver changed behavior.',
-      ) + f.verification,
-    );
+    writeFileSync(f.change, f.before.replace(before, after) + f.verification);
     const result = validate(f.change, 'archive');
     expect(result.report.valid).toBe(false);
     expect(result.report.errors.map(({ code }) => code)).toEqual([

@@ -10,9 +10,14 @@ No process tools, wrappers, reports, or temporary artifacts.
 
 ## Choose ownership, then bound the outcome
 
-- Root retains known low-risk mechanical work, including reviewed commits;
-  inspect the relevant diff/index, check it, commit, and stop. Do not restart
-  exploration, planning, delegation, or full tests for an unchanged reviewed tree.
+- Root owns reviewed commits as known low-risk mechanical work. On accepting a
+  verified substantial task unit, check its diff and the index, stage only its
+  owned paths, and make one local commit excluding unrelated staged changes.
+  Record its SHA in the Plan task row's `Commit:` field before final review,
+  which hashes Plan. For an unchanged reviewed tree, reuse fresh checks without
+  restarting exploration, planning, or delegation. Small work has no automatic
+  commit. Push, PR creation, and merge require separate explicit user
+  authorization.
 - Explicit direct-work or no-delegation instructions win. Otherwise delegate for
   a concrete discovery, implementation, parallelism, or judgment benefit. Another
   targeted search or file count does not force a new agent.

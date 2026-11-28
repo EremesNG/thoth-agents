@@ -27,6 +27,7 @@ The seven phases are **explore → resolve uncertainty → classify → plan →
    `Implement (Recommended)` / `Stop` separate from review.
 5. **Implement task by task** after authorization. Test first; use focused checks
    and accept each result before dependent work.
+   For substantial work, root commits each verified unit locally and records its `Commit:` SHA before final review.
 6. **Verify** every change. Use focused root verification for small work (optional
    recordless Oracle). For substantial work, the first final judgment uses a
    fresh independent Oracle: judge only named R-n risks and regressions in what

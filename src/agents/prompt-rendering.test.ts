@@ -157,6 +157,15 @@ test.each(
     );
 });
 
+test.each(
+  ROOT_RENDERERS,
+)('renders the work-unit commit policy in %s', (_harness, render) => {
+  const prompt = render();
+  expect(prompt).toMatch(
+    /substantial: root commits each verified unit, logs row SHA; push\/PR\/merge need user approval/i,
+  );
+});
+
 const GATE_CONTINUATION = {
   OpenCode: '`subagent` with the prior `sessionID`',
   Codex: '`collaboration.followup_task` for the prior Oracle',
@@ -1298,7 +1307,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "7a8f750d41b15eb1dd2471f3fdd2695c1e3d2de3fbbc35634ebe4fcff8ea0415",
+          "51cc1244893ce8e234f3a18147912ebeb937f998031815fddaad2277dc5c7aa0",
           "f4a5d2e6da71a9cb0fcedb6f6d4761bef2e4b3b0259cc2e79610ebe98a71f69d",
           "ab92b2e7c4fa48fd32e84867829ca4586e333c67398657364eb7134c70e6ab5d",
           "0bef87581786b45b90ab4f5609dd09416086bb5bdb72e1d47f0cd8d1ae1a182a",
@@ -1309,7 +1318,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "7e572b57a6499baa6d3f2bb949bf04f126e178bf5867548663b0b3a9bd30eed8",
+          "b25bc272a8fac17c349b4f9e44a7ae0007d05b2de482892db02cdecf6e0f9a7d",
           "04396edc82a9887c49d204757644b28e6a136d033335cd979870559ba508f47d",
           "54abdadd45c13fc1df8f72b1b406655d9a8a3619c2c70ad76e1c3b47a93461de",
           "d4ec4d36d64e501994ce2868a796f2d1f1b927c5819b1e4ffbbb583e3b08114f",
@@ -1320,7 +1329,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "16237a19a17859044a3a0b29d1969baab43ffa6e4e452c9fd253a30cebceca12",
+          "f88e64b00f409098f1848d3f979385263c86371054db123ebed94027b7609c23",
           "972aabff2b75cabe64537efa4041f3e1ff4db56f90e9c92fba481e83166b139d",
           "ab5c09eb05f96dd90bbe1dc6ee9c205858e5b3828ab251517411c23aeb1c1862",
           "b0fefc16cfff9f36e1f0523aad9d38de1ccfae8778a2ef60b2ed2e37b0636429",
@@ -1336,15 +1345,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '63b9b441958a647e06b2f22e91bf9d19a5f3fd8a315903c6a658e67018beb3f1',
+    '02a0e8eb3436847bee196395fe59fca7598c800acfd22d194509f694b49f57a9',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    '557ead8019b647b9478cf9dabf047b8757cbbc54dd7873b592711a1678d79cac',
+    'f890c3bfce4a78cca8fa2fb34e127a4d2fa5fb571c847d00ae14d6593363dad4',
   ],
   [
     PI_PROMPT_DIALECT,
-    '2b048985930efc2302871e6c5cad25be196de9be7cb65b8e0ca6277cb4d8dad9',
+    '83a90ed93b327f0e7c89c889676f2b5ebe90b76cc0627f51db8e44daf1384e64',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

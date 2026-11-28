@@ -20,6 +20,10 @@ describe('specialist result contract', () => {
       .toEqualTypeOf<string | undefined>();
     expectTypeOf<'RECORD_BINDING_FORBIDDEN'>().toExtend<ResultIssueCode>();
   });
+  it('types record-bound blocker issues', () => {
+    expectTypeOf<'BLOCKER_CITATION_REQUIRED'>().toExtend<ResultIssueCode>();
+    expectTypeOf<'BLOCKER_LIMIT_EXCEEDED'>().toExtend<ResultIssueCode>();
+  });
   it('publishes strict required fields and role extensions as generated data', () => {
     expect(SPECIALIST_RESULT_CONTRACT.schemaVersion).toBe(1);
     expect(Object.keys(SPECIALIST_RESULT_CONTRACT.roles)).toEqual(['oracle']);

@@ -53,6 +53,12 @@ function fixture(role = 'oracle'): any {
   });
   return result;
 }
+const finding = (description: string, blocking = true) => ({
+  description,
+  severity: 'medium',
+  blocking,
+  evidenceIds: [],
+});
 const fence = (value: unknown) =>
   `\`\`\`thoth-result\n${JSON.stringify(value)}\n\`\`\``;
 const codes = (message: string, options = {}) =>
@@ -424,7 +430,7 @@ describe('strict envelopes and contract rejection', () => {
     result.verification[0].evidenceIds = ['missing'];
     result.risks = [
       {
-        description: 'risk',
+        description: 'R-1: risk',
         severity: 'high',
         blocking: true,
         evidenceIds: ['missing'],
@@ -489,7 +495,7 @@ describe('strict envelopes and contract rejection', () => {
     ];
     expect(codes(fence(result))).toEqual(['VERDICT_STATUS', 'BLOCKING_RISK']);
   });
-  it('accepts nonpositive verdicts with blocked status and blocking risks', () => {
+  it('accepts nonpositive verdicts with blocked status and cited blocking risks', () => {
     for (const [kind, verdict] of [
       ['plan-review', 'REJECT'],
       ['final-verification', 'BLOCKED'],
@@ -503,16 +509,58 @@ describe('strict envelopes and contract rejection', () => {
           ? { reviewedRecord: 'record.md', reviewedRecordSha256: digest }
           : {}),
       };
-      result.risks = [
-        {
-          description: 'risk',
-          severity: 'medium',
-          blocking: true,
-          evidenceIds: [],
-        },
-      ];
+      result.risks = [finding('R-1: risk')];
       expect(validateResult(fence(result)).valid).toBe(true);
     }
+  });
+  it.each([
+    'Uncited finding',
+    'XAC-1 and R-2suffix',
+  ])('rejects uncited plan blockers: %s', (description) => {
+    const result = fixture();
+    result.review.verdict = 'REJECT';
+    result.risks = [finding('Uncited caution', false), finding(description)];
+    expect(summarizeGateResult(fence(result))).toMatchObject({
+      valid: false,
+      issues: [
+        { code: 'BLOCKER_CITATION_REQUIRED', path: '/risks/1/description' },
+      ],
+    });
+  });
+  it.each([
+    'S-12',
+    'R-2',
+    'AC-3',
+  ])('accepts %s in a blocking finding', (citation) => {
+    const result = fixture();
+    result.review.verdict = 'REJECT';
+    result.risks = [finding(`See \`${citation}\` for the requirement.`)];
+    expect(validateResult(fence(result)).valid).toBe(true);
+  });
+  it.each([
+    { kind: 'plan-review', verdict: 'REJECT' },
+    {
+      kind: 'final-verification',
+      verdict: 'FAIL',
+      reviewedRecord: 'record.md',
+      reviewedRecordSha256: digest,
+    },
+  ])('caps $kind at three blocking findings, not total risks', (review) => {
+    const result = fixture();
+    result.review = review;
+    result.risks = [
+      finding('R-1: first blocker'),
+      finding('R-2: second blocker'),
+      finding('S-1: third blocker'),
+      finding('Uncited caution', false),
+    ];
+    expect(validateResult(fence(result)).valid).toBe(true);
+
+    result.risks.push(finding('S-2: fourth blocker'));
+    expect(validateResult(fence(result))).toMatchObject({
+      valid: false,
+      issues: [{ code: 'BLOCKER_LIMIT_EXCEEDED', path: '/risks' }],
+    });
   });
   it.each([
     'PASS',
@@ -626,6 +674,31 @@ function cli(
 }
 
 describe('canonical validator CLI', () => {
+  it('requires citations for record-bound FAIL blockers but not recordless FAIL blockers', () => {
+    const result = fixture();
+    result.review = { kind: 'final-verification', verdict: 'FAIL' };
+    result.risks = [finding('Uncited finding')];
+    const args = ['--review-kind', 'final-verification'];
+    expect(cli([...args, '--no-record'], fence(result))).toMatchObject({
+      status: 0,
+      output: { valid: true, verdict: 'FAIL', issues: [] },
+    });
+
+    Object.assign(result.review, {
+      reviewedRecord: 'record.md',
+      reviewedRecordSha256: digest,
+    });
+    expect(cli(args, fence(result))).toMatchObject({
+      status: 1,
+      output: {
+        valid: false,
+        issues: [
+          { code: 'BLOCKER_CITATION_REQUIRED', path: '/risks/0/description' },
+        ],
+      },
+    });
+  });
+
   it.each([
     'backticks ` and ``` inline',
     '<review> plan',

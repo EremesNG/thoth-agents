@@ -84,6 +84,12 @@ export const SPECIALIST_RESULT_CONTRACT = {
     positiveVerdicts: ['OKAY', 'PASS'],
     positiveStatus: 'complete',
     positiveAllowsBlockingRisks: false,
+    recordBoundBlockingFindings: {
+      maxBlockingFindings: 3,
+      citationPattern: '\\b(?:[SR]|AC)-[0-9]+\\b',
+      description:
+        'Plan-review and record-bound final-verification allow at most three blocking findings. Each blocking risks[].description must cite an S-n or R-n identifier (legacy AC-n accepted during transition); report uncited findings as nonblocking cautions. Recordless final-verification does not require citations.',
+    },
     evidenceIdUnique: true,
     evidenceReferences: ['verification', 'risks'],
     recordBindingReviewKind: 'final-verification',

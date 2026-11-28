@@ -306,6 +306,27 @@ function validateEnvelope(parsed, options) {
           'Positive verdict forbids blocking risks.',
         );
     });
+  } else if (!options.noRecord) {
+    const { citationPattern, maxBlockingFindings } =
+      contract.rules.recordBoundBlockingFindings;
+    const citation = new RegExp(citationPattern);
+    let blockingFindings = 0;
+    for (const [index, risk] of envelope.risks.entries()) {
+      if (!risk.blocking) continue;
+      blockingFindings++;
+      if (!citation.test(risk.description))
+        issue(
+          'BLOCKER_CITATION_REQUIRED',
+          `/risks/${index}/description`,
+          'Blocking finding must cite an S-n or R-n identifier (legacy AC-n accepted).',
+        );
+    }
+    if (blockingFindings > maxBlockingFindings)
+      issue(
+        'BLOCKER_LIMIT_EXCEEDED',
+        '/risks',
+        `Record-bound gate allows at most ${maxBlockingFindings} blocking findings.`,
+      );
   }
   if (options.noRecord) {
     for (const key of contract.rules.recordBindingForbiddenUnderNoRecord) {

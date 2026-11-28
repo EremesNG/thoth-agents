@@ -607,6 +607,68 @@ describe('transactional .thoth change archive', () => {
   });
 
   test.each([
+    'in-place edit after archive link',
+    'replacement after archive link',
+    'replacement during active capture',
+  ])('rolls back spec writes and preserves a concurrent %s', (edit) => {
+    const existing =
+      '# Widget Specification\n\n## Requirements\n\n### Requirement: Existing behavior\n\nThe existing requirement remains.\n';
+    const f = fixture(
+      `${addition}\n${addition.replace('ADDED widget', 'ADDED other')}`,
+      'demo',
+      { widget: existing },
+    );
+    const target = join(f.root, '.thoth/changes/archive/2026-09-28-demo.md');
+    const edited = readFileSync(f.change, 'utf8').replace(
+      'The widget MUST respond.',
+      'The widget MUST wait.',
+    );
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+          import fs from 'node:fs';
+          import { syncBuiltinESMExports } from 'node:module';
+          const record = ${JSON.stringify(f.change)};
+          const edited = ${JSON.stringify(edited)};
+          const edit = ${JSON.stringify(edit)};
+          const { linkSync, renameSync } = fs;
+          const replaceRecord = () => {
+            fs.writeFileSync(record + '.tmp', edited);
+            renameSync(record + '.tmp', record);
+          };
+          fs.linkSync = (source, target) => {
+            linkSync(source, target);
+            if (target !== ${JSON.stringify(target)}) return;
+            if (edit === 'replacement after archive link') replaceRecord();
+            if (edit === 'in-place edit after archive link') fs.writeFileSync(record, edited);
+          };
+          fs.renameSync = (source, target) => {
+            if (source === record && edit === 'replacement during active capture') replaceRecord();
+            renameSync(source, target);
+          };
+          syncBuiltinESMExports();
+          const { archiveWork } = await import(${JSON.stringify(pathToFileURL(script).href)});
+          archiveWork({ recordPath: record, date: '2026-09-28' });
+          `,
+      ],
+      { windowsHide: true, encoding: 'utf8' },
+    );
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Concurrent archive edit preserved');
+    expect(readFileSync(f.change, 'utf8')).toBe(edited);
+    expect(readFileSync(join(f.root, '.thoth/specs/widget/spec.md'))).toEqual(
+      Buffer.from(existing),
+    );
+    expect(existsSync(join(f.root, '.thoth/specs/other'))).toBe(false);
+    expect(existsSync(target)).toBe(false);
+    expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
+  });
+
+  test.each([
     'after-first-canonical-write',
     'after-archive-link',
   ])('rolls back a handled fault at %s', (fault) => {

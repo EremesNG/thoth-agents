@@ -193,12 +193,9 @@ describe('bundled thoth-init', () => {
 });
 
 describe('canonical workflow bundle contracts', () => {
-  test.each([
-    'converge',
-    'verify',
-  ])('distinguishes record REJECT and implementation FAIL in %s guidance', (phase) => {
+  test('distinguishes record REJECT and implementation FAIL in verify guidance', () => {
     const guidance = readFileSync(
-      `skills/thoth-sdd/references/phases/${phase}.md`,
+      'skills/thoth-sdd/references/phases/verify.md',
       'utf8',
     ).replace(/\s+/g, ' ');
     for (const rule of [
@@ -208,10 +205,35 @@ describe('canonical workflow bundle contracts', () => {
       'owning Worker or Designer repairs each affected surface',
       'root coordinates and does not repair implementation unless the user explicitly instructs direct work',
       'never self-approve and report unavailable independent review',
-      "Repeat independent verification as the change's verification level requires",
-      'Material changes in intent, scope or risk reopen understanding and planning before further implementation',
+      'Retry independent verification at the required level',
+      'Material changes in intent, scope or risk reopen understanding, classification and planning before further implementation',
     ])
       expect.soft(guidance).toContain(rule);
+  });
+
+  test('describes the seven phases and record-bound gate retry limits', () => {
+    const sdd = readFileSync('skills/thoth-sdd/SKILL.md', 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(sdd).toContain(
+      'explore → resolve uncertainty → classify → plan → implement task by task → verify → archive',
+    );
+    expect(sdd).toContain('original request and `git diff` alone');
+    expect(sdd).toContain(
+      '--change .thoth/changes/<id>.md --through <explore|plan|verify|archive>',
+    );
+    expect(sdd).toContain(
+      'three consecutive REJECT or FAIL rounds on one gate',
+    );
+    expect(sdd).toContain('prior findings ledger and repair-diff regressions');
+    expect(readdirSync('skills/thoth-sdd/references/phases').sort()).toEqual([
+      'explore.md',
+      'implement.md',
+      'plan.md',
+      'resolve.md',
+      'verify.md',
+    ]);
   });
 
   test('guides root progress from SDD stages into implementation tasks', () => {
@@ -223,9 +245,7 @@ describe('canonical workflow bundle contracts', () => {
     for (const tool of ['todo', 'TodoWrite', 'todowrite', 'update_plan']) {
       expect(guidance).toContain(`\`${tool}\``);
     }
-    expect(guidance).toContain(
-      'explore/specify/clarify/classify/plan/tasks/ready/plan review/authorization',
-    );
+    expect(guidance).toContain('explore/resolve/classify/plan');
     expect(guidance).toContain(
       "replace stage items with the record's task rows plus final verification and archive",
     );
@@ -273,10 +293,9 @@ describe('canonical workflow bundle contracts', () => {
         ],
         'thoth-constitution': ['Use only', 'explicit', 'creation', 'amendment'],
         'thoth-archive': [
-          'Use only after',
-          'fresh Oracle PASS',
+          'independent Oracle PASS',
           'substantial',
-          'closeout',
+          'archive-stage validation',
         ],
         'plan-reviewer': [
           'Use only',
@@ -324,15 +343,7 @@ describe('canonical workflow bundle contracts', () => {
     const readSkill = (path: string) =>
       readFileSync(`skills/${path}`, 'utf8').replace(/\s+/g, ' ');
     for (const [phase, rule] of [
-      ['plan', 'root translates settled intent'],
-      ['tasks', 'root records only useful implementation slices'],
-      ['checklist', 'Root corrects gaps'],
-      [
-        'converge',
-        'Root records only bounded remaining acceptance-linked work',
-      ],
-      ['specify', 'root creates the sole'],
-      ['clarify', 'Root records the outcome'],
+      ['plan', 'Root alone creates, edits, validates and corrects'],
       ['verify', 'root records each outcome'],
       [
         'implement',
@@ -348,7 +359,7 @@ describe('canonical workflow bundle contracts', () => {
       'Owner names the role executing the task unit; root always writes the record.',
     );
     expect(readSkill('plan-reviewer/SKILL.md')).toContain(
-      'On selected plan-review `REJECT`, root repairs the same record, reruns affected gates and sends it to a fresh Oracle until `OKAY` or a human-owned material blocker stops the round.',
+      'On selected plan-review `REJECT`, root repairs the same record and reruns affected checks.',
     );
   });
 
@@ -421,7 +432,7 @@ describe('canonical workflow bundle contracts', () => {
     expect(plan).toContain('`thoth-result`');
     expect(plan).toContain('`review.kind: "plan-review"`');
     expect(plan).toContain('`review.verdict: "OKAY" | "REJECT"`');
-    expect(plan).toContain('at most three blocking risks');
+    expect(plan).toContain('at most three blocking findings');
     expect(plan).toContain('harness-delivered `thoth-gate-verdict`');
     expect(plan).toContain('only when no verdict was delivered');
     expect(plan).toContain('`record` null or the assigned record');
@@ -454,16 +465,21 @@ describe('canonical workflow bundle contracts', () => {
     ],
     [
       'thoth-sdd/references/phases/verify.md',
-      "Against these accepted outcomes and frozen inputs, what is satisfied, violated or unverified? Inspect the actual diff and decisive checks; identify counterevidence to the writer's claims.",
+      'Judge only the named R-n risks and regressions in what they touch; root closes other S-n outcomes with focused-check evidence.',
     ],
-  ])('states the fixed review question in %s', (path, question) => {
+  ])('scopes the gate in %s', (path, question) => {
     const guidance = readFileSync(`skills/${path}`, 'utf8').replace(
       /\s+/g,
       ' ',
     );
     expect(guidance).toContain(question);
-    if (path.includes('verify.md')) {
-      expect(guidance).not.toContain('at most three blocking risks');
+    expect(guidance).toContain('at most three blocking findings');
+    expect(guidance).toContain('citing S-n or R-n');
+    expect(guidance).toContain(
+      'prior findings ledger and repair-diff regressions',
+    );
+    if (path.includes('plan-reviewer')) {
+      expect(guidance).toContain('challenge the R-n list');
     }
   });
 
@@ -511,14 +527,14 @@ describe('canonical workflow bundle contracts', () => {
     }
   });
 
-  test('requires unchanged final-verification envelope bookkeeping before closeout', () => {
+  test('requires unchanged final-verification envelope bookkeeping before archiving', () => {
     for (const path of [
       'skills/thoth-sdd/SKILL.md',
       'skills/thoth-sdd/references/phases/verify.md',
     ]) {
       const guidance = readFileSync(path, 'utf8').replace(/\s+/g, ' ');
       expect(guidance, path).toContain(
-        '`verify` → fresh final Oracle → root validates and pastes → `closeout` → archive',
+        '`verify` → fresh first final Oracle → root validates and records PASS → `archive` validation → archive',
       );
       expect(guidance, path).toContain(
         'unchanged final-verification envelope under `**Oracle envelope**:`',
@@ -530,14 +546,14 @@ describe('canonical workflow bundle contracts', () => {
         'Plan-review envelopes are not embedded',
       );
       expect(guidance, path).toContain(
-        'Closeout fails without exactly one valid PASS envelope matching the record path and prefix digest',
+        'Archive validation requires exactly one valid PASS envelope matching the record path and prefix digest',
       );
       expect(guidance, path).toContain(
         'consistent with `**Verdict**` and `**Reviewed record SHA-256**`',
       );
     }
     expect(readFileSync('skills/thoth-archive/SKILL.md', 'utf8')).toContain(
-      'matching valid PASS final-verification envelope under `**Oracle envelope**:`',
+      'unchanged, matching PASS envelope',
     );
   });
 
@@ -590,8 +606,8 @@ describe('canonical workflow bundle contracts', () => {
         join(canonicalRoot, 'thoth-sdd', 'SKILL.md'),
         'utf8',
       );
-      expect(sddSkill).toContain('`.thoth/changes/<id>/<id>.md`');
-      expect(sddSkill).toMatch(/file count alone never increases scope/i);
+      expect(sddSkill).toContain('`.thoth/changes/<id>.md`');
+      expect(sddSkill).toMatch(/file count never classifies/i);
       expect(sddSkill).toContain('Root owns user intent');
       expect(sddSkill).toContain('completing understanding');
       expect(sddSkill).toContain('specific discovery');
@@ -632,7 +648,7 @@ describe('canonical workflow bundle contracts', () => {
         join(canonicalRoot, 'thoth-sdd', 'templates', 'change.md'),
         'utf8',
       );
-      expect(changeTemplate).toContain('- [ ] AC-1:');
+      expect(changeTemplate).toContain('- [ ] S-1:');
       expect(changeTemplate).toContain('- Outcome:');
       expect(changeTemplate).toContain('- Inputs:');
       expect(changeTemplate).toContain('- Dependencies:');

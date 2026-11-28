@@ -10,8 +10,10 @@ metadata:
 
 # Thoth Archive
 
-Root archives only after the implementation writer has terminated and a fresh
-independent Oracle has passed the record's named risks. Complete `## Verification`
+Root archives only after the implementation writer has terminated and a current
+independent Oracle PASS covers the record's named risks and regressions in what
+they touch. The first final judgment uses a fresh Oracle; retries follow
+`thoth-sdd`'s bounded same-gate retry rule. Complete `## Verification`
 with the unchanged, matching PASS envelope, evidence for every accepted outcome,
 reviewed source hashes, and `**Archive**: READY`. For every affected canonical
 spec, record a SHA-256 `Source` baseline or an explicit `absent` entry. Structural

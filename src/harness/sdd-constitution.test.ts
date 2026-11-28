@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -63,13 +64,13 @@ function project() {
 
 describe('canonical .thoth governance lifecycle', () => {
   test('constitution template defines the shared proportional SDD and stable ID record contract', () => {
-    const content = readFileSync(template, 'utf8');
+    const content = readFileSync(template, 'utf8').replace(/\s+/g, ' ');
     for (const value of [
-      '.thoth/changes/<id>/<id>.md',
+      '.thoth/changes/<id>.md',
+      '.thoth/changes/archive/<date>-<id>.md',
       '.thoth/specs/',
-      'explore',
-      'specify',
-      'clarify',
+      'explore → resolve uncertainty → classify → plan → implement task by task → verify → archive',
+      'original request and `git diff` alone',
       'substantial',
       'fresh independent Oracle',
       'one writer',
@@ -95,10 +96,13 @@ describe('canonical .thoth governance lifecycle', () => {
     const root = project();
     const first = run(initScript, ['--project', root]);
     expect(first.status, first.stderr).toBe(0);
-    expect(existsSync(join(root, '.thoth/changes/archive'))).toBe(true);
+    expect(readdirSync(join(root, '.thoth/changes'))).toEqual(['archive']);
+    expect(readdirSync(join(root, '.thoth/changes/archive'))).toEqual([]);
     expect(existsSync(join(root, '.thoth/specs'))).toBe(true);
     const constitution = join(root, '.thoth/constitution.md');
-    expect(existsSync(constitution)).toBe(true);
+    expect(readFileSync(constitution, 'utf8')).toContain(
+      '.thoth/changes/<id>.md',
+    );
     expect(existsSync(join(root, 'openspec'))).toBe(false);
     expect(existsSync(join(root, '.thoth/.thoth-agents.json'))).toBe(false);
     expect(

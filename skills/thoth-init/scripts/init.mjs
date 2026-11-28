@@ -8,6 +8,7 @@ const SKILL_ROOT = dirname(dirname(SCRIPT_PATH));
 const BUNDLE_ROOT = dirname(SKILL_ROOT);
 const THOTH_DIRECTORIES = [
   '.thoth',
+  // Flat active records live in changes/; archive/ is shared across changes.
   join('.thoth', 'changes'),
   join('.thoth', 'changes', 'archive'),
   join('.thoth', 'specs'),

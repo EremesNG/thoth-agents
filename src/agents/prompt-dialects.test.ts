@@ -141,6 +141,7 @@ describe('prompt dialects', () => {
     expect(CLAUDE_CODE_PROMPT_DIALECT.tools.lifecycle).toEqual({
       freshDelegation: 'a normal `Agent` invocation',
       sameAssignmentContinuation: '`SendMessage` to the prior agent ID',
+      oracleGateContinuation: '`SendMessage` to the prior Oracle agent ID',
       independentContext: 'do not use `fork` for independent work',
       statusAction: 'wait, inspect, and collect',
       terminalState: 'terminal TaskOutput result',

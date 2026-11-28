@@ -12,6 +12,7 @@ export interface LifecycleNomenclature {
   rootInstructions?: string;
   freshDelegation: string;
   sameAssignmentContinuation: string;
+  oracleGateContinuation?: string;
   independentContext: string;
   statusAction: string;
   terminalState: string;
@@ -158,12 +159,12 @@ export const OPENCODE_PROMPT_DIALECT: HarnessPromptDialect = {
       rootInstructions: [
         '- New objectives, phases, work units, mutable surfaces or independent judgments require fresh specialist sessions via `subagent` (agent, description, prompt; omit sessionID). These are fresh-session boundaries, not permission for root execution; never pool completed agents.',
         '- Use sessionID only to continue/clarify the same assignment, including while running. Optional model; background:true for independent work. Default nesting depth is 1.',
-        '- Every Oracle plan review, verification round, and PASS judgment uses a fresh Oracle instance. Existing ones only clarify their findings.',
       ].join('\n'),
       freshDelegation:
         '`subagent` with agent, description and prompt, omitting sessionID',
       sameAssignmentContinuation:
         '`subagent` with the prior sessionID, including while running',
+      oracleGateContinuation: '`subagent` with the prior `sessionID`',
       independentContext:
         'omitting sessionID creates an isolated child session',
       statusAction: 'receive native completion automatically; never poll',
@@ -205,6 +206,8 @@ export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
       freshDelegation: '`collaboration.spawn_agent` with `fork_turns: "none"`',
       sameAssignmentContinuation:
         '`collaboration.followup_task` for the existing agent',
+      oracleGateContinuation:
+        '`collaboration.followup_task` for the prior Oracle',
       independentContext:
         'children get role instructions from the plugin hook, not inherited history',
       statusAction: 'wait and inspect status',
@@ -259,6 +262,7 @@ export const CLAUDE_CODE_PROMPT_DIALECT: HarnessPromptDialect = {
     lifecycle: {
       freshDelegation: 'a normal `Agent` invocation',
       sameAssignmentContinuation: '`SendMessage` to the prior agent ID',
+      oracleGateContinuation: '`SendMessage` to the prior Oracle agent ID',
       independentContext: 'do not use `fork` for independent work',
       statusAction: 'wait, inspect, and collect',
       terminalState: 'terminal TaskOutput result',
@@ -311,6 +315,7 @@ export const PI_PROMPT_DIALECT: HarnessPromptDialect = {
         '`subagent_run` with one canonical `agent` and a fresh bounded `task`',
       sameAssignmentContinuation:
         '`subagent_reply` for an injected `subagent-question`, or `subagent_send_message`/`subagent_continue` when exposed,',
+      oracleGateContinuation: '`subagent_continue` with the prior `task_id`',
       independentContext:
         'each `subagent_run` starts an isolated child session',
       statusAction:

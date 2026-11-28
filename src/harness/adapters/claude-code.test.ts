@@ -178,16 +178,14 @@ describe('Claude Code adapter v0.3', () => {
     expect(instructions).not.toContain('delegation creates net gain');
     expect(instructions).not.toMatch(/Direct micro-action/i);
     expect(instructions).not.toMatch(/Artifact-backed implement follows/i);
-    expect(instructions).toContain('.thoth/changes/<id>/<id>.md');
+    expect(instructions).toContain('.thoth/changes/<id>.md');
     expect(instructions).toContain('Agent');
     expect(instructions).toContain('AskUserQuestion');
     expect(instructions).toContain('TodoWrite');
     expect(instructions).toContain('thoth-sdd');
     expect(instructions).toContain('thoth-agents:oracle');
     expect(instructions).toContain('Mandatory final verification:');
-    expect(instructions).toContain(
-      'focused root checks for trivial deterministic low-risk work',
-    );
+    expect(instructions).toContain('small uses focused root verification');
     expect(instructions).not.toContain('delegate-first');
     expect(instructions).not.toContain('requirements-interview');
     expect(instructions).not.toContain('<phase-protocols>');

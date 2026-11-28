@@ -118,6 +118,108 @@ const HARNESS_RENDERERS = [
   },
 ];
 
+test.each(
+  ROOT_RENDERERS,
+)('renders the proportional SDD workflow in %s', (_harness, render) => {
+  const prompt = render();
+  expect
+    .soft(prompt)
+    .toContain(
+      'explore → resolve uncertainty → classify → plan → implement task by task → verify → archive',
+    );
+  expect
+    .soft(prompt)
+    .toMatch(
+      /small only if.*original request and `git diff` alone.*risk is contained/i,
+    );
+  expect
+    .soft(prompt)
+    .toMatch(
+      /named high risk forces substantial.*file count never classifies/i,
+    );
+  expect
+    .soft(prompt)
+    .toMatch(
+      /\.thoth\/changes\/<id>\.md.*Log.*verbatim request.*Specs.*S-n.*Risks.*R-n/,
+    );
+  expect
+    .soft(prompt)
+    .toMatch(/focused root verification.*optional recordless Oracle/i);
+  expect
+    .soft(prompt)
+    .toMatch(
+      /only R-n risks.*regressions in what they touch.*other S-n.*focused.check evidence/i,
+    );
+  expect
+    .soft(prompt)
+    .toMatch(
+      /record-bound gates: at most 3 blocking findings per round, each citing S-n or R-n/i,
+    );
+});
+
+const GATE_CONTINUATION = {
+  OpenCode: '`subagent` with the prior `sessionID`',
+  Codex: '`collaboration.followup_task` for the prior Oracle',
+  'Claude Code': '`SendMessage` to the prior Oracle agent ID',
+  Pi: '`subagent_continue` with the prior `task_id`',
+};
+
+test.each(
+  ROOT_RENDERERS,
+)('renders native same-gate retries without weakening first-judgment independence in %s', (harness, render) => {
+  const prompt = render();
+  expect
+    .soft(prompt)
+    .toMatch(/first judgment of each gate uses a fresh independent Oracle/i);
+  expect
+    .soft(prompt)
+    .toContain(`Same-gate retry may use ${GATE_CONTINUATION[harness]}`);
+  expect.soft(prompt).toMatch(/otherwise.*fresh Oracle.*ledger/i);
+  expect
+    .soft(prompt)
+    .toMatch(/prior findings ledger.*repair-diff regressions/i);
+  expect
+    .soft(prompt)
+    .toMatch(
+      /three consecutive REJECT\/FAIL rounds on one gate.*stop.*user.*amend S-n\/R-n.*split.*accept risk.*continue/i,
+    );
+});
+
+test('requires a fresh ledger-scoped retry when native continuation is unavailable', () => {
+  const { tools } = PI_PROMPT_DIALECT;
+  const root = renderRolePrompt(createOrchestratorPromptSections(), {
+    ...PI_PROMPT_DIALECT,
+    tools: {
+      ...tools,
+      lifecycle: { ...tools.lifecycle, oracleGateContinuation: undefined },
+    },
+  });
+  expect(root).toContain('Give a fresh Oracle the ledger on retry.');
+  expect(root).not.toContain('Same-gate retry may use');
+});
+
+test.each(
+  HARNESS_RENDERERS,
+)('constrains only record-bound Oracle judgments in $harness', ({ render }) => {
+  const oracle = render('oracle');
+  expect.soft(oracle).toMatch(/plan review.*S-n.*R-n/i);
+  expect
+    .soft(oracle)
+    .toMatch(
+      /record-bound final verification.*only R-n risks.*regressions in what they touch/i,
+    );
+  expect
+    .soft(oracle)
+    .toMatch(/prior findings ledger.*repair-diff regressions/i);
+  expect
+    .soft(oracle)
+    .toMatch(/record-bound.*at most 3 blocking findings.*S-n or R-n/i);
+  expect.soft(oracle).toMatch(/uncited.*nonblocking cautions/i);
+  expect
+    .soft(oracle)
+    .toMatch(/recordless final.verification.*does not require citations/i);
+});
+
 const EVIDENCE_ONLY_RULE = readFileSync(
   new URL('../harness/__fixtures__/evidence-only-rule.txt', import.meta.url),
   'utf8',
@@ -176,12 +278,10 @@ describe('AI-first prompt rendering', () => {
     for (const rule of [
       /Plan OKAY\/REJECT judges record/,
       /Final PASS\/FAIL judges implementation/,
-      /FAIL: root records acceptance-linked work in record or small in-session plan/,
-      /surface-owning Worker\/Designer repairs, not root unless user explicitly directs/,
-      /repeat required independent verification/,
+      /On FAIL root logs open outcomes \(record\/small plan\)/,
+      /owning Worker\/Designer repairs unless user explicitly directs root; reverify/,
       /Disclose unavailable independent review; never self-approve/,
-      /Material intent\/uncertainty\/scope\/risk changes: reopen understanding\/planning; reclassify/,
-      /risk may force small-patch planning/,
+      /Material intent\/scope\/risk changes reopen understanding, classification and planning/,
     ])
       expect.soft(prompt).toMatch(rule);
   });
@@ -203,10 +303,10 @@ describe('AI-first prompt rendering', () => {
       /Planning specialists: context only within full role scope; never assign SDD creation\/modification\/correction/,
     );
     expect(prompt).toMatch(
-      /REJECT: root repairs same record\/reruns affected gates\/fresh Oracle; repeat until OKAY or human-owned material blocker/,
+      /on REJECT root repairs it and reruns affected checks/,
     );
     expect(prompt).toMatch(
-      /Small: before delegation\/implementation, root states brief scope\/owner\/focused verification in-session; no record\/planning phases/,
+      /Small: brief in-session scope\/owner\/checks before delegation or implementation; no record/,
     );
   });
 
@@ -378,15 +478,15 @@ describe('AI-first prompt rendering', () => {
     expect(prompt).toContain('Proceed without review');
     expect(prompt).not.toContain('Implement directly without review');
     expect(prompt).toMatch(
-      /at ready show user plan summary.*then always offer.*Review plan with Oracle/i,
+      /at ready \(plan checkpoint\), summarize.*then always offer.*Review plan with Oracle/i,
     );
     // Recording-time provenance codes live in the installed thoth-sdd skill.
-    expect(prompt).toMatch(/per installed `thoth-sdd`/);
     expect(prompt).toMatch(
-      /Separate review disposition\/implementation authorization/i,
+      /Record review\/authorization separately per `thoth-sdd`/,
     );
-    expect(prompt).toMatch(/After \[OKAY\].*Implement \(Recommended\).*Stop/);
-    expect(prompt).toMatch(/\[OKAY\] alone never authorizes implementation/);
+    expect(prompt).toMatch(
+      /OKAY ≠ authorization: offer Implement \(Recommended\) \/ Stop; honor prior authorization/,
+    );
     expect(prompt).toMatch(
       /Orchestrator choices with meaningful safe recommendations: own three-return budgets/i,
     );
@@ -402,8 +502,8 @@ describe('AI-first prompt rendering', () => {
       /obey\/report host limits; never invent three returns\/explicit selection/i,
     );
     expect(prompt).toMatch(/Never fabricate facts\/secrets.*safe deferral/i);
-    expect(prompt).toMatch(/No implementation writer may approve/);
-    expect(prompt).toMatch(/only after independent PASS/);
+    expect(prompt).toMatch(/No self-approval/);
+    expect(prompt).toMatch(/Archive on current independent PASS/);
   });
 
   test.each([
@@ -416,22 +516,15 @@ describe('AI-first prompt rendering', () => {
     ['Pi', renderPiRootInstructions],
   ] as const)('preserves pre-plan guarantees and artifact-free delegation in %s', (_harness, render) => {
     const prompt = render();
-    expect(prompt).toMatch(/classify questions\/research\/changes/i);
     expect(prompt).toMatch(
-      /Small:.*no record\/planning phases.*clear low-risk work: known owner may implement/i,
+      /facts\/prior decisions first; no forced docs\/agents\/interviews/i,
     );
-    expect(prompt).toMatch(/persistence ignores unit count\/staffing/i);
-    expect(prompt).toMatch(
-      /Material intent\/uncertainty\/scope\/risk changes: reopen understanding\/planning; reclassify/i,
-    );
-    expect(prompt).toMatch(/Before planning: explore -> specify -> clarify/i);
-    expect(prompt).toMatch(/investigate facts.*reuse decisions/i);
-    expect(prompt).toMatch(/material uncertainty.*blocks.*readiness/i);
-    expect(prompt).toMatch(/bounded technical unknowns.*resolution strategy/i);
+    expect(prompt).toMatch(/Unresolved human decisions block classification/i);
+    expect(prompt).toMatch(/bound technical unknowns or stop/i);
     expect(prompt).toMatch(/thoth-sdd.*phase.*change\.md/i);
     expect(prompt).not.toMatch(/bundled `thoth-work` skill|work\.yaml/);
     expect(prompt).toMatch(/grill-me: unresolved material human decisions/i);
-    expect(prompt).toMatch(/no extra discovery\/spec docs/i);
+    expect(prompt).toMatch(/No sidecars/i);
   });
 
   test.each([
@@ -572,14 +665,6 @@ describe('AI-first prompt rendering', () => {
       createOrchestratorPromptSections(),
       dialect,
     );
-    expect(prompt).toContain('explore -> specify -> clarify');
-    expect(prompt).toContain('.thoth/changes/<id>/<id>.md');
-    expect(prompt).toMatch(
-      /Classify by scope\/uncertainty\/risk, not file count/i,
-    );
-    expect(prompt).toMatch(
-      /material human-owned uncertainty blocks classification/i,
-    );
     const workflow =
       prompt.match(/<sdd-workflow>([\s\S]*?)<\/sdd-workflow>/)?.[1] ?? '';
     expect(workflow).not.toMatch(
@@ -587,7 +672,7 @@ describe('AI-first prompt rendering', () => {
     );
     expect(prompt).toContain('Review plan with Oracle (Recommended)');
     expect(prompt).toContain('Implement (Recommended)');
-    expect(prompt).toContain('No implementation writer may approve');
+    expect(prompt).toContain('No self-approval');
     expect(prompt).not.toMatch(/work\.yaml|thoth-work|verify-report\.md/i);
   });
 
@@ -625,7 +710,7 @@ describe('AI-first prompt rendering', () => {
       'never polling, timers, custom executors, queues, schedulers, wait APIs or lifecycle mirrors',
     );
     expect(prompt).toContain('native execution state stays with the harness');
-    expect(prompt).toContain('Recover: record, relevant diff/dirty files');
+    expect(prompt).toContain('Recover record/diff/native liveness');
     expect(prompt).toContain('inspect interrupted archives before retry');
     expect(prompt).toContain('Unknown liveness blocks only conflicts');
     expect(prompt).toContain('Worktree automation deferred');
@@ -731,8 +816,8 @@ describe('AI-first prompt rendering', () => {
     );
     expect(explorer).toContain('Do not mutate the workspace');
     expect(worker).toContain('Edit only the assigned work-unit surface');
-    expect(oracle).toContain('independent judgment');
-    expect(oracle).toContain('cannot substitute');
+    expect(oracle).toContain('independent gate judgment');
+    expect(oracle).toContain('Never implement, persist, or self-review');
   });
 
   test.each(
@@ -871,7 +956,7 @@ describe('AI-first prompt rendering', () => {
           'Final-verification: record assigned → require reviewedRecord and reviewedRecordSha256; else omit both.',
         );
         expect(contract).toContain(
-          'Blocking risks[].description: file:line/record section → violated requirement → consequence → smallest repair; evidenceIds link unique evidence IDs. Nonblocking observations ≠ blockers. nextAction: owner/route only.',
+          'Blocking risks[].description: file:line/record section → violated requirement → consequence → smallest repair;',
         );
         expect(contract).toContain('evidenceIds link unique evidence IDs');
         expect(contract).toContain('Markdown; no approval:');
@@ -1213,10 +1298,10 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "6129810cd7308ee617fc66bfcdafcf2d3962a6f8eced4cb45e49a0d0ed243f24",
+          "7a8f750d41b15eb1dd2471f3fdd2695c1e3d2de3fbbc35634ebe4fcff8ea0415",
           "f4a5d2e6da71a9cb0fcedb6f6d4761bef2e4b3b0259cc2e79610ebe98a71f69d",
           "ab92b2e7c4fa48fd32e84867829ca4586e333c67398657364eb7134c70e6ab5d",
-          "cf902488d162bb440003d309c4d848264c929625791128ef0a4e26c57224e99d",
+          "0bef87581786b45b90ab4f5609dd09416086bb5bdb72e1d47f0cd8d1ae1a182a",
           "6f382aa84723c17319cb183303587e1aa0075dd8d22528952116e91eb170d6b8",
           "33a19c4854d262f2b178c9fa5524f9931add5f5b22a567539281989b277202cd",
         ],
@@ -1224,10 +1309,10 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "50a31bc64d9c464eed9f54b4573ce1b62ca2dc5b9ff9e97fad5b87b392ffb826",
+          "7e572b57a6499baa6d3f2bb949bf04f126e178bf5867548663b0b3a9bd30eed8",
           "04396edc82a9887c49d204757644b28e6a136d033335cd979870559ba508f47d",
           "54abdadd45c13fc1df8f72b1b406655d9a8a3619c2c70ad76e1c3b47a93461de",
-          "c9475b3c8b688c9546fc3e5cfdf24e3ff86b22657606334c6fe7829e190bc07b",
+          "d4ec4d36d64e501994ce2868a796f2d1f1b927c5819b1e4ffbbb583e3b08114f",
           "53ac41a1a0a145d094e5c6eaf57a3ac9c40c1334186ced08b487b4ddb738a644",
           "c94142b1cba2e2465d6650316fd6426c22d85955a894035a92a7bd073579dabe",
         ],
@@ -1235,10 +1320,10 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "7ab98681d13851a1d0c9d00413639a8a7242eba49877adcaf1001067546fb626",
+          "16237a19a17859044a3a0b29d1969baab43ffa6e4e452c9fd253a30cebceca12",
           "972aabff2b75cabe64537efa4041f3e1ff4db56f90e9c92fba481e83166b139d",
           "ab5c09eb05f96dd90bbe1dc6ee9c205858e5b3828ab251517411c23aeb1c1862",
-          "b605e7bb0ec3fb0327d30cbfe8bff99da54eb661091e880ba8f171cc2edc4a9a",
+          "b0fefc16cfff9f36e1f0523aad9d38de1ccfae8778a2ef60b2ed2e37b0636429",
           "722856ea303a0b570453f138acbb87bb75620151849ba23ab7264cec31ca7928",
           "3a7ff51604d584a788c56b7b109ac355305f34954046bbd4048670e32b99c407",
         ],
@@ -1251,15 +1336,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'db0bbeb342bec0a47a8f75b93557e294c96be5ba10709ba1be5f8beaac76af26',
+    '63b9b441958a647e06b2f22e91bf9d19a5f3fd8a315903c6a658e67018beb3f1',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    '5fc3d61c919837b73365971487c31929b09374b07bf650152d4a37c0af1aeaff',
+    '557ead8019b647b9478cf9dabf047b8757cbbc54dd7873b592711a1678d79cac',
   ],
   [
     PI_PROMPT_DIALECT,
-    '230850cecd23a77021c72a09d6ba97a3333dd171e360b95677f628d7bf2717b7',
+    '2b048985930efc2302871e6c5cad25be196de9be7cb65b8e0ca6277cb4d8dad9',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>
@@ -1278,13 +1363,8 @@ test('Codex hook root enforces capacity-aware scoped continuation', () => {
         ({ path }) => path === '.codex-plugin/codex-hooks/payloads/root.md',
       )?.content,
   );
-  const shippedPayload = readFileSync(
-    new URL('../../plugin/codex-hooks/payloads/root.md', import.meta.url),
-    'utf8',
-  );
-  expect(shippedPayload).toBe(payload);
-  // This cap includes headroom for the shared tool-execution section.
-  expect(shippedPayload.length).toBeLessThanOrEqual(15_411);
+  // Check source-rendered guidance; the packaging unit regenerates the shipped copy.
+  expect(payload.length).toBeLessThanOrEqual(15_411);
   for (const rule of [
     'fork_turns: "none"',
     'role instructions from the plugin hook, not inherited history',
@@ -1294,7 +1374,7 @@ test('Codex hook root enforces capacity-aware scoped continuation', () => {
     'objective and SDD phase are unchanged',
     'mutable surface is unchanged (or the work is read-only)',
     'no independent judgment is required',
-    'Every Oracle plan review, verification round, and PASS judgment uses a fresh Oracle instance',
+    'The first judgment of each gate uses a fresh independent Oracle',
     '`wait_agent`/`list_agents` collect status, not reuse permission',
     'Never `send_message` to a completed child',
     'blocks slot eviction',

@@ -83,16 +83,14 @@ describe('OpenCode harness adapter v0.3', () => {
     const oracle = configs.oracle.prompt ?? '';
 
     expect(root).toContain('Root:');
-    expect(root).toContain('.thoth/changes/<id>/<id>.md');
+    expect(root).toContain('.thoth/changes/<id>.md');
     expect(root).toContain(
       '`thoth-sdd`: phase/`templates/change.md`/validator',
     );
     expect(root).toContain(
-      'fresh read-only subagent agent:"oracle" for substantial/material risk',
+      'read-only subagent agent:"oracle" judges only R-n risks',
     );
-    expect(root).toContain(
-      'focused root checks for trivial deterministic low-risk work',
-    );
+    expect(root).toContain('small uses focused root verification');
     expect(root).not.toMatch(/@sdd-(?:specify|plan|tasks)/);
     expect(root).toContain('`subagent`');
     expect(root).not.toMatch(/task_status|task_id|subagent_type|@oracle/);
@@ -101,7 +99,7 @@ describe('OpenCode harness adapter v0.3', () => {
     expect(root).not.toContain('requirements-interview');
 
     expect(oracle).toContain('matching bundled thoth-sdd guidance');
-    expect(oracle).toContain('Self-review cannot substitute');
+    expect(oracle).toContain('Never implement, persist, or self-review');
     expect(oracle).toContain('Do not mutate the workspace');
   });
 

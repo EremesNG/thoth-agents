@@ -123,14 +123,12 @@ describe('Codex adapter v0.3', () => {
     expect(root).not.toMatch(/another search or dependency ends it/i);
     expect(root).not.toMatch(/Direct micro-action/i);
     expect(root).not.toMatch(/Artifact-backed implement follows/i);
-    expect(root).toContain('.thoth/changes/<id>/<id>.md');
+    expect(root).toContain('.thoth/changes/<id>.md');
     expect(root).toContain('collaboration.spawn_agent');
     expect(root).toContain('request_user_input');
     expect(root).toContain('thoth-sdd');
     expect(root).toContain('Mandatory final verification:');
-    expect(root).toContain(
-      'focused root checks for trivial deterministic low-risk work',
-    );
+    expect(root).toContain('small uses focused root verification');
     expect(root).toContain('oracle');
     expect(root).not.toContain('delegate-first');
     expect(root).not.toContain('requirements-interview');

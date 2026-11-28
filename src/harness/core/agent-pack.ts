@@ -153,7 +153,7 @@ export const AGENT_ROLES = [
     ],
     verification: [
       'runs focused checks for trivial deterministic work while final verification remains mandatory',
-      'delegates selected focused plan review plus artifact-backed and material-risk final verification to a fresh oracle',
+      'delegates selected plan review and substantial final verification to an independent Oracle, fresh for each gate’s first judgment',
       'consolidates summarized evidence returned by child agents',
     ],
   },
@@ -201,17 +201,13 @@ export const AGENT_ROLES = [
     mode: 'read-only',
     dispatch: 'task',
     canMutateWorkspace: false,
-    scope:
-      'diagnosis, architecture, optional focused plan review, independent verification',
-    responsibility:
-      'Independently review selected plans and do artifact-backed or material-risk final verification. Flag correctness risks and judge contract compliance.',
+    scope: 'diagnosis, advice, independent gate judgment',
+    responsibility: 'Independently judge plans and implementation risks.',
     useWhen: [
-      'Selected focused plan review, persistent diagnosis, material architecture or security risk, contradictory evidence, high failure cost, or independent judgment for artifact-backed final verification.',
+      'Gates, persistent bugs, architecture/security risks, conflicting evidence or costly failures.',
     ],
-    doNotUseWhen: [
-      'Not for implementation, mutation, persistence, or self-review.',
-    ],
-    escalateWhen: ['Return blockers and remediation anchors to root.'],
+    doNotUseWhen: ['Never implement, persist, or self-review.'],
+    escalateWhen: ['Send blockers and repair anchors to root.'],
     toolGovernance: [
       'performs read-only analysis and independent review and is never the implementer of the work it judges',
       'does not implement, persist artifacts, or delegate further',
@@ -391,8 +387,8 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
     'Use one writer for each mutable surface and never parallelize overlapping writes.',
     'A fresh subagent instance is the default when the objective, work unit, mutable surface, or independent judgment changes.',
     'Continue an existing subagent only to steer, complete, or clarify the same bounded assignment; completed agents are not a reusable role pool.',
-    'Every Oracle plan review, verification round, and approval or PASS judgment uses a fresh Oracle instance; reuse is limited to clarifying current findings.',
-    'Final verification is mandatory: root owns trivial deterministic checks; a fresh Oracle owns artifact-backed and material-risk judgment.',
+    'The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported. Otherwise send the prior findings ledger to a fresh Oracle.',
+    'Final verification is mandatory: root owns small-change focused checks; Oracle judges substantial work only on named R-n risks and regressions in what they touch.',
     'Wait and status operations collect only the active nonterminal assignment and do not authorize later reuse.',
     'Child agents return distilled evidence instead of raw logs or file dumps.',
   ],
@@ -401,13 +397,11 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
 // Rendering seam: the canonical policy remains fresh-per-unit outside Codex.
 export const DEFAULT_DELEGATION_LIFECYCLE = `- New objectives, phases, work units, mutable surfaces or independent judgments require fresh specialist sessions via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}. These are fresh-session boundaries, not permission for root execution; completed agents are not a reusable role pool.
 - Use {{lifecycleSameAssignmentContinuation}} only to steer, complete or clarify the same bounded assignment.
-- {{lifecycleSameSessionProbe}} only collects the active nonterminal assignment.
-- Every Oracle plan review, verification round, and PASS judgment uses a fresh Oracle instance. Existing ones only clarify their findings.`;
+- {{lifecycleSameSessionProbe}} only collects the active nonterminal assignment.`;
 
 export const CODEX_DELEGATION_LIFECYCLE = [
   '- New objectives, SDD phases, mutable surfaces or independent judgments require fresh specialists via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}. These are fresh-session boundaries, not permission for root execution. Fresh work units default to new children, subject only to the continuation exception below.',
   '- Use {{lifecycleSameAssignmentContinuation}} to steer, complete or clarify the same bounded assignment; a later unit may reuse a completed child of the same role ONLY when objective and SDD phase are unchanged, mutable surface is unchanged (or the work is read-only), and no independent judgment is required. Never cross objectives or phases.',
-  '- Every Oracle plan review, verification round, and PASS judgment uses a fresh Oracle instance. Existing ones only clarify their findings.',
   '- `wait_agent`/`list_agents` collect status, not reuse permission. Never `send_message` to a completed child: it blocks slot eviction.',
 ].join('\n');
 
@@ -512,6 +506,8 @@ function renderResultType(schema: ResultFieldSchema): string {
   return types.map((type) => (type === 'string' ? 's' : type)).join('|');
 }
 
+export const RECORD_BOUND_BLOCKER_GUIDANCE = `Record-bound gates: at most ${SPECIALIST_RESULT_CONTRACT.rules.recordBoundBlockingFindings.maxBlockingFindings} blocking findings per round, each citing S-n or R-n; uncited issues are nonblocking cautions. Recordless final verification does not require citations.`;
+
 /** Keep non-gate returns independent of the Oracle validator contract. */
 export function renderSpecialistResultContract(
   role: Exclude<AgentRoleName, 'orchestrator'>,
@@ -541,7 +537,7 @@ ${Object.entries(contract.reviewKinds)
   )}; ${contract.rules.positiveVerdicts.join('|')}: ${contract.rules.positiveStatus} status, no blocking risks. Final-verification: record assigned → require reviewedRecord and reviewedRecordSha256; else omit both.`;
   return `${markdown}
 Assigned plan-review/final-verification: one fenced \`\`\`${contract.fence} JSON only. s=string; s+=nonempty; hex64=64 lowercase hex; ?=optional; no extra keys.
-Blocking risks[].description: file:line/record section → violated requirement → consequence → smallest repair; evidenceIds link unique evidence IDs. Nonblocking observations ≠ blockers. nextAction: owner/route only.
+Blocking risks[].description: file:line/record section → violated requirement → consequence → smallest repair; evidenceIds link unique evidence IDs. ${RECORD_BOUND_BLOCKER_GUIDANCE} nextAction: owner/route only.
 ${fields}${reviewRules}`;
 }
 

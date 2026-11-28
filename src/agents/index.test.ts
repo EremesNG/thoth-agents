@@ -190,13 +190,11 @@ describe('OpenCode v0.3 prompt boundaries', () => {
     expect(prompt).not.toMatch(/another search or dependency ends it/i);
     expect(prompt).not.toMatch(/Direct micro-action/i);
     expect(prompt).not.toMatch(/Artifact-backed implement follows/i);
-    expect(prompt).toContain('.thoth/changes/<id>/<id>.md');
+    expect(prompt).toContain('.thoth/changes/<id>.md');
     expect(prompt).toContain('thoth-sdd');
     expect(prompt).toContain('oracle');
     expect(prompt).toContain('Mandatory final verification:');
-    expect(prompt).toContain(
-      'focused root checks for trivial deterministic low-risk work',
-    );
+    expect(prompt).toContain('small uses focused root verification');
     expect(prompt).not.toContain('delegate-first');
     expect(prompt).not.toContain('requirements-interview');
     expect(prompt).not.toContain('<phase-protocols>');

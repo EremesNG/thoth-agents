@@ -160,58 +160,13 @@ Generated OpenCode model configuration MUST contain only the `openai` built-in p
 
 ### Requirement: Bundle the proportional SDD contract
 
-Canonical workflow skills, generated root prompts, and owned-skill registries MUST
-require proportional explore, specify, and clarify before risk-aware
-classification. They MUST NOT force an understanding document, specialist, or
-interview. Classification MUST use meaningful coordination and contract impact,
-uncertainty, and risk; touched-file count alone MUST NOT require persistence.
-Small clear low-risk work MUST use test-first implementation and focused
-verification without a record. Substantial work MUST use one
-`.thoth/changes/<id>/<id>.md` record. Harness prompts and machine interfaces MUST
-NOT expose named SDD routes or route-choice selectors.
+Canonical skills and generated prompts MUST encode the seven phases explore, resolve, classify, plan, implement, verify, archive, the resume-test classification and the flat `.thoth/changes/<id>.md` record, keeping optional plan review and separate Implement/Stop choices.
 
-The optional selected fresh Oracle plan review and separate post-review
-`Implement (Recommended)` / `Stop` decision MUST remain. A review MUST NOT
-authorize implementation or replace final verification. For each of those two
-choices separately, only the third confirmed answerless native return MAY select
-its recommendation; pending, unavailable, failed, or interrupted questions MUST
-NOT count. These defaults MUST NOT settle material human-owned decisions.
+#### Scenario: Bundle the proportional SDD contract
 
-#### Scenario: Understand every change without forced ceremony
-
-- **GIVEN** any requested change
-- **WHEN** the root prepares to classify it
-- **THEN** it completes proportional explore, specify, and clarify in order without requiring a document, specialist, or interview
-
-#### Scenario: Keep localized multi-file mechanical work small
-
-- **GIVEN** a clear low-risk mechanical change touches several files in one area
-- **WHEN** its coordination and contract impact remain local
-- **THEN** it remains eligible for test-first implementation without a persistent record
-
-#### Scenario: Plan when uncertainty or risk warrants it
-
-- **GIVEN** coordinated, cross-cutting, materially uncertain, or elevated-risk work
-- **WHEN** understanding is complete
-- **THEN** it is classified substantial and tracked in one ID-named record
-
-#### Scenario: Clarification blocks unresolved material intent
-
-- **GIVEN** a material human-owned decision remains unresolved
-- **WHEN** clarification completes
-- **THEN** classification and implementation remain blocked
-
-#### Scenario: Keep plan review distinct from implementation authorization
-
-- **GIVEN** a selected plan review returns `[OKAY]`
-- **WHEN** implementation has not been separately selected
-- **THEN** the root asks `Implement (Recommended)` or `Stop`, and does not begin work
-
-#### Scenario: Preserve explicit Stop and bounded native choice handling
-
-- **GIVEN** a plan-choice question is pending, unavailable, or explicitly answered Stop
-- **WHEN** the harness reports its state
-- **THEN** pending or unavailable state does not count as an unanswered attempt and explicit Stop prevents implementation
+- **GIVEN** generated plugin skills
+- **WHEN** packaging runs
+- **THEN** they match canonical skills with the seven-phase vocabulary 
 
 ### Requirement: Fresh delegation at work boundaries
 
@@ -237,35 +192,23 @@ The canonical orchestration policy MUST make a fresh subagent instance the defau
 
 ### Requirement: Bounded continuation exception
 
-The canonical orchestration policy MUST permit resuming or steering an existing subagent only for the exact same bounded assignment and MUST NOT treat completed role instances as a reusable pool, except that the Codex dialect MAY reuse a completed child through `followup_task` for a later unit of the same role only when the objective, SDD phase and mutable surface are unchanged (or the work is read-only) and no independent judgment is required, because Codex multi-agent capacity is bounded per session; this exception MUST NOT override `Fresh delegation at work boundaries`, `Status is not reuse` or `Fresh independent judgment`, and Oracle plan reviews and verification rounds MUST remain fresh. Other harnesses' rendered lifecycle instructions remain unchanged.
+The canonical orchestration policy MUST permit resuming or steering an existing subagent only for the exact same bounded assignment and MUST NOT treat completed role instances as a reusable pool, except that the Codex dialect MAY reuse a completed child through `followup_task` for a later unit of the same role only when the objective, SDD phase and mutable surface are unchanged (or the work is read-only) and no independent judgment is required, because Codex multi-agent capacity is bounded per session; this exception MUST NOT override `Fresh delegation at work boundaries`, `Status is not reuse` or `Fresh independent judgment`. The first Oracle judgment of each gate MUST remain fresh; only a retry of the same gate MAY continue that Oracle as defined by `Fresh independent judgment`. Other harnesses' rendered lifecycle instructions remain unchanged except for that gate-retry continuation.
 
 #### Scenario: Bounded continuation exception
 
 - **GIVEN** a Codex root whose completed Explorer child mapped one area during the explore phase of the current objective
 - **WHEN** the root needs another read-only Explorer question in that same phase
-- **THEN** it MAY send it with `followup_task` to that child, while a new phase, a different mutable surface or any Oracle verification uses a newly spawned child
+- **THEN** it MAY send it with `followup_task` to that child, while a new phase, a different mutable surface or a first Oracle gate judgment uses a newly spawned child 
 
 ### Requirement: Fresh independent judgment
 
-Every Oracle plan review, verification round, and PASS-producing judgment MUST use a fresh Oracle instance; an existing Oracle session MAY be resumed only to clarify its current findings without issuing a new approval judgment.
+The first Oracle plan review and first final verification of a gate MUST use a fresh Oracle; a retry of the same gate MAY continue that Oracle when the harness supports native continuation, scoped to its findings ledger; otherwise a fresh Oracle receives the ledger.
 
-#### Scenario: US1 - Receive fresh specialists at work boundaries 1
+#### Scenario: Fresh independent judgment
 
-- **GIVEN** a specialist completed one bounded assignment
-- **WHEN** the root delegates a different objective, SDD phase, mutable surface, or independent judgment
-- **THEN** the root creates a fresh native subagent instance
-
-#### Scenario: US1 - Receive fresh specialists at work boundaries 2
-
-- **GIVEN** Oracle performed an optional plan review
-- **WHEN** final implementation verification begins
-- **THEN** the root delegates that verification to a fresh Oracle instance
-
-#### Scenario: US1 - Receive fresh specialists at work boundaries 3
-
-- **GIVEN** Oracle returned findings that need clarification
-- **WHEN** the root asks only about those same findings without requesting a new approval or PASS judgment
-- **THEN** the root may continue that exact Oracle assignment
+- **GIVEN** a harness without native continuation
+- **WHEN** a gate is retried
+- **THEN** a fresh Oracle receives the prior findings ledger 
 
 ### Requirement: Status is not reuse
 
@@ -291,13 +234,13 @@ Native wait and status operations MUST remain scoped to collecting a nonterminal
 
 ### Requirement: Native lifecycle translation
 
-Pi root guidance MUST use one direct subagent_run with explicit canonical agent and bounded task per fresh assignment; omitted mode MUST run in background for both subagent_run and subagent_continue, task mode MUST occur only when the invocation explicitly passes `mode: "task"`, and agent definitions, subagent configuration and previous attempts MUST NOT select the execution mode. Native status/result/cancel or supported live messaging MUST be used only for a known task ID. Queued delivery, nonterminal state and cancellation requests MUST NOT prove termination or acceptance. New objectives, phases, mutable surfaces and independent judgments MUST receive fresh assignments. Thoth MUST NOT use subagent orchestration APIs or claim instruction-only policy is runtime enforcement. Terminal notifications drive collection without polling; children MUST remain scoped to the parent Pi lifetime. The adopted delegation runtime MUST support Pi `>=1.5.0` through the `1.6.0` development pin with its registry and model-only exposure semantics, restrict child registered tools to the selected permitted implementations, and distinguish queued, extension-handled, rejected, and model-consumed live input. Updating this runtime MUST preserve its responsibility for LLM subagent delegation; non-LLM background task execution remains external.
+Pi root guidance MUST use one direct subagent_run with explicit canonical agent and bounded task per fresh assignment; omitted mode MUST run in background for both subagent_run and subagent_continue, task mode MUST occur only when the invocation explicitly passes `mode: "task"`, and agent definitions, subagent configuration and previous attempts MUST NOT select the execution mode. Native status/result/cancel or supported live messaging MUST be used only for a known task ID. Queued delivery, nonterminal state and cancellation requests MUST NOT prove termination or acceptance. New objectives, phases, mutable surfaces and first independent judgments MUST receive fresh assignments; a same-gate Oracle retry MAY use subagent_continue on that Oracle scoped to its findings ledger. Thoth MUST NOT use subagent orchestration APIs or claim instruction-only policy is runtime enforcement. Terminal notifications drive collection without polling; children MUST remain scoped to the parent Pi lifetime. The adopted delegation runtime MUST support Pi `>=1.5.0` through the `1.6.0` development pin with its registry and model-only exposure semantics, restrict child registered tools to the selected permitted implementations, and distinguish queued, extension-handled, rejected, and model-consumed live input. Updating this runtime MUST preserve its responsibility for LLM subagent delegation; non-LLM background task execution remains external.
 
 #### Scenario: Native lifecycle translation
 
 - **GIVEN** an agent definition or configuration that previously requested task mode
 - **WHEN** root calls subagent_run or subagent_continue without mode
-- **THEN** the child runs in background, and only an explicit `mode: "task"` invocation blocks
+- **THEN** the child runs in background, and only an explicit `mode: "task"` invocation blocks 
 
 ### Requirement: Expose routable role contracts
 

@@ -1,249 +1,227 @@
 import { describe, expect, test } from 'vitest';
 import {
-  canEnterSddPhase,
   getSddPhase,
   getSddPhaseProtocol,
-  getSddRequiredPhaseOrder,
   getSddWorkflowContract,
-  SDD_UNDERSTANDING_PHASES,
+  type SddPhaseId,
 } from './sdd';
 
-const text = (phase: Parameters<typeof getSddPhaseProtocol>[0]) =>
-  JSON.stringify(getSddPhaseProtocol(phase));
+const instructions = (phase: SddPhaseId) =>
+  getSddPhaseProtocol(phase).instructions.join('\n');
 
 describe('proportional SDD phase protocols', () => {
-  test.each([
-    'verify',
-    'converge',
-  ] as const)('routes %s FAIL repairs to surface owners with explicit boundaries', (phase) => {
-    const protocol = text(phase);
-    for (const rule of [
-      /Plan review OKAY\/REJECT judges the record; root repairs REJECT/,
-      /Final verification PASS\/FAIL judges the implementation/,
-      /Root records remaining acceptance-linked work in the substantial record when one exists, otherwise in the brief in-session small plan/,
-      /owning Worker or Designer repairs each affected surface/,
-      /root coordinates and does not repair implementation unless the user explicitly instructs direct work/,
-      /never self-approve and report unavailable independent review/,
-      /Repeat independent verification as the change's verification level requires/,
-      /Material changes in intent, scope or risk reopen understanding and planning before further implementation/,
-    ])
-      expect.soft(protocol).toMatch(rule);
-  });
-
-  test('keeps record authorship and repeated plan-review repair with root', () => {
-    const plan = text('plan');
-    expect(plan).toMatch(
-      /Root alone creates, edits, validates and corrects the substantial change record/,
-    );
-    expect(plan).toMatch(
-      /outside specialist-default execution, direct-work allowances and consultation budget/,
-    );
-    expect(plan).toMatch(
-      /no source discovery or substantive implementation permission/,
-    );
-    expect(text('explore')).toMatch(
-      /specialists supply only context within their full role scope/,
-    );
-    expect(text('explore')).toMatch(
-      /never assign them to create, modify or correct SDD files/,
-    );
-    expect(text('plan-review')).toMatch(
-      /REJECT: root repairs the same record, reruns affected gates and sends it to a fresh Oracle; repeat until OKAY or a human-owned material blocker/,
-    );
-    expect(text('implement')).toMatch(
-      /implementation writers start only after authorization/i,
-    );
-  });
-
-  test('plans small work in session without entering planning phases or creating records', () => {
-    const artifacts = getSddWorkflowContract().artifactRules.join(' ');
-    expect(artifacts).toMatch(
-      /root.*brief in-session plan.*scope, owner, focused verification.*before delegation or implementation/i,
-    );
-    expect(artifacts).toMatch(/no record/i);
-    expect(text('implement')).toMatch(
-      /brief in-session plan.*scope, owner, focused verification.*before delegation or implementation/i,
-    );
-    expect(getSddRequiredPhaseOrder({ classification: 'small' })).toEqual([
-      'explore',
-      'specify',
-      'clarify',
-      'implement',
-      'verify',
-    ]);
-    for (const target of [
-      'plan',
-      'tasks',
-      'checklist',
-      'plan-review',
-    ] as const) {
-      expect(
-        canEnterSddPhase({
-          classification: { classification: 'small' },
-          completed: ['explore', 'specify', 'clarify'],
-          target,
-        }),
-      ).toBe(false);
-    }
-  });
-
   test('provides a complete protocol for every phase', () => {
-    for (const phase of getSddWorkflowContract().phases) {
-      const protocol = getSddPhaseProtocol(phase.id);
-      expect(protocol.id).toBe(phase.id);
-      expect(protocol.requiredInputs.length).toBeGreaterThan(0);
-      expect(protocol.instructions.length).toBeGreaterThan(0);
-      expect(protocol.doneWhen.length).toBeGreaterThan(0);
-      expect(protocol.blockingConditions.length).toBeGreaterThan(0);
+    for (const { id } of getSddWorkflowContract().phases) {
+      const protocol = getSddPhaseProtocol(id);
+      expect(protocol.id).toBe(id);
+      expect(protocol.objective).not.toBe('');
+      expect(protocol.requiredInputs).not.toEqual([]);
+      expect(protocol.instructions).not.toEqual([]);
+      expect(protocol.outputSchema).not.toEqual([]);
+      expect(protocol.doneWhen).not.toEqual([]);
+      expect(protocol.blockingConditions).not.toEqual([]);
     }
   });
 
-  test('requires proportional explore, specify, and clarify without forced records or agents', () => {
-    expect(SDD_UNDERSTANDING_PHASES.map(({ id }) => id)).toEqual([
-      'explore',
-      'specify',
-      'clarify',
-    ]);
-    expect(text('explore')).toMatch(/repository evidence.*proportion/i);
-    expect(text('specify')).toMatch(/intent.*acceptance/i);
-    expect(text('clarify')).toMatch(/material.*unresolved/i);
-    for (const phase of SDD_UNDERSTANDING_PHASES) {
-      expect(phase.artifactRequired).toBe(false);
-      expect(phase.agentRequired).toBe(false);
-      expect(phase.interviewRequired).toBe(false);
-      expect(text(phase.id)).toMatch(
-        /no document, agent, or interview is forced in this phase/i,
-      );
-    }
+  test('exposes the shared phase prerequisites and the substantial-only phases', () => {
+    expect(getSddPhase('resolve').prerequisites).toEqual(['explore']);
+    expect(getSddPhase('classify').prerequisites).toEqual(['resolve']);
+    expect(getSddPhase('plan')).toMatchObject({
+      activation: 'conditional',
+      prerequisites: ['classify'],
+      producesArtifact: true,
+    });
+    expect(getSddPhase('implement').prerequisites).toEqual(['classify']);
+    expect(getSddPhase('verify').prerequisites).toEqual(['implement']);
+    expect(getSddPhase('archive')).toMatchObject({
+      activation: 'conditional',
+      prerequisites: ['verify'],
+    });
   });
 
-  test('plans only after understanding and stores one substantial record at its ID path', () => {
-    const workflow = getSddWorkflowContract();
-    expect(workflow.recordPath).toBe('.thoth/changes/<id>/<id>.md');
-    expect(getSddPhase('plan').prerequisites).toEqual([
-      'explore',
-      'specify',
-      'clarify',
-    ]);
-    expect(getSddPhase('plan').producesArtifact).toBe(true);
-    expect(getSddPhase('tasks').prerequisites).toEqual(['plan']);
-    expect(text('plan')).toMatch(/substantial.*only.*\.thoth\/changes\//i);
-    expect(text('plan')).toMatch(/tasks.*checked later/i);
-    expect(text('plan')).not.toMatch(/tasks.*required before plan/i);
-    expect(text('tasks')).toMatch(/cover every accepted outcome/i);
-  });
-
-  test('shapes phase work around accepted outcomes, concrete dependencies, and bounded returns', () => {
-    const explore = text('explore');
+  test('keeps understanding proportional and separates unresolved decisions from classification', () => {
+    const explore = instructions('explore');
+    expect(explore).toMatch(/repository evidence in proportion/i);
     expect(explore).toMatch(
-      /root owns.*understanding.*acceptance.*specific discovery ownership.*who gathers evidence/i,
+      /specific discovery ownership determines who gathers evidence/i,
     );
     expect(explore).toMatch(/independent.*questions.*parallel/i);
     expect(explore).toMatch(/dependent.*wait.*accepted/i);
     expect(explore).toMatch(/do not duplicate discovery/i);
+    for (const phase of ['explore', 'resolve'] as const) {
+      expect(instructions(phase)).toMatch(
+        /no document, agent, or interview is forced/i,
+      );
+    }
+    const resolve = instructions('resolve');
+    expect(resolve).toMatch(
+      /intended outcome, non-goals, and observable acceptance/i,
+    );
+    expect(resolve).toMatch(/safe bounded assumption/i);
+    expect(resolve).toMatch(/ask only for a material human-owned decision/i);
+    expect(resolve).toMatch(
+      /unresolved material decision blocks classification and implementation/i,
+    );
 
-    const plan = text('plan');
-    expect(plan).toMatch(/concrete inputs.*outputs.*dependencies/i);
-    expect(plan).toMatch(/owned writes.*interface boundaries/i);
-    expect(plan).toMatch(/focused checks.*pass evidence/i);
-    expect(plan).toMatch(/return milestone.*stop condition/i);
-
-    const tasks = text('tasks');
-    expect(tasks).toMatch(/one independently acceptable outcome/i);
-    expect(tasks).toMatch(/concrete inputs.*outputs.*dependencies/i);
-    expect(tasks).toMatch(/owned writes.*interface boundaries/i);
-    expect(tasks).toMatch(/focused checks.*pass evidence/i);
-    expect(tasks).toMatch(/meaningful return milestone.*stop condition/i);
-    expect(tasks).toMatch(/split.*separately acceptable outcomes/i);
-    expect(tasks).toMatch(/tiny cohesive mechanical work.*together/i);
-    expect(tasks).toMatch(/root accepts.*producer.*consumer/i);
-
-    const implement = text('implement');
-    expect(implement).toMatch(/new independent outcome.*bounded progress/i);
-    expect(implement).toMatch(/missing interface.*ownership conflict/i);
-    expect(implement).toMatch(/root reassessment before expansion/i);
+    const classification = instructions('classify');
+    expect(classification).toMatch(
+      /small only.*original request and git diff alone.*risk is contained/i,
+    );
+    expect(classification).toMatch(
+      /named high risk forces substantial.*file count never/i,
+    );
   });
 
-  test('keeps optional review separate from authorization and final verification', () => {
-    const review = text('plan-review');
-    expect(getSddPhase('plan-review').activation).toBe('conditional');
-    expect(review).toMatch(/optional.*after.*plan/i);
-    expect(review).toMatch(
-      /at ready.*always offer.*Review plan with Oracle \(Recommended\).*Proceed without review/i,
+  test('keeps one substantial record and puts task coverage inside plan', () => {
+    const plan = instructions('plan');
+    expect(plan).toMatch(/Root alone creates, edits, validates and corrects/i);
+    expect(plan).toMatch(
+      /no source discovery or substantive implementation permission/i,
     );
-    expect(review).toMatch(
-      /at ready, first show the user .*plan summary.*then always offer/i,
+    expect(instructions('explore')).toMatch(
+      /never assign them to create, modify or correct SDD files/i,
     );
-    expect(review).toMatch(
-      /first and second confirmed empty native returns.*repeat the same question.*no dependent work/i,
+    expect(plan).toMatch(
+      /only substantial work creates the `\.thoth\/changes\/<id>\.md` record/i,
     );
-    expect(review).toMatch(
-      /third confirmed empty native return.*choose the recommendation/i,
+    expect(plan).toMatch(/start Log with the verbatim request/i);
+    expect(plan).toMatch(
+      /one independently acceptable outcome per Plan task row, citing S-n/i,
     );
-    expect(review).toMatch(
+    expect(plan).toMatch(
+      /concrete inputs, outputs, dependencies, owner, owned writes, interface boundaries, focused checks with PASS evidence/i,
+    );
+    expect(plan).toMatch(/meaningful return milestone and stop condition/i);
+    expect(plan).toMatch(
+      /root accepts producer outputs before consumers start/i,
+    );
+    expect(plan).toMatch(
+      /validate the complete plan including task rows before reaching ready/i,
+    );
+  });
+
+  test('keeps optional plan review separate from authorization and final verification', () => {
+    const plan = instructions('plan');
+    expect(plan).toMatch(
+      /optional plan review is a gate inside plan, not a phase/i,
+    );
+    expect(plan).toMatch(
+      /at ready, first show the user a concise plan summary.*then always offer.*Review plan with Oracle \(Recommended\).*Proceed without review/i,
+    );
+    expect(plan).toMatch(
+      /first and second confirmed empty native returns repeat the same question and do no dependent work/i,
+    );
+    expect(plan).toMatch(
+      /third confirmed empty native return choose the recommendation/i,
+    );
+    expect(plan).toMatch(
       /unavailable, failed, interrupted or host-prohibited questions do not count/i,
     );
-    expect(review).toMatch(
-      /host or tool rules prevent.*report the limitation/i,
+    expect(plan).toMatch(/host or tool rules prevent.*report the limitation/i);
+    expect(plan).toMatch(
+      /EXPLICIT_REVIEW, EXPLICIT_SKIP, or DEFAULT_REVIEW_AFTER_3 separately from implementation authorization/i,
     );
-    expect(review).toMatch(
-      /EXPLICIT_REVIEW.*EXPLICIT_SKIP.*DEFAULT_REVIEW_AFTER_3.*separate from implementation authorization/i,
+    expect(plan).toMatch(/silence never means EXPLICIT_SKIP/i);
+    expect(plan).toMatch(
+      /plan review never substitutes for final verification or implementation authorization/i,
     );
-    expect(review).toMatch(/implementation.*separate/i);
-    expect(review).toMatch(/fresh.*final verification/i);
-    expect(text('implement')).toMatch(/test-first|TDD|red before green/i);
-    expect(text('implement')).toMatch(/one writer/i);
-    expect(text('verify')).toMatch(/independent.*substantial/i);
-    expect(text('verify')).toMatch(/actual.*diff.*checks.*risks/i);
-    expect(text('archive')).toMatch(/fail-closed/i);
-    expect(text('archive')).toMatch(/transactionally/i);
+    expect(plan).toMatch(
+      /after OKAY, separately offer Implement \(Recommended\) \/ Stop.*prior explicit authorization/i,
+    );
+    expect(plan).toMatch(
+      /OKAY\/REJECT judges the record; root repairs REJECT in the same record/i,
+    );
   });
 
-  test('keeps material clarification blockers explicit before classification', () => {
-    expect(text('clarify')).toMatch(
-      /unresolved material.*blocks classification/i,
+  test.each([
+    'plan',
+    'verify',
+  ] as const)('bounds Oracle gate retries within %s', (phase) => {
+    const gate = instructions(phase);
+    expect(gate).toMatch(
+      /prior findings ledger and regressions introduced by the repair diff/i,
     );
-    expect(text('clarify')).toMatch(/safe.*assumption/i);
-    expect(text('clarify')).not.toMatch(/mandatory interview/i);
+    expect(gate).toMatch(/only if the harness supports native continuation/i);
+    expect(gate).toMatch(
+      /three consecutive REJECT or FAIL rounds on one gate, stop and escalate/i,
+    );
   });
 
-  test('uses stable archive naming and prevents duplicate record artifacts', () => {
-    const workflow = getSddWorkflowContract();
-    expect(workflow.artifactRules.join('\n')).toMatch(
-      /archive\/YYYY-MM-DD-<id>\/.*<id>\.md/i,
+  test('implements only authorized bounded units and commits verified substantial work locally', () => {
+    const implement = instructions('implement');
+    expect(implement).toMatch(
+      /brief in-session plan \(scope, owner, focused verification\) before delegation or implementation; no record/i,
     );
-    expect(workflow.artifactRules.join('\n')).toMatch(/filename.*stable/i);
-    expect(workflow.artifactRules.join('\n')).toMatch(/no alias|no extra/i);
+    expect(implement).toMatch(
+      /writers start only after authorization; never write .thoth\/changes\/ records/i,
+    );
+    expect(implement).toMatch(/one writer per mutable surface/i);
+    expect(implement).toMatch(/test-first.*red before green/i);
+    expect(implement).toMatch(
+      /one local commit per verified task unit and records its SHA/i,
+    );
+    expect(implement).toMatch(
+      /push, PR creation, and merge require separate explicit authorization/i,
+    );
+    expect(implement).toMatch(
+      /missing interface, ownership conflict, or new independent outcome/i,
+    );
+    expect(implement).toMatch(
+      /bounded progress.*root reassessment before expansion/i,
+    );
   });
 
-  test('contains no rejected route vocabulary or machine-facing route contract', () => {
-    const serialized = JSON.stringify(getSddWorkflowContract());
-    const withoutExemptPhrases = (wording: string) =>
-      wording.replace(/\b(?:direct work|direct-work|full role scope)\b/gi, '');
-    const rejectedRoute = /\b(?:direct|accelerated|full)\b|--route/i;
-    for (const [wording, rejected] of [
-      ['Direct is the route for tiny changes', true],
-      ['accelerated', true],
-      ['"route":"full"', true],
-      ['Full routes remain available', true],
-      ['Full workflows remain available', true],
-      ['direct workforce', true],
-      ['full role scopes', true],
-      ['direct work; Full routes remain available', true],
-    ] as const) {
-      expect
-        .soft(rejectedRoute.test(withoutExemptPhrases(wording)), wording)
-        .toBe(rejected);
-    }
-    for (const currentWording of [
-      'Root coordinates and does not repair implementation unless the user explicitly instructs direct work.',
-      'During planning, specialists supply only context within their full role scope; never assign them to create, modify or correct SDD files.',
-      'Explicit direct-work or no-delegation instructions win.',
-      'DIRECT WORK, DIRECT-WORK, FULL ROLE SCOPE.',
-    ]) {
-      expect(withoutExemptPhrases(currentWording)).not.toMatch(rejectedRoute);
-    }
-    expect(withoutExemptPhrases(serialized)).not.toMatch(rejectedRoute);
-    expect(serialized).not.toContain('requestedRoute');
+  test('focuses independent verification on named risks while keeping recordless checks available', () => {
+    const verify = instructions('verify');
+    expect(verify).toMatch(
+      /focused root verification .* optional recordless Oracle verification; recordless findings do not require citations/i,
+    );
+    expect(verify).toMatch(
+      /first final judgment requires a fresh independent Oracle/i,
+    );
+    expect(verify).toMatch(
+      /only the named R-n risks and regressions in what they touch; prove other S-n outcomes with focused checks/i,
+    );
+    expect(verify).toMatch(
+      /at most three blocking findings per round, each citing an R-n or S-n; uncited issues are nonblocking/i,
+    );
+    expect(verify).toMatch(
+      /no implementation writer may approve its own work/i,
+    );
+    expect(verify).toMatch(
+      /owning Worker or Designer repairs each affected surface/i,
+    );
+    expect(verify).toMatch(
+      /root does not implement the repair unless explicitly directed by the user/i,
+    );
+  });
+
+  test('archives only validated, hash-bound PASS and never asks Oracle to judge root bookkeeping', () => {
+    const verify = instructions('verify');
+    expect(verify).toMatch(
+      /Verification bookkeeping after Authorization and out of the Oracle judgment/i,
+    );
+    expect(verify).toMatch(/exact bytes before the ## Authorization heading/i);
+    const archive = getSddPhaseProtocol('archive');
+    expect(archive.requiredInputs).toContain(
+      'Current, validated record-bound Oracle PASS',
+    );
+    expect(instructions('archive')).toMatch(/fail-closed/i);
+    expect(instructions('archive')).toMatch(
+      /apply only declared durable deltas transactionally/i,
+    );
+    expect(instructions('archive')).toMatch(
+      /Move `\.thoth\/changes\/<id>\.md` to `\.thoth\/changes\/archive\/YYYY-MM-DD-<id>\.md`/i,
+    );
+    expect(getSddWorkflowContract().artifactRules.join('\n')).toMatch(
+      /no aliases, extra per-change files/i,
+    );
+  });
+
+  test('keeps classification free of legacy route flags or aliases', () => {
+    const workflow = JSON.stringify(getSddWorkflowContract());
+    expect(workflow).not.toMatch(
+      /--route|requestedRoute|\baccelerated\b|\bfull (?:route|workflow)s?\b/i,
+    );
   });
 });

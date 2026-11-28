@@ -1,24 +1,17 @@
-export type SddUnderstandingPhaseId = 'explore' | 'specify' | 'clarify';
+export type SddUnderstandingPhaseId = 'explore' | 'resolve';
 export type SddClassification = 'small' | 'substantial';
 export type SddIntent =
   | 'documentation'
   | 'mechanical'
   | 'behavior'
   | 'architecture';
-// Scope describes coordination impact, not the number of changed files.
-export type SddScope = 'local' | 'coordinated' | 'cross-cutting';
-export type SddUncertainty = 'low' | 'medium' | 'high';
-export type SddRisk = 'low' | 'medium' | 'high';
-export type SddClarificationOutcome = 'not-needed' | 'resolved' | 'unresolved';
+export type SddResolutionOutcome = 'not-needed' | 'resolved' | 'unresolved';
 export type SddPhaseId =
   | SddUnderstandingPhaseId
+  | 'classify'
   | 'plan'
-  | 'checklist'
-  | 'tasks'
-  | 'plan-review'
   | 'implement'
   | 'verify'
-  | 'converge'
   | 'archive';
 export type SddPhaseActivation = 'required' | 'conditional';
 export type SddVerificationOwner = 'orchestrator' | 'oracle';
@@ -35,21 +28,18 @@ export interface SddUnderstandingPhaseContract {
 
 export interface SddUnderstandingEvidence {
   completed: readonly SddUnderstandingPhaseId[];
-  clarification: SddClarificationOutcome;
+  resolution: SddResolutionOutcome;
 }
 
 export interface SddChangeClassificationInput {
-  scope: SddScope;
-  uncertainty: SddUncertainty;
-  risk: SddRisk;
+  resumableFromRequestAndDiff: boolean;
+  riskContained: boolean;
+  hasNamedHighRisk: boolean;
   understanding: SddUnderstandingEvidence;
 }
 
 export interface SddClassificationDecision {
   classification: SddClassification;
-  scope: SddScope;
-  uncertainty: SddUncertainty;
-  risk: SddRisk;
   planningRequired: boolean;
   recordRequired: boolean;
   independentVerificationRequired: boolean;
@@ -85,12 +75,17 @@ export interface SddFinalVerificationDecision {
 export interface SddWorkflowContract {
   recordRoot: string;
   recordPath: string;
+  archivePath: string;
   understandingPhases: SddUnderstandingPhaseContract[];
   phases: SddPhaseContract[];
   classificationRules: string[];
   artifactRules: string[];
   verificationRules: string[];
 }
+
+const recordRoot = '.thoth/changes/';
+const recordPath = `${recordRoot}<id>.md`;
+const archivePath = `${recordRoot}archive/YYYY-MM-DD-<id>.md`;
 
 export const SDD_UNDERSTANDING_PHASES = [
   {
@@ -104,24 +99,14 @@ export const SDD_UNDERSTANDING_PHASES = [
       'Inspect proportionally to understand current behavior, constraints, and uncertainty.',
   },
   {
-    id: 'specify',
+    id: 'resolve',
     order: 1,
     requiredForClassification: true,
     artifactRequired: false,
     agentRequired: false,
     interviewRequired: false,
     objective:
-      'State the intended outcome, non-goals, and observable acceptance proportionally.',
-  },
-  {
-    id: 'clarify',
-    order: 2,
-    requiredForClassification: true,
-    artifactRequired: false,
-    agentRequired: false,
-    interviewRequired: false,
-    objective:
-      'Resolve material uncertainty with evidence or a safe assumption; ask only when needed.',
+      'Settle the intended outcome, non-goals, observable acceptance, and material uncertainty.',
   },
 ] as const satisfies readonly SddUnderstandingPhaseContract[];
 
@@ -136,101 +121,66 @@ export const SDD_PHASES = [
       'Every change begins with proportionate repository and intent discovery.',
   },
   {
-    id: 'specify',
+    id: 'resolve',
     order: 1,
     activation: 'required',
     prerequisites: ['explore'],
     producesArtifact: false,
-    reason: 'Settle outcome and acceptance before risk-aware classification.',
+    reason:
+      'Settle acceptance and resolve material uncertainty before classifying.',
   },
   {
-    id: 'clarify',
+    id: 'classify',
     order: 2,
     activation: 'required',
-    prerequisites: ['specify'],
+    prerequisites: ['resolve'],
     producesArtifact: false,
-    reason:
-      'Material uncertainty must be resolved or explicitly block classification.',
+    reason: 'Apply the resume test and named-risk override to settled work.',
   },
   {
     id: 'plan',
     order: 3,
-    activation: 'required',
-    prerequisites: ['explore', 'specify', 'clarify'],
+    activation: 'conditional',
+    prerequisites: ['classify'],
     producesArtifact: true,
     reason:
-      'Substantial changes need a decision-ready technical approach in the sole record.',
-  },
-  {
-    id: 'checklist',
-    order: 4,
-    activation: 'conditional',
-    prerequisites: ['plan'],
-    producesArtifact: true,
-    reason: 'Audit acceptance only when risk or ambiguity justifies it.',
-    condition: 'Use for elevated risk, compliance, or acceptance ambiguity.',
-  },
-  {
-    id: 'tasks',
-    order: 5,
-    activation: 'required',
-    prerequisites: ['plan'],
-    producesArtifact: true,
-    reason: 'Shape useful implementation slices and acceptance coverage.',
-  },
-  {
-    id: 'plan-review',
-    order: 6,
-    activation: 'conditional',
-    prerequisites: ['tasks'],
-    producesArtifact: true,
-    reason: 'Offer optional independent plan review after readiness.',
-    condition: 'Run only when selected; it never authorizes implementation.',
+      'Substantial changes need a ready plan and task units in the sole record.',
+    condition: 'Required for substantial changes only.',
   },
   {
     id: 'implement',
-    order: 7,
+    order: 4,
     activation: 'required',
-    prerequisites: ['clarify'],
+    prerequisites: ['classify'],
     producesArtifact: false,
     reason:
-      'Implement within accepted intent using one writer and focused checks.',
+      'Implement authorized work task by task; substantial work also requires completed plan.',
   },
   {
     id: 'verify',
-    order: 8,
+    order: 5,
     activation: 'required',
     prerequisites: ['implement'],
     producesArtifact: true,
     reason:
-      'Verify actual outcomes and residual risk independently when required.',
+      'Prove accepted outcomes and independently judge named high risks for substantial work.',
   },
   {
-    id: 'converge',
-    order: 9,
+    id: 'archive',
+    order: 6,
     activation: 'conditional',
     prerequisites: ['verify'],
     producesArtifact: true,
     reason:
-      'Record bounded corrective work only when verification finds actionable gaps.',
-    condition: 'Use only for actionable defects within settled intent.',
-  },
-  {
-    id: 'archive',
-    order: 10,
-    activation: 'required',
-    prerequisites: ['verify'],
-    producesArtifact: true,
-    reason:
       'Fail closed on incomplete work or verification, then transactionally archive.',
+    condition: 'Required for substantial changes only.',
   },
 ] as const satisfies readonly SddPhaseContract[];
 
-const FAILURE_CONVERGENCE_RULES = [
-  'Plan review OKAY/REJECT judges the record; root repairs REJECT. Final verification PASS/FAIL judges the implementation.',
-  'Root records remaining acceptance-linked work in the substantial record when one exists, otherwise in the brief in-session small plan; the owning Worker or Designer repairs each affected surface; root coordinates and does not repair implementation unless the user explicitly instructs direct work; even then, never self-approve and report unavailable independent review.',
-  "Repeat independent verification as the change's verification level requires; substantial or materially risky work uses a fresh Oracle. Material changes in intent, scope or risk reopen understanding and planning before further implementation.",
-] as const;
+const GATE_RETRY_RULE =
+  'Scope retries to the prior findings ledger and regressions introduced by the repair diff. Continue the same Oracle only if the harness supports native continuation; otherwise send the ledger to a fresh Oracle. After three consecutive REJECT or FAIL rounds on one gate, stop and escalate to the user with options to amend S-n/R-n, split, accept risk, or continue.';
+const BLOCKING_FINDINGS_RULE =
+  'Record-bound gates return at most three blocking findings per round, each citing an R-n or S-n; uncited issues are nonblocking cautions.';
 
 export const SDD_PHASE_PROTOCOLS = [
   {
@@ -243,7 +193,7 @@ export const SDD_PHASE_PROTOCOLS = [
       'Root owns completing understanding and acceptance; specific discovery ownership determines who gathers evidence, even when generic guidance permits direct exploration.',
       'During planning, specialists supply only context within their full role scope; never assign them to create, modify or correct SDD files.',
       'Give each evidence assignment one precise question and result. Independent questions may run in parallel within native capacity; dependent questions wait until the upstream output is accepted by root. Do not duplicate discovery.',
-      'Complete this phase before specifying. No document, agent, or interview is forced in this phase.',
+      'Complete this phase before resolving uncertainty. No document, agent, or interview is forced in this phase.',
     ],
     outputSchema: [
       'confirmed facts',
@@ -255,142 +205,84 @@ export const SDD_PHASE_PROTOCOLS = [
       'The next step can state intended outcomes without repeating discovery.',
     ],
     blockingConditions: [
-      'A material human-owned decision cannot safely be inferred.',
+      'Missing request or repository facts prevent meaningful exploration.',
     ],
   },
   {
-    id: 'specify',
+    id: 'resolve',
     objective:
-      'State the intended outcome and observable acceptance proportionally.',
-    requiredInputs: ['User intent', 'Explore findings and constraints'],
+      'Settle intended outcomes and material uncertainty proportionally.',
+    requiredInputs: ['User request', 'Explore findings and constraints'],
     instructions: [
-      'Define outcomes, non-goals, and meaningful edge cases in concise working notes.',
-      'Do not persist a document before classification; only substantial work creates the one ID-named record.',
-      'No document, agent, or interview is forced in this phase.',
-    ],
-    outputSchema: ['intent', 'non-goals', 'observable acceptance'],
-    doneWhen: [
-      'Acceptance expresses the requested outcome without material ambiguity.',
-    ],
-    blockingConditions: [
-      'Acceptance depends on an unresolved material human decision.',
-    ],
-  },
-  {
-    id: 'clarify',
-    objective:
-      'Resolve material ambiguity without imposing routine interviews.',
-    requiredInputs: [
-      'Explore evidence',
-      'Specified outcome',
-      'Any material uncertainty',
-    ],
-    instructions: [
-      'Use evidence or a safe bounded assumption when it preserves user intent.',
-      'Ask only for a material human-owned decision that cannot safely be inferred; no interview is forced.',
-      'An unresolved material clarification blocks classification.',
+      'State the intended outcome, non-goals, and observable acceptance in concise working notes.',
+      'Use evidence or a safe bounded assumption when it preserves user intent. Ask only for a material human-owned decision that cannot safely be inferred.',
+      'An unresolved material decision blocks classification and implementation.',
       'No document, agent, or interview is forced in this phase.',
     ],
     outputSchema: [
-      'resolved decision or none-needed disposition',
-      'remaining material blockers',
+      'intent',
+      'non-goals',
+      'observable acceptance',
+      'resolution',
     ],
-    doneWhen: ['No material intent remains unresolved.'],
+    doneWhen: [
+      'Acceptance is observable and no material decision is unresolved.',
+    ],
+    blockingConditions: ['A required human-owned decision remains unresolved.'],
+  },
+  {
+    id: 'classify',
+    objective:
+      'Decide whether the change needs a durable plan and independent verification.',
+    requiredInputs: [
+      'Completed explore and resolve',
+      'Original request and git diff as the resume-test reference',
+    ],
+    instructions: [
+      'Classify as small only when a new session could resume from the original request and git diff alone and risk is contained; otherwise classify as substantial.',
+      'Any named high risk forces substantial. File count never determines classification.',
+      'Reopen exploration, resolution, and classification when intent, scope, or risk materially changes.',
+    ],
+    outputSchema: ['classification', 'resume-test and risk rationale'],
+    doneWhen: ['Root has recorded the reasoning appropriate to the work size.'],
     blockingConditions: [
-      'The required human clarification has not been provided.',
+      'Understanding is incomplete or a material decision remains unresolved.',
     ],
   },
   {
     id: 'plan',
-    objective: 'Plan substantial work in its one persistent record.',
+    objective:
+      'Reach the ready checkpoint for substantial work in its one persistent record.',
     requiredInputs: [
-      'Settled understanding',
       'Substantial classification',
-      'Accepted outcomes',
+      'Settled outcomes and constraints',
     ],
     instructions: [
       'Root alone creates, edits, validates and corrects the substantial change record: coordination outside specialist-default execution, direct-work allowances and consultation budget; no source discovery or substantive implementation permission.',
-      'Substantial classification only creates the `.thoth/changes/<id>/<id>.md` record.',
-      'Capture interfaces, mutable surfaces, durable deltas, dependencies, risks, and verification seams.',
-      'Plan each useful work unit with concrete inputs, outputs, and dependencies.',
-      "Record each unit's owner, owned writes, interface boundaries, focused checks with PASS evidence, and return milestone and stop condition.",
-      'Validate the plan before tasks exist; tasks are checked later for acceptance coverage.',
-    ],
-    outputSchema: [
-      'technical approach',
-      'affected interfaces',
-      'risks',
-      'verification seams',
-    ],
-    doneWhen: [
-      'A competent implementer can proceed without guessing at critical constraints.',
-    ],
-    blockingConditions: [
-      'The approach contradicts accepted intent or unresolved material choices remain.',
-    ],
-  },
-  {
-    id: 'checklist',
-    objective: 'Audit acceptance only when risk warrants a focused review.',
-    requiredInputs: ['Substantial record', 'Risk or ambiguity rationale'],
-    instructions: [
-      'Assess completeness, consistency, measurability, and relevant domain coverage in the same record.',
-      'Correct material gaps without creating a second checklist artifact.',
-    ],
-    outputSchema: [
-      'activation rationale',
-      'resolved or remaining acceptance gaps',
-    ],
-    doneWhen: ['Material acceptance gaps have an evidence-backed disposition.'],
-    blockingConditions: [
-      'A material high-risk acceptance gap remains unresolved.',
-    ],
-  },
-  {
-    id: 'tasks',
-    objective: 'Record useful implementation slices and acceptance coverage.',
-    requiredInputs: [
-      'Accepted outcomes',
-      'Validated plan',
-      'Known dependencies',
-    ],
-    instructions: [
-      'Record one task row per outcome in the same ID-named record; each row names one independently acceptable outcome.',
-      'Use the validator-compatible `- [ ] AC-n: ...` row with indented details and name concrete inputs, outputs, dependencies, owner, owned writes, interface boundaries, focused checks with PASS evidence, a meaningful return milestone, and a stop condition for each unit.',
-      'Write `none` for owned writes on read-only work.',
-      'Split phases with separately acceptable outcomes before dispatch; keep tiny cohesive mechanical work together and do not split mechanically by file or test step.',
-      'Independent, precise Explorer questions may run in parallel within native capacity. Dependent questions wait for accepted evidence; root accepts producer outputs before consumers start, and discovery is not duplicated.',
-      'Cover every accepted outcome with concrete work; test-first for behavior changes.',
-      'Tasks and ready gates enforce coverage; the plan gate does not depend on tasks.',
-    ],
-    outputSchema: ['pending work', 'acceptance coverage', 'dependency order'],
-    doneWhen: [
-      'Each outcome has an executable task or bounded implementation seam.',
-    ],
-    blockingConditions: [
-      'A task depends on unresolved material intent or hidden prerequisites.',
-    ],
-  },
-  {
-    id: 'plan-review',
-    objective:
-      'Offer optional independent blocker review after the ready plan.',
-    requiredInputs: ['Ready substantial record', 'Selected review disposition'],
-    instructions: [
-      'At ready, first show the user a concise plan summary (goal, acceptance, units, risks), then always offer “Review plan with Oracle (Recommended)” or “Proceed without review”; record the plan-review choice as EXPLICIT_REVIEW for an explicit review answer, EXPLICIT_SKIP for an explicit direct answer, or DEFAULT_REVIEW_AFTER_3 only when the third confirmed empty return selects review. Keep selection provenance separate from implementation authorization; silence never means EXPLICIT_SKIP.',
+      `Only substantial work creates the \`${recordPath}\` record. Start Log with the verbatim request; state outcomes as S-n in Specs and scope each named high risk as an R-n citing S-n.`,
+      'Capture decisions, interfaces, owned writes, declared durable deltas, and focused verification seams.',
+      'Keep one independently acceptable outcome per Plan task row, citing S-n. Name concrete inputs, outputs, dependencies, owner, owned writes, interface boundaries, focused checks with PASS evidence, and a meaningful return milestone and stop condition. Use none for read-only writes.',
+      'Cover every accepted outcome. Split separately acceptable outcomes and keep tiny cohesive mechanical work together; do not split by file count. Root accepts producer outputs before consumers start.',
+      'Validate the complete plan including task rows before reaching ready, the plan checkpoint; optional plan review is a gate inside plan, not a phase.',
+      'At ready, first show the user a concise plan summary (goal, acceptance, units, risks, record path), then always offer “Review plan with Oracle (Recommended)” or “Proceed without review”. Record EXPLICIT_REVIEW, EXPLICIT_SKIP, or DEFAULT_REVIEW_AFTER_3 separately from implementation authorization. Silence never means EXPLICIT_SKIP.',
       'For every orchestrator choice with a meaningful safe recommendation, after its first and second confirmed empty native returns repeat the same question and do no dependent work; after the third confirmed empty native return choose the recommendation. Explicit answers and Stop win. Pending, unavailable, failed, interrupted or host-prohibited questions do not count. If higher-priority host or tool rules prevent asking or repeating, obey them and report the limitation rather than claiming three returns or an explicit selection.',
       'Never fabricate facts or secrets; recommend safe deferral when needed information or material intent is unresolved, and keep dependent work blocked.',
-      'Review scope, approach, risks, and acceptance coverage without redesigning settled intent.',
-      'Return actionable blockers and cautions; a pass is not implementation authorization or final verification.',
-      'After [OKAY], preserve the separate Implement (Recommended) / Stop authorization decision; honor applicable prior explicit authorization, and let explicit Stop supersede it.',
-      'REJECT: root repairs the same record, reruns affected gates and sends it to a fresh Oracle; repeat until OKAY or a human-owned material blocker stops the round.',
-      'A plan review does not substitute for fresh final verification.',
+      'When selected, a fresh read-only Oracle judges plan blockers against agreed S-n outcomes and R-n risks without redesigning settled intent. OKAY/REJECT judges the record; root repairs REJECT in the same record and reruns affected checks.',
+      BLOCKING_FINDINGS_RULE,
+      GATE_RETRY_RULE,
+      'Plan review never substitutes for final verification or implementation authorization. After OKAY, separately offer Implement (Recommended) / Stop; honor applicable prior explicit authorization and let explicit Stop supersede it.',
     ],
-    outputSchema: ['status', 'blockers', 'cautions'],
+    outputSchema: [
+      'ready plan with task rows',
+      'review disposition and provenance',
+      'implementation authorization',
+    ],
     doneWhen: [
-      'The selected review has a current, evidence-backed disposition.',
+      'The plan is ready, the review choice has a current disposition, and implementation is authorized.',
     ],
-    blockingConditions: ['A blocking finding remains unresolved.'],
+    blockingConditions: [
+      'The plan contradicts settled intent, a blocker remains open, or implementation is not authorized.',
+    ],
   },
   {
     id: 'implement',
@@ -402,11 +294,12 @@ export const SDD_PHASE_PROTOCOLS = [
       'Focused checks',
     ],
     instructions: [
-      'For small work, root states a brief in-session plan (scope, owner, focused verification) before delegation or implementation; no record or planning phases.',
+      'For small work, root states a brief in-session plan (scope, owner, focused verification) before delegation or implementation; no record and no separate plan phase.',
       'Implementation writers start only after authorization; never write .thoth/changes/ records.',
       'Use one writer per mutable surface and choose an owner from task shape.',
       'Work only from accepted inputs and named dependencies within the assigned outcome and interface boundaries.',
       'Return bounded progress for root acceptance before dependent work starts.',
+      'For substantial work, root makes one local commit per verified task unit and records its SHA in that Plan task row. Push, PR creation, and merge require separate explicit authorization.',
       'Use test-first (TDD); observe red before green for behavior changes, then verify call sites, shared contracts, and edge cases.',
       'Stop on a missing interface, ownership conflict, or new independent outcome.',
       'Return completed bounded progress and the smallest blocker for root reassessment before expansion.',
@@ -422,42 +315,33 @@ export const SDD_PHASE_PROTOCOLS = [
   },
   {
     id: 'verify',
-    objective: 'Verify actual outcomes with independence proportional to risk.',
-    requiredInputs: ['Accepted outcomes', 'Actual change and executed checks'],
+    objective:
+      'Prove accepted outcomes and independently judge named high risks.',
+    requiredInputs: [
+      'Actual diff and focused checks',
+      'Accepted outcomes',
+      'For substantial work, the implemented record and its named R-n risks',
+    ],
     instructions: [
-      'Judge the actual diff, executed checks, and residual risks; verify completeness, correctness, coherence, and behavior.',
-      'Substantial or materially risky work requires a fresh independent Oracle; no writer self-approves.',
-      'For substantial work, record acceptance evidence, checks, source digests, and reviewed-record digest in the same record.',
-      ...FAILURE_CONVERGENCE_RULES,
+      'Use focused root verification for small work or optional recordless Oracle verification; recordless findings do not require citations.',
+      'For substantial work, the first final judgment requires a fresh independent Oracle. Judge only the named R-n risks and regressions in what they touch; prove other S-n outcomes with focused checks. No implementation writer may approve its own work.',
+      BLOCKING_FINDINGS_RULE,
+      GATE_RETRY_RULE,
+      'Final PASS/FAIL judges implementation. On FAIL, root records acceptance-linked repair work in the record or small in-session plan; the owning Worker or Designer repairs each affected surface. Root does not implement the repair unless explicitly directed by the user; never self-approve and report unavailable independent review.',
+      'Before record-bound review, validate implementation-relevant structure without requiring root-owned archive bookkeeping.',
+      'Keep root-owned Verification bookkeeping after Authorization and out of the Oracle judgment. Bind the record-bound PASS to the exact bytes before the ## Authorization heading.',
     ],
     outputSchema: [
       'verdict',
       'acceptance evidence',
-      'checks',
+      'focused checks',
       'residual risks',
     ],
     doneWhen: [
-      'Every accepted outcome has evidence or an explicit residual risk.',
+      'Accepted outcomes have focused evidence and any required independent verification has passed.',
     ],
     blockingConditions: [
-      'A failed check, missing evidence, or critical issue remains.',
-    ],
-  },
-  {
-    id: 'converge',
-    objective:
-      'Turn actionable verification gaps into bounded corrective work.',
-    requiredInputs: ['Failed verification', 'Settled intent'],
-    instructions: [
-      ...FAILURE_CONVERGENCE_RULES,
-      'Do not create a separate convergence report.',
-    ],
-    outputSchema: ['bounded follow-up', 'verification seam'],
-    doneWhen: [
-      'Each actionable gap has a safe next action or the work is confirmed converged.',
-    ],
-    blockingConditions: [
-      'Findings lack evidence or require material new intent.',
+      'A failed check, missing evidence, or blocking finding remains.',
     ],
   },
   {
@@ -466,54 +350,53 @@ export const SDD_PHASE_PROTOCOLS = [
       'Transactionally apply declared deltas and archive a verified record.',
     requiredInputs: [
       'Complete substantial record',
-      'Fresh independent pass',
+      'Current, validated record-bound Oracle PASS',
       'Current archive date',
     ],
     instructions: [
       'Fail-closed behavior blocks incomplete tasks, acceptance evidence, authorization, or independent verification.',
       'Apply only declared durable deltas transactionally and preserve unaffected specifications.',
-      'Move `.thoth/changes/<id>/<id>.md` to `.thoth/changes/archive/YYYY-MM-DD-<id>/<id>.md`; keep the filename stable.',
+      `Move \`${recordPath}\` to \`${archivePath}\` without rewriting historical archives.`,
     ],
     outputSchema: ['archive path', 'updated specifications', 'residual risks'],
     doneWhen: [
       'Declared deltas and verified record are archived without collisions or history loss.',
     ],
     blockingConditions: [
-      'A closeout gate fails, destination collides, or a symlinked ancestor exists.',
+      'The archive gate fails, the destination collides, or an ancestor is symlinked.',
     ],
   },
 ] as const satisfies readonly SddPhaseProtocol[];
 
 const workflow: SddWorkflowContract = {
-  recordRoot: '.thoth/changes/<id>/',
-  recordPath: '.thoth/changes/<id>/<id>.md',
+  recordRoot,
+  recordPath,
+  archivePath,
   understandingPhases: [...SDD_UNDERSTANDING_PHASES],
   phases: [...SDD_PHASES],
   classificationRules: [
-    'Complete explore, specify, and clarify in order before classification.',
-    'Classify only after understanding, using scope, uncertainty, and risk.',
-    'Local scope may touch multiple files within one area; file count alone does not increase scope or escalate classification.',
-    'Coordinated multi-area or cross-cutting scope, material uncertainty, or elevated risk requires substantial planning.',
-    'Risk can require planning even when the code patch is local or small.',
-    'Human-owned material decisions stay with the user; unresolved material intent blocks classification and implementation.',
-    'Scope or risk increases reopen understanding and classification before more work.',
+    'Complete explore and resolve in order before classification.',
+    'Small work is resumable from the original request and git diff alone with contained risk. Otherwise classify as substantial.',
+    'Any named high risk forces substantial; file count never classifies.',
+    'A human-owned material decision stays with the user; unresolved decisions block classification and implementation.',
+    'Material changes in intent, scope, or risk reopen exploration, resolution, and classification before more work.',
   ],
   artifactRules: [
-    'For small work, root states a brief in-session plan (scope, owner, focused verification) before delegation or implementation; no record or planning phases. Test-first implementation and focused verification remain required.',
+    'For small work, root states a brief in-session plan (scope, owner, focused verification) before delegation or implementation; no record and no separate plan phase. Test-first implementation and focused verification remain required.',
     'Root alone creates, edits, validates and corrects the substantial change record: coordination outside specialist-default execution, root execution allowances and consultation budget; no source discovery or substantive implementation permission. During planning, specialists supply only context within their entire role scope; never assign them to create, modify or correct SDD files.',
-    'Substantial work creates one `.thoth/changes/<id>/<id>.md` record after classification; the record contains exploration, intent, acceptance, clarification, decisions, plan, tasks, verification, and closeout.',
-    'Archive to `.thoth/changes/archive/YYYY-MM-DD-<id>/<id>.md`; the date prefixes only the directory, and the ID filename remains stable.',
+    `Substantial work creates one \`${recordPath}\` record after classification, with Log, Specs, Decisions, Risks, Deltas, Plan, Authorization, and Verification.`,
+    `Archive to \`${archivePath}\` after independent PASS. Preserve historical changes; collisions and symlinked ancestors fail closed.`,
     'No aliases, extra per-change files, reports, evidence directories, process tools, wrappers, or temporary generators are created.',
     'Durable requirement deltas target `.thoth/specs/<capability>/spec.md` and are applied only after independent verification.',
-    'Historical changes are preserved; collisions and symlinked ancestors fail closed.',
   ],
   verificationRules: [
-    'Every change is verified; small low-risk work receives focused root verification.',
-    'Substantial or materially risky work requires a fresh independent Oracle; no implementation writer self-approves.',
-    'Plan review is optional and separate from the Implement or Stop authorization decision and final verification.',
-    'A substantial record cannot close out without complete tasks, independent PASS, acceptance evidence, current digests, and Archive READY.',
-    'A verification failure blocks archive; actionable fixes must be reimplemented and reverified.',
-    ...FAILURE_CONVERGENCE_RULES,
+    'Every change is verified; small work uses focused root verification or optional recordless Oracle verification.',
+    'Plan review is an optional gate inside plan, separate from Implement or Stop and final verification.',
+    'Substantial work requires a fresh independent Oracle for its first final judgment, scoped to named R-n risks and regressions in what they touch. No implementation writer may approve its own work.',
+    BLOCKING_FINDINGS_RULE,
+    GATE_RETRY_RULE,
+    'Archive requires complete tasks, focused evidence, a validated record-bound PASS for the current digest, and archive bookkeeping after Authorization.',
+    'A verification failure blocks archive; owning writers repair actionable findings and root coordinates re-verification.',
   ],
 };
 
@@ -532,66 +415,67 @@ function cloneProtocol(protocol: SddPhaseProtocol): SddPhaseProtocol {
   };
 }
 
+const understandingOrder = SDD_UNDERSTANDING_PHASES.map(({ id }) => id);
+const preDecisionOrder = [...understandingOrder, 'classify'] as const;
+
+function matchesPhasePrefix(
+  completed: readonly SddPhaseId[],
+  order: readonly SddPhaseId[],
+): boolean {
+  for (const [index, id] of completed.entries()) {
+    if (id !== order[index]) return false;
+  }
+  return true;
+}
+
 export function classifySddChange(
   input: SddChangeClassificationInput,
 ): SddClassificationDecision {
-  const expected: readonly SddUnderstandingPhaseId[] = [
-    'explore',
-    'specify',
-    'clarify',
-  ];
+  const { completed, resolution } = input.understanding;
   if (
-    input.understanding.completed.length !== expected.length ||
-    expected.some(
-      (phase, index) => input.understanding.completed[index] !== phase,
+    completed.length !== understandingOrder.length ||
+    !matchesPhasePrefix(completed, understandingOrder)
+  ) {
+    throw new Error(
+      'Complete explore and resolve in order before classification',
+    );
+  }
+  if (resolution !== 'not-needed' && resolution !== 'resolved') {
+    throw new Error('An unresolved material decision blocks classification');
+  }
+  const { resumableFromRequestAndDiff, riskContained, hasNamedHighRisk } =
+    input;
+  if (
+    [resumableFromRequestAndDiff, riskContained, hasNamedHighRisk].some(
+      (answer) => typeof answer !== 'boolean',
     )
   ) {
     throw new Error(
-      'Complete explore, specify, and clarify in order before classification',
+      'Classification requires explicit resume-test and risk answers',
     );
-  }
-  if (input.understanding.clarification === 'unresolved') {
-    throw new Error(
-      'An unresolved material clarification blocks classification',
-    );
-  }
-  if (!['local', 'coordinated', 'cross-cutting'].includes(input.scope)) {
-    throw new Error(`Unknown SDD scope: ${input.scope}`);
-  }
-  if (!['low', 'medium', 'high'].includes(input.uncertainty)) {
-    throw new Error(`Unknown SDD uncertainty: ${input.uncertainty}`);
-  }
-  if (!['low', 'medium', 'high'].includes(input.risk)) {
-    throw new Error(`Unknown SDD risk: ${input.risk}`);
   }
 
   const reasons: string[] = [];
-  if (input.scope !== 'local') {
-    reasons.push(`${input.scope} scope requires a planned, traceable change.`);
-  }
-  if (input.uncertainty !== 'low') {
+  if (!resumableFromRequestAndDiff) {
     reasons.push(
-      `${input.uncertainty} uncertainty requires explicit planning.`,
+      'Work cannot resume from the original request and git diff alone.',
     );
   }
-  if (input.risk !== 'low') {
-    reasons.push(`${input.risk} risk requires planning despite patch size.`);
+  if (!riskContained) reasons.push('Risk is not contained.');
+  if (hasNamedHighRisk)
+    reasons.push('A named high risk requires substantial planning.');
+  const substantial = reasons.length > 0;
+  if (!substantial) {
+    reasons.push(
+      'The request and git diff suffice to resume work, and risk is contained.',
+    );
   }
-  const classification = reasons.length > 0 ? 'substantial' : 'small';
-  if (classification === 'small') {
-    reasons.push('Scope is local, intent is clear, and risk is low.');
-  }
-  const independentVerificationRequired =
-    classification === 'substantial' || input.risk !== 'low';
 
   return {
-    classification,
-    scope: input.scope,
-    uncertainty: input.uncertainty,
-    risk: input.risk,
-    planningRequired: classification === 'substantial',
-    recordRequired: classification === 'substantial',
-    independentVerificationRequired,
+    classification: substantial ? 'substantial' : 'small',
+    planningRequired: substantial,
+    recordRequired: substantial,
+    independentVerificationRequired: substantial,
     reasons,
   };
 }
@@ -609,10 +493,14 @@ export function getSddWorkflowContract(): SddWorkflowContract {
   };
 }
 
-export function getSddPhase(id: SddPhaseId): SddPhaseContract {
+function findPhase(id: SddPhaseId): SddPhaseContract {
   const phase = SDD_PHASES.find((candidate) => candidate.id === id);
   if (!phase) throw new Error(`Unknown SDD phase: ${id}`);
-  return clonePhase(phase);
+  return phase;
+}
+
+export function getSddPhase(id: SddPhaseId): SddPhaseContract {
+  return clonePhase(findPhase(id));
 }
 
 export function getSddPhaseProtocol(id: SddPhaseId): SddPhaseProtocol {
@@ -624,68 +512,40 @@ export function getSddPhaseProtocol(id: SddPhaseId): SddPhaseProtocol {
 export function getSddRequiredPhaseOrder(
   classification: Pick<SddClassificationDecision, 'classification'>,
 ): SddPhaseId[] {
-  const common: SddPhaseId[] = ['explore', 'specify', 'clarify'];
-  if (classification.classification === 'small') {
-    return [...common, 'implement', 'verify'];
-  }
-  return [...common, 'plan', 'tasks', 'implement', 'verify', 'archive'];
+  return SDD_PHASES.filter(
+    ({ activation }) =>
+      activation === 'required' ||
+      classification.classification === 'substantial',
+  ).map(({ id }) => id);
 }
 
+/** Checks phase sequencing only; completion includes the phase's applicable gates. */
 export function canEnterSddPhase({
   classification,
   completed,
   target,
 }: {
-  classification: Pick<SddClassificationDecision, 'classification'>;
+  classification?: Pick<SddClassificationDecision, 'classification'>;
   completed: readonly SddPhaseId[];
   target: SddPhaseId;
 }): boolean {
-  const phase = getSddPhase(target);
-  const completedSet = new Set(completed);
-  if (phase.id === 'explore') return !completedSet.has('explore');
-  if (phase.id === 'specify')
-    return completedSet.has('explore') && !completedSet.has('specify');
-  if (phase.id === 'clarify')
-    return completedSet.has('specify') && !completedSet.has('clarify');
-
-  const understandingComplete = SDD_UNDERSTANDING_PHASES.every(({ id }) =>
-    completedSet.has(id),
+  findPhase(target);
+  const order = classification
+    ? getSddRequiredPhaseOrder(classification)
+    : preDecisionOrder;
+  return (
+    order[completed.length] === target && matchesPhasePrefix(completed, order)
   );
-  if (!understandingComplete) return false;
-
-  if (classification.classification === 'small') {
-    if (target === 'implement') return !completedSet.has('implement');
-    if (target === 'verify')
-      return completedSet.has('implement') && !completedSet.has('verify');
-    return false;
-  }
-
-  const prerequisites: Record<
-    Exclude<SddPhaseId, SddUnderstandingPhaseId>,
-    SddPhaseId[]
-  > = {
-    plan: ['clarify'],
-    checklist: ['plan'],
-    tasks: ['plan'],
-    'plan-review': ['tasks'],
-    implement: ['tasks'],
-    verify: ['implement'],
-    converge: ['verify'],
-    archive: ['verify'],
-  };
-  return prerequisites[
-    target as Exclude<SddPhaseId, SddUnderstandingPhaseId>
-  ].every((required) => completedSet.has(required));
 }
 
 export function getSddFinalVerificationDecision({
   classification,
-  risk,
+  oracleSelected = false,
 }: {
   classification: SddClassification;
-  risk: SddRisk;
+  oracleSelected?: boolean;
 }): SddFinalVerificationDecision {
-  const independent = classification === 'substantial' || risk !== 'low';
+  const independent = classification === 'substantial' || oracleSelected;
   return {
     verificationRequired: true,
     independent,

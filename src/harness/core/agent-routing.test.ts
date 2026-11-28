@@ -13,7 +13,11 @@ import {
   getAgentRole,
   renderAgentRoutingDescription,
 } from './agent-pack';
-import type { SddClassification, SddPhaseId } from './sdd';
+import {
+  getSddRequiredPhaseOrder,
+  type SddClassification,
+  type SddPhaseId,
+} from './sdd';
 
 type RoutingCase = {
   id: string;
@@ -237,6 +241,16 @@ describe('canonical agent routing', () => {
       expect(surface.root).toContain(
         'Dispatch every admitted conflict-free ready unit',
       );
+    }
+  });
+
+  test('only assigns documented phase-specific owners to phases in the classified workflow', () => {
+    for (const { id, classification, phase } of ROUTING_FIXTURE.cases) {
+      if (classification && phase) {
+        expect(getSddRequiredPhaseOrder({ classification }), id).toContain(
+          phase,
+        );
+      }
     }
   });
 

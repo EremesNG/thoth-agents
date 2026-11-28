@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
   canEnterSddPhase,
@@ -8,54 +7,97 @@ import {
   getSddPhaseProtocol,
   getSddRequiredPhaseOrder,
   getSddWorkflowContract,
+  SDD_PHASE_PROTOCOLS,
   SDD_UNDERSTANDING_PHASES,
+  type SddPhaseId,
 } from './sdd';
 
 const settledUnderstanding = {
-  completed: ['explore', 'specify', 'clarify'] as const,
-  clarification: 'not-needed' as const,
+  completed: ['explore', 'resolve'] as const,
+  resolution: 'not-needed' as const,
 };
 const classify = (
   overrides: Partial<Parameters<typeof classifySddChange>[0]> = {},
 ) =>
   classifySddChange({
-    scope: 'local',
-    uncertainty: 'low',
-    risk: 'low',
+    resumableFromRequestAndDiff: true,
+    riskContained: true,
+    hasNamedHighRisk: false,
     understanding: settledUnderstanding,
     ...overrides,
   });
 
+const classified = ['explore', 'resolve', 'classify'] as const;
+const small = { classification: 'small' } as const;
+const substantial = { classification: 'substantial' } as const;
+
+const phaseIds = [
+  'explore',
+  'resolve',
+  'classify',
+  'plan',
+  'implement',
+  'verify',
+  'archive',
+];
+
 describe('proportional SDD classification', () => {
-  test('requires explore, specify, and clarify in order before classification', () => {
-    expect(() =>
+  test.each([
+    [true, true, false, 'small'],
+    [false, true, false, 'substantial'],
+    [true, false, false, 'substantial'],
+    [true, true, true, 'substantial'],
+  ] as const)('classifies resumable=%s, contained=%s, named high risk=%s as %s', (resumableFromRequestAndDiff, riskContained, hasNamedHighRisk, expected) => {
+    expect(
       classify({
-        understanding: { completed: [], clarification: 'not-needed' },
+        resumableFromRequestAndDiff,
+        riskContained,
+        hasNamedHighRisk,
       }),
-    ).toThrow(/explore.*specify.*clarify/i);
-    expect(() =>
-      classify({
-        understanding: {
-          completed: ['explore', 'clarify'],
-          clarification: 'not-needed',
-        },
-      }),
-    ).toThrow(/specify/i);
-    expect(() =>
-      classify({
-        understanding: {
-          completed: ['explore', 'specify', 'clarify'],
-          clarification: 'unresolved',
-        },
-      }),
-    ).toThrow(/material.*clarification/i);
+    ).toMatchObject({
+      classification: expected,
+      planningRequired: expected === 'substantial',
+      recordRequired: expected === 'substantial',
+      independentVerificationRequired: expected === 'substantial',
+    });
   });
 
-  test('keeps every understanding phase lightweight without forcing artifacts, agents, or interviews', () => {
+  test.each([
+    { completed: [] },
+    { completed: ['explore'] },
+    { completed: ['resolve', 'explore'] },
+    { completed: ['explore', 'explore'] },
+  ] as const)('requires ordered exploration and resolution; rejects $completed', ({
+    completed,
+  }) => {
+    expect(() =>
+      classify({ understanding: { completed, resolution: 'not-needed' } }),
+    ).toThrow(/explore.*resolve.*in order/i);
+  });
+
+  test('an unresolved material decision blocks classification even after discovery', () => {
+    expect(() =>
+      classify({
+        understanding: { ...settledUnderstanding, resolution: 'unresolved' },
+      }),
+    ).toThrow(/unresolved material decision/i);
+    expect(
+      classify({
+        understanding: { ...settledUnderstanding, resolution: 'resolved' },
+      }).classification,
+    ).toBe('small');
+  });
+
+  test('requires explicit risk answers rather than treating missing answers as contained', () => {
+    expect(() => classify({ hasNamedHighRisk: undefined })).toThrow(
+      /explicit resume-test and risk answers/i,
+    );
+  });
+
+  test('keeps proportional understanding lightweight', () => {
     expect(SDD_UNDERSTANDING_PHASES.map(({ id }) => id)).toEqual([
       'explore',
-      'specify',
-      'clarify',
+      'resolve',
     ]);
     for (const phase of SDD_UNDERSTANDING_PHASES) {
       expect(phase).toMatchObject({
@@ -66,268 +108,102 @@ describe('proportional SDD classification', () => {
       });
     }
   });
+});
 
-  test('classifies clear low-risk localized mechanical work across multiple files as small', () => {
-    const decision = classify({ scope: 'local' });
-    expect(decision).toMatchObject({
-      classification: 'small',
-      scope: 'local',
-      planningRequired: false,
-      recordRequired: false,
-      independentVerificationRequired: false,
-    });
-    expect(getSddRequiredPhaseOrder(decision)).toEqual([
-      'explore',
-      'specify',
-      'clarify',
+describe('phase and verification contract', () => {
+  test('exposes exactly seven phases in order without checkpoints or review gates as phases', () => {
+    expect(getSddWorkflowContract().phases.map(({ id }) => id)).toEqual(
+      phaseIds,
+    );
+    expect(SDD_PHASE_PROTOCOLS.map(({ id }) => id)).toEqual(phaseIds);
+    expect(getSddRequiredPhaseOrder(substantial)).toEqual(phaseIds);
+    expect(getSddRequiredPhaseOrder(small)).toEqual([
+      ...classified,
       'implement',
       'verify',
     ]);
-    expect(getSddWorkflowContract().classificationRules.join('\n')).toMatch(
-      /file count alone.*not.*scope|multiple files.*local/i,
+  });
+
+  test.each([
+    'specify',
+    'clarify',
+    'checklist',
+    'tasks',
+    'plan-review',
+    'converge',
+    'ready',
+  ])('does not accept %s as a phase alias', (oldPhase) => {
+    expect(() => getSddPhase(oldPhase as SddPhaseId)).toThrow(/unknown/i);
+    expect(() => getSddPhaseProtocol(oldPhase as SddPhaseId)).toThrow(
+      /unknown/i,
+    );
+  });
+
+  test('describes a flat active record and dated flat archive', () => {
+    expect(getSddWorkflowContract()).toMatchObject({
+      recordRoot: '.thoth/changes/',
+      recordPath: '.thoth/changes/<id>.md',
+      archivePath: '.thoth/changes/archive/YYYY-MM-DD-<id>.md',
+    });
+  });
+
+  test('checks the phase prefix without needing a decision before classification', () => {
+    expect(canEnterSddPhase({ completed: [], target: 'explore' })).toBe(true);
+    expect(
+      canEnterSddPhase({ completed: ['explore'], target: 'resolve' }),
+    ).toBe(true);
+    expect(
+      canEnterSddPhase({
+        completed: ['explore', 'resolve'],
+        target: 'classify',
+      }),
+    ).toBe(true);
+    expect(
+      canEnterSddPhase({
+        completed: ['resolve', 'explore'],
+        target: 'classify',
+      }),
+    ).toBe(false);
+    expect(canEnterSddPhase({ completed: classified, target: 'plan' })).toBe(
+      false,
     );
   });
 
   test.each([
-    ['medium risk on a local patch', { risk: 'medium' as const }],
-    ['high risk on a local patch', { risk: 'high' as const }],
-    ['uncertainty on a local patch', { uncertainty: 'medium' as const }],
-    ['coordinated multi-area scope', { scope: 'coordinated' as const }],
-    ['cross-cutting scope', { scope: 'cross-cutting' as const }],
-  ])('requires planning and one record for %s', (_label, overrides) => {
-    const decision = classify(overrides);
-    expect(decision).toMatchObject({
-      classification: 'substantial',
-      planningRequired: true,
-      recordRequired: true,
-      independentVerificationRequired: true,
-    });
-    expect(getSddRequiredPhaseOrder(decision)).toEqual([
-      'explore',
-      'specify',
-      'clarify',
-      'plan',
-      'tasks',
-      'implement',
-      'verify',
+    [substantial, ['explore', 'resolve'], 'plan', false],
+    [substantial, classified, 'plan', true],
+    [small, classified, 'plan', false],
+    [substantial, classified, 'implement', false],
+    [small, classified, 'implement', true],
+    [substantial, [...classified, 'plan'], 'implement', true],
+    [substantial, [...classified, 'plan'], 'verify', false],
+    [substantial, [...classified, 'plan', 'implement'], 'verify', true],
+    [substantial, [...classified, 'plan', 'verify'], 'archive', false],
+    [
+      substantial,
+      [...classified, 'plan', 'implement', 'verify'],
       'archive',
-    ]);
+      true,
+    ],
+    [small, [...classified, 'implement', 'verify'], 'archive', false],
+    [small, [...classified, 'implement', 'verify'], 'verify', false],
+  ] as const)('with %j and %j, entry to %s is %s', (classification, completed, target, canEnter) => {
+    expect(canEnterSddPhase({ classification, completed, target })).toBe(
+      canEnter,
+    );
   });
-});
 
-describe('phase and verification contract', () => {
-  test('keeps failed small work recordless and independent review mandatory under direct work', () => {
-    const skill = readFileSync('skills/thoth-sdd/SKILL.md', 'utf8').replace(
-      /\s+/g,
-      ' ',
-    );
-    for (const rule of [
-      'Plan review OKAY/REJECT judges the record; root repairs REJECT.',
-      'Final verification PASS/FAIL judges the implementation.',
-      'otherwise in the brief in-session small plan',
-      'owning Worker or Designer repairs each affected surface',
-      'unless the user explicitly instructs direct work',
-      'never self-approve and report unavailable independent review',
-      "Repeat independent verification as the change's verification level requires",
-      'Material changes in intent, scope or risk reopen understanding and planning before further implementation',
-    ])
-      expect.soft(skill).toContain(rule);
-    expect(getSddRequiredPhaseOrder({ classification: 'small' })).not.toContain(
-      'converge',
-    );
+  test.each([
+    [small, false, 'orchestrator'],
+    [substantial, false, 'oracle'],
+    [small, true, 'oracle'],
+  ] as const)('selects final verification owner for %j with optional Oracle=%s', (classification, oracleSelected, owner) => {
     expect(
-      getSddFinalVerificationDecision({
-        classification: 'small',
-        risk: 'medium',
-      }),
+      getSddFinalVerificationDecision({ ...classification, oracleSelected }),
     ).toEqual({
       verificationRequired: true,
-      independent: true,
-      owner: 'oracle',
+      independent: owner === 'oracle',
+      owner,
     });
-  });
-
-  test('keeps record authorship, optional review repair, and small-work planning with root', () => {
-    const skill = readFileSync(
-      new URL('../../../skills/thoth-sdd/SKILL.md', import.meta.url),
-      'utf8',
-    ).replace(/\s+/g, ' ');
-    for (const rule of [
-      'Root is the sole record author at every stage: it creates, edits, validates and corrects the record.',
-      'During planning, specialists supply context within their full role scope; root never assigns them to create, modify or correct SDD files.',
-      'Implementation writers start only after authorization and never write `.thoth/changes/`.',
-      'Before delegating or implementing, root states a brief in-session plan (scope, owner, focused verification)',
-      'On selected plan-review `REJECT`, root repairs the same record, reruns affected gates and sends it to a fresh Oracle until `OKAY` or a human-owned material blocker stops the round.',
-      '`Review plan with Oracle (Recommended)` or `Proceed without review`',
-      '`EXPLICIT_REVIEW`, `EXPLICIT_SKIP`, or `DEFAULT_REVIEW_AFTER_3`',
-      '`Implement (Recommended)` / `Stop`',
-    ])
-      expect.soft(skill).toContain(rule);
-  });
-
-  test('keeps SDD understanding and implementation ownership subject to root delegation policy', () => {
-    const skill = readFileSync(
-      new URL('../../../skills/thoth-sdd/SKILL.md', import.meta.url),
-      'utf8',
-    );
-    expect
-      .soft(skill)
-      .toMatch(
-        /root orchestrator owns completing these steps.*discovery ownership follows the root delegation policy/is,
-      );
-    expect
-      .soft(skill)
-      .not.toContain('The root orchestrator performs these steps');
-    expect
-      .soft(skill)
-      .toMatch(
-        /specialist-default ownership and\s+bounded direct-work exceptions/i,
-      );
-    expect.soft(skill).not.toMatch(/no specialist\s+is mandatory/i);
-    expect.soft(skill).not.toContain('net gain');
-    expect
-      .soft(getSddPhaseProtocol('implement').instructions.join(' '))
-      .not.toContain('net gain');
-  });
-
-  test('uses one ID-named record only after classification establishes substantial work', () => {
-    const contract = getSddWorkflowContract();
-    expect(contract).toMatchObject({
-      recordRoot: '.thoth/changes/<id>/',
-      recordPath: '.thoth/changes/<id>/<id>.md',
-    });
-    expect(contract.artifactRules.join('\n')).toMatch(/one.*<id>\.md/i);
-    expect(contract.artifactRules.join('\n')).toMatch(/small.*no record/i);
-    expect(contract.artifactRules.join('\n')).toMatch(/substantial.*record/i);
-  });
-
-  test('gates plan on settled understanding but validates it before tasks exist', () => {
-    const substantial = classify({ risk: 'high' });
-    expect(
-      canEnterSddPhase({
-        classification: substantial,
-        completed: ['explore', 'specify', 'clarify'],
-        target: 'plan',
-      }),
-    ).toBe(true);
-    expect(
-      canEnterSddPhase({
-        classification: substantial,
-        completed: ['explore', 'specify', 'clarify'],
-        target: 'tasks',
-      }),
-    ).toBe(false);
-    expect(
-      canEnterSddPhase({
-        classification: substantial,
-        completed: ['explore', 'specify', 'clarify', 'plan'],
-        target: 'tasks',
-      }),
-    ).toBe(true);
-    expect(getSddPhase('plan').prerequisites).toEqual([
-      'explore',
-      'specify',
-      'clarify',
-    ]);
-  });
-
-  test('keeps optional checklist and plan review out of the implementation prerequisite chain', () => {
-    const substantial = classify({ scope: 'coordinated' });
-    const completed = [
-      'explore',
-      'specify',
-      'clarify',
-      'plan',
-      'tasks',
-    ] as const;
-    expect(
-      canEnterSddPhase({
-        classification: substantial,
-        completed,
-        target: 'implement',
-      }),
-    ).toBe(true);
-    expect(
-      canEnterSddPhase({
-        classification: substantial,
-        completed,
-        target: 'checklist',
-      }),
-    ).toBe(true);
-    expect(
-      canEnterSddPhase({
-        classification: substantial,
-        completed: [...completed, 'implement', 'verify'],
-        target: 'archive',
-      }),
-    ).toBe(true);
-    expect(
-      canEnterSddPhase({
-        classification: classify(),
-        completed: ['explore', 'specify', 'clarify', 'implement', 'verify'],
-        target: 'archive',
-      }),
-    ).toBe(false);
-  });
-
-  test('keeps verification mandatory and independent for substantial or elevated-risk work', () => {
-    expect(
-      getSddFinalVerificationDecision({
-        classification: 'small',
-        risk: 'low',
-      }),
-    ).toEqual({
-      verificationRequired: true,
-      independent: false,
-      owner: 'orchestrator',
-    });
-    expect(
-      getSddFinalVerificationDecision({
-        classification: 'substantial',
-        risk: 'low',
-      }),
-    ).toEqual({
-      verificationRequired: true,
-      independent: true,
-      owner: 'oracle',
-    });
-    expect(
-      getSddFinalVerificationDecision({
-        classification: 'small',
-        risk: 'high',
-      }).independent,
-    ).toBe(true);
-  });
-
-  test('keeps orchestration proportional and route-independent', () => {
-    const serialized = JSON.stringify(getSddWorkflowContract());
-    expect(serialized).toMatch(/scope.*uncertainty.*risk/i);
-    expect(serialized).toMatch(/human.*material/i);
-    const withoutExemptPhrases = (wording: string) =>
-      wording.replace(/\b(?:direct work|direct-work|full role scope)\b/gi, '');
-    const rejectedRoute = /\b(?:direct|accelerated|full)\b|--route/i;
-    for (const [wording, rejected] of [
-      ['Direct is the route for tiny changes', true],
-      ['accelerated', true],
-      ['"route":"full"', true],
-      ['Full routes remain available', true],
-      ['Full workflows remain available', true],
-      ['direct workforce', true],
-      ['full role scopes', true],
-      ['direct work; Full routes remain available', true],
-    ] as const) {
-      expect
-        .soft(rejectedRoute.test(withoutExemptPhrases(wording)), wording)
-        .toBe(rejected);
-    }
-    for (const currentWording of [
-      'Root coordinates and does not repair implementation unless the user explicitly instructs direct work.',
-      'During planning, specialists supply only context within their full role scope; never assign them to create, modify or correct SDD files.',
-      'Explicit direct-work or no-delegation instructions win.',
-      'DIRECT WORK, DIRECT-WORK, FULL ROLE SCOPE.',
-    ]) {
-      expect(withoutExemptPhrases(currentWording)).not.toMatch(rejectedRoute);
-    }
-    expect(withoutExemptPhrases(serialized)).not.toMatch(rejectedRoute);
   });
 });

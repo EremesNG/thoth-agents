@@ -10,12 +10,19 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
 
 const script = join(process.cwd(), 'skills/thoth-archive/scripts/archive.mjs');
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const roots: string[] = [];
+function matchSnippet(text: string, pattern: RegExp) {
+  const snippet = text.match(pattern)?.[0];
+  if (!snippet)
+    throw new Error('Archive fixture is missing the expected snippet');
+  return snippet;
+}
 function fixture(
   deltas = '- None.',
   id = 'demo',
@@ -23,8 +30,8 @@ function fixture(
 ) {
   const root = mkdtempSync(join(tmpdir(), 'sdd-archive-'));
   roots.push(root);
-  const change = join(root, '.thoth/changes', id);
-  mkdirSync(change, { recursive: true });
+  const change = join(root, '.thoth/changes', `${id}.md`);
+  mkdirSync(dirname(change), { recursive: true });
   mkdirSync(join(root, '.thoth/specs'), { recursive: true });
   writeFileSync(join(root, 'source.txt'), 'reviewed\n');
   const capabilities = [
@@ -45,7 +52,57 @@ function fixture(
     writeFileSync(canonical, content);
     return `- Source: ${path} | sha256:${hash(content)}`;
   });
-  const before = `# Change: ${id}\n\n**Classification**: substantial\n**Scope**: coordinated\n**Uncertainty**: low\n**Risk**: low\n\n## Exploration\n\n- Inspected source and constraints.\n\n## Intent\n\nDeliver behavior.\n\n## Non-goals\n\nNo unrelated edits.\n\n## Acceptance\n\n- AC-1: Tested outcome.\n\n## Clarifications\n\n- Accepted intent is settled; no material question remains.\n\n## Decisions\n\n- Scope confirmed.\n\n## Durable deltas\n\n${deltas}\n\n## Plan\n\nChange implementation and tests.\n\n## Tasks\n\n- [x] AC-1: Complete tested behavior.\n\n## Authorization\n\n**Plan review**: OKAY\n**Plan review selection**: EXPLICIT_REVIEW\n**Implementation**: AUTHORIZED\n\n`;
+  const before = `# Change: ${id}
+
+**Classification**: substantial
+**Scope**: coordinated
+**Uncertainty**: low
+**Risk**: high
+
+## Log
+
+Deliver behavior.
+
+## Specs
+
+### Intent
+
+Deliver behavior.
+
+### Non-goals
+
+No unrelated edits.
+
+### Acceptance
+
+- S-1: Tested outcome.
+
+## Decisions
+
+- Scope confirmed.
+
+## Risks
+
+- R-1: Existing behavior may regress (S-1).
+
+## Deltas
+
+${deltas}
+
+## Plan
+
+Update source and test the visible result.
+
+- [x] S-1: Complete tested behavior.
+  - Commit: 76bb34ad
+
+## Authorization
+
+**Plan review**: OKAY
+**Plan review selection**: EXPLICIT_REVIEW
+**Implementation**: AUTHORIZED
+
+`;
   const envelope = `\`\`\`thoth-result
 ${JSON.stringify({
   schemaVersion: 1,
@@ -60,30 +117,19 @@ ${JSON.stringify({
   review: {
     kind: 'final-verification',
     verdict: 'PASS',
-    reviewedRecord: `.thoth/changes/${id}/${id}.md`,
+    reviewedRecord: `.thoth/changes/${id}.md`,
     reviewedRecordSha256: hash(before.split('## Authorization')[0]),
   },
 })}
 \`\`\``;
-  const verify = `## Verification\n\n**Reviewer**: oracle\n**Independent from implementer**: Yes\n**Verdict**: PASS\n**Reviewed record SHA-256**: ${hash(before.split('## Authorization')[0])}\n\n- AC-1: PASS | pnpm test | observed behavior\n- Source: source.txt | sha256:${hash('reviewed\n')}\n${reviewedSpecs.length ? `${reviewedSpecs.join('\n')}\n` : ''}\n## Closeout\n\n**Archive**: READY\n`;
-  writeFileSync(
-    join(change, `${id}.md`),
-    before +
-      verify.replace(
-        '## Closeout',
-        `**Oracle envelope**:\n\n${envelope}\n\n## Closeout`,
-      ),
-  );
-  return { root, change, id, before };
+  const verify = `## Verification\n\n**Reviewer**: oracle\n**Independent from implementer**: Yes\n**Verdict**: PASS\n**Reviewed record SHA-256**: ${hash(before.split('## Authorization')[0])}\n\n- S-1: PASS | pnpm test | observed behavior\n- Source: source.txt | sha256:${hash('reviewed\n')}\n${reviewedSpecs.length ? `${reviewedSpecs.join('\n')}\n` : ''}\n**Oracle envelope**:\n\n${envelope}\n\n**Archive**: READY\n`;
+  writeFileSync(change, before + verify);
+  return { root, change };
 }
-function archive(
-  f: { root: string; change: string },
-  env = {},
-  archiveScript = script,
-) {
+function archive(f: { root: string; change: string }, env = {}) {
   return spawnSync(
     process.execPath,
-    [archiveScript, '--change', f.change, '--date', '2026-09-28', '--json'],
+    [script, '--change', f.change, '--date', '2026-09-28', '--json'],
     { windowsHide: true, encoding: 'utf8', env: { ...process.env, ...env } },
   );
 }
@@ -95,53 +141,39 @@ const addition =
   '- `ADDED widget` **New behavior** — The widget MUST respond.\n  - GIVEN an active widget; WHEN invoked; THEN it responds.';
 
 describe('transactional .thoth change archive', () => {
-  test.each([
-    'skills',
-    'plugin/skills',
-  ])('%s archive refuses an envelope after an intervening H2 without mutations', (skillsRoot) => {
+  test('archive refuses an envelope after an intervening H2 without mutations', () => {
     const f = fixture(addition);
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     const misplaced = readFileSync(record, 'utf8').replace(
       '**Oracle envelope**:',
       '## Oracle result\n\n**Oracle envelope**:',
     );
     writeFileSync(record, misplaced);
-    const result = archive(
-      f,
-      {},
-      join(process.cwd(), skillsRoot, 'thoth-archive/scripts/archive.mjs'),
-    );
+    const result = archive(f);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('SDD-ORACLE-ENVELOPE-MISSING');
     expect(readFileSync(record, 'utf8')).toBe(misplaced);
     expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
     expect(
-      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo')),
+      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo.md')),
     ).toBe(false);
     expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
   });
 
-  test.each([
-    'skills',
-    'plugin/skills',
-  ])('%s archive accepts an envelope after an intervening H3', (skillsRoot) => {
+  test('archive accepts an envelope after an intervening H3', () => {
     const f = fixture(addition);
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     const amended = readFileSync(record, 'utf8').replace(
       '**Oracle envelope**:',
       '### Oracle result\n\n**Oracle envelope**:',
     );
     writeFileSync(record, amended);
-    const result = archive(
-      f,
-      {},
-      join(process.cwd(), skillsRoot, 'thoth-archive/scripts/archive.mjs'),
-    );
+    const result = archive(f);
     expect(result.status, result.stderr).toBe(0);
     expect(existsSync(record)).toBe(false);
     expect(
       readFileSync(
-        join(f.root, '.thoth/changes/archive/2026-09-28-demo/demo.md'),
+        join(f.root, '.thoth/changes/archive/2026-09-28-demo.md'),
         'utf8',
       ),
     ).toBe(amended);
@@ -152,10 +184,10 @@ describe('transactional .thoth change archive', () => {
 
   test('refuses an envelope bound to another record without changing record or specs', () => {
     const f = fixture(addition);
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     const mismatched = readFileSync(record, 'utf8').replace(
-      '.thoth/changes/demo/demo.md',
-      '.thoth/changes/other/other.md',
+      '.thoth/changes/demo.md',
+      '.thoth/changes/other.md',
     );
     writeFileSync(record, mismatched);
     const result = archive(f);
@@ -164,7 +196,7 @@ describe('transactional .thoth change archive', () => {
     expect(readFileSync(record, 'utf8')).toBe(mismatched);
     expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
     expect(
-      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo')),
+      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo.md')),
     ).toBe(false);
     expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
   });
@@ -174,9 +206,9 @@ describe('transactional .thoth change archive', () => {
     'PASS',
   ])('refuses a preceding %s envelope beside the marked PASS without mutations', (verdict) => {
     const f = fixture(addition);
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     const original = readFileSync(record, 'utf8');
-    const envelope = original.match(/```thoth-result\n[\s\S]*?\n```/)![0];
+    const envelope = matchSnippet(original, /```thoth-result\n[\s\S]*?\n```/);
     const duplicated = original.replace(
       '**Oracle envelope**:',
       `${envelope.replace('"verdict":"PASS"', `"verdict":"${verdict}"`)}\n\n**Oracle envelope**:`,
@@ -188,7 +220,7 @@ describe('transactional .thoth change archive', () => {
     expect(readFileSync(record, 'utf8')).toBe(duplicated);
     expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
     expect(
-      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo')),
+      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo.md')),
     ).toBe(false);
     expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
   });
@@ -198,9 +230,9 @@ describe('transactional .thoth change archive', () => {
     'ThOtH-ReSuLt',
   ])('refuses a second %s block without mutations', (info) => {
     const f = fixture(addition);
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     const original = readFileSync(record, 'utf8');
-    const envelope = original.match(/```thoth-result\n[\s\S]*?\n```/)![0];
+    const envelope = matchSnippet(original, /```thoth-result\n[\s\S]*?\n```/);
     const duplicated = `${original}\n${envelope.replace('thoth-result', info)}\n`;
     writeFileSync(record, duplicated);
     const result = archive(f);
@@ -209,19 +241,19 @@ describe('transactional .thoth change archive', () => {
     expect(readFileSync(record, 'utf8')).toBe(duplicated);
     expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
     expect(
-      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo')),
+      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo.md')),
     ).toBe(false);
     expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
   });
 
   test('refuses a FAIL envelope hidden by an example heading without mutations', () => {
     const f = fixture(addition);
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     const original = readFileSync(record, 'utf8');
-    const envelope = original.match(/```thoth-result\n[\s\S]*?\n```/)![0];
+    const envelope = matchSnippet(original, /```thoth-result\n[\s\S]*?\n```/);
     const duplicated = original.replace(
-      '## Closeout',
-      `\`\`\`\`markdown\n## Hidden heading\n${envelope.replace('"verdict":"PASS"', '"verdict":"FAIL"')}\n\`\`\`\`\n\n## Closeout`,
+      '**Archive**: READY',
+      `\`\`\`\`markdown\n## Hidden heading\n${envelope.replace('"verdict":"PASS"', '"verdict":"FAIL"')}\n\`\`\`\`\n\n**Archive**: READY`,
     );
     writeFileSync(record, duplicated);
     const result = archive(f);
@@ -230,18 +262,19 @@ describe('transactional .thoth change archive', () => {
     expect(readFileSync(record, 'utf8')).toBe(duplicated);
     expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
     expect(
-      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo')),
+      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo.md')),
     ).toBe(false);
     expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
   });
 
   test('refuses an envelope inside Authorization without mutations', () => {
     const f = fixture(addition);
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     const original = readFileSync(record, 'utf8');
-    const binding = original.match(
+    const binding = matchSnippet(
+      original,
       /\*\*Oracle envelope\*\*:\n\n```thoth-result\n[\s\S]*?\n```\n\n/,
-    )![0];
+    );
     const misplaced = original
       .replace(binding, '')
       .replace('## Verification', `${binding}## Verification`);
@@ -252,14 +285,14 @@ describe('transactional .thoth change archive', () => {
     expect(readFileSync(record, 'utf8')).toBe(misplaced);
     expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
     expect(
-      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo')),
+      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo.md')),
     ).toBe(false);
     expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
   });
 
   test('archives after Authorization-only bookkeeping edits without a new review', () => {
     const f = fixture();
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     const amended = readFileSync(record, 'utf8').replace(
       '**Implementation**: AUTHORIZED',
       '**Implementation**: AUTHORIZED\n\n- Authorization confirmed by root.',
@@ -269,7 +302,7 @@ describe('transactional .thoth change archive', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(
       readFileSync(
-        join(f.root, '.thoth/changes/archive/2026-09-28-demo/demo.md'),
+        join(f.root, '.thoth/changes/archive/2026-09-28-demo.md'),
         'utf8',
       ),
     ).toBe(amended);
@@ -277,7 +310,7 @@ describe('transactional .thoth change archive', () => {
 
   test('rejects a pre-Authorization edit as stale without mutating the active record or specs', () => {
     const f = fixture(addition);
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     const stale = readFileSync(record, 'utf8').replace(
       'Deliver behavior.',
       'Deliver changed behavior.',
@@ -289,28 +322,32 @@ describe('transactional .thoth change archive', () => {
     expect(readFileSync(record, 'utf8')).toBe(stale);
     expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
     expect(
-      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo')),
+      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo.md')),
     ).toBe(false);
     expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
   });
 
   test('archives the verified ID-named record and applies declared canonical delta only', () => {
     const f = fixture(addition);
+    const original = readFileSync(f.change);
     const result = archive(f);
     expect(result.status, result.stderr).toBe(0);
     const report = JSON.parse(result.stdout);
-    const archiveDir = join(f.root, '.thoth/changes/archive/2026-09-28-demo');
+    const archived = join(f.root, '.thoth/changes/archive/2026-09-28-demo.md');
     expect(report).toMatchObject({
       status: 'archived',
       changeId: 'demo',
-      archivePath: archiveDir,
-      recordPath: join(archiveDir, 'demo.md'),
+      archivePath: archived,
+      recordPath: archived,
+      archive: archived,
+      originalChangeRoot: f.change,
+      updated: ['.thoth/specs/widget/spec.md'],
       specsUpdated: ['widget'],
     });
-    expect(readFileSync(join(archiveDir, 'demo.md'), 'utf8')).toContain(
-      '**Archive**: READY',
-    );
-    expect(existsSync(join(archiveDir, '2026-09-28-demo.md'))).toBe(false);
+    expect(readFileSync(archived)).toEqual(original);
+    expect(
+      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo')),
+    ).toBe(false);
     expect(existsSync(f.change)).toBe(false);
     expect(
       readFileSync(join(f.root, '.thoth/specs/widget/spec.md'), 'utf8'),
@@ -358,7 +395,7 @@ describe('transactional .thoth change archive', () => {
         '--project',
         f.root,
         '--change',
-        other.change,
+        relative(f.root, other.change),
         '--date',
         '2026-09-28',
         '--json',
@@ -366,7 +403,8 @@ describe('transactional .thoth change archive', () => {
       { windowsHide: true, encoding: 'utf8' },
     );
     expect(mismatch.status).not.toBe(0);
-    expect(existsSync(join(other.change, 'demo.md'))).toBe(true);
+    expect(mismatch.stderr).toContain('Project root does not match');
+    expect(existsSync(other.change)).toBe(true);
   });
 
   test('rejects missing or stale verification without changing active record or specs', () => {
@@ -383,7 +421,7 @@ describe('transactional .thoth change archive', () => {
     const reviewed =
       '# Widget Specification\n\n## Requirements\n\n### Requirement: Existing behavior\n\nThe reviewed behavior.\n';
     const f = fixture(modified, 'demo', { widget: reviewed });
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     writeFileSync(
       record,
       readFileSync(record, 'utf8').replace(
@@ -416,7 +454,7 @@ describe('transactional .thoth change archive', () => {
     expect(result.status).not.toBe(0);
     expect(existsSync(f.change)).toBe(true);
     expect(
-      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo')),
+      existsSync(join(f.root, '.thoth/changes/archive/2026-09-28-demo.md')),
     ).toBe(false);
     expect(readFileSync(spec, 'utf8')).toBe(newer);
     expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
@@ -424,7 +462,7 @@ describe('transactional .thoth change archive', () => {
 
   test('requires reviewed baselines and rejects deleted or newly created canonical targets', () => {
     const missing = fixture(addition);
-    const missingRecord = join(missing.change, `${missing.id}.md`);
+    const missingRecord = missing.change;
     writeFileSync(
       missingRecord,
       readFileSync(missingRecord, 'utf8').replace(
@@ -435,7 +473,9 @@ describe('transactional .thoth change archive', () => {
     expect(archive(missing).status).not.toBe(0);
     expect(existsSync(missing.change)).toBe(true);
     expect(
-      existsSync(join(missing.root, '.thoth/changes/archive/2026-09-28-demo')),
+      existsSync(
+        join(missing.root, '.thoth/changes/archive/2026-09-28-demo.md'),
+      ),
     ).toBe(false);
 
     const added = fixture(addition);
@@ -455,7 +495,9 @@ describe('transactional .thoth change archive', () => {
     expect(archive(deleted).status).not.toBe(0);
     expect(existsSync(deleted.change)).toBe(true);
     expect(
-      existsSync(join(deleted.root, '.thoth/changes/archive/2026-09-28-demo')),
+      existsSync(
+        join(deleted.root, '.thoth/changes/archive/2026-09-28-demo.md'),
+      ),
     ).toBe(false);
   });
 
@@ -478,45 +520,114 @@ describe('transactional .thoth change archive', () => {
     expect(updated).toContain('The new statement MUST hold.');
   });
 
-  test('fails closed on unsafe IDs, destination collisions, and symlinked parents', () => {
-    for (const id of ['con', 'nul', 'COM1', 'LPT9']) {
-      const f = fixture('- None.', id);
-      expect(archive(f).status, id).not.toBe(0);
-      expect(existsSync(f.change)).toBe(true);
-    }
-    const f = fixture();
-    const destination = join(f.root, '.thoth/changes/archive/2026-09-28-demo');
-    mkdirSync(destination, { recursive: true });
-    writeFileSync(join(destination, 'unrelated'), 'preserve');
-    expect(archive(f).status).not.toBe(0);
-    expect(readFileSync(join(destination, 'unrelated'), 'utf8')).toBe(
-      'preserve',
-    );
-    expect(existsSync(f.change)).toBe(true);
-
-    const symlink = fixture();
-    const outside = join(symlink.root, 'outside');
-    mkdirSync(outside);
-    rmSync(join(symlink.root, '.thoth/changes/archive'), {
-      recursive: true,
-      force: true,
-    });
-    symlinkSync(
-      outside,
-      join(symlink.root, '.thoth/changes/archive'),
-      'junction',
-    );
-    expect(archive(symlink).status).not.toBe(0);
-    expect(existsSync(symlink.change)).toBe(true);
-  });
-
-  test('rolls back a handled canonical write fault and preserves the active record', () => {
-    const f = fixture(addition);
-    const result = archive(f, {
-      THOTH_ARCHIVE_TEST_FAULT: 'after-first-canonical-write',
+  test.each(['con', 'nul', 'COM1', 'LPT9'])('rejects unsafe ID %s', (id) => {
+    const { root } = fixture();
+    const result = archive({
+      root,
+      change: join(root, '.thoth/changes', `${id}.md`),
     });
     expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Unsafe or reserved change ID');
+  });
+
+  test.each([
+    'flat file',
+    'legacy directory',
+  ])('rejects a destination collision with a %s', (kind) => {
+    const f = fixture(addition);
+    const stem = join(f.root, '.thoth/changes/archive/2026-09-28-demo');
+    const collision =
+      kind === 'flat file' ? `${stem}.md` : join(stem, 'demo.md');
+    mkdirSync(dirname(collision), { recursive: true });
+    writeFileSync(collision, 'preserve');
+    const original = readFileSync(f.change, 'utf8');
+
+    const result = archive(f);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Archive destination already exists');
+    expect(readFileSync(collision, 'utf8')).toBe('preserve');
+    expect(readFileSync(f.change, 'utf8')).toBe(original);
+    expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
+    expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
+  });
+
+  test('rejects a symlinked archive ancestor without writing outside the archive', () => {
+    const f = fixture(addition);
+    const outside = join(f.root, 'outside');
+    mkdirSync(outside);
+    symlinkSync(outside, join(f.root, '.thoth/changes/archive'), 'junction');
+
+    const result = archive(f);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Symlinked path component');
+    expect(existsSync(join(outside, '2026-09-28-demo.md'))).toBe(false);
     expect(existsSync(f.change)).toBe(true);
     expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
+  });
+
+  test('rejects a legacy active record with cutover guidance', () => {
+    const f = fixture();
+    const legacy = join(f.root, '.thoth/changes/demo/demo.md');
+    mkdirSync(dirname(legacy));
+    writeFileSync(legacy, readFileSync(f.change));
+    rmSync(f.change);
+
+    const result = archive({ ...f, change: legacy });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('must be converted to the flat layout');
+    expect(existsSync(legacy)).toBe(true);
+  });
+
+  test('archiveWork takes a project-relative record path and returns the moved path', () => {
+    const f = fixture();
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+        import { archiveWork } from ${JSON.stringify(pathToFileURL(script).href)};
+        console.log(JSON.stringify(archiveWork({
+          projectRoot: ${JSON.stringify(f.root)},
+          recordPath: '.thoth/changes/demo.md',
+          date: '2026-09-28',
+        })));
+      `,
+      ],
+      { windowsHide: true, encoding: 'utf8' },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    const target = join(f.root, '.thoth/changes/archive/2026-09-28-demo.md');
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      archivePath: target,
+      recordPath: target,
+    });
+    expect(existsSync(target)).toBe(true);
+    expect(existsSync(f.change)).toBe(false);
+  });
+
+  test.each([
+    'after-first-canonical-write',
+    'after-archive-link',
+  ])('rolls back a handled fault at %s', (fault) => {
+    const existing =
+      '# Widget Specification\n\n## Requirements\n\n### Requirement: Existing behavior\n\nThe existing requirement remains.\n';
+    const f = fixture(
+      `${addition}\n${addition.replace('ADDED widget', 'ADDED other')}`,
+      'demo',
+      { widget: existing },
+    );
+    const record = readFileSync(f.change, 'utf8');
+
+    const result = archive(f, { THOTH_ARCHIVE_TEST_FAULT: fault });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Injected archive fault');
+    expect(readFileSync(f.change, 'utf8')).toBe(record);
+    expect(
+      readFileSync(join(f.root, '.thoth/specs/widget/spec.md'), 'utf8'),
+    ).toBe(existing);
+    expect(existsSync(join(f.root, '.thoth/specs/other'))).toBe(false);
+    expect(existsSync(join(f.root, '.thoth/changes/archive'))).toBe(false);
+    expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
   });
 });

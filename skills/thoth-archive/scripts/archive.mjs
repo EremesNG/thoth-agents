@@ -10,6 +10,7 @@ import {
   renameSync,
   rmdirSync,
   rmSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -133,42 +134,69 @@ function existsNoFollow(path) {
   }
 }
 
+function validateArchive(recordPath) {
+  const result = validate({ change: recordPath, through: 'archive' });
+  if (!result.valid)
+    throw new Error(
+      `Archive rejected: ${result.errors.map((error) => error.code).join(', ')}`,
+    );
+  return result;
+}
+
 export function archiveChange({ change, date, projectRoot }) {
-  const changeRoot =
-    projectRoot && !isAbsolute(change)
-      ? resolve(projectRoot, change)
-      : resolve(change);
-  const location = resolveSddChangeLocation(changeRoot);
-  if (location.archived)
-    throw new Error('Only an active change can be archived');
-  const { id, recordPath, projectRoot: locatedRoot } = location;
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-    new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date
-  )
-    throw new Error('Date must be a real ISO date');
-  const root = locatedRoot;
+  const input = projectRoot ? resolve(projectRoot, change) : resolve(change);
+  const {
+    id,
+    recordPath,
+    projectRoot: root,
+    archived,
+    legacy,
+  } = resolveSddChangeLocation(input);
+  if (archived) throw new Error('Only an active change can be archived');
   if (projectRoot && resolve(projectRoot) !== root)
     throw new Error('Project root does not match the change root');
-  const target = localPath(root, `.thoth/changes/archive/${date}-${id}`);
-  if (existsNoFollow(target))
-    throw new Error('Archive destination already exists');
+  if (legacy)
+    throw new Error(
+      'Legacy active records must be converted to the flat layout and verified there before archiving',
+    );
+  const instant = new Date(`${date}T00:00:00Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    Number.isNaN(instant.valueOf()) ||
+    instant.toISOString().slice(0, 10) !== date
+  )
+    throw new Error('Date must be a real ISO date');
+  const legacyTarget = join(root, '.thoth/changes/archive', `${date}-${id}`);
+  const target = `${legacyTarget}.md`;
+  const assertAbsent = (path) => {
+    if (existsNoFollow(localPath(root, path)))
+      throw new Error('Archive destination already exists');
+  };
+  assertAbsent(target);
+  assertAbsent(legacyTarget);
   if (
     readdirSync(join(root, '.thoth')).some((name) =>
       name.startsWith('.archive-'),
     )
   )
     throw new Error('An unfinished archive transaction requires inspection');
-  const initial = validate({ change: changeRoot, through: 'closeout' });
-  if (!initial.valid)
-    throw new Error(
-      `Closeout rejected: ${initial.errors.map((error) => error.code).join(', ')}`,
-    );
+  validateArchive(recordPath);
   const transaction = localPath(root, '.thoth/.archive-transaction');
   mkdirSync(transaction); // Exclusive lock, followed by fresh validation under the lock.
   const applied = [];
   const created = [];
   let updates = [];
+  let targetLinked = false;
+  const assertLinkedRecord = () => {
+    const source = lstatSync(localPath(root, recordPath), { bigint: true });
+    const destination = lstatSync(localPath(root, target), { bigint: true });
+    if (
+      !source.isFile() ||
+      source.dev !== destination.dev ||
+      source.ino !== destination.ino
+    )
+      throw new Error('Concurrent archive edit preserved');
+  };
   const parents = (path) => {
     if (existsNoFollow(path)) {
       const stat = lstatSync(path);
@@ -181,11 +209,7 @@ export function archiveChange({ change, date, projectRoot }) {
     created.push(path);
   };
   try {
-    const result = validate({ change: changeRoot, through: 'closeout' });
-    if (!result.valid)
-      throw new Error(
-        `Closeout rejected: ${result.errors.map((error) => error.code).join(', ')}`,
-      );
+    const result = validateArchive(recordPath);
     updates = planUpdates(root, result.deltas);
     assertReviewedBaselines(root, updates, result.specBaselines ?? []);
     for (const path of [
@@ -203,7 +227,7 @@ export function archiveChange({ change, date, projectRoot }) {
       join(transaction, 'recovery.json'),
       JSON.stringify({
         changeId: id,
-        changeRoot,
+        changeRoot: recordPath,
         recordPath,
         target,
         originals: updates.map(({ path, before, after }) => ({
@@ -214,11 +238,7 @@ export function archiveChange({ change, date, projectRoot }) {
       }),
       { flag: 'wx' },
     );
-    const latest = validate({ change: changeRoot, through: 'closeout' });
-    if (!latest.valid)
-      throw new Error(
-        `Closeout rejected before mutation: ${latest.errors.map((error) => error.code).join(', ')}`,
-      );
+    const latest = validateArchive(recordPath);
     assertReviewedBaselines(root, updates, latest.specBaselines ?? []);
     const reviewed = new Map(
       (latest.specBaselines ?? []).map((baseline) => [baseline.path, baseline]),
@@ -271,13 +291,31 @@ export function archiveChange({ change, date, projectRoot }) {
           'Concurrent durable edit detected; transaction retained',
         );
     }
-    parents(dirname(target));
-    // Location is the durable archive status; move the verified record unchanged.
-    renameSync(changeRoot, target);
+    parents(localPath(root, dirname(target)));
+    assertAbsent(legacyTarget);
+    assertAbsent(target);
+    // Install without replacing a concurrent destination. Unlinking the active
+    // name commits the move; until then the original is still available.
+    linkSync(localPath(root, recordPath), target);
+    targetLinked = true;
+    if (process.env.THOTH_ARCHIVE_TEST_FAULT === 'after-archive-link')
+      throw new Error('Injected archive fault');
+    assertAbsent(legacyTarget);
+    assertLinkedRecord();
+    unlinkSync(recordPath);
   } catch (error) {
     const recoveryErrors = [];
+    if (targetLinked) {
+      try {
+        assertLinkedRecord();
+        unlinkSync(target);
+      } catch (recovery) {
+        recoveryErrors.push(recovery.message);
+      }
+    }
     for (const [index, item] of [...applied].reverse().entries()) {
       try {
+        localPath(root, item.path);
         if (item.installed) {
           const displaced = join(transaction, `rollback-${index}`);
           renameSync(item.path, displaced);
@@ -293,7 +331,7 @@ export function archiveChange({ change, date, projectRoot }) {
     }
     for (const path of created.reverse())
       try {
-        rmdirSync(path);
+        rmdirSync(localPath(root, path));
       } catch (recovery) {
         if (recovery.code !== 'ENOTEMPTY')
           recoveryErrors.push(recovery.message);
@@ -309,14 +347,13 @@ export function archiveChange({ change, date, projectRoot }) {
   } catch {
     warnings.push(`Inspect retained transaction: ${transaction}`);
   }
-  const archivedRecordPath = join(target, `${id}.md`);
   return {
     status: 'archived',
     changeId: id,
     archivePath: target,
-    recordPath: archivedRecordPath,
+    recordPath: target,
     archive: target,
-    originalChangeRoot: changeRoot,
+    originalChangeRoot: recordPath,
     updated: updates.map((item) =>
       relative(root, item.path).replaceAll('\\', '/'),
     ),
@@ -325,8 +362,8 @@ export function archiveChange({ change, date, projectRoot }) {
   };
 }
 
-export function archiveWork({ projectRoot, changeRoot, date }) {
-  return archiveChange({ change: changeRoot, date, projectRoot });
+export function archiveWork({ projectRoot, recordPath, changeRoot, date }) {
+  return archiveChange({ change: recordPath ?? changeRoot, date, projectRoot });
 }
 
 if (

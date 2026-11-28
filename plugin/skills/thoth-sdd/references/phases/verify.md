@@ -1,28 +1,81 @@
 # Verify
 
-Every change requires final verification against accepted outcomes and actual execution evidence. Small low-risk work uses focused independent root checks; substantial or materially risky work requires a fresh read-only Oracle independent from the writer. Against these accepted outcomes and frozen inputs, what is satisfied, violated or unverified? Inspect the actual diff and decisive checks; identify counterevidence to the writer's claims. Judge behavior, completeness, correctness, coherence, and residual risks. The plan-review three-blocker limit does not apply to final verification.
+Every change needs final verification of the actual diff and focused checks
+against accepted outcomes. For small work use focused root verification, or an
+optional recordless Oracle judging the assigned outcomes. For substantial work
+the first final judgment uses a fresh read-only Oracle independent of the writer.
+Judge only the named R-n risks and regressions in what they touch; root closes other S-n outcomes with focused-check evidence.
+Inspect frozen inputs, decisive checks, and counterevidence to the writer's claims.
+Record-bound reviews return at most three blocking findings per round, each
+citing S-n or R-n; uncited issues are nonblocking cautions. Recordless findings
+need no citations. No writer approves their own work.
 
-For Oracle final verification of a small change without a record, require a valid delivery verdict with `mode:"no-record"`, null `record` and `recordSha256`, and `recordDigest:"none"`. Oracle omits both `reviewedRecord` and `reviewedRecordSha256`. Only in the CLI fallback, root passes `--no-record`. Do not combine `--no-record` with `--record-sha256` or plan-review. Otherwise final verification still requires both binding fields.
+## Request and validate the gate
 
-Before requesting final Oracle for substantial work, root runs `node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id> --through verify --json`. This gate requires ready coverage, complete tasks, authorization disposition/provenance, and reviewed source digests/baselines; final-review fields, AC evidence rows, and Archive may remain placeholders. For each capability named by a durable delta, root adds exactly one `Source` entry for `.thoth/specs/<capability>/spec.md`: its reviewed SHA-256 when it exists, or `absent` only when no canonical file exists.
+For substantial work, first run `node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --through verify --json`.
+It checks the complete plan, completed tasks, review selection and authorization,
+and current reviewed sources. Include at least one reviewed `Source` entry, and
+exactly one for each canonical spec affected by a delta: its SHA-256 or `absent`
+if no canonical spec exists. Final evidence and Archive may remain placeholders.
+Root-owned bookkeeping is not part of the Oracle judgment.
 
-Assign Oracle a `final-verification` review of the substantial record. Oracle returns exactly one fenced `thoth-result` JSON envelope as the entire final message, following the Oracle gate contract with `role: "oracle"`, `review.kind: "final-verification"`, and `review.verdict: "PASS" | "FAIL" | "BLOCKED"`. Its review includes `reviewedRecord` naming the reviewed record path and `reviewedRecordSha256` containing the 64 lowercase hex SHA-256 of exact UTF-8 record bytes preceding the case-sensitive `## Authorization` heading. PASS requires `status: "complete"` and no blocking risks. FAIL reports findings; BLOCKED is an actual inability to complete review, never a substitute for a malformed result or exhausted format repair.
+Oracle returns exactly one fenced `thoth-result` JSON envelope as its entire
+final message, with `role: "oracle"`, `review.kind: "final-verification"`, and
+`review.verdict: "PASS" | "FAIL" | "BLOCKED"`. PASS needs `status: "complete"`
+and no blocking risks. FAIL reports findings; BLOCKED means an actual inability
+to finish, not an invalid result or exhausted format repair. Record-bound review
+includes `reviewedRecord` and `reviewedRecordSha256` (64 lowercase hex characters
+hashing exact UTF-8 record bytes before the case-sensitive `## Authorization`).
 
-Record equality, `mode` and `recordDigest` checks apply only to final verification. Plan review requires `valid:true`, `kind:"plan-review"`, `verdict:"OKAY"`, and `record` null or the assigned record; ignore `mode` and `recordDigest`.
+Use the harness-delivered `thoth-gate-verdict` per the entrypoint's
+**Specialist result validation**. Record equality, `mode` and `recordDigest`
+checks apply only to final verification. For record-bound PASS require the
+assigned record, `mode:"record"`, and `recordDigest:"match"`; if digest agreement
+is unavailable, independently hash the record prefix and compare, without
+rerunning the validator. Use the explicit compact CLI fallback only when no verdict was delivered;
+validate the unchanged result with `--review-kind final-verification --record-sha256 <hex>`
+using the independently calculated digest. Claude Code verdicts arrive with
+Subagent hand-back reports (foreground or background; match `agent` to the
+result's `agentId`) and completed foreground `Agent` results whose content carries the report.
+For deliveries without a verdict, use the compact CLI fallback above.
 
-Root uses the harness-delivered `thoth-gate-verdict` under thoth-sdd **Specialist result validation**: exactly one outside the envelope fence, `valid:true`, assigned `kind:"final-verification"`, `verdict:"PASS"`, assigned `record`, `mode:"record"`, and `recordDigest:"match"`. Never re-emit the envelope to validate it. If a valid verdict reports `recordDigest:"unavailable"`, independently hash exact UTF-8 record bytes before `## Authorization` and compare with `recordSha256`; mismatch or unavailable calculation means no approval, with no validator rerun. Use the explicit compact CLI fallback only when no verdict was delivered: unchanged result, `--review-kind final-verification --record-sha256 <hex>` with the independently calculated expected prefix digest. Claude Code verdicts arrive with Subagent hand-back reports (foreground or background; `agent` is the agent id, match it to the Agent result's `agentId`) and completed foreground `Agent` results whose content carries the report. Other deliveries (e.g. background runs without hand-back) carry none; use the explicit compact CLI fallback.
+For recordless final verification require `mode:"no-record"`, null `record` and
+`recordSha256`, and `recordDigest:"none"`. Oracle omits both `reviewedRecord` and `reviewedRecordSha256`.
+In fallback only, root passes `--no-record`. Do not combine `--no-record` with
+`--record-sha256` or plan-review.
 
-Root records `**Reviewer**: oracle`, `**Independent from implementer**: Yes`, `**Verdict**: PASS`, and `**Reviewed record SHA-256**` only from a validated PASS whose digest matches the current record, after judging content and confirming reviewer independence and provenance. Root copies the verdict and `recordSha256` into the record (accepted CLI summary/digest in fallback); use `recordSha256` for the SHA field. Invalid results, FAIL, BLOCKED, and diagnosis/advice reviews do not authorize closeout or archive; route findings to convergence and report contract failures truthfully.
+## Record PASS and archive
 
-Substantial records must not contain other `thoth-result` fences or `**Oracle envelope**:` marker lines anywhere in the file; write examples inline instead.
+Order: `verify` → fresh first final Oracle → root validates and records PASS → `archive` validation → archive.
+Confirm independence, provenance, scope, checks, and a validated PASS whose digest matches
+the current record. Root copies the verdict and `recordSha256` into the record
+(accepted compact summary and digest in fallback). Set `**Reviewer**: oracle`,
+`**Independent from implementer**: Yes`, `**Verdict**: PASS`, and one
+`**Reviewed record SHA-256**` field. Root pastes the unchanged final-verification envelope under `**Oracle envelope**:`
+(post-PASS bookkeeping in Verification; no new review). Plan-review envelopes are not embedded.
+No other envelope marker or `thoth-result` fence belongs in the record.
 
-Order: `verify` → fresh final Oracle → root validates and pastes → `closeout` → archive. After accepting a validated PASS, root pastes the Oracle's unchanged final-verification envelope under `**Oracle envelope**:` in the record's Verification section (post-PASS bookkeeping in Verification; no new review). Plan-review envelopes are not embedded. Closeout fails without exactly one valid PASS envelope matching the record path and prefix digest, consistent with `**Verdict**` and `**Reviewed record SHA-256**`. Preserve the envelope unchanged when archiving; archived validation accepts its original active record path. Historical archived records are not retrofitted or re-validated by this rule.
+In Verification, root records each outcome as `- S-n: PASS | check | evidence`
+and sets `**Archive**: READY`. Archive validation requires exactly one valid PASS envelope matching the record path and prefix digest,
+consistent with `**Verdict**` and `**Reviewed record SHA-256**`. Keep the envelope
+unchanged when archiving. Changes before `## Authorization` invalidate the digest;
+edits to Authorization or Verification alone do not require re-review if the
+implementation, provenance, and source baselines remain current. Keep all
+post-PASS bookkeeping in Verification, not in task rows or a separate report.
 
-After accepted review, root records each outcome's concrete PASS evidence, actual checks, source SHA-256 digests, and the matched record-prefix hash. After PASS, edits confined to Authorization, Verification, or Closeout need no new review; any edit before `## Authorization` requires fresh independent review and a new digest. This allowance never waives structural checks, truthful provenance, stale-source rejection, or review of changed implementation. Recheck baselines after review; missing or stale digests/absence, missing evidence, or blockers prevent closeout and archive. Never create a verification report or evidence directory; route actionable findings to convergence.
+## Repair and retry
 
+Plan review OKAY/REJECT judges the record; root repairs REJECT.
+Final verification PASS/FAIL judges the implementation. Invalid results, FAIL,
+BLOCKED, and diagnosis/advice reviews do not authorize archive. Root records remaining
+acceptance-linked work in the substantial record when one exists, otherwise in
+the brief in-session small plan. The owning Worker or Designer repairs each affected surface;
+root coordinates and does not repair implementation unless the user explicitly instructs direct work.
+Even then, never self-approve and report unavailable independent review.
 
-Plan review OKAY/REJECT judges the record; root repairs REJECT. Final verification PASS/FAIL judges the implementation.
-
-Root records remaining acceptance-linked work in the substantial record when one exists, otherwise in the brief in-session small plan; the owning Worker or Designer repairs each affected surface; root coordinates and does not repair implementation unless the user explicitly instructs direct work; even then, never self-approve and report unavailable independent review.
-
-Repeat independent verification as the change's verification level requires; substantial or materially risky work uses a fresh Oracle. Material changes in intent, scope or risk reopen understanding and planning before further implementation.
+Retry independent verification at the required level. For Oracle retries, judge
+only the prior findings ledger and repair-diff regressions. A same-gate retry
+may continue the same Oracle natively; otherwise give a fresh Oracle the ledger.
+Stop after three consecutive REJECT or FAIL rounds on one gate; ask the user to
+amend S-n/R-n, split, accept risk, or continue. Material changes in intent, scope or risk
+reopen understanding, classification and planning before further implementation.

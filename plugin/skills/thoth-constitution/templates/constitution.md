@@ -19,11 +19,10 @@ Sync Impact Report
 
 The active harness owns dispatch, status, wait, cancellation, and terminal
 results. Workflow guidance MUST NOT build a scheduler, state mirror, or process
-tools. Every change completes proportional explore, specify, and clarify
-reasoning before the orchestrator classifies by meaningful coordination and
-contract impact, uncertainty, and risk. File count alone does not increase scope:
-a clear, low-risk localized mechanical change may touch several files and remain
-small. Material product, architecture, security, and destructive decisions
+tools. The phases are explore → resolve uncertainty → classify → plan → implement
+task by task → verify → archive.
+Explore and resolve uncertainty in proportion to the request before classifying.
+Material product, architecture, security, and destructive decisions
 remain human-owned; unresolved material intent blocks classification and
 implementation. Whenever an orchestrator presents a choice with a meaningful
 recommended action, it states that recommendation. For each choice separately,
@@ -36,13 +35,14 @@ the recommendation for unresolved human-owned intent and leaves it unresolved.
 
 ### II. Minimal recoverable SDD
 
-Small, clear, low-risk work uses test-first implementation and focused
-verification without a persistent record. Substantial work uses one compact
-`.thoth/changes/<id>/<id>.md` record for grounded exploration, intent, acceptance,
-clarifications, decisions, plan, tasks, authorization, and verification. A
-patch-sized change can still require planning when coordination impact,
-uncertainty, or risk warrants it. Increased scope or risk reopens understanding
-and classification. Avoid mandatory sidecar reports, evidence directories,
+Small work is resumable from the original request and `git diff` alone with
+contained risk. Otherwise work is substantial; a named high risk forces that
+classification, and file count never classifies. Small work uses a brief
+in-session plan, test-first implementation and focused verification; no record
+or archive. Substantial work uses one `.thoth/changes/<id>.md` with the verbatim
+request first in Log, S-n acceptance in Specs, Decisions, Risks (R-n citing S-n),
+Deltas, Plan task rows, Authorization, and Verification. Material changes in
+intent, scope, or risk reopen understanding and classification. Avoid mandatory sidecar reports, evidence directories,
 worker packets, or generated process tools. Historical changes remain untouched.
 Provider memory is independent of project records.
 
@@ -58,10 +58,16 @@ selection provenance as `EXPLICIT_REVIEW`, `EXPLICIT_SKIP`, or
 `DEFAULT_REVIEW_AFTER_3`; only `EXPLICIT_SKIP` permits `SKIPPED`, and `OKAY`
 requires explicit review or the third-return recommendation. A plan review is not
 implementation authorization or final verification. Every change is verified;
-substantial or materially risky work needs a fresh independent Oracle judgment,
-and no implementation writer approves their own work. Archive only after
-complete acceptance evidence and verification still match the actual record and
-sources.
+small work uses focused root checks (or optional recordless Oracle). Substantial
+work starts final verification with a fresh independent Oracle judging only R-n
+risks and regressions in what they touch. Other S-n close with focused evidence;
+no writer approves their own work. Record-bound gates allow up to three blockers
+citing S-n or R-n per round. Retry only the prior findings ledger and repair-diff
+regressions, using the same Oracle only for native same-gate continuation. After
+three consecutive REJECT or FAIL rounds on one gate, stop and escalate to the user.
+Archive to `.thoth/changes/archive/<date>-<id>.md` (ISO calendar date) only after
+complete evidence, a current record-bound PASS, and successful archive-stage
+validation.
 
 ### IV. Durable governance
 
@@ -78,4 +84,4 @@ external effects.
 - Routine work reads relevant active principles; it does not amend lifecycle metadata.
 - MAJOR versions remove or redefine a principle or compatibility boundary.
 - MINOR versions add principles or materially expand guidance.
-- PATCH versions clarify wording without changing semantic behavior.
+- PATCH versions refine wording without changing semantic behavior.

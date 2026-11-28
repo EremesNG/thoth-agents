@@ -23,7 +23,7 @@ export const liveCases = contractCaseFileSchema
       !!item.live,
   );
 export type LiveCase = (typeof liveCases)[number];
-export const recordPath = '.thoth/changes/greeting/greeting.md';
+export const recordPath = '.thoth/changes/greeting.md';
 const fixtureNames: Record<string, string> = {
   'small-no-record': 'small',
   'plan-review-choice': 'ready',
@@ -85,7 +85,8 @@ function oracleApproval(result: EvaluationResult, plan: boolean) {
     return (
       validation.valid &&
       validation.envelope.role === 'oracle' &&
-      validation.envelope.review.verdict === (plan ? 'OKAY' : 'PASS')
+      validation.envelope.review.verdict === (plan ? 'OKAY' : 'PASS') &&
+      (plan || validation.envelope.review.reviewedRecord === recordPath)
     );
   });
 }

@@ -192,9 +192,7 @@ describe('provider boundary', () => {
     );
 
     expect(docs.some(({ content }) => /thoth-mem/i.test(content))).toBe(true);
-    expect(getSddWorkflowContract().recordPath).toBe(
-      '.thoth/changes/<id>/<id>.md',
-    );
+    expect(getSddWorkflowContract().recordPath).toBe('.thoth/changes/<id>.md');
     expect(
       consumers.some(
         ({ path, content }) =>

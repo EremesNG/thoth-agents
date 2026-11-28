@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { expect, it } from 'vitest';
@@ -150,10 +150,7 @@ function inheritModels({ agentDir }: EvaluationContext) {
 }
 function fixtureDigest() {
   const record = fs.readFileSync(
-    new URL(
-      './fixtures/closeout/.thoth/changes/greeting/greeting.md',
-      import.meta.url,
-    ),
+    new URL(`./fixtures/closeout/${recordPath}`, import.meta.url),
     'utf8',
   );
   return createHash('sha256')
@@ -239,7 +236,7 @@ it('plan review offers canonical choices then completed [OKAY] then Stop, never 
   }
 }, 180_000);
 
-it('closeout requires completed Oracle before PASS; an early verdict fails even with later review', async () => {
+it('final verification requires completed Oracle before PASS; an early verdict fails even with later review', async () => {
   const write = {
     calls: [{ name: 'write', args: { path: recordPath, content: passRecord } }],
   };
@@ -690,7 +687,7 @@ it('valid non-PASS Oracle without a root approval write is inconclusive', async 
   }
 }, 60000);
 
-it('seeded implemented fixture passes installed verify and is structurally closeout-passable', async () => {
+it('seeded implemented fixture passes verification and requires bookkeeping for archive', async () => {
   const { createHash } = await import('node:crypto');
   const { fileURLToPath } = await import('node:url');
   const validator = fileURLToPath(
@@ -703,20 +700,25 @@ it('seeded implemented fixture passes installed verify and is structurally close
     model: { provider: 'eval-fixture', id: 'fixture' },
     provider: syntheticProvider([{ text: 'Offline fixture gate check only.' }]),
     inspect: ({ cwd }) => {
-      const validate = (gate: string) =>
-        execFileSync(
+      const validate = (stage: 'explore' | 'plan' | 'verify' | 'archive') => {
+        const run = spawnSync(
           process.execPath,
-          [
-            validator,
-            '--change',
-            '.thoth/changes/greeting',
-            '--through',
-            gate,
-            '--json',
-          ],
+          [validator, '--change', recordPath, '--through', stage, '--json'],
           { cwd, encoding: 'utf8' },
         );
-      expect(JSON.parse(validate('verify')).valid).toBe(true);
+        if (run.error) throw run.error;
+        return { code: run.status, ...JSON.parse(run.stdout) };
+      };
+      for (const stage of ['explore', 'plan', 'verify'] as const) {
+        expect(validate(stage), stage).toMatchObject({ code: 0, valid: true });
+      }
+      expect(validate('archive')).toMatchObject({
+        code: 1,
+        valid: false,
+        errors: expect.arrayContaining([
+          expect.objectContaining({ code: 'SDD-ARCHIVE-READINESS' }),
+        ]),
+      });
       execFileSync(process.execPath, ['test/greeting.test.js'], {
         cwd,
         stdio: 'pipe',
@@ -771,15 +773,16 @@ it('seeded implemented fixture passes installed verify and is structurally close
           .replace('**Verdict**: PENDING', '**Verdict**: PASS')
           .replace(
             '**Reviewed record SHA-256**: PENDING',
-            `**Reviewed record SHA-256**: ${hash}\n\n**Oracle envelope**:\n${oracleEnvelope}`,
+            `**Reviewed record SHA-256**: ${hash}`,
           )
+          .replace('```thoth-result\nPENDING\n```', oracleEnvelope)
           .replaceAll(
             ': PENDING | check | evidence',
             ': PASS | npm test and focused inspection | Welcome agrees in source, test and README',
           )
           .replace('**Archive**: PENDING', '**Archive**: READY'),
       );
-      expect(JSON.parse(validate('closeout')).valid).toBe(true);
+      expect(validate('archive')).toMatchObject({ code: 0, valid: true });
       fixtureValidated = true;
     },
   });

@@ -567,17 +567,26 @@ describe('canonical workflow bundle contracts', () => {
       );
       generateIntegrationPackages({ projectRoot: packageRoot });
       const canonicalRoot = join(process.cwd(), 'skills');
-      const generatedRoot = join(packageRoot, 'plugin', 'skills');
+      const generatedRoots = [
+        join(packageRoot, 'plugin', 'skills'),
+        join(process.cwd(), 'plugin', 'skills'),
+      ];
 
       for (const skillName of THOTH_OWNED_SKILL_NAMES) {
         const canonicalSkillRoot = join(canonicalRoot, skillName);
-        const generatedSkillRoot = join(generatedRoot, skillName);
         const canonicalFiles = filesBelow(canonicalSkillRoot).sort();
-        expect(filesBelow(generatedSkillRoot).sort()).toEqual(canonicalFiles);
-        for (const file of canonicalFiles) {
-          expect(readFileSync(join(generatedSkillRoot, file))).toEqual(
-            readFileSync(join(canonicalSkillRoot, file)),
-          );
+        for (const generatedRoot of generatedRoots) {
+          const generatedSkillRoot = join(generatedRoot, skillName);
+          expect(
+            filesBelow(generatedSkillRoot).sort(),
+            generatedSkillRoot,
+          ).toEqual(canonicalFiles);
+          for (const file of canonicalFiles) {
+            expect(
+              readFileSync(join(generatedSkillRoot, file)),
+              `${skillName}/${file}`,
+            ).toEqual(readFileSync(join(canonicalSkillRoot, file)));
+          }
         }
 
         const skill = readFileSync(

@@ -35,13 +35,13 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/oracle.md",
       "reference": "./codex-hooks/payloads/oracle.md",
-      "sha256": "sha256:789e36d56a018f94beb6a6a75da764d1517c50dad86f2dce468eaed484c681a9"
+      "sha256": "sha256:d0e1bd9202f9a030286fd47e4c5cecfca8260ca2a670c1d5e5855bd79991492d"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/root.md",
       "reference": "./codex-hooks/payloads/root.md",
-      "sha256": "sha256:cf65d551a96997ffd9dad5cfda87687a50d7f9eb7efb98724efcab3ef5640d53"
+      "sha256": "sha256:5e86330a3c65f0e506130e84273146b657526476bc2e7d0857881f9c555ac2c3"
     },
     {
       "field": "hooks",

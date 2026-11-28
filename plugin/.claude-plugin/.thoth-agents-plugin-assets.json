@@ -24,12 +24,12 @@
     {
       "path": "agents/oracle.md",
       "kind": "agent-config",
-      "sha256": "sha256:3efa2559d61c9295e3280e415e8cd92aafabdcf6227fca74f61fd6143e92c491"
+      "sha256": "sha256:28cd09cf3b499d86983f7ef333cd9e66ede8c3944acfdb88df2b1908f6210dac"
     },
     {
       "path": "agents/orchestrator.md",
       "kind": "agent-config",
-      "sha256": "sha256:e5ec86296dfac5e28ed186f355752dafa48c6753404667c9ce734458220dbf9c"
+      "sha256": "sha256:6fba4c7abce3a5cfb27e27ed26924b0242dff3b6ddca795fac20756c3468a8d5"
     },
     {
       "path": "agents/worker.md",

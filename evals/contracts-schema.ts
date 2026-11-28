@@ -9,7 +9,15 @@ const pattern = text.refine((value) => {
     return false;
   }
 }, 'Must be a valid regular expression');
-const level = z.enum(['low', 'medium', 'high']);
+export const sddPhaseSchema = z.enum([
+  'explore',
+  'resolve',
+  'classify',
+  'plan',
+  'implement',
+  'verify',
+  'archive',
+]);
 const classification = z.enum(['small', 'substantial']);
 const common = {
   id: text.regex(/^[a-z][a-z0-9-]+$/),
@@ -69,7 +77,10 @@ export const contractCaseSchema = z.discriminatedUnion('contract', [
   z.strictObject({
     ...common,
     contract: z.literal('independent-verification'),
-    input: z.strictObject({ classification, risk: level }),
+    input: z.strictObject({
+      classification,
+      oracleSelected: z.boolean().optional(),
+    }),
     expected: z.strictObject({
       verificationRequired: z.literal(true),
       independent: z.boolean(),
@@ -104,16 +115,15 @@ export const contractCaseSchema = z.discriminatedUnion('contract', [
     ...common,
     contract: z.literal('small-proportionality'),
     input: z.strictObject({
-      scope: z.enum(['local', 'coordinated', 'cross-cutting']),
-      uncertainty: level,
-      risk: level,
+      resumableFromRequestAndDiff: z.boolean(),
+      riskContained: z.boolean(),
+      hasNamedHighRisk: z.boolean(),
       understanding: z.strictObject({
         completed: z.tuple([
-          z.literal('explore'),
-          z.literal('specify'),
-          z.literal('clarify'),
+          sddPhaseSchema.extract(['explore']),
+          sddPhaseSchema.extract(['resolve']),
         ]),
-        clarification: z.enum(['not-needed', 'resolved']),
+        resolution: z.enum(['not-needed', 'resolved']),
       }),
     }),
     expected: z.strictObject({

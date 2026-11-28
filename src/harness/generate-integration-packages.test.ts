@@ -333,7 +333,7 @@ describe('generateIntegrationPackages', () => {
     }
   });
 
-  test('keeps the committed shared plugin synchronized with the generator', () => {
+  test('keeps the committed shared plugin and Pi assets synchronized with the generator', () => {
     const dir = mkdtempSync(join(tmpdir(), 'thoth-integration-sync-'));
     try {
       writeFileSync(
@@ -342,15 +342,19 @@ describe('generateIntegrationPackages', () => {
       );
       generateIntegrationPackages({ projectRoot: dir });
 
-      const relativeRoot = 'plugin';
-      const generatedRoot = join(dir, relativeRoot);
-      const committedRoot = join(process.cwd(), relativeRoot);
-      const generatedFiles = listFiles(generatedRoot).sort();
-      expect(listFiles(committedRoot).sort()).toEqual(generatedFiles);
-      for (const path of generatedFiles) {
-        expect(readFileSync(join(committedRoot, path), 'utf8')).toBe(
-          readFileSync(join(generatedRoot, path), 'utf8'),
+      for (const relativeRoot of ['plugin', 'pi']) {
+        const generatedRoot = join(dir, relativeRoot);
+        const committedRoot = join(process.cwd(), relativeRoot);
+        const generatedFiles = listFiles(generatedRoot).sort();
+        expect(listFiles(committedRoot).sort(), relativeRoot).toEqual(
+          generatedFiles,
         );
+        for (const path of generatedFiles) {
+          expect(
+            readFileSync(join(committedRoot, path)),
+            `${relativeRoot}/${path}`,
+          ).toEqual(readFileSync(join(generatedRoot, path)));
+        }
       }
       expect(existsSync(join(process.cwd(), 'integrations'))).toBe(false);
 

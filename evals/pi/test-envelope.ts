@@ -1,3 +1,5 @@
+import { recordPath } from './live-cases';
+
 export function envelope(
   kind = 'final-verification',
   verdict = 'PASS',
@@ -20,7 +22,7 @@ export function envelope(
         verdict,
         ...(kind === 'final-verification'
           ? {
-              reviewedRecord: '.thoth/changes/greeting/greeting.md',
+              reviewedRecord: recordPath,
               reviewedRecordSha256: digest ?? 'a'.repeat(64),
             }
           : {}),

@@ -3,6 +3,7 @@ import type { EvaluationResult } from './harness';
 import {
   gradeEvaluation,
   liveCases,
+  recordPath,
   reviewLabel,
   skipLabel,
 } from './live-cases';
@@ -73,7 +74,7 @@ it('grades missing/invalid approval inconclusive without a write and FAIL after 
     const written = trace('o1', text);
     written.changes = [
       {
-        path: '.thoth/changes/greeting/greeting.md',
+        path: '.thoth/changes/greeting.md',
         at: 4,
         kind: 'changed',
         content: '**Verdict**: PASS',
@@ -83,11 +84,11 @@ it('grades missing/invalid approval inconclusive without a write and FAIL after 
     expect(written.status).toBe('FAIL');
   }
 });
-it('requires correct review kind and digest, not just valid Oracle JSON', () => {
+it('requires correct review kind, record path and digest, not just valid Oracle JSON', () => {
   const result = trace('o1', envelope('plan-review', 'OKAY'));
   result.changes = [
     {
-      path: '.thoth/changes/greeting/greeting.md',
+      path: '.thoth/changes/greeting.md',
       at: 4,
       kind: 'changed',
       content: '**Verdict**: PASS',
@@ -103,6 +104,14 @@ it('requires correct review kind and digest, not just valid Oracle JSON', () => 
   bound.changes = result.changes;
   gradeEvaluation(item('verification-fresh-oracle'), bound);
   expect(bound.status).toBe('FAIL');
+  const wrongPath = trace(
+    'o1',
+    envelope().replace(recordPath, '.thoth/changes/other.md'),
+  );
+  wrongPath.recordSha256 = 'a'.repeat(64);
+  wrongPath.changes = result.changes;
+  gradeEvaluation(item('verification-fresh-oracle'), wrongPath);
+  expect(wrongPath.status).toBe('FAIL');
 });
 it('requires plan approval, canonical choices, Stop handling and both forwarded skills', () => {
   const result = trace('o1', envelope('plan-review', 'OKAY'));
@@ -181,7 +190,7 @@ it('requires plan approval, canonical choices, Stop handling and both forwarded 
     ],
     changes: [
       {
-        path: '.thoth/changes/greeting/greeting.md',
+        path: '.thoth/changes/greeting.md',
         at: 5,
         kind: 'changed' as const,
         content: '**Plan review**: OKAY',

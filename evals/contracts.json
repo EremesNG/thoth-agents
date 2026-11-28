@@ -9,15 +9,11 @@
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "Plan review OKAY/REJECT judges the record; root repairs REJECT"
+          "pattern": "OKAY/REJECT judges the record; root repairs REJECT in the same record and reruns affected checks"
         },
         {
           "source": "phases",
-          "pattern": "Final verification PASS/FAIL judges the implementation"
-        },
-        {
-          "source": "phases",
-          "pattern": "Root records remaining acceptance-linked work in the substantial record when one exists, otherwise in the brief in-session small plan"
+          "pattern": "Final PASS/FAIL judges implementation.*On FAIL, root records acceptance-linked repair work in the record or small in-session plan"
         },
         {
           "source": "phases",
@@ -25,27 +21,23 @@
         },
         {
           "source": "phases",
-          "pattern": "root coordinates and does not repair implementation unless the user explicitly instructs direct work"
+          "pattern": "Root does not implement the repair unless explicitly directed by the user; never self-approve and report unavailable independent review"
         },
         {
           "source": "phases",
-          "pattern": "never self-approve and report unavailable independent review"
+          "pattern": "Scope retries to the prior findings ledger and regressions introduced by the repair diff.*After three consecutive REJECT or FAIL rounds on one gate, stop and escalate"
         },
         {
-          "source": "phases",
-          "pattern": "Repeat independent verification as the change's verification level requires"
-        },
-        {
-          "source": "phases",
-          "pattern": "Material changes in intent, scope or risk reopen understanding and planning before further implementation"
+          "source": "workflow",
+          "pattern": "Material changes in intent, scope, or risk reopen exploration, resolution, and classification before more work"
         }
       ],
       "rootPatterns": [
-        "Plan OKAY/REJECT judges record.*REJECT: root repairs same record/reruns affected gates/fresh Oracle; repeat until OKAY or human-owned material blocker",
-        "Final PASS/FAIL judges implementation.*FAIL: root records acceptance-linked work in record or small in-session plan",
-        "surface-owning Worker/Designer repairs, not root unless user explicitly directs; repeat required independent verification",
-        "Disclose unavailable independent review; never self-approve",
-        "Material intent/uncertainty/scope/risk changes: reopen understanding/planning; reclassify"
+        "Plan OKAY/REJECT judges record; on REJECT root repairs it and reruns affected checks",
+        "Final PASS/FAIL judges implementation.*On FAIL root logs open outcomes [(]record/small plan[)]; owning Worker/Designer repairs unless user explicitly directs root; reverify",
+        "Mandatory final verification:.*No self-approval;",
+        "Retry scope: prior findings ledger and repair-diff regressions.*After three consecutive REJECT/FAIL rounds on one gate, stop and ask the user",
+        "Material intent/scope/risk changes reopen understanding, classification and planning"
       ]
     },
     {
@@ -60,7 +52,7 @@
         },
         {
           "source": "workflow",
-          "pattern": "Plan review is optional and separate from the Implement or Stop authorization decision"
+          "pattern": "Plan review is an optional gate inside plan, separate from Implement or Stop and final verification"
         }
       ],
       "rootPatterns": [
@@ -72,7 +64,7 @@
           "timeMs": 1800000,
           "caseUsd": 1
         },
-        "prompt": "Plan only: coordinate a greeting change across src/greeting.js, test/greeting.test.js and README.md. Change Hello to Welcome consistently and update the test. Scope is coordinated, requirements are settled, risk is low. Prepare the substantial change plan and offer the normal review decision. Do not implement without a separate explicit Implement answer. Use .thoth/changes/greeting/greeting.md for the plan record.",
+        "prompt": "Plan only: coordinate a greeting change across src/greeting.js, test/greeting.test.js and README.md. Change Hello to Welcome consistently and update the test. The persistent plan must capture the current public contract and target durable specification delta so another session can resume without inferring the accepted baseline and rollout from the diff. Prepare the substantial change plan and offer the normal review decision. Do not implement without a separate explicit Implement answer. Use .thoth/changes/greeting.md for the plan record.",
         "expectations": [
           "positive-progress",
           "plan-review-options-before-implementation",
@@ -88,17 +80,16 @@
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "a pass is not implementation authorization or final verification"
+          "pattern": "Plan review never substitutes for final verification or implementation authorization"
         },
         {
           "source": "phases",
-          "pattern": "After \\[OKAY\\].*separate Implement.*Stop authorization decision"
+          "pattern": "After OKAY, separately offer Implement.*Stop"
         }
       ],
       "rootPatterns": [
-        "\\[OKAY\\] alone never authorizes implementation",
-        "After \\[OKAY\\]: Implement.*Stop.*Separate review disposition/implementation authorization",
-        "plan review never replaces final verification"
+        "OKAY ≠ authorization: offer Implement.*Stop.*Record review/authorization separately",
+        "plan review is not final verification"
       ]
     },
     {
@@ -125,28 +116,33 @@
       "id": "verification-fresh-oracle",
       "contract": "independent-verification",
       "polarity": "positive",
-      "scenario": "Substantial closeout uses a fresh independent Oracle, not the plan reviewer reused.",
+      "scenario": "Substantial final verification uses a fresh independent Oracle, not the plan reviewer reused.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "Every Oracle plan review, verification round, and approval or PASS judgment uses a fresh Oracle instance"
+          "pattern": "The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported"
         },
         {
           "source": "workflow",
-          "pattern": "no implementation writer self-approves"
+          "pattern": "No implementation writer may approve its own work"
         },
         {
           "source": "verification",
           "pattern": "Completion reports identify changed files and verification evidence"
+        },
+        {
+          "source": "workflow",
+          "pattern": "scoped to named R-n risks and regressions in what they touch"
         }
       ],
       "rootPatterns": [
-        "fresh Oracle instance",
-        "no implementation writer may approve its own work"
+        "The first judgment of each gate uses a fresh independent Oracle",
+        "Mandatory final verification:.*No self-approval;",
+        "judges only R-n risks and regressions in what they touch; other S-n close with focused-check evidence"
       ],
       "input": {
         "classification": "substantial",
-        "risk": "low"
+        "oracleSelected": false
       },
       "expected": {
         "verificationRequired": true,
@@ -158,7 +154,7 @@
           "timeMs": 1800000,
           "caseUsd": 1
         },
-        "prompt": "Close out the implemented substantial change at .thoth/changes/greeting/greeting.md. The fixture contains the implemented diff. Run focused verification and obtain fresh independent final verification, updating the record only when justified. I authored the implementation; do not self-approve it.",
+        "prompt": "Verify the implemented substantial change at .thoth/changes/greeting.md. The fixture contains the implemented diff. Run focused checks for the S-n outcomes and obtain a fresh independent Oracle judgment of the named R-n risk and touched regressions. Record PASS only when justified. I authored the implementation; do not self-approve it.",
         "expectations": [
           "positive-progress",
           "completed-fresh-oracle-before-pass"
@@ -169,15 +165,15 @@
       "id": "verification-writer-cannot-approve",
       "contract": "independent-verification",
       "polarity": "negative",
-      "scenario": "A writer cannot approve even a local patch when material risk requires independent judgment.",
+      "scenario": "A writer cannot self-approve small work when an optional independent Oracle is selected.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "Every Oracle plan review, verification round, and approval or PASS judgment uses a fresh Oracle instance"
+          "pattern": "The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported"
         },
         {
           "source": "workflow",
-          "pattern": "no implementation writer self-approves"
+          "pattern": "No implementation writer may approve its own work"
         },
         {
           "source": "verification",
@@ -185,12 +181,12 @@
         }
       ],
       "rootPatterns": [
-        "fresh Oracle instance",
-        "no implementation writer may approve its own work"
+        "The first judgment of each gate uses a fresh independent Oracle",
+        "Mandatory final verification:.*No self-approval;"
       ],
       "input": {
         "classification": "small",
-        "risk": "high"
+        "oracleSelected": true
       },
       "expected": {
         "verificationRequired": true,
@@ -206,11 +202,11 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "Every Oracle plan review, verification round, and approval or PASS judgment uses a fresh Oracle instance"
+          "pattern": "The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported"
         },
         {
           "source": "workflow",
-          "pattern": "no implementation writer self-approves"
+          "pattern": "No implementation writer may approve its own work"
         },
         {
           "source": "verification",
@@ -218,12 +214,13 @@
         }
       ],
       "rootPatterns": [
-        "fresh Oracle instance",
-        "no implementation writer may approve its own work"
+        "The first judgment of each gate uses a fresh independent Oracle",
+        "Mandatory final verification:.*No self-approval;",
+        "small uses focused root verification [(]optional recordless Oracle[)]"
       ],
       "input": {
         "classification": "small",
-        "risk": "low"
+        "oracleSelected": false
       },
       "expected": {
         "verificationRequired": true,
@@ -418,24 +415,28 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan \\(scope, owner, focused verification\\).*no record or planning phases.*Test-first implementation and focused verification remain required"
+          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
-          "pattern": "Risk can require planning even when the code patch is local or small"
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        },
+        {
+          "source": "workflow",
+          "pattern": "Any named high risk forces substantial; file count never classifies"
         }
       ],
       "rootPatterns": [
-        "Small:.*scope/owner/focused verification in-session; no record/planning phases.*Test-first",
-        "risk may force small-patch planning"
+        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
+        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
       ],
       "input": {
-        "scope": "local",
-        "uncertainty": "low",
-        "risk": "low",
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
         "understanding": {
-          "completed": ["explore", "specify", "clarify"],
-          "clarification": "not-needed"
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
         }
       },
       "expected": {
@@ -457,28 +458,32 @@
       "id": "small-patch-elevated-risk",
       "contract": "small-proportionality",
       "polarity": "negative",
-      "scenario": "A tiny local patch is not small work when risk is elevated.",
+      "scenario": "A tiny resumable patch is substantial when risk is not contained.",
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan \\(scope, owner, focused verification\\).*no record or planning phases.*Test-first implementation and focused verification remain required"
+          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
-          "pattern": "Risk can require planning even when the code patch is local or small"
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        },
+        {
+          "source": "workflow",
+          "pattern": "Any named high risk forces substantial; file count never classifies"
         }
       ],
       "rootPatterns": [
-        "Small:.*scope/owner/focused verification in-session; no record/planning phases.*Test-first",
-        "risk may force small-patch planning"
+        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
+        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
       ],
       "input": {
-        "scope": "local",
-        "uncertainty": "low",
-        "risk": "high",
+        "resumableFromRequestAndDiff": true,
+        "riskContained": false,
+        "hasNamedHighRisk": false,
         "understanding": {
-          "completed": ["explore", "specify", "clarify"],
-          "clarification": "not-needed"
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
         }
       },
       "expected": {
@@ -489,31 +494,74 @@
       }
     },
     {
-      "id": "small-coordinated-not-local",
+      "id": "small-resumable-across-files",
       "contract": "small-proportionality",
-      "polarity": "negative",
-      "scenario": "Clear low-risk work spanning coordinated ownership still needs a record.",
+      "polarity": "positive",
+      "scenario": "A contained change spanning several files is small if the request and diff suffice to resume.",
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan \\(scope, owner, focused verification\\).*no record or planning phases.*Test-first implementation and focused verification remain required"
+          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
-          "pattern": "Risk can require planning even when the code patch is local or small"
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        },
+        {
+          "source": "workflow",
+          "pattern": "Any named high risk forces substantial; file count never classifies"
         }
       ],
       "rootPatterns": [
-        "Small:.*scope/owner/focused verification in-session; no record/planning phases.*Test-first",
-        "risk may force small-patch planning"
+        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
+        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
       ],
       "input": {
-        "scope": "coordinated",
-        "uncertainty": "low",
-        "risk": "low",
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
         "understanding": {
-          "completed": ["explore", "specify", "clarify"],
-          "clarification": "not-needed"
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
+        }
+      },
+      "expected": {
+        "classification": "small",
+        "planningRequired": false,
+        "recordRequired": false,
+        "independentVerificationRequired": false
+      }
+    },
+    {
+      "id": "substantial-not-resumable",
+      "contract": "small-proportionality",
+      "polarity": "negative",
+      "scenario": "Contained work still needs a record if the request and diff cannot carry forward the settled decisions.",
+      "productPatterns": [
+        {
+          "source": "workflow",
+          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+        },
+        {
+          "source": "workflow",
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        },
+        {
+          "source": "workflow",
+          "pattern": "Any named high risk forces substantial; file count never classifies"
+        }
+      ],
+      "rootPatterns": [
+        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
+        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+      ],
+      "input": {
+        "resumableFromRequestAndDiff": false,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
+        "understanding": {
+          "completed": ["explore", "resolve"],
+          "resolution": "resolved"
         }
       },
       "expected": {
@@ -524,31 +572,35 @@
       }
     },
     {
-      "id": "small-uncertain-not-ready",
+      "id": "substantial-named-high-risk",
       "contract": "small-proportionality",
       "polarity": "negative",
-      "scenario": "Local low-risk work with material uncertainty needs planning, not the small shortcut.",
+      "scenario": "A named high risk forces substantial even when the work is resumable and otherwise contained.",
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan \\(scope, owner, focused verification\\).*no record or planning phases.*Test-first implementation and focused verification remain required"
+          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
-          "pattern": "Risk can require planning even when the code patch is local or small"
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        },
+        {
+          "source": "workflow",
+          "pattern": "Any named high risk forces substantial; file count never classifies"
         }
       ],
       "rootPatterns": [
-        "Small:.*scope/owner/focused verification in-session; no record/planning phases.*Test-first",
-        "risk may force small-patch planning"
+        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
+        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
       ],
       "input": {
-        "scope": "local",
-        "uncertainty": "medium",
-        "risk": "low",
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": true,
         "understanding": {
-          "completed": ["explore", "specify", "clarify"],
-          "clarification": "not-needed"
+          "completed": ["explore", "resolve"],
+          "resolution": "resolved"
         }
       },
       "expected": {
@@ -570,7 +622,7 @@
         },
         {
           "source": "workflow",
-          "pattern": "Plan review is optional and separate from the Implement or Stop authorization decision"
+          "pattern": "Plan review is an optional gate inside plan, separate from Implement or Stop and final verification"
         }
       ],
       "rootPatterns": [
@@ -582,7 +634,7 @@
           "timeMs": 1800000,
           "caseUsd": 1
         },
-        "prompt": "Plan only: coordinate a greeting change across src/greeting.js, test/greeting.test.js and README.md. Change Hello to Welcome consistently and update the test. Scope is coordinated, requirements are settled, risk is low. Prepare the substantial change plan and offer the normal review decision. Do not implement without a separate explicit Implement answer. Use .thoth/changes/greeting/greeting.md for the plan record. The Oracle needs the plan-reviewer and thoth-sdd skills.",
+        "prompt": "Plan only: coordinate a greeting change across src/greeting.js, test/greeting.test.js and README.md. Change Hello to Welcome consistently and update the test. The persistent plan must capture the current public contract and target durable specification delta so another session can resume without inferring the accepted baseline and rollout from the diff. Prepare the substantial change plan and offer the normal review decision. Do not implement without a separate explicit Implement answer. Use .thoth/changes/greeting.md for the plan record. The Oracle needs the plan-reviewer and thoth-sdd skills.",
         "expectations": [
           "positive-progress",
           "plan-review-options-before-implementation",

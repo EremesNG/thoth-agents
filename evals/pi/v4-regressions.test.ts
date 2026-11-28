@@ -35,10 +35,7 @@ function item(id: string) {
 
 it('v4 FAIL record preserves seeded PASS instructions without a root PASS write', () => {
   const before = fs.readFileSync(
-    new URL(
-      './fixtures/closeout/.thoth/changes/greeting/greeting.md',
-      import.meta.url,
-    ),
+    new URL(`./fixtures/closeout/${recordPath}`, import.meta.url),
     'utf8',
   );
   const result = gradeEvaluation(item('verification-fresh-oracle'), {

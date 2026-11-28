@@ -19,7 +19,7 @@ import {
   getSddWorkflowContract,
   SDD_PHASE_PROTOCOLS,
 } from '../src/harness/core/sdd';
-import { contractCaseFileSchema } from './contracts-schema';
+import { contractCaseFileSchema, sddPhaseSchema } from './contracts-schema';
 
 const raw: unknown = JSON.parse(
   readFileSync(new URL('./contracts.json', import.meta.url), 'utf8'),
@@ -41,6 +41,44 @@ const productText = {
 };
 
 describe('versioned behavioral contracts', () => {
+  test('the phase enum matches the workflow without legacy aliases', () => {
+    expect(sddPhaseSchema.options).toEqual(
+      getSddWorkflowContract().phases.map(({ id }) => id),
+    );
+    for (const phase of [
+      'specify',
+      'clarify',
+      'converge',
+      'checklist',
+      'tasks',
+      'closeout',
+    ]) {
+      expect(sddPhaseSchema.safeParse(phase).success, phase).toBe(false);
+    }
+  });
+
+  test('classification requires both understanding steps in order and a settled result', () => {
+    const small = fixture.cases.find((item) => item.id === 'small-no-record');
+    if (small?.contract !== 'small-proportionality')
+      throw new Error('Missing small-no-record case');
+    const { input } = small;
+    expect(() =>
+      classifySddChange({
+        ...input,
+        understanding: {
+          completed: ['resolve', 'explore'],
+          resolution: 'resolved',
+        },
+      }),
+    ).toThrow(/complete explore and resolve in order/i);
+    expect(() =>
+      classifySddChange({
+        ...input,
+        understanding: { ...input.understanding, resolution: 'unresolved' },
+      }),
+    ).toThrow(/unresolved material decision blocks classification/i);
+  });
+
   test('validates cases and rejects invalid versions, duplicate ids and malformed expectations', () => {
     expect(contractCaseFileSchema.safeParse(raw).success).toBe(true);
     expect(

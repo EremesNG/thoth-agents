@@ -17,7 +17,9 @@ node "<skill-dir>/scripts/init.mjs" --project <project-root> --json
 ```
 
 For a new project, initialize `.thoth/changes/archive/`, `.thoth/specs/`, and
-`.thoth/constitution.md`. A missing constitution comes from the sibling
+`.thoth/constitution.md`. Substantial work later uses flat `.thoth/changes/<id>.md`
+records and the shared `.thoth/changes/archive/` directory. Init creates neither
+a record nor a per-change directory. A missing constitution comes from the sibling
 thoth-constitution template with date placeholders filled. Preserve an existing
 constitution and all existing `.thoth` change/spec history byte-for-byte; never
 auto-migrate or overwrite project governance. Refuse symlinked ancestors,

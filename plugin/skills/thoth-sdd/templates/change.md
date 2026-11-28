@@ -5,31 +5,36 @@
 **Uncertainty**: <low|medium|high>
 **Risk**: <low|medium|high>
 
-## Exploration
+## Log
 
-TBD: Confirm current behavior, constraints, and relevant repository evidence.
+TBD: Paste the verbatim request first, then append exploration, resolution, and progress notes.
 
-## Intent
+## Specs
+
+### Intent
 
 TBD: State the accepted outcome.
 
-## Non-goals
+### Non-goals
 
 TBD: State boundaries and excluded work.
 
-## Acceptance
+### Acceptance
 
-- AC-1: TBD
-
-## Clarifications
-
-- PENDING: Record resolved material choices or that none are needed.
+- S-1: TBD
 
 ## Decisions
 
 - PENDING: Record settled assumptions and human-owned decisions.
 
-## Durable deltas
+## Risks
+
+List each named high-risk change as `- R-n: description (S-n)`, citing one or
+more accepted outcomes. If there are no named high risks, write only `- None.`.
+
+- R-1: TBD (S-1)
+
+## Deltas
 
 - None.
 
@@ -37,18 +42,16 @@ TBD: State boundaries and excluded work.
 
 TBD: Record the technical approach and focused verification seams.
 
-## Tasks
-
 Use one checkbox row per independently acceptable work unit. Keep each checkbox
-on one line in the validator-compatible form `- [ ] AC-n: ...`; indent the
-remaining fields below it. Repeat an AC number when separate units contribute
+on one line in the validator-compatible form `- [ ] S-n: ...`; indent the
+remaining fields below it. Repeat an S number when separate units contribute
 to that acceptance outcome. The row text names one reviewable result; do not
 combine separately acceptable outcomes into a phase-sized task. Fill the
 indented fields with concrete information. For a read-only unit, write `none`
 for owned writes. Owner names the role executing the task unit; root always
 writes the record.
 
-- [ ] AC-1: TBD
+- [ ] S-1: TBD
   - Outcome: one result that root can accept independently
   - Known entrypoints: exact paths needed for this outcome
   - SKILLS: each required skill's name and absolute `SKILL.md` path (global or project), or `none`
@@ -61,6 +64,7 @@ writes the record.
   - Focused check and PASS evidence: check to run and observable passing result
   - Return milestone: when root can review and accept this result
   - Stop / reassessment: smallest missing input, conflict, or new scope to return
+  - Commit: local commit SHA for the verified unit (record before final review)
 
 ## Authorization
 
@@ -92,13 +96,11 @@ PENDING
 
 After PASS, root pastes the Oracle's unchanged final-verification envelope here.
 
-- AC-1: PENDING | check | evidence
+- S-1: PENDING | check | evidence
 - Source: relative/path | sha256:<actual-source-digest>
 - Source: .thoth/specs/<capability>/spec.md | sha256:<actual-source-digest>
 - Source: .thoth/specs/<new-capability>/spec.md | absent
 
-## Closeout
-
-Accepted value: Archive: `READY`. Put notes on separate lines below the field.
+Set Archive to `READY` after recording the final PASS and evidence for every S-n.
 
 **Archive**: PENDING

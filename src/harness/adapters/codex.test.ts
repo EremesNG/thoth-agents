@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
   getAgentPackContract,
@@ -233,7 +234,9 @@ describe('Codex adapter v0.3', () => {
       expect(matcher.test(name)).toBe(true);
       expect(matcher.test(`thoth-agents-${name}`)).toBe(false);
       expect(matcher.test(`${name}-extra`)).toBe(false);
-      const payload = content(`codex-hooks/payloads/${name}.md`);
+      const payloadPath = `codex-hooks/payloads/${name}.md`;
+      const payload = content(payloadPath);
+      expect(payload).toBe(readFileSync(`plugin/${payloadPath}`, 'utf8'));
       expect(
         payload.startsWith(
           `These are the authoritative ${name} instructions; they supersede any inherited orchestrator context.`,
@@ -249,6 +252,9 @@ describe('Codex adapter v0.3', () => {
     for (const unknown of ['orchestrator', 'default', 'unknown', ''])
       expect(matcher.test(unknown)).toBe(false);
     const root = content('codex-hooks/payloads/root.md');
+    expect(root).toBe(
+      readFileSync('plugin/codex-hooks/payloads/root.md', 'utf8'),
+    );
     expect(root).toBe(
       renderCodexRootInstructions()
         .replace(/^<!-- thoth-agents:codex-root:start -->\n/, '')

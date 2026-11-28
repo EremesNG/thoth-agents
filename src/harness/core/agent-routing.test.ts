@@ -96,8 +96,7 @@ const ROUTING_CASES: RoutingCase[] = [
     id: 'read-oracle-verification',
     expectedOwner: 'oracle',
     forbiddenOwners: ['orchestrator', 'designer', 'worker'],
-    ownerTrigger:
-      /selected focused plan review, persistent diagnosis, material architecture or security risk/i,
+    ownerTrigger: /gates, persistent bugs, architecture\/security risks/i,
     classification: 'substantial',
     phase: 'verify',
   },
@@ -230,11 +229,13 @@ describe('canonical agent routing', () => {
         expect(
           surface.root,
           `${routingCase.id}:${surface.harness}:root`,
-        ).toContain('fresh Oracle instance');
+        ).toContain(
+          'The first judgment of each gate uses a fresh independent Oracle.',
+        );
         expect(
           surface.root,
           `${routingCase.id}:${surface.harness}:root`,
-        ).toMatch(/no implementation writer may approve its own work/i);
+        ).toMatch(/Mandatory final verification:.*No self-approval;/i);
       }
 
       expect(surface.root).toContain('Block a unit until every concrete');

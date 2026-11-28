@@ -186,32 +186,28 @@ do not provision skills or run a network installer mid-workflow.
 ## Specialist result validation
 
 Only Oracle gate assignments (plan-review and final-verification) return a
-structured envelope. Before recording plan-review `OKAY` or final-verification
-`PASS`, use the harness-delivered `thoth-gate-verdict` line for that result:
-exactly one per delivered result; more than one, or one inside the envelope
-fence, is invalid. No delivered verdict means the explicit fallback below,
-not approval. Never re-emit the envelope to validate it when a verdict exists.
+structured envelope. Use the harness-delivered `thoth-gate-verdict` for every
+verdict before approval, repair routing, or counting a retry round. Require
+exactly one per delivered result; duplicates or one inside the envelope fence
+are invalid. If no verdict was delivered, use the explicit fallback below.
+Never re-emit the envelope to validate it when a verdict exists.
 
-Require `valid:true` and `kind` matches the assignment. Plan review requires
-`verdict:"OKAY"` and `record` null or the assigned record; ignore `mode` and
-`recordDigest`. Final verification requires `verdict:"PASS"` plus:
+Require `valid:true` and the assigned `kind` and mode on every verdict:
 
-- Record-bound final verification requires `record` = assigned record and
-  `mode:"record"`, with `recordDigest:"match"`: the bundled validator hashed exact
-  UTF-8 record bytes before `## Authorization`. A mismatch is no approval. If a
-  valid verdict has `recordDigest:"unavailable"`, independently calculate the
-  record-prefix SHA-256 and compare it with `recordSha256`; mismatch or inability
-  to calculate means no approval. This checks digest agreement only: do not rerun
-  the validator or re-emit the envelope.
+- Plan review requires `mode:"record"` and `record` null or the assigned
+  record; ignore `recordDigest`.
+- Record-bound final verification requires the assigned `record`, `mode:"record"`,
+  and `recordDigest:"match"`: the validator hashed exact UTF-8 record bytes before
+  `## Authorization`. If `recordDigest:"unavailable"`, independently calculate
+  the record-prefix SHA-256 and compare it with `recordSha256` without rerunning
+  the validator or re-emitting the envelope. Mismatch or inability to confirm is invalid.
 - Recordless small-change final verification requires `mode:"no-record"`, null
   `record` and `recordSha256`, and `recordDigest:"none"`.
 
-Record equality, `mode` and `recordDigest` checks apply only to final verification.
-See the [verify phase](references/phases/verify.md).
-Root copies the verdict and `recordSha256` into the record when there is one; final
-verification uses that digest for `**Reviewed record SHA-256**`. Still judge
-scope, evidence, checks, freshness, provenance, independence, and content.
-Validation is not authorization.
+Only validated `OKAY` or `PASS` approves its gate. Root records those verdicts
+and `recordSha256` where applicable; final verification uses that digest for
+`**Reviewed record SHA-256**`. Still judge scope, evidence, checks, freshness,
+provenance, independence, and content. Validation is not authorization.
 
 Delivery differs by harness: Pi attaches verdicts to completion notifications,
 `subagent_result`, and task-mode `subagent_run` (match `taskId`); OpenCode appends
@@ -247,7 +243,7 @@ never extract, rewrite, or wrap the envelope or create persisted evidence files.
 The CLI prints only the compact summary, not the envelope. Set `--review-kind`
 to the assigned `plan-review` or `final-verification`. For record-bound final
 verification, independently calculate the expected record-prefix SHA-256 and
-pass `--record-sha256 <hex>`. Apply the same kind-specific approval checks above;
+pass `--record-sha256 <hex>`. Apply the same assignment checks above to every verdict;
 the explicit expected digest supplies agreement if the CLI cannot read the
 record itself. Root copies the accepted summary and digest into
 the record. For Oracle final verification of a small change without a record,
@@ -255,15 +251,16 @@ root passes `--no-record`; Oracle omits both `reviewedRecord` and
 `reviewedRecordSha256`. Do not combine `--no-record` with `--record-sha256` or
 plan-review. Without `--no-record`, final verification requires both fields.
 
-- Exit **0** means structurally valid only, not approval: apply the assignment,
-  digest, content and provenance checks above.
-- Exit **1** means no approval. Invalid delivered verdicts have the same rule.
+- Exit **0** means structurally valid only: apply the assignment, digest, content,
+  and provenance checks above before acting on the verdict.
+- Exit **1** or an invalid delivered verdict (including mode or binding mismatch)
+  cannot approve the gate, route implementation/plan repairs, or count as a FAIL/REJECT round.
   Allow at most one format-only repair request per assignment, shared with any
   runtime enforcement; it must not change findings or verdict. Exhaustion is a
-  contract failure, never converted into an Oracle `BLOCKED` judgment.
-- Exit **2** or an unavailable skill/validator means validation cannot be completed:
-  report the error (missing assets are installation drift). This blocks only gate approvals;
-  ordinary delegations proceed. Do not provision replacements mid-workflow.
+  contract failure, not an Oracle `BLOCKED` judgment.
+- Exit **2** or an unavailable skill/validator leaves the gate unresolved. Report
+  the error (missing assets are installation drift); ordinary delegations proceed.
+  Do not provision replacements mid-workflow.
 
 Other Thoth specialist returns use compact markdown fields and are judged on content,
 not validated for format. User-defined custom agents retain their own free format;

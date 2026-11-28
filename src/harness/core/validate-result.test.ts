@@ -527,11 +527,7 @@ describe('strict envelopes and contract rejection', () => {
       ],
     });
   });
-  it.each([
-    'S-12',
-    'R-2',
-    'AC-3',
-  ])('accepts %s in a blocking finding', (citation) => {
+  it.each(['S-12', 'R-2'])('accepts %s in a blocking finding', (citation) => {
     const result = fixture();
     result.review.verdict = 'REJECT';
     result.risks = [finding(`See \`${citation}\` for the requirement.`)];
@@ -674,6 +670,49 @@ function cli(
 }
 
 describe('canonical validator CLI', () => {
+  it('rejects an AC-only FAIL blocker on a flat record', () => {
+    const result = fixture();
+    result.review = {
+      kind: 'final-verification',
+      verdict: 'FAIL',
+      reviewedRecord: '.thoth/changes/example.md',
+      reviewedRecordSha256: digest,
+    };
+    result.risks = [finding('AC-3: legacy acceptance citation')];
+    expect(
+      cli(['--review-kind', 'final-verification'], fence(result)),
+    ).toMatchObject({
+      status: 1,
+      output: {
+        valid: false,
+        issues: [
+          { code: 'BLOCKER_CITATION_REQUIRED', path: '/risks/0/description' },
+        ],
+      },
+    });
+  });
+
+  it('rejects FAIL without binding when final verification is assigned without --no-record', () => {
+    const result = fixture();
+    result.review = { kind: 'final-verification', verdict: 'FAIL' };
+    result.risks = [finding('R-1: cited blocker')];
+    expect(
+      cli(['--review-kind', 'final-verification'], fence(result)),
+    ).toMatchObject({
+      status: 1,
+      output: {
+        valid: false,
+        issues: [
+          { code: 'RECORD_BINDING_REQUIRED', path: '/review/reviewedRecord' },
+          {
+            code: 'RECORD_BINDING_REQUIRED',
+            path: '/review/reviewedRecordSha256',
+          },
+        ],
+      },
+    });
+  });
+
   it('requires citations for record-bound FAIL blockers but not recordless FAIL blockers', () => {
     const result = fixture();
     result.review = { kind: 'final-verification', verdict: 'FAIL' };

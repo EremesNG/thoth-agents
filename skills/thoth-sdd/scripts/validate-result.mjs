@@ -318,7 +318,7 @@ function validateEnvelope(parsed, options) {
         issue(
           'BLOCKER_CITATION_REQUIRED',
           `/risks/${index}/description`,
-          'Blocking finding must cite an S-n or R-n identifier (legacy AC-n accepted).',
+          'Blocking finding must cite an S-n or R-n identifier.',
         );
     }
     if (blockingFindings > maxBlockingFindings)

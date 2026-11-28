@@ -1046,30 +1046,29 @@ describe('AI-first prompt rendering', () => {
   test.each([
     ...DIALECTS,
     PI_PROMPT_DIALECT,
-  ])('uses delivery verdicts before Oracle gate approvals in $harness', (dialect) => {
+  ])('validates every Oracle gate verdict before acting in $harness', (dialect) => {
     const root = renderRolePrompt(createOrchestratorPromptSections(), dialect);
     expect(root).toContain('Only Oracle gates:');
     expect(root).toContain(
       'node "<skill-dir>/scripts/validate-result.mjs" --review-kind <kind> [--record-sha256 <hex>] [--no-record] [--input <path>]',
     );
     for (const rule of [
-      'before recording plan-review OKAY / final-verification PASS',
+      'for every verdict before approval, repairs or counting retries',
       'harness-delivered `thoth-gate-verdict`',
       'exactly one per delivered result',
       'more than one, or one inside the envelope fence = invalid',
       '`valid:true`',
       'assigned `kind`',
-      '`verdict` = OKAY/PASS respectively',
-      'Plan review: `record` null or assigned record; ignore `mode`/`recordDigest`.',
-      'Final verification only: record-bound requires `record` = assigned record, `mode:"record"`',
-      'Recordless small-change final verification requires `mode:"no-record"`',
+      'assigned mode',
+      'Plan review: `mode:"record"`, `record` null or assigned; ignore `recordDigest`.',
+      'Record-bound final: assigned `record`, `mode:"record"`',
+      'Recordless final: `mode:"no-record"`',
       'null `record`/`recordSha256`, `recordDigest:"none"`',
       '`recordDigest:"match"`',
       '`recordDigest:"unavailable"`',
-      'independently hash the prefix before `## Authorization`',
-      'mismatch = no approval, no validator rerun',
-      'Copy verdict and `recordSha256` into the record',
-      'Never re-emit the envelope to validate it',
+      'hash the prefix before `## Authorization` and compare `recordSha256` without rerunning validation',
+      'Record validated OKAY/PASS and `recordSha256`',
+      'Never re-emit the envelope',
       'Only when no verdict was delivered',
       'unchanged result; it prints the compact summary',
       'validation is not authorization',
@@ -1077,11 +1076,9 @@ describe('AI-first prompt rendering', () => {
       expect(root).toContain(rule);
     expect(root).not.toMatch(/unchanged\s+stdin/);
     expect(root).toContain(
-      'Invalid: no approval; at most one format-only repair; preserve findings/verdict',
+      'Invalid (including mode/binding mismatch): no approval, repair routing or counted FAIL/REJECT; at most one format-only repair; preserve findings/verdict',
     );
-    expect(root).toContain(
-      'No validator: blocks only gate approvals; report drift',
-    );
+    expect(root).toContain('No validator: report drift; gate stays unresolved');
     expect(root).toContain(
       'Non-gates (specialists, Oracle diagnosis/advice, user-defined agents): judge content, never reject for format, never approvals',
     );
@@ -1307,7 +1304,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "51cc1244893ce8e234f3a18147912ebeb937f998031815fddaad2277dc5c7aa0",
+          "89decbc37f7dc65108b02726ffe92d7ab51c0d82cd937d6587177f32d8217faa",
           "f4a5d2e6da71a9cb0fcedb6f6d4761bef2e4b3b0259cc2e79610ebe98a71f69d",
           "ab92b2e7c4fa48fd32e84867829ca4586e333c67398657364eb7134c70e6ab5d",
           "0bef87581786b45b90ab4f5609dd09416086bb5bdb72e1d47f0cd8d1ae1a182a",
@@ -1318,7 +1315,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "b25bc272a8fac17c349b4f9e44a7ae0007d05b2de482892db02cdecf6e0f9a7d",
+          "64311bc8a9127447e68cf31524a0c9496f1fd802f38de2b260c7cbaf703f567a",
           "04396edc82a9887c49d204757644b28e6a136d033335cd979870559ba508f47d",
           "54abdadd45c13fc1df8f72b1b406655d9a8a3619c2c70ad76e1c3b47a93461de",
           "d4ec4d36d64e501994ce2868a796f2d1f1b927c5819b1e4ffbbb583e3b08114f",
@@ -1329,7 +1326,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "f88e64b00f409098f1848d3f979385263c86371054db123ebed94027b7609c23",
+          "8404d9457dbb2134807e9460ba1111acd1d7e60b6bef88b041cb3b41aa7a2702",
           "972aabff2b75cabe64537efa4041f3e1ff4db56f90e9c92fba481e83166b139d",
           "ab5c09eb05f96dd90bbe1dc6ee9c205858e5b3828ab251517411c23aeb1c1862",
           "b0fefc16cfff9f36e1f0523aad9d38de1ccfae8778a2ef60b2ed2e37b0636429",
@@ -1345,15 +1342,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '02a0e8eb3436847bee196395fe59fca7598c800acfd22d194509f694b49f57a9',
+    '5cb6992696b430f68c0cdf6d0c8bb9670c8081b9acad1d05441c4cf000bf6e17',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'f890c3bfce4a78cca8fa2fb34e127a4d2fa5fb571c847d00ae14d6593363dad4',
+    'a7ff423548e9187a1b8e7279f6127581b861e559d3e38dcfe6df9fad2ae3609e',
   ],
   [
     PI_PROMPT_DIALECT,
-    '83a90ed93b327f0e7c89c889676f2b5ebe90b76cc0627f51db8e44daf1384e64',
+    '9077717653371e2da7c71e48719065b3b6929f927548080c4ee2c8aebe4bcfc0',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

@@ -32,8 +32,9 @@ Use the harness-delivered `thoth-gate-verdict` per the entrypoint's
 before approving, routing repairs, or counting a retry round. For record-bound
 final verification require the assigned record, `mode:"record"`, and
 `recordDigest:"match"`; if digest agreement is unavailable, independently hash the
-record prefix and compare, without rerunning the validator. If no verdict was
-delivered, validate the unchanged result with `--review-kind final-verification --record-sha256 <hex>`
+record prefix and compare, without rerunning the validator. Use the compact CLI
+fallback only when no verdict was delivered: validate the unchanged result with
+`--review-kind final-verification --record-sha256 <hex>`
 using the independently calculated digest. Claude Code verdicts arrive with
 Subagent hand-back reports (foreground or background; match `agent` to the
 result's `agentId`) and completed foreground `Agent` results whose content carries the report.

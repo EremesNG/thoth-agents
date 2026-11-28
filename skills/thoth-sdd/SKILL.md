@@ -194,8 +194,8 @@ Never re-emit the envelope to validate it when a verdict exists.
 
 Require `valid:true` and the assigned `kind` and mode on every verdict:
 
-- Plan review requires `mode:"record"` and `record` null or the assigned
-  record; ignore `recordDigest`.
+- Plan review summaries always use `mode:"record"`, even without record binding.
+  Accept `record` null or the assigned record; ignore `recordDigest`.
 - Record-bound final verification requires the assigned `record`, `mode:"record"`,
   and `recordDigest:"match"`: the validator hashed exact UTF-8 record bytes before
   `## Authorization`. If `recordDigest:"unavailable"`, independently calculate

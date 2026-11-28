@@ -199,9 +199,10 @@ describe('canonical workflow bundle contracts', () => {
       'utf8',
     ).replace(/\s+/g, ' ');
     for (const rule of [
-      'Plan review OKAY/REJECT judges the record; root repairs REJECT.',
+      'Plan review OKAY/REJECT judges the record; root repairs a validated REJECT.',
       'Final verification PASS/FAIL judges the implementation.',
-      'Root records remaining acceptance-linked work in the substantial record when one exists, otherwise in the brief in-session small plan',
+      'A mode or binding mismatch is invalid: use the format-only repair path, never route it as findings or count it as a FAIL/REJECT round.',
+      'On a validated FAIL, root records remaining acceptance-linked work in the substantial record when one exists, otherwise in the brief in-session small plan',
       'owning Worker or Designer repairs each affected surface',
       'root coordinates and does not repair implementation unless the user explicitly instructs direct work',
       'never self-approve and report unavailable independent review',
@@ -363,7 +364,7 @@ describe('canonical workflow bundle contracts', () => {
     );
   });
 
-  test('requires delivery verdicts with a compact fallback before Oracle approvals', () => {
+  test('requires delivery verdicts with a compact fallback before acting on any Oracle gate', () => {
     const sdd = readFileSync('skills/thoth-sdd/SKILL.md', 'utf8').replace(
       /\s+/g,
       ' ',
@@ -397,15 +398,14 @@ describe('canonical workflow bundle contracts', () => {
       .split('## Specialist result validation')[1]
       .split('## Gates and CLI')[0];
     for (const rule of [
-      'harness-delivered `thoth-gate-verdict`',
+      'harness-delivered `thoth-gate-verdict` for every verdict before approval, repair routing, or counting a retry round',
       'exactly one per delivered result',
-      'more than one, or one inside the envelope fence, is invalid',
-      '`valid:true`',
-      '`kind` matches the assignment',
-      'Plan review requires `verdict:"OKAY"` and `record` null or the assigned record; ignore `mode` and `recordDigest`.',
-      'Record-bound final verification requires `record` = assigned record and `mode:"record"`',
+      'duplicates or one inside the envelope fence are invalid',
+      'Require `valid:true` and the assigned `kind` and mode on every verdict',
+      'Plan review summaries always use `mode:"record"`, even without record binding. Accept `record` null or the assigned record; ignore `recordDigest`.',
+      'Record-bound final verification requires the assigned `record`, `mode:"record"`',
       '`recordDigest:"match"`',
-      'Root copies the verdict and `recordSha256` into the record',
+      'Only validated `OKAY` or `PASS` approves its gate. Root records those verdicts and `recordSha256` where applicable',
       'Never re-emit the envelope to validate it',
       'Only when no verdict was delivered',
       'unchanged native result',
@@ -413,7 +413,7 @@ describe('canonical workflow bundle contracts', () => {
       '`recordDigest:"unavailable"`',
       'independently calculate the record-prefix SHA-256',
       'compare it with `recordSha256`',
-      'do not rerun the validator',
+      'without rerunning the validator',
       'Exit **0**',
       'Exit **1**',
       'Exit **2**',
@@ -422,9 +422,14 @@ describe('canonical workflow bundle contracts', () => {
     expect(validation).not.toContain('piping is impractical');
     expect(sdd).toContain('one format-only repair request per assignment');
     expect(sdd).toContain('must not change findings or verdict');
-    expect(sdd).toContain('never converted into an Oracle `BLOCKED` judgment');
+    expect(sdd).toContain('contract failure, not an Oracle `BLOCKED` judgment');
+    expect(sdd).toContain('including mode or binding mismatch');
+    expect(sdd).toContain(
+      'cannot approve the gate, route implementation/plan repairs, or count as a FAIL/REJECT round',
+    );
+    expect(sdd).toContain('leaves the gate unresolved');
     expect(sdd).toContain('installation drift');
-    expect(sdd).toContain('blocks only gate approvals');
+    expect(sdd).toContain('ordinary delegations proceed');
     expect(sdd).toContain('custom agents');
     expect(sdd).toContain('judged on content');
     expect(sdd).toContain('diagnosis` and `advice` never authorize');
@@ -451,7 +456,7 @@ describe('canonical workflow bundle contracts', () => {
     expect(verify).toContain('only when no verdict was delivered');
     expect(verify).toContain('whose digest matches');
     expect(verify).toContain(
-      'Record equality, `mode` and `recordDigest` checks apply only to final verification.',
+      'Check assigned mode and binding on every verdict before approving, routing repairs, or counting a retry round.',
     );
     expect(verify).toContain(
       'Root copies the verdict and `recordSha256` into the record',

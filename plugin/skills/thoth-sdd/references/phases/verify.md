@@ -28,12 +28,12 @@ includes `reviewedRecord` and `reviewedRecordSha256` (64 lowercase hex character
 hashing exact UTF-8 record bytes before the case-sensitive `## Authorization`).
 
 Use the harness-delivered `thoth-gate-verdict` per the entrypoint's
-**Specialist result validation**. Record equality, `mode` and `recordDigest`
-checks apply only to final verification. For record-bound PASS require the
-assigned record, `mode:"record"`, and `recordDigest:"match"`; if digest agreement
-is unavailable, independently hash the record prefix and compare, without
-rerunning the validator. Use the explicit compact CLI fallback only when no verdict was delivered;
-validate the unchanged result with `--review-kind final-verification --record-sha256 <hex>`
+**Specialist result validation**. Check assigned mode and binding on every verdict
+before approving, routing repairs, or counting a retry round. For record-bound
+final verification require the assigned record, `mode:"record"`, and
+`recordDigest:"match"`; if digest agreement is unavailable, independently hash the
+record prefix and compare, without rerunning the validator. If no verdict was
+delivered, validate the unchanged result with `--review-kind final-verification --record-sha256 <hex>`
 using the independently calculated digest. Claude Code verdicts arrive with
 Subagent hand-back reports (foreground or background; match `agent` to the
 result's `agentId`) and completed foreground `Agent` results whose content carries the report.
@@ -65,9 +65,11 @@ post-PASS bookkeeping in Verification, not in task rows or a separate report.
 
 ## Repair and retry
 
-Plan review OKAY/REJECT judges the record; root repairs REJECT.
-Final verification PASS/FAIL judges the implementation. Invalid results, FAIL,
-BLOCKED, and diagnosis/advice reviews do not authorize archive. Root records remaining
+Plan review OKAY/REJECT judges the record; root repairs a validated REJECT.
+Final verification PASS/FAIL judges the implementation. A mode or binding mismatch
+is invalid: use the format-only repair path, never route it as findings or count
+it as a FAIL/REJECT round. Invalid results, FAIL, BLOCKED, and diagnosis/advice
+reviews do not authorize archive. On a validated FAIL, root records remaining
 acceptance-linked work in the substantial record when one exists, otherwise in
 the brief in-session small plan. The owning Worker or Designer repairs each affected surface;
 root coordinates and does not repair implementation unless the user explicitly instructs direct work.

@@ -134,6 +134,26 @@ function existsNoFollow(path) {
   }
 }
 
+function sameVersion(first, second, moved = false) {
+  return (
+    first.dev === second.dev &&
+    first.ino === second.ino &&
+    (moved || first.ctimeNs === second.ctimeNs) &&
+    first.mtimeNs === second.mtimeNs &&
+    first.size === second.size
+  );
+}
+
+function recordSnapshot(root, path) {
+  const file = localPath(root, path);
+  const stat = lstatSync(file, { bigint: true });
+  if (!stat.isFile()) throw new Error(`Expected regular file: ${file}`);
+  const content = readFileSync(file);
+  if (!sameVersion(stat, lstatSync(localPath(root, file), { bigint: true })))
+    throw new Error('Concurrent archive edit preserved');
+  return { stat, content };
+}
+
 function validateArchive(recordPath) {
   const result = validate({ change: recordPath, through: 'archive' });
   if (!result.valid)
@@ -180,23 +200,26 @@ export function archiveChange({ change, date, projectRoot }) {
     )
   )
     throw new Error('An unfinished archive transaction requires inspection');
-  validateArchive(recordPath);
   const transaction = localPath(root, '.thoth/.archive-transaction');
-  mkdirSync(transaction); // Exclusive lock, followed by fresh validation under the lock.
+  mkdirSync(transaction); // Exclusive archive lock; outside editors may still write.
   const applied = [];
   const created = [];
+  const stagedRecord = join(transaction, 'archive-record.md');
+  const capturedRecord = join(transaction, 'active-record.md');
   let updates = [];
+  let snapshot;
+  let stagedSnapshot;
   let targetLinked = false;
-  const assertLinkedRecord = () => {
-    const source = lstatSync(localPath(root, recordPath), { bigint: true });
-    const destination = lstatSync(localPath(root, target), { bigint: true });
+  let recordCaptured = false;
+  const assertRecord = (path, expected, moved = false) => {
+    const current = recordSnapshot(root, path);
     if (
-      !source.isFile() ||
-      source.dev !== destination.dev ||
-      source.ino !== destination.ino
+      !sameVersion(expected.stat, current.stat, moved) ||
+      !current.content.equals(expected.content)
     )
       throw new Error('Concurrent archive edit preserved');
   };
+  const assertActiveRecord = () => assertRecord(recordPath, snapshot);
   const parents = (path) => {
     if (existsNoFollow(path)) {
       const stat = lstatSync(path);
@@ -205,11 +228,17 @@ export function archiveChange({ change, date, projectRoot }) {
       return;
     }
     parents(dirname(path));
+    assertActiveRecord();
     mkdirSync(path);
     created.push(path);
+    assertActiveRecord();
   };
   try {
+    snapshot = recordSnapshot(root, recordPath);
+    // The validator reads by path; only accept its result while that path still
+    // matches the pinned bytes and file version.
     const result = validateArchive(recordPath);
+    assertActiveRecord();
     updates = planUpdates(root, result.deltas);
     assertReviewedBaselines(root, updates, result.specBaselines ?? []);
     for (const path of [
@@ -222,6 +251,7 @@ export function archiveChange({ change, date, projectRoot }) {
       if (!stat.isDirectory() || stat.isSymbolicLink())
         throw new Error(`Expected directory: ${cursor}`);
     }
+    assertActiveRecord();
     // A filesystem recovery journal, not a workflow report or agent state mirror.
     writeFileSync(
       join(transaction, 'recovery.json'),
@@ -230,6 +260,7 @@ export function archiveChange({ change, date, projectRoot }) {
         changeRoot: recordPath,
         recordPath,
         target,
+        capturedRecord,
         originals: updates.map(({ path, before, after }) => ({
           path: relative(root, path),
           before: before?.toString('base64') ?? null,
@@ -238,10 +269,12 @@ export function archiveChange({ change, date, projectRoot }) {
       }),
       { flag: 'wx' },
     );
-    const latest = validateArchive(recordPath);
-    assertReviewedBaselines(root, updates, latest.specBaselines ?? []);
+    assertActiveRecord();
+    // Refresh reviewed source checks without accepting a different record version.
+    validateArchive(recordPath);
+    assertActiveRecord();
     const reviewed = new Map(
-      (latest.specBaselines ?? []).map((baseline) => [baseline.path, baseline]),
+      (result.specBaselines ?? []).map((baseline) => [baseline.path, baseline]),
     );
     for (const [index, update] of updates.entries()) {
       localPath(root, update.path);
@@ -264,8 +297,10 @@ export function archiveChange({ change, date, projectRoot }) {
       };
       applied.push(item);
       if (update.before !== null) {
+        assertActiveRecord();
         renameSync(update.path, item.backup);
         item.captured = true;
+        assertActiveRecord();
         if (!readFileSync(item.backup).equals(update.before))
           throw new Error(
             'Durable baseline changed during archive; displaced original preserved',
@@ -273,8 +308,10 @@ export function archiveChange({ change, date, projectRoot }) {
       }
       const staged = join(transaction, `next-${index}`);
       writeFileSync(staged, update.after, { flag: 'wx' });
+      assertActiveRecord();
       linkSync(staged, localPath(root, update.path));
       item.installed = true;
+      assertActiveRecord();
       if (
         process.env.THOTH_ARCHIVE_TEST_FAULT ===
           'after-first-canonical-write' &&
@@ -292,22 +329,43 @@ export function archiveChange({ change, date, projectRoot }) {
         );
     }
     parents(localPath(root, dirname(target)));
+    writeFileSync(stagedRecord, snapshot.content, { flag: 'wx' });
+    stagedSnapshot = {
+      stat: lstatSync(stagedRecord, { bigint: true }),
+      content: snapshot.content,
+    };
     assertAbsent(legacyTarget);
     assertAbsent(target);
-    // Install without replacing a concurrent destination. Unlinking the active
-    // name commits the move; until then the original is still available.
-    linkSync(localPath(root, recordPath), target);
+    assertActiveRecord();
+    // Install the pinned bytes, not a link to an inode that an editor can change.
+    linkSync(stagedRecord, target);
     targetLinked = true;
+    assertActiveRecord();
     if (process.env.THOTH_ARCHIVE_TEST_FAULT === 'after-archive-link')
       throw new Error('Injected archive fault');
     assertAbsent(legacyTarget);
-    assertLinkedRecord();
-    unlinkSync(recordPath);
+    assertActiveRecord();
+    // Capture instead of unlinking: if an edit wins the race with this move,
+    // the displaced file is still available for rollback.
+    renameSync(recordPath, capturedRecord);
+    recordCaptured = true;
+    // Linking/renaming can change ctime but must preserve identity and content.
+    assertRecord(target, stagedSnapshot, true);
+    assertRecord(capturedRecord, snapshot, true);
+    if (existsNoFollow(recordPath))
+      throw new Error('Concurrent archive edit preserved');
   } catch (error) {
     const recoveryErrors = [];
+    if (recordCaptured) {
+      try {
+        linkSync(localPath(root, capturedRecord), localPath(root, recordPath));
+      } catch (recovery) {
+        recoveryErrors.push(recovery.message);
+      }
+    }
     if (targetLinked) {
       try {
-        assertLinkedRecord();
+        assertRecord(target, stagedSnapshot, true);
         unlinkSync(target);
       } catch (recovery) {
         recoveryErrors.push(recovery.message);

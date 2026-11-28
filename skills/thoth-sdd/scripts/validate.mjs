@@ -21,16 +21,17 @@ import { recordPrefixSha256 } from './record-digest.mjs';
 import { validateResult } from './validate-result.mjs';
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const gates = [
-  'explore',
-  'specify',
-  'clarify',
-  'plan',
-  'tasks',
-  'checklist',
-  'ready',
-  'verify',
-  'closeout',
+const gates = ['explore', 'plan', 'verify', 'archive'];
+const usage = `Usage: node validate.mjs --change <path> --through <${gates.join('|')}> [--json]`;
+const flatSections = [
+  'Log',
+  'Specs',
+  'Decisions',
+  'Risks',
+  'Deltas',
+  'Plan',
+  'Authorization',
+  'Verification',
 ];
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const reservedWindowsName = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
@@ -83,59 +84,116 @@ export function assertNoSymlinkAncestors(path) {
   }
 }
 
-export function resolveSddChangeLocation(change) {
-  const changeRoot = resolve(change);
-  assertNoSymlinkAncestors(changeRoot);
-  const parent = dirname(changeRoot);
-  let projectRoot;
-  let id;
-  let archiveDate;
-  let archived = false;
-
-  if (
-    basename(parent) === 'changes' &&
-    basename(dirname(parent)) === '.thoth'
-  ) {
-    projectRoot = dirname(dirname(parent));
-    id = basename(changeRoot);
-  } else if (
-    basename(parent) === 'archive' &&
-    basename(dirname(parent)) === 'changes' &&
-    basename(dirname(dirname(parent))) === '.thoth'
-  ) {
-    archived = true;
-    projectRoot = dirname(dirname(dirname(dirname(changeRoot))));
-    const match = /^(\d{4}-\d{2}-\d{2})-(.+)$/.exec(basename(changeRoot));
-    if (!match || !isIsoDate(match[1])) {
-      fail(
-        'SDD-CHANGE-PATH',
-        'Archived change directory must use YYYY-MM-DD-<id>',
-      );
-    }
-    archiveDate = match[1];
-    id = match[2];
-  } else {
-    fail(
-      'SDD-CHANGE-PATH',
-      'Change must be an immediate .thoth/changes/<id> or dated archive child',
-    );
-  }
-
-  if (!isValidSddChangeId(id)) {
-    fail('SDD-CHANGE-ID', `Unsafe or reserved change ID: ${id}`);
-  }
-  const recordPath = join(changeRoot, `${id}.md`);
-  assertNoSymlinkAncestors(recordPath);
-  return { projectRoot, changeRoot, id, recordPath, archived, archiveDate };
+function changesDirectory(path) {
+  return basename(path) === 'changes' && basename(dirname(path)) === '.thoth';
 }
 
-function section(text, name, { trim = true } = {}) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = new RegExp(`^## ${escaped}\\s*$`, 'im').exec(text);
+function recordContainer(path) {
+  if (changesDirectory(path)) return { changesRoot: path, archived: false };
+  if (basename(path) === 'archive' && changesDirectory(dirname(path))) {
+    return { changesRoot: dirname(path), archived: true };
+  }
+}
+
+export function resolveSddChangeLocation(change) {
+  const input = resolve(change);
+  assertNoSymlinkAncestors(input);
+  const parent = dirname(input);
+  const isMarkdown = basename(input).endsWith('.md');
+  const container = recordContainer(parent);
+  const nestedFile = isMarkdown && !container;
+  const changeRoot = nestedFile ? parent : input;
+  const flat = isMarkdown && !nestedFile;
+  const location =
+    container ?? (nestedFile && recordContainer(dirname(parent)));
+  if (
+    !location ||
+    (!flat && changeRoot === join(location.changesRoot, 'archive'))
+  )
+    fail(
+      'SDD-CHANGE-PATH',
+      'Expected a flat or legacy active or dated archive record',
+    );
+
+  const { changesRoot, archived } = location;
+  const projectRoot = dirname(dirname(changesRoot));
+  const stem = basename(changeRoot, flat ? '.md' : undefined);
+  let id = stem;
+  let archiveDate;
+  if (archived) {
+    const match = /^(\d{4}-\d{2}-\d{2})-(.+)$/.exec(stem);
+    if (!match || !isIsoDate(match[1]))
+      fail('SDD-CHANGE-PATH', 'Archived change must use YYYY-MM-DD-<id>');
+    [, archiveDate, id] = match;
+  }
+  if (!isValidSddChangeId(id))
+    fail('SDD-CHANGE-ID', `Unsafe or reserved change ID: ${id}`);
+
+  const recordPath = flat ? input : join(changeRoot, `${id}.md`);
+  if (nestedFile && input !== recordPath)
+    fail('SDD-CHANGE-PATH', `Legacy change record must be named ${id}.md`);
+  assertNoSymlinkAncestors(recordPath);
+  return {
+    projectRoot,
+    changeRoot,
+    id,
+    recordPath,
+    archived,
+    archiveDate,
+    legacy: !flat,
+  };
+}
+
+function section(text, name, { trim = true, level = '##' } = {}) {
+  const match = new RegExp(`^${level} ${name}\r?$`, 'm').exec(text);
   if (!match) return undefined;
   const tail = text.slice(match.index + match[0].length);
-  const content = tail.slice(0, /^## /m.exec(tail)?.index ?? tail.length);
+  const content = tail.slice(
+    0,
+    new RegExp(`^${level} `, 'm').exec(tail)?.index ?? tail.length,
+  );
   return trim ? content.trim() : content;
+}
+
+function auxiliaryArtifacts({ changeRoot, recordPath, legacy, archived, id }) {
+  const directory = legacy ? changeRoot : dirname(recordPath);
+  const name = basename(recordPath);
+  const stem = basename(recordPath, '.md');
+  const entries = readdirSync(directory).filter((entry) => {
+    if (entry === name) return false;
+    if (legacy) return true;
+    const lower = entry.toLowerCase();
+    // The archive directory itself is not an artifact of a change named archive.
+    if (!archived && id === 'archive' && entry === 'archive')
+      return !lstatMaybe(join(directory, entry))?.isDirectory();
+    if (
+      lower === stem ||
+      lower.startsWith(`${stem}.`) ||
+      lower.startsWith(`${stem}_`)
+    )
+      return true;
+    if (!lower.startsWith(`${stem}-`)) return false;
+    // A hyphen can also delimit a different change ID (e.g. id-next.md).
+    if (entry.endsWith('.md'))
+      return !isValidSddChangeId(basename(entry, '.md'));
+    const sibling = join(directory, entry);
+    const siblingId = archived ? entry.slice(11) : entry;
+    return (
+      !isValidSddChangeId(siblingId) ||
+      !lstatMaybe(sibling)?.isDirectory() ||
+      !lstatMaybe(join(sibling, `${siblingId}.md`))?.isFile()
+    );
+  });
+  if (legacy) {
+    const flatName = `${basename(changeRoot)}.md`;
+    if (
+      readdirSync(dirname(changeRoot)).some(
+        (entry) => entry.toLowerCase() === flatName,
+      )
+    )
+      entries.push(flatName);
+  }
+  return entries;
 }
 
 function localFile(root, name) {
@@ -270,39 +328,115 @@ function settled(text) {
       .trim()
       .replace(/^(?:[-+*]|\d+[.)])\s+/, '')
       .replace(/^\[[ xX]\]\s*/, '')
-      .replace(/^AC-\d+:\s*/, '');
+      .replace(/^(?:AC|S|R)-\d+:\s*/, '');
     return /^(?:TBD|PENDING)(?=:|\s*$)/i.test(content);
   });
 }
 
-function coverageErrors(text, ids, errors, recordName) {
-  const tasks = section(text, 'Tasks') ?? '';
+function validatePlan(text, legacy, complete, errors, recordName) {
+  const report = (code, message) =>
+    errors.push(issue(code, message, recordName));
+  const required = legacy
+    ? [
+        'Intent',
+        'Non-goals',
+        'Acceptance',
+        'Clarifications',
+        'Decisions',
+        'Durable deltas',
+        'Plan',
+        'Tasks',
+      ]
+    : flatSections.slice(1, 6);
+  const read = (name) => section(text, name);
+  for (const name of required) {
+    if (!settled(read(name)))
+      report('SDD-SECTION', `${name} is missing, incomplete, or unresolved`);
+  }
+  const decisionSections = legacy
+    ? ['Decisions', 'Clarifications']
+    : ['Decisions'];
+  if (decisionSections.some((name) => !settled(read(name))))
+    report(
+      'SDD-DECISION',
+      'Material choices must be settled before the plan is ready',
+    );
+
+  const specs = legacy ? (read('Acceptance') ?? '') : (read('Specs') ?? '');
+  if (!legacy) {
+    for (const name of ['Intent', 'Non-goals']) {
+      if (!settled(section(specs, name, { level: '###' })))
+        report('SDD-SECTION', `Specs needs concrete ${name.toLowerCase()}`);
+    }
+  }
+  const prefix = legacy ? 'AC' : 'S';
+  const idPattern = legacy ? /AC-\d+/.source : /S-[1-9]\d*/.source;
+  const clausePattern = new RegExp(`^- (${idPattern}): (.+)$`);
+  const clauses = specs
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith(`- ${prefix}-`))
+    .map((line) => clausePattern.exec(line));
+  const ids = new Set(clauses.filter(Boolean).map((match) => match[1]));
+  if (
+    !clauses.length ||
+    ids.size !== clauses.length ||
+    clauses.some((match) => !settled(match?.[2]))
+  )
+    report(
+      'SDD-ACCEPTANCE',
+      `Acceptance requires unique, concrete ${prefix}-n identifiers`,
+    );
+
+  if (!legacy && !validRiskCitations(read('Risks') ?? '', ids))
+    report(
+      'SDD-RISK-CITATION',
+      'Each named high risk must have a unique R-n and cite known S-n outcomes, or explicitly use - None.',
+    );
+
+  const tasks = read(legacy ? 'Tasks' : 'Plan') ?? '';
+  if (!legacy && !settled(tasks.split(/^- \[/m, 1)[0]))
+    report('SDD-SECTION', 'Plan needs an approach before the task rows');
+  const taskPattern = new RegExp(
+    String.raw`^- \[([ x])\] (${idPattern}): (.+)$`,
+  );
   const rows = tasks
     .split(/\r?\n/)
-    .filter((line) => /^- \[[^\]]*\]/.test(line));
+    .filter((line) => line.startsWith('- ['))
+    .map((line) => taskPattern.exec(line));
+  const covered = new Set(rows.map((row) => row?.[2]));
   if (
     !rows.length ||
-    rows.some(
-      (line) =>
-        !/^- \[[ x]\] AC-\d+: \S.+/.test(line) ||
-        !settled(line.slice(line.indexOf(':') + 1)),
-    ) ||
-    ids.some((id) => !rows.some((line) => line.includes(` ${id}:`))) ||
-    rows.some((line) => !ids.some((id) => line.includes(` ${id}:`)))
-  ) {
-    errors.push(
-      issue(
-        'SDD-TASK-COVERAGE',
-        'Tasks must cover only known acceptance with concrete work',
-        recordName,
-      ),
+    covered.size !== ids.size ||
+    rows.some((row) => !row || !ids.has(row[2]) || !settled(row[3]))
+  )
+    report(
+      legacy ? 'SDD-TASK-COVERAGE' : 'SDD-SPEC-COVERAGE',
+      'Plan tasks must cover only known acceptance with concrete work',
     );
-  }
-  return rows;
+  if (complete && rows.some((row) => row?.[1] === ' '))
+    report('SDD-TASK-INCOMPLETE', 'All tasks must be complete');
+
+  return [...ids];
+}
+
+function validRiskCitations(risks, ids) {
+  const rows = risks.split(/\r?\n/).filter((line) => line.startsWith('- '));
+  if (rows.length === 1 && rows[0] === '- None.') return true;
+  const named = new Set();
+  return (
+    rows.length > 0 &&
+    rows.every((line) => {
+      const row = /^- (R-[1-9]\d*): (.+)$/.exec(line);
+      if (!row || named.has(row[1]) || !settled(row[2])) return false;
+      named.add(row[1]);
+      const citations = row[2].match(/\bS-\d+\b/g) ?? [];
+      return citations.length > 0 && citations.every((id) => ids.has(id));
+    })
+  );
 }
 
 // Whole-file textual binding: Markdown containers never hide candidates or markers.
-function scanOracleEnvelope(text) {
+function scanOracleEnvelope(text, legacy) {
   const lines = text.split(/(?<=\n)/).map((raw, index) => {
     const line = raw.replace(/\r?\n$/, '');
     return { raw, line: index === 0 ? line.replace(/^\uFEFF/, '') : line };
@@ -315,9 +449,10 @@ function scanOracleEnvelope(text) {
   const closeout = lines.findIndex(
     ({ line }, index) => index > verification && line === '## Closeout',
   );
-  const verificationEnd = lines.findIndex(
+  const nextSection = lines.findIndex(
     ({ line }, index) => index > verification && line.startsWith('## '),
   );
+  const verificationEnd = nextSection < 0 ? lines.length : nextSection;
   for (const [index, { line }] of lines.entries()) {
     if (line.trim() === '**Oracle envelope**:') markers.push(index);
     const opening =
@@ -348,7 +483,7 @@ function scanOracleEnvelope(text) {
   while (next < lines.length && !lines[next].line.trim()) next++;
   const positioned =
     verification >= 0 &&
-    closeout > verification &&
+    (!legacy || closeout > verification) &&
     markers[0] > verification &&
     markers[0] < verificationEnd &&
     fences[0]?.index === next &&
@@ -473,26 +608,35 @@ function validateOracleEnvelope({
 }
 
 export function validate({ change, through }) {
-  if (!gates.includes(through)) throw new Error('Invalid SDD validation gate');
+  if (!gates.includes(through))
+    throw new Error(`Invalid SDD validation stage: ${through}
+${usage}`);
+  const complete = through === 'verify' || through === 'archive';
   const errors = [];
   const warnings = [];
   const specBaselines = [];
   let location;
   try {
     location = resolveSddChangeLocation(change);
-    const rootStat = lstatMaybe(location.changeRoot);
-    if (!rootStat?.isDirectory() || rootStat.isSymbolicLink())
-      throw new Error('Change directory must be a regular directory');
-    const entries = readdirSync(location.changeRoot);
-    for (const entry of entries)
-      if (entry !== `${location.id}.md`)
+    const directory = location.legacy
+      ? location.changeRoot
+      : dirname(location.recordPath);
+    if (location.legacy && !lstatMaybe(directory)?.isDirectory())
+      fail(
+        'SDD-CHANGE-PATH',
+        'Legacy change directory must be a regular directory',
+      );
+    if (lstatMaybe(directory)?.isDirectory()) {
+      for (const entry of auxiliaryArtifacts(location)) {
         errors.push(
           issue(
             'SDD-AUXILIARY-ARTIFACT',
-            `Only ${location.id}.md is allowed in a change directory; found ${entry}`,
+            `Only one record is allowed for this change; found ${entry}`,
             `${location.id}.md`,
           ),
         );
+      }
+    }
   } catch (error) {
     const code = error.code?.startsWith('SDD-')
       ? error.code
@@ -507,8 +651,15 @@ export function validate({ change, through }) {
     };
   }
 
-  const { projectRoot, changeRoot, id, recordPath, archived, archiveDate } =
-    location;
+  const {
+    projectRoot,
+    changeRoot,
+    id,
+    recordPath,
+    archived,
+    archiveDate,
+    legacy,
+  } = location;
   let text;
   try {
     const stat = lstatMaybe(recordPath);
@@ -533,15 +684,20 @@ export function validate({ change, through }) {
   }
 
   const recordName = `${id}.md`;
+  if (legacy && !archived) {
+    const message =
+      'Legacy active record must move to .thoth/changes/<id>.md before final verification';
+    warnings.push(issue('SDD-LEGACY-ACTIVE-PATH', message, recordName));
+    if (complete) errors.push(issue('SDD-CHANGE-PATH', message, recordName));
+  }
+
+  const header = text.replace(/^\uFEFF/, '').split(/^## /m, 1)[0];
   if (
-    !new RegExp(
-      `^# Change: ${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`,
-      'm',
-    ).test(text.replace(/^\uFEFF/, '')) ||
-    !/^\*\*Classification\*\*: substantial$/m.test(text) ||
-    !/^\*\*Scope\*\*: (?:local|coordinated|cross-cutting)$/m.test(text) ||
-    !/^\*\*Uncertainty\*\*: (?:low|medium|high)$/m.test(text) ||
-    !/^\*\*Risk\*\*: (?:low|medium|high)$/m.test(text)
+    !new RegExp(`^# Change: ${id}$`, 'm').test(header) ||
+    !/^\*\*Classification\*\*: substantial$/m.test(header) ||
+    !/^\*\*Scope\*\*: (?:local|coordinated|cross-cutting)$/m.test(header) ||
+    !/^\*\*Uncertainty\*\*: (?:low|medium|high)$/m.test(header) ||
+    !/^\*\*Risk\*\*: (?:low|medium|high)$/m.test(header)
   ) {
     errors.push(
       issue(
@@ -551,10 +707,11 @@ export function validate({ change, through }) {
       ),
     );
   }
-  const headingList = [...text.matchAll(/^## ([^\r\n]+)$/gm)].map((match) =>
-    match[1].trim().toLowerCase(),
+  const headings = [...text.matchAll(/^## ([^\r\n]+)$/gm)].map(
+    (match) => match[1],
   );
-  if (new Set(headingList).size !== headingList.length) {
+  const normalized = headings.map((name) => name.trim().toLowerCase());
+  if (new Set(normalized).size !== headings.length) {
     errors.push(
       issue(
         'SDD-DUPLICATE-SECTION',
@@ -563,111 +720,53 @@ export function validate({ change, through }) {
       ),
     );
   }
-
-  const needed = [];
-  if (through === 'explore') needed.push('Exploration');
-  else needed.push('Exploration', 'Intent', 'Non-goals', 'Acceptance');
   if (
-    [
-      'clarify',
-      'plan',
-      'tasks',
-      'checklist',
-      'ready',
-      'verify',
-      'closeout',
-    ].includes(through)
-  )
-    needed.push('Clarifications', 'Decisions');
-  if (
-    ['plan', 'tasks', 'checklist', 'ready', 'verify', 'closeout'].includes(
-      through,
-    )
-  )
-    needed.push('Durable deltas', 'Plan');
-  if (['tasks', 'ready', 'verify', 'closeout'].includes(through))
-    needed.push('Tasks');
-  for (const name of needed) {
-    const content = section(text, name);
-    if (!settled(content)) {
-      errors.push(
-        issue(
-          'SDD-SECTION',
-          `${name} is missing, incomplete, or unresolved`,
-          recordName,
-        ),
+    !legacy &&
+    through !== 'explore' &&
+    headings.some((name, index) => {
+      const position = flatSections.indexOf(name);
+      return (
+        position < 0 ||
+        (index > 0 && position <= flatSections.indexOf(headings[index - 1]))
       );
-    }
-  }
-
-  const acceptance = section(text, 'Acceptance') ?? '';
-  const candidates = acceptance
-    .split(/\r?\n/)
-    .filter((line) => /^- AC-/.test(line));
-  const clauses = candidates.map((line) => /^- (AC-\d+): (\S.+)$/.exec(line));
-  if (
-    !clauses.length ||
-    clauses.some((match) => !match || !settled(match[2])) ||
-    new Set(clauses.map((match) => match?.[1])).size !== clauses.length
+    })
   ) {
     errors.push(
       issue(
-        'SDD-ACCEPTANCE',
-        'Acceptance requires unique, concrete AC identifiers',
+        'SDD-SECTION',
+        'Canonical record sections must appear in template order',
         recordName,
       ),
     );
   }
-  const ids = clauses.filter(Boolean).map((match) => match[1]);
-  if (['tasks', 'ready', 'verify', 'closeout'].includes(through)) {
-    const rows = coverageErrors(text, ids, errors, recordName);
-    if (
-      ['verify', 'closeout'].includes(through) &&
-      rows.some((line) => !line.startsWith('- [x]'))
-    )
-      errors.push(
-        issue('SDD-TASK-INCOMPLETE', 'All tasks must be complete', recordName),
-      );
-  }
-  if (
-    [
-      'clarify',
-      'plan',
-      'tasks',
-      'checklist',
-      'ready',
-      'verify',
-      'closeout',
-    ].includes(through)
-  ) {
-    for (const name of ['Clarifications', 'Decisions']) {
-      if (!settled(section(text, name))) {
-        errors.push(
-          issue(
-            'SDD-DECISION',
-            'Material choices must be settled before classification proceeds',
-            recordName,
-          ),
-        );
-      }
-    }
+  const logName = legacy ? 'Exploration' : 'Log';
+  const log = section(text, logName);
+  if (!settled(legacy ? log : log?.split(/\r?\n/, 1)[0])) {
+    errors.push(
+      issue(
+        'SDD-SECTION',
+        `${logName} must ${legacy ? 'record exploration' : 'start with the verbatim request'}`,
+        recordName,
+      ),
+    );
   }
 
-  const deltaSection = section(text, 'Durable deltas');
+  const ids =
+    through === 'explore'
+      ? []
+      : validatePlan(text, legacy, complete, errors, recordName);
+  const deltaSection =
+    through === 'explore'
+      ? undefined
+      : section(text, legacy ? 'Durable deltas' : 'Deltas');
   const deltas = deltaSection
     ? parseDeltas(deltaSection, errors, recordName)
     : [];
-  if (
-    deltaSection &&
-    ['plan', 'tasks', 'checklist', 'ready', 'verify', 'closeout'].includes(
-      through,
-    )
-  ) {
+  if (deltaSection)
     preflightDeltas(projectRoot, deltas, errors, warnings, recordName);
-  }
 
-  if (['verify', 'closeout'].includes(through)) {
-    const authorizationHeading = /^## Authorization\s*$/m.exec(text);
+  if (complete) {
+    const authorizationHeading = /^## Authorization$/m.exec(text);
     const auth = section(text, 'Authorization') ?? '';
     const reviewDisposition = /^\*\*Plan review\*\*: (SKIPPED|OKAY)$/m.exec(
       auth,
@@ -714,13 +813,14 @@ export function validate({ change, through }) {
     const verificationText =
       section(text, 'Verification', { trim: false }) ?? '';
     // Envelope contents are not record fields, AC rows, or reviewed source lines.
-    const extraction = scanOracleEnvelope(text);
-    const verificationFields =
-      through === 'closeout'
-        ? verificationText.replace(extraction.fences[0]?.block ?? '', '')
-        : verificationText;
+    const extraction = scanOracleEnvelope(text, legacy);
+    const verificationFields = extraction.fences.reduce(
+      (fields, fence) =>
+        fence.closed ? fields.replace(fence.block, '') : fields,
+      verificationText,
+    );
     const verified = verificationFields.trim();
-    if (through === 'closeout') {
+    if (through === 'archive') {
       const recordSha256 = recordPrefixSha256(text);
       if (
         !/^\*\*Reviewer\*\*: oracle$/m.test(verified) ||
@@ -759,13 +859,15 @@ export function validate({ change, through }) {
         recordSha256,
         reviewedDigest,
         // Archived records retain the active path reviewed by the Oracle.
-        expectedRecord: `.thoth/changes/${id}/${id}.md`,
+        expectedRecord: legacy
+          ? `.thoth/changes/${id}/${id}.md`
+          : `.thoth/changes/${id}.md`,
         errors,
         recordName,
       });
       const rows = verified
         .split(/\r?\n/)
-        .filter((line) => /^- AC-/.test(line));
+        .filter((line) => line.startsWith(legacy ? '- AC-' : '- S-'));
       if (
         rows.length !== ids.length ||
         ids.some(
@@ -907,8 +1009,10 @@ export function validate({ change, through }) {
       }
     }
     if (
-      through === 'closeout' &&
-      !/^\*\*Archive\*\*: READY$/m.test(section(text, 'Closeout') ?? '')
+      through === 'archive' &&
+      !/^\*\*Archive\*\*: READY$/m.test(
+        legacy ? (section(text, 'Closeout') ?? '') : verificationFields,
+      )
     ) {
       errors.push(
         issue('SDD-ARCHIVE-READINESS', 'Archive must be READY', recordName),
@@ -938,10 +1042,13 @@ function args(argv) {
     if (argv[i] === '--json') options.json = true;
     else if (['--change', '--through'].includes(argv[i]))
       options[argv[i].slice(2)] = argv[++i];
-    else throw new Error(`Unknown argument: ${argv[i]}`);
+    else
+      throw new Error(`Unknown argument: ${argv[i]}
+${usage}`);
   }
   if (!options.change || !options.through)
-    throw new Error('--change and --through are required');
+    throw new Error(`--change and --through are required
+${usage}`);
   return options;
 }
 
@@ -955,6 +1062,12 @@ if (
     process.stdout.write(
       `${options.json ? JSON.stringify(result) : result.valid ? 'Substantial SDD record is structurally valid.' : result.errors.map((entry) => `${entry.code}: ${entry.message}`).join('\n')}\n`,
     );
+    if (!options.json) {
+      for (const warning of result.warnings) {
+        process.stderr.write(`${warning.code}: ${warning.message}
+`);
+      }
+    }
     process.exitCode = result.valid ? 0 : 1;
   } catch (error) {
     process.stderr.write(`${error.message}\n`);

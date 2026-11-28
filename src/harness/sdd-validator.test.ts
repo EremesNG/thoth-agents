@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 
 const script = join(process.cwd(), 'skills/thoth-sdd/scripts/validate.mjs');
@@ -28,8 +27,8 @@ function fixture(
 ) {
   const root = mkdtempSync(join(tmpdir(), 'sdd-'));
   roots.push(root);
-  const change = join(root, '.thoth/changes', id);
-  mkdirSync(change, { recursive: true });
+  const change = join(root, '.thoth/changes', `${id}.md`);
+  mkdirSync(dirname(change), { recursive: true });
   mkdirSync(join(root, '.thoth/specs'), { recursive: true });
   writeFileSync(join(root, 'source.txt'), 'verified implementation\n');
   const capabilities = [
@@ -50,7 +49,63 @@ function fixture(
     writeFileSync(canonical, content);
     return `- Source: ${path} | sha256:${digest(content)}`;
   });
-  const before = `# Change: ${id}\n\n**Classification**: substantial\n**Scope**: coordinated\n**Uncertainty**: low\n**Risk**: low\n\n## Exploration\n\n- Inspected source and constraints.\n\n## Intent\n\nDeliver explicit behavior.\n\n## Non-goals\n\nNo unrelated migration.\n\n## Acceptance\n\n- AC-1: Visible result is checked.\n\n## Clarifications\n\n- No material question remains; accepted intent is settled.\n\n## Decisions\n\n- Scope and behavior confirmed.\n\n## Durable deltas\n\n${deltas}\n\n## Plan\n\nUpdate source and test behavior; no process tooling.\n\n## Tasks\n\n- [x] AC-1: Implement and test the behavior.\n\n## Authorization\n\n**Plan review**: ${reviewDisposition}\n${reviewSelection === null ? '' : `**Plan review selection**: ${reviewSelection}\n`}**Implementation**: ${implementationAuthorization}\n\n`;
+  const before = `# Change: ${id}
+
+**Classification**: substantial
+**Scope**: coordinated
+**Uncertainty**: low
+**Risk**: high
+
+## Log
+
+Please deliver explicit behavior.
+
+- Inspected source and constraints.
+
+## Specs
+
+### Intent
+
+Deliver explicit behavior.
+
+### Non-goals
+
+No unrelated migration.
+
+### Acceptance
+
+- S-1: Visible result is checked.
+
+## Decisions
+
+- Scope and behavior confirmed.
+
+## Risks
+
+- R-1: Existing behavior could regress (S-1).
+
+## Deltas
+
+${deltas}
+
+## Plan
+
+Update source and test behavior; no process tooling.
+
+- [x] S-1: Implement and test the behavior.
+  - Commit: 76bb34ad
+
+## Authorization
+
+**Plan review**: ${reviewDisposition}
+${
+  reviewSelection === null
+    ? ''
+    : `**Plan review selection**: ${reviewSelection}
+`
+}**Implementation**: ${implementationAuthorization}
+
+`;
   const envelope = `\`\`\`thoth-result
 ${JSON.stringify({
   schemaVersion: 1,
@@ -65,23 +120,23 @@ ${JSON.stringify({
   review: {
     kind: 'final-verification',
     verdict: 'PASS',
-    reviewedRecord: `.thoth/changes/${id}/${id}.md`,
+    reviewedRecord: `.thoth/changes/${id}.md`,
     reviewedRecordSha256: digest(before.split('## Authorization')[0]),
   },
 })}
 \`\`\``;
-  const verification = `## Verification\n\n**Reviewer**: oracle\n**Independent from implementer**: Yes\n**Verdict**: PASS\n**Reviewed record SHA-256**: ${digest(before.split('## Authorization')[0])}\n\n- AC-1: PASS | pnpm test | behavior observed\n- Source: source.txt | sha256:${digest('verified implementation\n')}\n${reviewedSpecs.length ? `${reviewedSpecs.join('\n')}\n` : ''}\n## Closeout\n\n**Archive**: READY\n`;
+  const verification = `## Verification\n\n**Reviewer**: oracle\n**Independent from implementer**: Yes\n**Verdict**: PASS\n**Reviewed record SHA-256**: ${digest(before.split('## Authorization')[0])}\n\n- S-1: PASS | pnpm test | behavior observed\n- Source: source.txt | sha256:${digest('verified implementation\n')}\n${reviewedSpecs.length ? `${reviewedSpecs.join('\n')}\n` : ''}\n**Archive**: READY\n`;
   const boundVerification = includeEnvelope
     ? verification.replace(
-        '## Closeout',
+        '**Archive**: READY',
         `**Oracle envelope**:
 
 ${envelope}
 
-## Closeout`,
+**Archive**: READY`,
       )
     : verification;
-  writeFileSync(join(change, `${id}.md`), before + boundVerification);
+  writeFileSync(change, before + boundVerification);
   return {
     root,
     change,
@@ -91,10 +146,10 @@ ${envelope}
     envelope,
   };
 }
-function validate(change: string, through = 'ready', validatorScript = script) {
+function validate(change: string, through = 'plan') {
   const result = spawnSync(
     process.execPath,
-    [validatorScript, '--change', change, '--through', through, '--json'],
+    [script, '--change', change, '--through', through, '--json'],
     { windowsHide: true, encoding: 'utf8' },
   );
   return {
@@ -103,6 +158,7 @@ function validate(change: string, through = 'ready', validatorScript = script) {
       valid: boolean;
       changeId?: string;
       recordPath?: string;
+      warnings: { code: string }[];
       errors: { code: string }[];
     },
   };
@@ -114,52 +170,29 @@ afterEach(() => {
 
 describe('ID-named SDD validator', () => {
   test.each([
-    'skills',
-    'plugin/skills',
-  ])('%s closeout refuses an envelope after an intervening H2', (skillsRoot) => {
+    ['## Oracle result', false],
+    ['### Oracle result', true],
+  ])('archive validates an envelope after %s according to its heading level', (heading, valid) => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification.replace(
           '**Oracle envelope**:',
-          '## Oracle result\n\n**Oracle envelope**:',
+          `${heading}
+
+**Oracle envelope**:`,
         ),
     );
-    const result = validate(
-      f.change,
-      'closeout',
-      join(process.cwd(), skillsRoot, 'thoth-sdd/scripts/validate.mjs'),
-    );
-    expect(result.status).not.toBe(0);
-    expect(result.report.errors.map(({ code }) => code)).toContain(
-      'SDD-ORACLE-ENVELOPE-MISSING',
-    );
+    const result = validate(f.change, 'archive');
+    expect(result.report.valid).toBe(valid);
+    if (!valid)
+      expect(result.report.errors.map(({ code }) => code)).toContain(
+        'SDD-ORACLE-ENVELOPE-MISSING',
+      );
   });
 
-  test.each([
-    'skills',
-    'plugin/skills',
-  ])('%s closeout accepts an envelope after an intervening H3', (skillsRoot) => {
-    const f = fixture();
-    writeFileSync(
-      join(f.change, `${f.id}.md`),
-      f.before +
-        f.verification.replace(
-          '**Oracle envelope**:',
-          '### Oracle result\n\n**Oracle envelope**:',
-        ),
-    );
-    const result = validate(
-      f.change,
-      'closeout',
-      join(process.cwd(), skillsRoot, 'thoth-sdd/scripts/validate.mjs'),
-    );
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.report.valid).toBe(true);
-  });
-
-  test('closeout rejects a missing Oracle envelope while verify remains unchanged', () => {
+  test('archive rejects a missing Oracle envelope while verify remains unchanged', () => {
     const f = fixture(
       'example',
       '- None.',
@@ -171,45 +204,45 @@ describe('ID-named SDD validator', () => {
     );
     expect(validate(f.change, 'verify').report.valid).toBe(true);
     expect(
-      validate(f.change, 'closeout').report.errors.map(({ code }) => code),
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
     ).toContain('SDD-ORACLE-ENVELOPE-MISSING');
   });
 
-  test('closeout counts a FAIL envelope hidden after a heading in an example', () => {
+  test('archive counts a FAIL envelope hidden after a heading in an example', () => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification.replace(
-          '## Closeout',
+          '**Archive**: READY',
           `\`\`\`\`markdown
 ## Hidden heading
 ${f.envelope.replace('"verdict":"PASS"', '"verdict":"FAIL"')}
 \`\`\`\`
 
-## Closeout`,
+**Archive**: READY`,
         ),
     );
     expect(
-      validate(f.change, 'closeout').report.errors.map((e) => e.code),
+      validate(f.change, 'archive').report.errors.map((e) => e.code),
     ).toContain('SDD-ORACLE-ENVELOPE-DUPLICATE');
   });
 
   test.each([
     ['backtick', '````markdown', '````'],
     ['tilde', '~~~~markdown', '~~~~~'],
-  ])('closeout rejects a %s literal example beside the genuine envelope', (_name, start, end) => {
+  ])('archive rejects a %s literal example beside the genuine envelope', (_name, start, end) => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification.replace(
           '**Oracle envelope**:',
-          `${start}\n**Oracle envelope**:\n\n${f.envelope}\n- AC-99: FAIL | example\n- Source: missing.txt | absent\n${end}\n\n**Oracle envelope**:`,
+          `${start}\n**Oracle envelope**:\n\n${f.envelope}\n- S-99: FAIL | example\n- Source: missing.txt | absent\n${end}\n\n**Oracle envelope**:`,
         ),
     );
     expect(
-      validate(f.change, 'closeout').report.errors.map((e) => e.code),
+      validate(f.change, 'archive').report.errors.map((e) => e.code),
     ).toContain('SDD-ORACLE-ENVELOPE-DUPLICATE');
   });
 
@@ -219,27 +252,27 @@ ${f.envelope.replace('"verdict":"PASS"', '"verdict":"FAIL"')}
     '1. ',
     '    ',
     '> - ',
-  ])('closeout counts a %s prefixed example anywhere in the record', (prefix) => {
+  ])('archive counts a %s prefixed example anywhere in the record', (prefix) => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification +
         `\n${prefix}${f.envelope.split('\n').join(`\n${prefix}`)}\n`,
     );
     expect(
-      validate(f.change, 'closeout').report.errors.map((e) => e.code),
+      validate(f.change, 'archive').report.errors.map((e) => e.code),
     ).toContain('SDD-ORACLE-ENVELOPE-DUPLICATE');
   });
 
   test.each([
     'before Authorization',
-    'after Closeout',
-  ])('closeout counts a second marker %s', (position) => {
+    'after a different H2',
+  ])('archive counts a second marker %s', (position) => {
     const f = fixture();
     const text = f.before + f.verification;
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       position === 'before Authorization'
         ? text.replace(
             '## Authorization',
@@ -248,28 +281,31 @@ ${f.envelope.replace('"verdict":"PASS"', '"verdict":"FAIL"')}
         : `${text}\n**Oracle envelope**:\n`,
     );
     expect(
-      validate(f.change, 'closeout').report.errors.map((e) => e.code),
+      validate(f.change, 'archive').report.errors.map((e) => e.code),
     ).toContain('SDD-ORACLE-ENVELOPE-DUPLICATE');
   });
 
   test.each([
     'before Authorization',
-    'after Closeout',
+    'after a different H2',
     'inside Authorization',
-  ])('closeout refuses a single binding %s', (position) => {
+  ])('archive refuses a single binding %s', (position) => {
     const f = fixture();
     const binding = `**Oracle envelope**:\n\n${f.envelope}\n\n`;
     const text = (f.before + f.verification).replace(binding, '');
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       position === 'before Authorization'
         ? text.replace('## Authorization', `${binding}## Authorization`)
         : position === 'inside Authorization'
           ? text.replace('## Verification', `${binding}## Verification`)
-          : text + binding,
+          : `${text}
+## Other
+
+${binding}`,
     );
     expect(
-      validate(f.change, 'closeout').report.errors.map((e) => e.code),
+      validate(f.change, 'archive').report.errors.map((e) => e.code),
     ).toContain('SDD-ORACLE-ENVELOPE-MISSING');
   });
 
@@ -277,35 +313,30 @@ ${f.envelope.replace('"verdict":"PASS"', '"verdict":"FAIL"')}
     '## verification',
     ' ## Verification',
     '## Verification ',
-    '## closeout',
-    ' ## Closeout',
-    '## Closeout ',
-  ])('closeout requires exact placement heading %s', (heading) => {
+  ])('archive requires exact placement heading %s', (heading) => {
     const f = fixture();
-    const canonical = heading.toLowerCase().includes('verification')
-      ? '## Verification'
-      : '## Closeout';
+    const canonical = '## Verification';
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before + f.verification.replace(canonical, heading),
     );
     expect(
-      validate(f.change, 'closeout').report.errors.map(({ code }) => code),
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
     ).toContain('SDD-ORACLE-ENVELOPE-MISSING');
   });
 
-  test('closeout refuses a block that closes after the Closeout heading', () => {
+  test('archive refuses a block that closes after an intervening H2', () => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification.replace(
-          `${f.envelope}\n\n## Closeout`,
-          `${f.envelope.slice(0, -3)}## Closeout\n\`\`\``,
+          `${f.envelope}\n\n**Archive**: READY`,
+          `${f.envelope.slice(0, -3)}## Other\n\`\`\``,
         ),
     );
     expect(
-      validate(f.change, 'closeout').report.errors.map(({ code }) => code),
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
     ).toContain('SDD-ORACLE-ENVELOPE-MISSING');
   });
 
@@ -314,10 +345,10 @@ ${f.envelope.replace('"verdict":"PASS"', '"verdict":"FAIL"')}
     const oldDigest = digest(f.before.split('## Authorization')[0]);
     const newDigest = digest(`\uFEFF${f.before.split('## Authorization')[0]}`);
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       `\uFEFF${f.before}${f.verification}`.replaceAll(oldDigest, newDigest),
     );
-    expect(validate(f.change, 'closeout').report.valid).toBe(true);
+    expect(validate(f.change, 'archive').report.valid).toBe(true);
   });
 
   test.each([
@@ -326,17 +357,17 @@ ${f.envelope.replace('"verdict":"PASS"', '"verdict":"FAIL"')}
     ['indented', '  ```thoth-result', '  ```'],
     ['extra space', '``` thoth-result', '```'],
     ['trailing info space', '```thoth-result ', '```'],
-  ])('closeout rejects a top-level %s envelope fence unchanged', (_name, start, end) => {
+  ])('archive rejects a top-level %s envelope fence unchanged', (_name, start, end) => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification.replace(
           f.envelope,
           f.envelope.replace('```thoth-result', start).replace(/```$/, end),
         ),
     );
-    const result = validate(f.change, 'closeout');
+    const result = validate(f.change, 'archive');
     expect(result.report.valid).toBe(false);
     expect(result.report.errors.map(({ code }) => code)).toContain(
       'SDD-ORACLE-ENVELOPE-INVALID',
@@ -381,21 +412,21 @@ ${f.envelope.replace('"verdict":"PASS"', '"verdict":"FAIL"')}
         f.verification.replace(f.envelope, f.envelope.replace(/```$/, '~~~')),
       'INVALID',
     ],
-  ])('closeout rejects %s with fence-aware extraction', (_name, mutate, suffix) => {
+  ])('archive rejects %s with fence-aware extraction', (_name, mutate, suffix) => {
     const f = fixture();
-    writeFileSync(join(f.change, `${f.id}.md`), f.before + mutate(f));
+    writeFileSync(f.change, f.before + mutate(f));
     expect(
-      validate(f.change, 'closeout').report.errors.map((e) => e.code),
+      validate(f.change, 'archive').report.errors.map((e) => e.code),
     ).toContain(`SDD-ORACLE-ENVELOPE-${suffix}`);
   });
 
   test.each([
     'FAIL',
     'PASS',
-  ])('closeout rejects a preceding %s envelope beside the marked PASS', (verdict) => {
+  ])('archive rejects a preceding %s envelope beside the marked PASS', (verdict) => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification.replace(
           '**Oracle envelope**:',
@@ -403,32 +434,32 @@ ${f.envelope.replace('"verdict":"PASS"', '"verdict":"FAIL"')}
         ),
     );
     expect(
-      validate(f.change, 'closeout').report.errors.map(({ code }) => code),
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
     ).toContain('SDD-ORACLE-ENVELOPE-DUPLICATE');
   });
 
   test.each([
     'THOTH-RESULT',
     'ThOtH-ReSuLt',
-  ])('closeout counts a second %s block as duplicate', (info) => {
+  ])('archive counts a second %s block as duplicate', (info) => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification +
         `\n${f.envelope.replace('thoth-result', info)}\n`,
     );
-    const result = validate(f.change, 'closeout');
+    const result = validate(f.change, 'archive');
     expect(result.report.valid).toBe(false);
     expect(result.report.errors.map(({ code }) => code)).toContain(
       'SDD-ORACLE-ENVELOPE-DUPLICATE',
     );
   });
 
-  test('closeout rejects duplicate envelope blocks', () => {
+  test('archive rejects duplicate envelope blocks', () => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification.replace(
           f.envelope,
@@ -438,7 +469,7 @@ ${f.envelope}`,
         ),
     );
     expect(
-      validate(f.change, 'closeout').report.errors.map(({ code }) => code),
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
     ).toContain('SDD-ORACLE-ENVELOPE-DUPLICATE');
   });
 
@@ -456,7 +487,7 @@ ${f.envelope}`,
     ['info prefix', '```thoth-result-example', '```', '\n'],
     ['closing space', '```thoth-result', '``` ', '\n'],
     ['long closing fence', '```thoth-result', '````', '\n'],
-  ])('closeout acceptance matches validate-result for %s blocks', (_name, start, end, newline) => {
+  ])('archive acceptance matches validate-result for %s blocks', (_name, start, end, newline) => {
     const f = fixture();
     const block = f.envelope
       .replace('```thoth-result', start)
@@ -476,12 +507,10 @@ ${f.envelope}`,
     expect(direct.status).not.toBeNull();
     const directReport = JSON.parse(direct.stdout) as { valid: boolean };
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before + f.verification.replace(f.envelope, block),
     );
-    expect(validate(f.change, 'closeout').report.valid).toBe(
-      directReport.valid,
-    );
+    expect(validate(f.change, 'archive').report.valid).toBe(directReport.valid);
   });
 
   test('the template envelope placeholder remains compatible with verify', () => {
@@ -497,10 +526,10 @@ ${f.envelope}`,
       .slice(template.indexOf('## Verification'))
       .replace(/^- Source:.*\r?\n/gm, '')
       .replace(
-        '## Closeout',
-        `- Source: source.txt | sha256:${digest('verified implementation\n')}\n\n## Closeout`,
+        '**Archive**: PENDING',
+        `- Source: source.txt | sha256:${digest('verified implementation\n')}\n\n**Archive**: READY`,
       );
-    writeFileSync(join(f.change, `${f.id}.md`), f.before + verification);
+    writeFileSync(f.change, f.before + verification);
     expect(validate(f.change, 'verify').report.valid).toBe(true);
   });
 
@@ -548,11 +577,11 @@ ${f.envelope}`,
         f.verification.replace(f.envelope, f.envelope.slice(0, -3)),
       'INVALID',
     ],
-  ])('closeout rejects %s', (_name, mutate, suffix) => {
+  ])('archive rejects %s', (_name, mutate, suffix) => {
     const f = fixture();
-    writeFileSync(join(f.change, `${f.id}.md`), f.before + mutate(f));
+    writeFileSync(f.change, f.before + mutate(f));
     expect(
-      validate(f.change, 'closeout').report.errors.map(({ code }) => code),
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
     ).toContain(`SDD-ORACLE-ENVELOPE-${suffix}`);
   });
 
@@ -575,10 +604,7 @@ ${f.envelope}`,
     [
       'wrong record',
       (block: string) =>
-        block.replace(
-          '.thoth/changes/example/example.md',
-          '.thoth/changes/other/other.md',
-        ),
+        block.replace('.thoth/changes/example.md', '.thoth/changes/other.md'),
       'RECORD-MISMATCH',
     ],
     [
@@ -590,13 +616,13 @@ ${f.envelope}`,
         ),
       'DIGEST-MISMATCH',
     ],
-  ])('closeout rejects %s in the embedded envelope', (_name, mutate, suffix) => {
+  ])('archive rejects %s in the embedded envelope', (_name, mutate, suffix) => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before + f.verification.replace(f.envelope, mutate(f.envelope)),
     );
-    const result = validate(f.change, 'closeout');
+    const result = validate(f.change, 'archive');
     expect(result.report.valid).toBe(false);
     expect(result.report.errors.map(({ code }) => code)).toContain(
       `SDD-ORACLE-ENVELOPE-${suffix}`,
@@ -606,19 +632,19 @@ ${f.envelope}`,
     }
   });
 
-  test('closeout rejects a Verdict field that disagrees with the PASS envelope', () => {
+  test('archive rejects a Verdict field that disagrees with the PASS envelope', () => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification.replace('**Verdict**: PASS', '**Verdict**: FAIL'),
     );
     expect(
-      validate(f.change, 'closeout').report.errors.map(({ code }) => code),
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
     ).toContain('SDD-ORACLE-ENVELOPE-VERDICT-MISMATCH');
   });
 
-  test('verify then embed then closeout preserves the reviewed prefix digest', () => {
+  test('verify then embed then archive preserves the reviewed prefix digest', () => {
     const f = fixture(
       'example',
       '- None.',
@@ -628,7 +654,7 @@ ${f.envelope}`,
       'AUTHORIZED',
       false,
     );
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     const prefixDigest = digest(
       readFileSync(record, 'utf8').split('## Authorization')[0],
     );
@@ -636,24 +662,24 @@ ${f.envelope}`,
     writeFileSync(
       record,
       readFileSync(record, 'utf8').replace(
-        '## Closeout',
-        `**Oracle envelope**:\n\n${f.envelope}\n\n## Closeout`,
+        '**Archive**: READY',
+        `**Oracle envelope**:\n\n${f.envelope}\n\n**Archive**: READY`,
       ),
     );
     expect(
       digest(readFileSync(record, 'utf8').split('## Authorization')[0]),
     ).toBe(prefixDigest);
-    expect(validate(f.change, 'closeout').status).toBe(0);
+    expect(validate(f.change, 'archive').status).toBe(0);
   });
 
   test.each([
     ['Authorization', '**Implementation**: AUTHORIZED'],
     ['Verification', '**Verdict**: PASS'],
-    ['Closeout', '**Archive**: READY'],
-  ])('keeps closeout valid after %s-only bookkeeping edits following PASS', (section, field) => {
+    ['Archive readiness', '**Archive**: READY'],
+  ])('keeps archive valid after %s-only bookkeeping edits following PASS', (section, field) => {
     const f = fixture();
-    const record = join(f.change, `${f.id}.md`);
-    expect(validate(f.change, 'closeout').report.valid).toBe(true);
+    const record = f.change;
+    expect(validate(f.change, 'archive').report.valid).toBe(true);
     writeFileSync(
       record,
       readFileSync(record, 'utf8').replace(
@@ -661,7 +687,7 @@ ${f.envelope}`,
         `${field}\n\n- ${section} bookkeeping confirmed by root.`,
       ),
     );
-    expect(validate(f.change, 'closeout').report.valid).toBe(true);
+    expect(validate(f.change, 'archive').report.valid).toBe(true);
   });
 
   test.each([
@@ -675,17 +701,17 @@ ${f.envelope}`,
       (line: string) =>
         line.replace(/[a-f0-9]{64}$/, (hex) => hex.toUpperCase()),
     ],
-  ])('rejects a %s reviewed-record SHA line at closeout', (_name, invalidLine) => {
+  ])('rejects a %s reviewed-record SHA line at archive', (_name, invalidLine) => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before +
         f.verification.replace(
           /^\*\*Reviewed record SHA-256\*\*: .*$/m,
           invalidLine,
         ),
     );
-    const result = validate(f.change, 'closeout');
+    const result = validate(f.change, 'archive');
     expect(result.report.valid).toBe(false);
     expect(result.report.errors.map(({ code }) => code)).toContain(
       'SDD-VERIFICATION-STALE',
@@ -699,11 +725,11 @@ ${f.envelope}`,
     )?.[0];
     const reordered = f.verification
       .replace(`${shaLine}\n`, '')
-      .replace('## Closeout', `${shaLine} \n\n## Closeout`);
-    writeFileSync(join(f.change, `${f.id}.md`), f.before + reordered);
+      .replace('## Other', `${shaLine} \n\n## Other`);
+    writeFileSync(f.change, f.before + reordered);
 
     expect(
-      validate(f.change, 'closeout').report.errors.map(({ code }) => code),
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
     ).toEqual([
       'SDD-VERIFICATION-STALE',
       'SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH',
@@ -724,15 +750,15 @@ ${f.envelope}`,
         '**Reviewed record SHA-256**: PENDING',
       )
       .replace(
-        '- AC-1: PASS | pnpm test | behavior observed',
-        '- AC-1: PENDING | check | evidence',
+        '- S-1: PASS | pnpm test | behavior observed',
+        '- S-1: PENDING | check | evidence',
       )
       .replace('**Archive**: READY', '**Archive**: PENDING');
-    writeFileSync(join(f.change, `${f.id}.md`), f.before + placeholders);
+    writeFileSync(f.change, f.before + placeholders);
 
     expect(validate(f.change, 'verify').report.valid).toBe(true);
-    const closeout = validate(f.change, 'closeout');
-    expect(closeout.report.errors.map(({ code }) => code)).toEqual([
+    const archive = validate(f.change, 'archive');
+    expect(archive.report.errors.map(({ code }) => code)).toEqual([
       'SDD-VERIFICATION',
       'SDD-VERIFICATION-STALE',
       'SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH',
@@ -744,12 +770,12 @@ ${f.envelope}`,
 
   test.each([
     'verify',
-    'closeout',
+    'archive',
   ])('%s requires the case-sensitive Authorization heading', (gate) => {
     for (const replacement of ['## Approval', '## authorization']) {
       const f = fixture();
       writeFileSync(
-        join(f.change, `${f.id}.md`),
+        f.change,
         f.before.replace('## Authorization', replacement) + f.verification,
       );
       const result = validate(f.change, gate);
@@ -763,15 +789,15 @@ ${f.envelope}`,
 
   test('rejects any pre-Authorization edit after PASS as stale', () => {
     const f = fixture();
-    expect(validate(f.change, 'closeout').report.valid).toBe(true);
+    expect(validate(f.change, 'archive').report.valid).toBe(true);
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before.replace(
         'Deliver explicit behavior.',
         'Deliver changed behavior.',
       ) + f.verification,
     );
-    const result = validate(f.change, 'closeout');
+    const result = validate(f.change, 'archive');
     expect(result.report.valid).toBe(false);
     expect(result.report.errors.map(({ code }) => code)).toEqual([
       'SDD-VERIFICATION-STALE',
@@ -782,7 +808,7 @@ ${f.envelope}`,
 
   test.each([
     'verify',
-    'closeout',
+    'archive',
   ])('%s rejects annotated Authorization after PASS', (gate) => {
     const annotated = fixture(
       'annotated-auth',
@@ -791,20 +817,20 @@ ${f.envelope}`,
       'OKAY (note)',
       'EXPLICIT_REVIEW',
     );
-    expect(validate(annotated.change, 'ready').report.valid).toBe(true);
+    expect(validate(annotated.change, 'plan').report.valid).toBe(true);
     expect(
       validate(annotated.change, gate).report.errors.map(({ code }) => code),
     ).toContain('SDD-AUTHORIZATION');
   });
 
-  test('verify rejects incomplete tasks that are valid at ready', () => {
+  test('verify rejects incomplete tasks that are valid at plan', () => {
     const incomplete = fixture('incomplete');
     writeFileSync(
-      join(incomplete.change, `${incomplete.id}.md`),
-      incomplete.before.replace('- [x] AC-1:', '- [ ] AC-1:') +
+      incomplete.change,
+      incomplete.before.replace('- [x] S-1:', '- [ ] S-1:') +
         incomplete.verification,
     );
-    expect(validate(incomplete.change, 'ready').report.valid).toBe(true);
+    expect(validate(incomplete.change, 'plan').report.valid).toBe(true);
     expect(
       validate(incomplete.change, 'verify').report.errors.map(
         ({ code }) => code,
@@ -822,7 +848,7 @@ ${f.envelope}`,
     writeFileSync(join(f.root, 'source.txt'), 'verified implementation\n');
     for (const replacement of ['', '- Source: source.txt | sha256:PENDING']) {
       writeFileSync(
-        join(f.change, `${f.id}.md`),
+        f.change,
         f.before +
           f.verification.replace(
             /^- Source: source.txt \| sha256:.*$/m,
@@ -837,7 +863,7 @@ ${f.envelope}`,
 
   test.each([
     'verify',
-    'closeout',
+    'archive',
   ])('requires plan-review selection provenance at %s', (gate) => {
     const invalidSelections = [
       ['missing', 'SKIPPED', null],
@@ -867,17 +893,17 @@ ${f.envelope}`,
     }
   });
 
-  test('accepts explicit review and a third-empty recommended review at closeout', () => {
+  test('accepts explicit review and a third-empty recommended review at archive', () => {
     for (const [id, selection] of [
       ['explicit-review', 'EXPLICIT_REVIEW'],
       ['third-empty-default', 'DEFAULT_REVIEW_AFTER_3'],
     ] as const) {
       const f = fixture(id, '- None.', {}, 'OKAY', selection);
-      expect(validate(f.change, 'closeout').report.valid, id).toBe(true);
+      expect(validate(f.change, 'archive').report.valid, id).toBe(true);
     }
   });
 
-  test('permits the initial review-selection placeholder at ready', () => {
+  test('permits the initial review-selection placeholder at plan', () => {
     const f = fixture(
       'pending-review-selection',
       '- None.',
@@ -887,18 +913,29 @@ ${f.envelope}`,
       'PENDING',
     );
 
-    expect(validate(f.change, 'ready').report.valid).toBe(true);
+    expect(validate(f.change, 'plan').report.valid).toBe(true);
     expect(
-      validate(f.change, 'closeout').report.errors.map(({ code }) => code),
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
     ).toContain('SDD-REVIEW-SELECTION');
   });
 
-  test('a template-derived record permits Authorization, Verification, and Closeout placeholders at ready', () => {
+  test('a template-derived record permits Authorization and Verification placeholders at plan', () => {
     const f = fixture();
     const template = readFileSync(
       join(process.cwd(), 'skills/thoth-sdd/templates/change.md'),
       'utf8',
     );
+    expect(template.match(/^## .+$/gm)).toEqual([
+      '## Log',
+      '## Specs',
+      '## Decisions',
+      '## Risks',
+      '## Deltas',
+      '## Plan',
+      '## Authorization',
+      '## Verification',
+    ]);
+    expect(template).toMatch(/^ {2}- Commit:/m);
     const prepared = template
       .replace('# Change: <id>', `# Change: ${f.id}`)
       .replace('<local|coordinated|cross-cutting>', 'coordinated')
@@ -909,48 +946,107 @@ ${f.envelope}`,
         'Accepted behavior and focused checks are concrete.',
       )
       .replace(/^- PENDING: .*$/gm, '- Material choices are settled.')
-      .replace('- AC-1: TBD', '- AC-1: Visible result is checked.')
+      .replace('- S-1: TBD', '- S-1: Visible result is checked.')
       .replace(
-        '- [ ] AC-1: TBD',
-        '- [ ] AC-1: Implement and test the behavior.',
-      );
-    writeFileSync(join(f.change, `${f.id}.md`), prepared);
+        '- R-1: TBD (S-1)',
+        '- R-1: Existing behavior could regress (S-1).',
+      )
+      .replace('- [ ] S-1: TBD', '- [ ] S-1: Implement and test the behavior.');
+    writeFileSync(f.change, prepared);
 
-    expect(validate(f.change, 'ready').report.valid).toBe(true);
+    expect(validate(f.change, 'plan').report.errors).toEqual([]);
   });
 
   test('validates one substantial record and locates it by its known ID', () => {
     const f = fixture();
-    expect(validate(f.change, 'explore').report.valid).toBe(true);
-    expect(validate(f.change, 'specify').report.valid).toBe(true);
-    expect(validate(f.change, 'clarify').report.valid).toBe(true);
-    expect(validate(f.change, 'plan').report.valid).toBe(true);
-    expect(validate(f.change, 'tasks').report.valid).toBe(true);
-    expect(validate(f.change).report.valid).toBe(true);
-    expect(validate(f.change, 'verify').report.valid).toBe(true);
-    expect(validate(f.change, 'closeout').report.valid).toBe(true);
+    for (const gate of ['explore', 'plan', 'verify', 'archive'])
+      expect(validate(f.change, gate).report.valid, gate).toBe(true);
     expect(validate(f.change).report).toMatchObject({
       changeId: 'example',
-      recordPath: join(f.change, 'example.md'),
+      recordPath: f.change,
     });
   });
 
-  test('validates the plan before tasks exist and requires task coverage at tasks and ready', () => {
+  test('explore checks only header and Log, while plan requires task coverage', () => {
     const f = fixture();
-    const path = join(f.change, `${f.id}.md`);
-    const withoutTasks = f.before.replace(
-      '## Tasks\n\n- [x] AC-1: Implement and test the behavior.\n\n',
-      '',
-    );
-    writeFileSync(path, withoutTasks);
-    expect(validate(f.change, 'plan').status).toBe(0);
-    for (const gate of ['tasks', 'ready', 'verify']) {
+    writeFileSync(f.change, f.before.split('## Specs')[0]);
+    expect(validate(f.change, 'explore').status).toBe(0);
+    writeFileSync(f.change, f.before.replace(/^- \[x\] S-1: .*$/m, ''));
+    for (const gate of ['plan', 'verify', 'archive']) {
       const result = validate(f.change, gate);
       expect(result.status).toBe(1);
       expect(result.report.errors.map(({ code }) => code)).toContain(
-        'SDD-TASK-COVERAGE',
+        'SDD-SPEC-COVERAGE',
       );
     }
+  });
+
+  test('requires a plan approach and accepts explicitly risk-free plans', () => {
+    const f = fixture();
+    const noRisks = f.before.replace(
+      '- R-1: Existing behavior could regress (S-1).',
+      '- None.',
+    );
+    writeFileSync(f.change, noRisks);
+    expect(validate(f.change, 'plan').report.errors).toEqual([]);
+    writeFileSync(
+      f.change,
+      noRisks.replace(
+        'Update source and test behavior; no process tooling.',
+        '',
+      ),
+    );
+    expect(
+      validate(f.change, 'plan').report.errors.map(({ code }) => code),
+    ).toContain('SDD-SECTION');
+  });
+
+  test.each([
+    'specify',
+    'clarify',
+    'tasks',
+    'checklist',
+    'ready',
+    'closeout',
+  ])('rejects retired stage %s', (gate) => {
+    const f = fixture();
+    const result = spawnSync(
+      process.execPath,
+      [script, '--change', f.change, '--through', gate],
+      { encoding: 'utf8' },
+    );
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('explore|plan|verify|archive');
+  });
+
+  test.each([
+    [
+      'R-1: Existing behavior could regress (S-1).',
+      'R-1: No citation.',
+      'SDD-RISK-CITATION',
+    ],
+    [
+      'R-1: Existing behavior could regress (S-1).',
+      'R-1: Unknown (S-2).',
+      'SDD-RISK-CITATION',
+    ],
+    [
+      'R-1: Existing behavior could regress (S-1).',
+      'R-1: Known and unknown (S-1, S-2).',
+      'SDD-RISK-CITATION',
+    ],
+    [
+      'S-1: Visible result is checked.',
+      'S-1: Defined once.\n- S-1: Repeated.',
+      'SDD-ACCEPTANCE',
+    ],
+    ['[x] S-1:', '[x] S-2:', 'SDD-SPEC-COVERAGE'],
+  ])('plan rejects invalid acceptance or citation: %s -> %s', (original, replacement, code) => {
+    const f = fixture();
+    writeFileSync(f.change, f.before.replace(original, replacement));
+    expect(validate(f.change).report.errors.map(({ code }) => code)).toContain(
+      code,
+    );
   });
 
   test('accepts ordinary prose and code containing former unresolved words', () => {
@@ -962,14 +1058,10 @@ ${f.envelope}`,
       .replace('Deliver explicit behavior.', prose)
       .replace('No unrelated migration.', prose)
       .replace('Visible result is checked.', prose)
-      .replace(
-        'No material question remains; accepted intent is settled.',
-        prose,
-      )
       .replace('Scope and behavior confirmed.', prose)
       .replace('Update source and test behavior; no process tooling.', prose)
       .replace('Implement and test the behavior.', prose);
-    writeFileSync(join(f.change, `${f.id}.md`), prepared);
+    writeFileSync(f.change, prepared);
 
     const result = validate(f.change);
     expect(result.report.errors).toEqual([]);
@@ -978,13 +1070,8 @@ ${f.envelope}`,
 
   test.each([
     ['section line', 'Deliver explicit behavior.', 'SDD-SECTION'],
-    ['task row', 'Implement and test the behavior.', 'SDD-TASK-COVERAGE'],
-    ['AC description', 'Visible result is checked.', 'SDD-ACCEPTANCE'],
-    [
-      'Clarifications',
-      'No material question remains; accepted intent is settled.',
-      'SDD-DECISION',
-    ],
+    ['task row', 'Implement and test the behavior.', 'SDD-SPEC-COVERAGE'],
+    ['S description', 'Visible result is checked.', 'SDD-ACCEPTANCE'],
     ['Decisions', 'Scope and behavior confirmed.', 'SDD-DECISION'],
   ])('rejects leading template markers in %s', (_surface, original, code) => {
     const f = fixture();
@@ -996,10 +1083,7 @@ ${f.envelope}`,
       '**PENDING**',
       '__pending:__ resolve choice',
     ]) {
-      writeFileSync(
-        join(f.change, `${f.id}.md`),
-        f.before.replace(original, marker),
-      );
+      writeFileSync(f.change, f.before.replace(original, marker));
       expect(
         validate(f.change).report.errors.map(({ code }) => code),
         marker,
@@ -1015,13 +1099,13 @@ ${f.envelope}`,
     '+ __pending:__ choose behavior',
     '1. **pending:** choose behavior',
     '2) [x] pending: choose behavior',
-    '- [ ] AC-1: **pending:** choose behavior',
+    '- [ ] S-1: **pending:** choose behavior',
     'Concrete introduction.\n  - pending: choose behavior',
     'Concrete behavior still has a TBD detail.',
   ])('rejects positional and uppercase markers in section content: %s', (content) => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before.replace('Deliver explicit behavior.', content),
     );
     expect(validate(f.change).report.errors.map(({ code }) => code)).toContain(
@@ -1047,7 +1131,7 @@ ${f.envelope}`,
   ])('accepts prose and identifiers without a placeholder marker: %s', (content) => {
     const f = fixture();
     writeFileSync(
-      join(f.change, `${f.id}.md`),
+      f.change,
       f.before.replace('Deliver explicit behavior.', content),
     );
     expect(validate(f.change).report.valid).toBe(true);
@@ -1055,47 +1139,43 @@ ${f.envelope}`,
 
   test.each([
     ['explore', 'SDD-SECTION'],
-    ['specify', 'SDD-ACCEPTANCE'],
-    ['clarify', 'SDD-DECISION'],
     ['plan', 'SDD-DECISION'],
-    ['tasks', 'SDD-TASK-COVERAGE'],
-    ['ready', 'SDD-TASK-COVERAGE'],
     ['verify', 'SDD-REVIEW-SELECTION'],
-    ['closeout', 'SDD-REVIEW-SELECTION'],
+    ['archive', 'SDD-REVIEW-SELECTION'],
   ])('rejects untouched template placeholders at %s', (gate, code) => {
     const f = fixture();
     const template = readFileSync(
       join(process.cwd(), 'skills/thoth-sdd/templates/change.md'),
       'utf8',
     ).replace('# Change: <id>', `# Change: ${f.id}`);
-    writeFileSync(join(f.change, `${f.id}.md`), template);
+    writeFileSync(f.change, template);
     const result = validate(f.change, gate);
     expect(result.status).toBe(1);
     expect(result.report.errors.map(({ code }) => code)).toContain(code);
   });
 
-  test('blocks unresolved material intent instead of passing clarification or plan', () => {
+  test('blocks unresolved material intent instead of passing plan', () => {
     const f = fixture();
-    const path = join(f.change, `${f.id}.md`);
+    const path = f.change;
     const unresolved = f.before.replace(
-      'No material question remains; accepted intent is settled.',
+      'Scope and behavior confirmed.',
       'PENDING: ask product owner about behavior.',
     );
     writeFileSync(path, unresolved + f.verification);
-    for (const gate of ['clarify', 'plan', 'ready', 'verify'])
+    for (const gate of ['plan', 'verify', 'archive'])
       expect(validate(f.change, gate).report.valid, gate).toBe(false);
   });
 
   test.each([
     'verify',
-    'closeout',
+    'archive',
   ])('requires reviewed canonical baselines and rejects same-title edits at %s', (gate) => {
     const addition =
       '- `ADDED widget` **New behavior** — The widget MUST respond.\n  - GIVEN an active widget; WHEN invoked; THEN it responds.';
     const original =
       '# Widget Specification\n\n## Requirements\n\n### Requirement: Existing behavior\n\nThe original reviewed statement.\n';
     const f = fixture('reviewed-spec', addition, { widget: original });
-    const record = join(f.change, `${f.id}.md`);
+    const record = f.change;
     expect(validate(f.change, gate).report.valid).toBe(true);
 
     const updated = join(f.root, '.thoth/specs/widget/spec.md');
@@ -1123,7 +1203,7 @@ ${f.envelope}`,
 
   test.each([
     'verify',
-    'closeout',
+    'archive',
   ])('reviews absence for a new capability and rejects later creation at %s', (gate) => {
     const addition =
       '- `ADDED widget` **New behavior** — The widget MUST respond.\n  - GIVEN an active widget; WHEN invoked; THEN it responds.';
@@ -1140,15 +1220,18 @@ ${f.envelope}`,
   });
 
   test('rejects unsafe IDs and never guesses another markdown filename', () => {
+    const f = fixture();
     for (const id of ['CON', 'nul', 'COM1', 'LPT9', 'a..b']) {
-      const f = fixture(id);
-      expect(
-        validate(f.change).report.errors.map(({ code }) => code),
-      ).toContain('SDD-CHANGE-ID');
+      const path = join(dirname(f.change), `${id}.md`);
+      expect(validate(path).report.errors.map(({ code }) => code)).toContain(
+        'SDD-CHANGE-ID',
+      );
     }
-    const f = fixture('known-id');
-    rmSync(join(f.change, 'known-id.md'));
-    writeFileSync(join(f.change, 'other.md'), f.before + f.verification);
+    rmSync(f.change);
+    writeFileSync(
+      join(dirname(f.change), 'other.md'),
+      f.before + f.verification,
+    );
     expect(validate(f.change).report.errors.map(({ code }) => code)).toContain(
       'SDD-CHANGE-MISSING',
     );
@@ -1157,40 +1240,100 @@ ${f.envelope}`,
   test('rejects separators and traversal instead of resolving them as change IDs', () => {
     const f = fixture();
     const unsafe = [
-      join(f.root, '.thoth/changes/../escape'),
-      join(f.root, '.thoth/changes/nested/child'),
-      join(f.root, '.thoth/changes/bad\\\\id'),
+      join(f.root, '.thoth/changes/../escape.md'),
+      join(f.root, '.thoth/changes/nested/child.md'),
+      join(f.root, '.thoth/changes/badid.md'),
     ];
     for (const path of unsafe) expect(validate(path).status).not.toBe(0);
   });
 
-  test('rejects duplicate record artifacts and auxiliary process outputs', () => {
+  test('rejects sidecars and same-ID legacy directories but not unrelated records', () => {
     const f = fixture();
-    writeFileSync(join(f.change, 'another.md'), 'not canonical');
+    const dir = dirname(f.change);
+    writeFileSync(join(dir, 'example-other.md'), 'unrelated');
+    expect(validate(f.change).report.valid).toBe(true);
+    writeFileSync(join(dir, 'EXAMPLE.evidence.json'), 'sidecar');
     expect(validate(f.change).report.errors.map(({ code }) => code)).toContain(
       'SDD-AUXILIARY-ARTIFACT',
     );
-    rmSync(join(f.change, 'another.md'));
-    mkdirSync(join(f.change, 'evidence'));
-    expect(validate(f.change).report.valid).toBe(false);
+    rmSync(join(dir, 'EXAMPLE.evidence.json'));
+    mkdirSync(join(dir, 'example-evidence'));
+    expect(validate(f.change).report.errors.map(({ code }) => code)).toContain(
+      'SDD-AUXILIARY-ARTIFACT',
+    );
+    rmSync(join(dir, 'example-evidence'), { recursive: true });
+    mkdirSync(join(dir, 'example'));
+    expect(validate(f.change).report.errors.map(({ code }) => code)).toContain(
+      'SDD-AUXILIARY-ARTIFACT',
+    );
   });
 
-  test('retrieves an archived record by date-prefixed directory and stable ID filename', () => {
+  test('validates an unchanged archived record against its original flat path', () => {
     const f = fixture('stable-id');
-    const archive = join(f.root, '.thoth/changes/archive/2026-09-28-stable-id');
-    mkdirSync(archive, { recursive: true });
-    writeFileSync(
-      join(archive, 'stable-id.md'),
-      readFileSync(join(f.change, 'stable-id.md'), 'utf8'),
+    const archive = join(
+      f.root,
+      '.thoth/changes/archive/2026-09-28-stable-id.md',
     );
-    const result = validate(archive, 'closeout');
-    expect(result.status).toBe(0);
-    expect(result.report).toMatchObject({
+    mkdirSync(dirname(archive), { recursive: true });
+    writeFileSync(archive, readFileSync(f.change));
+    expect(validate(archive, 'archive').report).toMatchObject({
       valid: true,
       changeId: 'stable-id',
-      recordPath: join(archive, 'stable-id.md'),
+      recordPath: archive,
+      archived: true,
     });
-    expect(existsSync(join(archive, '2026-09-28-stable-id.md'))).toBe(false);
+  });
+
+  test('preserves a historical nested record and its original nested envelope binding', () => {
+    const f = fixture('stable-id');
+    const active = join(dirname(f.change), f.id);
+    mkdirSync(active);
+    rmSync(f.change);
+    const legacyBefore = f.before
+      .replace('## Log', '## Exploration')
+      .replace('## Specs\n\n### Intent', '## Intent')
+      .replace('### Non-goals', '## Non-goals')
+      .replace('### Acceptance', '## Acceptance')
+      .replace('## Decisions', '## Clarifications\n\n- None.\n\n## Decisions')
+      .replace(
+        '## Risks\n\n- R-1: Existing behavior could regress (S-1).\n\n',
+        '',
+      )
+      .replace('## Deltas', '## Durable deltas')
+      .replace('- [x] S-1:', '## Tasks\n\n- [x] AC-1:')
+      .replace('- S-1:', '- AC-1:');
+    const original =
+      legacyBefore +
+      f.verification
+        .replace('- S-1:', '- AC-1:')
+        .replace('**Archive**: READY', '## Closeout\n\n**Archive**: READY')
+        .replace(
+          '.thoth/changes/stable-id.md',
+          '.thoth/changes/stable-id/stable-id.md',
+        )
+        .replaceAll(
+          digest(f.before.split('## Authorization')[0]),
+          digest(legacyBefore.split('## Authorization')[0]),
+        );
+    writeFileSync(join(active, 'stable-id.md'), original);
+    expect(validate(active, 'plan').report).toMatchObject({
+      valid: true,
+      warnings: [{ code: 'SDD-LEGACY-ACTIVE-PATH' }],
+    });
+    expect(validate(active, 'archive').report.valid).toBe(false);
+    const archive = join(f.root, '.thoth/changes/archive/2026-09-28-stable-id');
+    mkdirSync(archive, { recursive: true });
+    const recordPath = join(archive, 'stable-id.md');
+    writeFileSync(recordPath, original);
+    for (const path of [archive, recordPath]) {
+      expect(validate(path, 'archive').report).toMatchObject({
+        valid: true,
+        changeId: 'stable-id',
+        recordPath,
+        archived: true,
+      });
+    }
+    expect(readFileSync(recordPath, 'utf8')).toBe(original);
   });
 
   test('rejects symlinked ancestors and unknown route options', () => {
@@ -1200,11 +1343,18 @@ ${f.envelope}`,
     const symlinkRoot = join(f.root, 'symlink-project');
     mkdirSync(symlinkRoot);
     symlinkSync(outside, join(symlinkRoot, '.thoth'), 'junction');
-    const throughLink = join(symlinkRoot, '.thoth/changes/link-id');
-    expect(validate(throughLink).status).not.toBe(0);
+    const throughLink = join(symlinkRoot, '.thoth/changes/link-id.md');
+    expect(
+      validate(throughLink).report.errors.map(({ code }) => code),
+    ).toContain('SDD-SYMLINK');
+    const linkedRecord = join(dirname(f.change), 'linked.md');
+    symlinkSync(outside, linkedRecord, 'junction');
+    expect(
+      validate(linkedRecord).report.errors.map(({ code }) => code),
+    ).toContain('SDD-SYMLINK');
     const withRoute = spawnSync(
       process.execPath,
-      [script, '--change', f.change, '--route', 'full', '--through', 'ready'],
+      [script, '--change', f.change, '--route', 'full', '--through', 'plan'],
       { windowsHide: true, encoding: 'utf8' },
     );
     expect(withRoute.status).toBe(2);

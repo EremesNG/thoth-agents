@@ -111,7 +111,7 @@ describe('OpenCode harness adapter v0.3', () => {
       'Use sessionID only to continue/clarify the same assignment, including while running',
     );
     expect(root).toContain('background:true');
-    expect(root).toContain('No status polling tool exists');
+    expect(root).toContain('No status tool; never poll/sleep.');
     expect(root).not.toContain('collaboration.followup_task');
     expect(root).not.toContain('SendMessage');
     expect(root).not.toContain('fork_turns');

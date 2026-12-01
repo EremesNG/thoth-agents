@@ -27,7 +27,7 @@ describe('prompt dialects', () => {
     );
     expect(dialect.tools.lifecycle.rootInstructions).toContain('sessionID');
     expect(dialect.gateDeliveryInstruction).toContain(
-      'compact validator fallback',
+      'Only if absent: thoth-sdd validator fallback (`--opencode-report` for reports).',
     );
     expect(JSON.stringify(dialect)).not.toMatch(
       /task_status|task_id|subagent_type|@worker/,

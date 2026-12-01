@@ -886,7 +886,7 @@ describe('AI-first prompt rendering', () => {
     expect(opencode).toContain(
       '`<background-result kind="subagent" ...>` on 2.4.3',
     );
-    expect(opencode).toContain('No status polling tool exists');
+    expect(opencode).toContain('No status tool; never poll/sleep.');
     expect(opencode).not.toMatch(
       /task_status|task_id|subagent_type|@(?:oracle|worker|explorer)/,
     );
@@ -1097,7 +1097,7 @@ describe('AI-first prompt rendering', () => {
     [
       'OpenCode',
       () => String(renderOpenCodeAgentConfigs().orchestrator?.prompt ?? ''),
-      'Background Oracle gate completion reports get one frozen `thoth-gate-verdict` line, stable across requests and plugin reloads; use the explicit compact validator fallback only when no verdict was delivered.',
+      'Background Oracle gate reports: one frozen `thoth-gate-verdict` line. Only if absent: thoth-sdd validator fallback (`--opencode-report` for reports).',
     ],
     [
       'Codex',
@@ -1310,7 +1310,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "e11f4eaf68a671b609aa49ab460d410224c58ba8851707391dc433b686a58f19",
+          "4209c25c856cce6ae71bebadec7b2d0882bf09ec70b40e36d64dba6f2447b397",
           "f4a5d2e6da71a9cb0fcedb6f6d4761bef2e4b3b0259cc2e79610ebe98a71f69d",
           "ab92b2e7c4fa48fd32e84867829ca4586e333c67398657364eb7134c70e6ab5d",
           "0bef87581786b45b90ab4f5609dd09416086bb5bdb72e1d47f0cd8d1ae1a182a",
@@ -1348,7 +1348,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '2e5415b655cd00ff36ac4cccdbb6605a9ac6f50b16eef4071078a41a3ae26c55',
+    '889aed336f6bca03d0ce06b5b401a56be726ce3316637b0a6d997456b02accea',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,

@@ -60,6 +60,7 @@ import {
 import {
   getOpenCodeVersionSync,
   isSupportedOpenCodeVersion,
+  OPENCODE_MIN_VERSION,
   OPENCODE_VERSION_REQUIREMENT,
 } from '../system';
 import { getThothMemSetupCommand } from '../thoth-mem-install';
@@ -381,8 +382,7 @@ export const opencodeOperationAdapter = {
   id: 'opencode',
   displayName: 'OpenCode',
   available: true,
-  description:
-    'OpenCode 2.2.6 or later: pinned plugin and configuration surfaces.',
+  description: `OpenCode ${OPENCODE_MIN_VERSION} or later: pinned plugin and configuration surfaces.`,
   actions: openCodeActions,
 } as const satisfies HarnessOperationAdapter;
 
@@ -1082,7 +1082,7 @@ export function getOpenCodeStatus(
   const managedStatus = getOpenCodeManagedStatus(context);
   return {
     ...managedStatus,
-    summary: `${managedStatus.summary} Requires OpenCode 2.2.6 or later.`,
+    summary: `${managedStatus.summary} Requires OpenCode ${OPENCODE_MIN_VERSION} or later.`,
     targets: [
       ...managedStatus.targets,
       {
@@ -1380,7 +1380,7 @@ export function buildOpenCodeSyncPlan(
     'opencode-sync-preview',
     'sync',
     'Sync OpenCode managed configuration',
-    'Preview pinned OpenCode plugins and thoth-agents config sync (requires OpenCode 2.2.6 or later).',
+    `Preview pinned OpenCode plugins and thoth-agents config sync (requires OpenCode ${OPENCODE_MIN_VERSION} or later).`,
     [
       {
         title: `Ensure OpenCode plugin points at ${PACKAGE_NAME}@${packageVersion.version}`,

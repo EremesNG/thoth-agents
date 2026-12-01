@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-This route owns the OpenCode >=2.2.6 plugin, native roles, tools, MCPs,
+This route owns the OpenCode >=2.3.0 plugin, native roles, tools, MCPs,
 `/thoth-init`, `/subagents-model`, `/subagents-tools`, package skills, permissions
 and session hooks.
 Entrypoints: `src/index.ts`, `src/opencode/` and `src/tui/`.
@@ -11,7 +11,7 @@ Provider memory lifecycle remains external.
 ## Registration and delegation
 
 The entry exports a plain object satisfying `Plugin.Plugin`; `@opencode/plugin`
-2.2.5 is a type-only devDependency, not a bundled runtime import. Setup composes
+2.3.0 is a type-only devDependency, not a bundled runtime import. Setup composes
 agent, tool, MCP, command, skill, permission, delegation and session registrars.
 It registers six roles, defaults to `orchestrator`, and removes host `explore`
 and `general`. Models use `{providerID,id,variant}`; only the `openai` built-in

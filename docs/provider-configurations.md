@@ -1,6 +1,6 @@
 # Provider Configuration
 
-The OpenCode >=2.2.6 integration ships one built-in model profile: `openai`.
+The OpenCode >=2.3.0 integration ships one built-in model profile: `openai`.
 Kimi, GitHub Copilot, ZAI/GLM, and mixed-provider mappings are not generated;
 you can create your own profiles using models available to your account.
 

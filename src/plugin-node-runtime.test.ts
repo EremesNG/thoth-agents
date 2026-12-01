@@ -79,7 +79,7 @@ describe('plugin runtime compatibility', () => {
     }
     const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));
     expect(packageJson.dependencies).not.toHaveProperty('@opencode/plugin');
-    expect(packageJson.devDependencies['@opencode/plugin']).toBe('2.2.5');
+    expect(packageJson.devDependencies['@opencode/plugin']).toBe('2.3.0');
   });
   test('exports the built plugin for native local and npm resolution', () => {
     const manifest = JSON.parse(readFileSync('package.json', 'utf8'));

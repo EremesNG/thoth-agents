@@ -59,6 +59,7 @@ import {
 } from './skills';
 import {
   isSupportedOpenCodeVersion,
+  OPENCODE_MIN_VERSION,
   OPENCODE_VERSION_REQUIREMENT,
 } from './system';
 import type {
@@ -380,7 +381,7 @@ async function runInstall(
   printStep(
     step++,
     totalSteps,
-    'Configuring the pinned thoth-agents plugin (OpenCode 2.2.6+)...',
+    `Configuring the pinned thoth-agents plugin (OpenCode ${OPENCODE_MIN_VERSION}+)...`,
   );
   if (config.dryRun) {
     printInfo('Dry run mode - skipping main config update');

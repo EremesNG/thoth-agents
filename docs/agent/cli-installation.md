@@ -8,7 +8,7 @@ execution does not.
 
 ## Invariants
 
-- OpenCode is the default CLI harness and requires stable >=2.2.6; missing,
+- OpenCode is the default CLI harness and requires stable >=2.3.0; missing,
   unparseable, prerelease or older hosts fail Install/applied Update before config
   writes. Config resolves via `OPENCODE_CONFIG_DIR`, then
   `${XDG_CONFIG_HOME:-~/.config}/opencode`.

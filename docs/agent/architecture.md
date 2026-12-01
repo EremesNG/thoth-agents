@@ -13,7 +13,7 @@ persistence, receipts, state, and recovery remain outside this package.
 
 ## Runtime and delivery flows
 
-1. OpenCode >=2.2.6 installation pins the plugin under `plugins` and installs
+1. OpenCode >=2.3.0 installation pins the plugin under `plugins` and installs
    external skills. `src/opencode/` registers native roles, permissions, tools,
    MCPs, package-path skills and `/thoth-init`; init only synchronizes project
    governance. Native `subagent` owns delegation; keyed instructions and

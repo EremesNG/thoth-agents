@@ -8,7 +8,7 @@ active credential. Native OpenCode owns login, token refresh and credentials.
 
 ## Requirements
 
-- OpenCode **>=2.2.6** (v2 only) and Node.js **>=22.19.0**.
+- OpenCode **>=2.3.0** (v2 only) and Node.js **>=22.19.0**.
 - ChatGPT accounts connected to OpenCode's native **OpenAI** integration using
   the **legacy ChatGPT/Codex OAuth login**. API keys and the newer ChatGPT
   token-sharing flow (`api.openai.com/v1`, `chatgpt.tokens.use.direct`) are not

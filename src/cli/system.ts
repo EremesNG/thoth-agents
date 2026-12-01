@@ -158,8 +158,9 @@ export async function isOpenCodeInstalled(): Promise<boolean> {
   return false;
 }
 
-export const OPENCODE_VERSION_REQUIREMENT =
-  'OpenCode 2.2.6 or later is required; install or upgrade OpenCode before applying configuration.';
+const minimumOpenCodeVersion = [2, 3, 0] as const;
+export const OPENCODE_MIN_VERSION = minimumOpenCodeVersion.join('.');
+export const OPENCODE_VERSION_REQUIREMENT = `OpenCode ${OPENCODE_MIN_VERSION} or later is required; install or upgrade OpenCode before applying configuration.`;
 
 export function isSupportedOpenCodeVersion(output: string | null): boolean {
   const match =
@@ -167,12 +168,12 @@ export function isSupportedOpenCodeVersion(output: string | null): boolean {
       output?.trim() ?? '',
     );
   if (!match) return false;
-  const [, major, minor, patch] = match;
-  return (
-    Number(major) > 2 ||
-    (Number(major) === 2 &&
-      (Number(minor) > 2 || (Number(minor) === 2 && Number(patch) >= 6)))
-  );
+  const [minMajor, minMinor, minPatch] = minimumOpenCodeVersion;
+  const major = Number(match[1]);
+  if (major !== minMajor) return major > minMajor;
+  const minor = Number(match[2]);
+  if (minor !== minMinor) return minor > minMinor;
+  return Number(match[3]) >= minPatch;
 }
 
 // Operation apply is synchronous; use the same invocation and version policy as install.

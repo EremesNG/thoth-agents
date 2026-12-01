@@ -472,7 +472,7 @@ pnpm exec vitest run src/harness/release-pi.test.ts src/harness/release-workflow
 ```
 
 Automated checks do not establish cross-account encrypted-reasoning replay or
-live Codex quota contracts. A separately authorized user-run OpenCode >=2.2.6
+live Codex quota contracts. A separately authorized user-run OpenCode >=2.3.0
 smoke needs two legacy ChatGPT accounts: pin agents separately, inspect status,
 force a usage limit and observe the rotated continuation. Preserve the documented
 compaction/generate/title mid-retry limitation; never use operator credentials or
@@ -511,7 +511,7 @@ src/harness src/hooks src/config src/tools src/plugin-node-runtime.test.ts`.
 Cache guards check structural system/tool/history immutability, deterministic
 keyed instructions and compaction carry-over, not provider cache-hit rates.
 
-For a no-model smoke, build first and use OpenCode >=2.2.6 in a new scratch
+For a no-model smoke, build first and use OpenCode >=2.3.0 in a new scratch
 project with isolated `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`,
 `XDG_STATE_HOME` and `OPENCODE_CONFIG_DIR`. Set project `opencode.json` to
 `{"plugins":[{"package":"<absolute built repository path>"}]}`. Start

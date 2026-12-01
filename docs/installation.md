@@ -14,7 +14,7 @@ orchestration layer that its plugin manifest cannot provide.
   provider-owned thoth-mem setup
 
 The five thoth-owned workflow skills are packaged. Codex and Claude discover
-them through their native plugin managers; OpenCode >=2.2.6 registers them
+them through their native plugin managers; OpenCode >=2.3.0 registers them
 directly from the installed package. The installer obtains the four mandatory
 external skills from their canonical repositories with `npx skills add`, then
 published installs invoke thoth-mem's public setup command. An explicit local Pi
@@ -49,7 +49,7 @@ npm's `codex.cmd` shim. Linux and macOS execute those commands directly.
 
 ## OpenCode
 
-Stable OpenCode **>=2.2.6** is required (v1 is not supported). Install and applied
+Stable OpenCode **>=2.3.0** is required (v1 is not supported). Install and applied
 Update reject missing, unparseable, prerelease or older hosts before writing
 configuration.
 Config lives in `OPENCODE_CONFIG_DIR` when set, otherwise
@@ -882,7 +882,7 @@ constitution; historical material remains preserved. Project work is not mirrore
 
 | Harness | Limitation |
 | --- | --- |
-| OpenCode | Requires OpenCode >=2.2.6; package-owned skills register at runtime. CLI installation supplies external skills and thoth-mem setup. Only the `openai` built-in model profile ships; `/subagents-model` manages profiles. Host LSP overrides must be configured separately. |
+| OpenCode | Requires OpenCode >=2.3.0; package-owned skills register at runtime. CLI installation supplies external skills and thoth-mem setup. Only the `openai` built-in model profile ships; `/subagents-model` manages profiles. Host LSP overrides must be configured separately. |
 | Codex | Plugins cannot register agent roles; the CLI supplies thin global TOMLs and config, while trusted plugin hooks supply root/role prompts. CLI and provider setup remain mandatory. Installed-role selection and some permissions remain instruction-level. |
 | Claude Code | Native marketplace/install steps must precede the CLI and provider setup. Native tool denials protect read-only roles, but fine-grained write-path restriction remains instruction-level. |
 | Pi | Pi extensions execute with the invoking user's system permissions; tool allowlists are not an OS sandbox, project-local resources require trust, and continuation/live steering depend on the installed delegation runtime. |

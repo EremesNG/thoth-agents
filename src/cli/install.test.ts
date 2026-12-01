@@ -73,7 +73,7 @@ vi.mock('./config-manager', async (importOriginal) => {
   return {
     ...actual,
     isOpenCodeInstalled: vi.fn(async () => true),
-    getOpenCodeVersion: vi.fn(async () => 'opencode v2.2.6'),
+    getOpenCodeVersion: vi.fn(async () => 'opencode v2.3.0'),
     getOpenCodePath: vi.fn(() => 'C:/opencode/bin/opencode'),
   };
 });
@@ -1047,11 +1047,11 @@ describe('install', () => {
 
 test.each([
   '1.18.2',
-  '2.2.5',
-  '2.2.6-beta.1',
-  '2.2.6+_',
-  '2.2.6+..',
-  '2.2.6+build..1',
+  '2.2.6',
+  '2.3.0-beta.1',
+  '2.3.0+_',
+  '2.3.0+..',
+  '2.3.0+build..1',
   'invalid',
   null,
   'missing',
@@ -1061,7 +1061,11 @@ test.each([
   const installed = vi.mocked(manager.isOpenCodeInstalled);
   getVersion.mockResolvedValueOnce(version === 'missing' ? null : version);
   installed.mockResolvedValueOnce(version !== 'missing');
-  const updateMain = vi.fn();
+  const updateMain = vi.fn(() => ({
+    success: false,
+    configPath: 'opencode.json',
+    error: 'Unexpected config write',
+  }));
   const finalize = vi.fn();
   const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   try {
@@ -1082,10 +1086,10 @@ test.each([
     expect(updateMain).not.toHaveBeenCalled();
     expect(finalize).not.toHaveBeenCalled();
     expect(log.mock.calls.flat().join('\n')).toContain(
-      'OpenCode 2.2.6 or later',
+      'OpenCode 2.3.0 or later',
     );
   } finally {
-    getVersion.mockReset().mockResolvedValue('opencode v2.2.6');
+    getVersion.mockReset().mockResolvedValue('opencode v2.3.0');
     installed.mockReset().mockResolvedValue(true);
     log.mockRestore();
   }

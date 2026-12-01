@@ -14,7 +14,7 @@
 
 ## Invariants
 
-- OpenCode remains default and requires >=2.2.6. `package.json#exports["."]`
+- OpenCode remains default and requires >=2.3.0. `package.json#exports["."]`
   points to `dist/index.js`: the host prefers `server`, then the root export
   for both local directories and npm packages. The v2 domain plugin registers
   six roles, six tools, MCPs, `/thoth-init` and five owned skills directly
@@ -920,7 +920,7 @@ for manually bootstrapped versions, and later versions use trusted publishing.
 packages. It is manually installed, not CLI-managed. Start with its
 [README](../../opencode-packages/opencode-multi-codex/README.md) for v2 `plugins`
 configuration, native legacy ChatGPT login, numbering, agent pins and commands.
-The server (`.`) and TUI (`./tui`) exports build with tsup; OpenCode >=2.2.6 and
+The server (`.`) and TUI (`./tui`) exports build with tsup; OpenCode >=2.3.0 and
 Node >=22.19 are required, and `@opencode/plugin` imports are type-only.
 
 `src/accounts/` owns persistent number-to-native-credential mappings (account 1

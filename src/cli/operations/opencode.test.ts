@@ -35,7 +35,7 @@ const installRequiredSkillMock = vi.hoisted(() =>
 
 vi.mock('../system', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../system')>()),
-  getOpenCodeVersionSync: vi.fn(() => 'opencode v2.2.6'),
+  getOpenCodeVersionSync: vi.fn(() => 'opencode v2.3.0'),
 }));
 
 vi.mock('../skills', async (importOriginal) => {
@@ -342,17 +342,21 @@ describe('OpenCode operations adapter v0.3', () => {
 
   test.each([
     '1.18.2',
-    '2.2.5',
-    '2.2.6-beta.1',
-    '2.2.6+_',
-    '2.2.6+..',
-    '2.2.6+build..1',
+    '2.2.6',
+    '2.3.0-beta.1',
+    '2.3.0+_',
+    '2.3.0+..',
+    '2.3.0+build..1',
     'invalid',
     null,
   ])('rejects host %s before Update/apply writes', (version) => {
     writeManagedConfig();
     const before = readFileSync(mainConfigPath(), 'utf8');
-    const updateMain = vi.fn();
+    const updateMain = vi.fn(() => ({
+      success: false,
+      configPath: mainConfigPath(),
+      error: 'Unexpected config write',
+    }));
     const writeLite = vi.fn();
     const plan = buildOpenCodeUpdatePlan({
       ...context(),
@@ -362,9 +366,9 @@ describe('OpenCode operations adapter v0.3', () => {
     });
     const result = applyOpenCodePlan(plan);
     expect(result.applied).toBe(false);
-    expect(result.summary).toContain('OpenCode 2.2.6 or later');
     expect(updateMain).not.toHaveBeenCalled();
     expect(writeLite).not.toHaveBeenCalled();
+    expect(result.summary).toContain('OpenCode 2.3.0 or later');
     expect(readFileSync(mainConfigPath(), 'utf8')).toBe(before);
   });
 

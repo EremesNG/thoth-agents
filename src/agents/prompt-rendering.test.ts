@@ -880,6 +880,12 @@ describe('AI-first prompt rendering', () => {
     expect(claude).toContain('TaskOutput');
     expect(opencode).toContain('subagent');
     expect(opencode).toContain('sessionID');
+    expect(opencode).toContain(
+      '`<subagent sessionID=... state="completed">` on 2.3.0',
+    );
+    expect(opencode).toContain(
+      '`<background-result kind="subagent" ...>` on 2.4.3',
+    );
     expect(opencode).toContain('No status polling tool exists');
     expect(opencode).not.toMatch(
       /task_status|task_id|subagent_type|@(?:oracle|worker|explorer)/,
@@ -1091,7 +1097,7 @@ describe('AI-first prompt rendering', () => {
     [
       'OpenCode',
       () => String(renderOpenCodeAgentConfigs().orchestrator?.prompt ?? ''),
-      'Foreground Oracle `subagent` gates get one `thoth-gate-verdict` line; background completions have none: use the explicit compact validator fallback.',
+      'Background Oracle gate completion reports get one frozen `thoth-gate-verdict` line, stable across requests and plugin reloads; use the explicit compact validator fallback only when no verdict was delivered.',
     ],
     [
       'Codex',
@@ -1304,7 +1310,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "89decbc37f7dc65108b02726ffe92d7ab51c0d82cd937d6587177f32d8217faa",
+          "e11f4eaf68a671b609aa49ab460d410224c58ba8851707391dc433b686a58f19",
           "f4a5d2e6da71a9cb0fcedb6f6d4761bef2e4b3b0259cc2e79610ebe98a71f69d",
           "ab92b2e7c4fa48fd32e84867829ca4586e333c67398657364eb7134c70e6ab5d",
           "0bef87581786b45b90ab4f5609dd09416086bb5bdb72e1d47f0cd8d1ae1a182a",
@@ -1342,7 +1348,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '5cb6992696b430f68c0cdf6d0c8bb9670c8081b9acad1d05441c4cf000bf6e17',
+    '2e5415b655cd00ff36ac4cccdbb6605a9ac6f50b16eef4071078a41a3ae26c55',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,

@@ -168,23 +168,23 @@ Focused delivery tests: `src/pi-gate-verdict.test.ts`, `src/pi.test.ts`,
 `src/harness/gate-hook-script.test.ts`. Prompt-rendering and bundled-skills tests
 cover root acceptance and fallback instructions; validator tests cover digest and
 CLI semantics. Regressions cover forged verdict markers, embedded OpenCode wrapper
-terminators, and input preservation. The OpenCode v2 hook appends verdicts to
-completed foreground Oracle `subagent` results, validating the structured raw
-child output as a bare envelope. String and host-normalized `Content[]` delivery
-are supported without rewriting existing parts; arrays receive a new text part.
-An existing adapter-owned verdict is preserved without appending another line.
-`running` and non-gate results are unchanged. Raw output is used only if it appears
-verbatim in the joined visible content; otherwise the hook validates that content
-using the native-wrapper fallback, also used
-by background completions through the compact CLI validator.
-The validator accepts a bare fence or a completed native wrapper whose envelope
-is anchored at the end. The header is opaque because native descriptions are
-unescaped: quotes, newlines, backticks, angle brackets, and wrapper-looking lines
-are ordinary header data. Header/body ambiguity is accepted, not resolved as
-prose or nesting. Apart from the native prefix and completed-state marker, only
-structural fence/verdict lines are rejected there. Exactly two structural fence
-lines and no verdict line are permitted across the complete input, recognizing
-LF, CRLF, and lone CR boundaries; marker words inside JSON strings are ordinary data.
+terminators, and input preservation. OpenCode's `session.context` hook appends
+one frozen verdict to each background Oracle gate completion report in the
+parent request. Tests cover unchanged input, ignored non-gate reports, no
+duplicate append, persistence before delivery, and byte-identical verdicts
+across concurrent requests and plugin reloads. `src/opencode/cache-stability.test.ts`
+checks the request prefix after a record edit. Only when no verdict was delivered
+does root use the explicit compact CLI fallback on the unchanged report.
+
+Both validation paths accept a bare fence or a completed native wrapper with
+an end-anchored envelope: `<subagent ... state="completed">` on 2.3.0 or
+`<background-result kind="subagent" ...>` on 2.4.3. Native descriptions are
+unescaped. The 2.3.0 header is opaque after checks for the native prefix and
+completed-state marker; the 2.4.3 header requires native attribute order, followed
+by the envelope with no intervening prose. Both allow exactly two structural
+fence lines and no verdict line across the whole input, recognizing LF, CRLF,
+and lone CR boundaries; marker words inside JSON strings are ordinary data.
+
 Pi covers completion notifications, `subagent_result`, and
 task-mode `subagent_run`. Claude covers
 Subagent hand-back reports (foreground or background; `agent` is the agent id,

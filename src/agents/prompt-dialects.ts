@@ -146,12 +146,12 @@ function piCapabilityDisclosure(
 export const OPENCODE_PROMPT_DIALECT: HarnessPromptDialect = {
   harness: 'opencode',
   gateDeliveryInstruction:
-    'Foreground Oracle `subagent` gates get one `thoth-gate-verdict` line; background completions have none: use the explicit compact validator fallback.',
+    'Background Oracle gate completion reports get one frozen `thoth-gate-verdict` line, stable across requests and plugin reloads; use the explicit compact validator fallback only when no verdict was delivered.',
   tools: {
     delegationTool: 'subagent',
     backgroundDelegationTool: 'subagent(background:true)',
     backgroundWaitInstruction:
-      'Native `<subagent sessionID=... state="completed">` completion wakes root. No status polling tool exists; never poll/sleep.',
+      'Native completion (`<subagent sessionID=... state="completed">` on 2.3.0 or `<background-result kind="subagent" ...>` on 2.4.3) wakes root. No status polling tool exists; never poll/sleep.',
     userQuestionTool: 'question',
     progressTool: 'todowrite',
     hostStatusSurface: 'native subagent completion messages',

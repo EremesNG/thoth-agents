@@ -116,8 +116,9 @@ failures do not advance it. Codex and Claude native marketplace updates do not
 advance it either; `status` reports the executing and recorded CLI versions.
 
 OpenCode runtime update checking and tmux are removed. Use explicit CLI updates.
-Native delegation uses `subagent`; foreground Oracle gate results carry a verdict,
-while background completions require the compact-validator fallback. See
+Native delegation uses `subagent`. Background Oracle gate completion reports
+carry a frozen verdict, stable across requests and plugin reloads. Use the
+explicit compact-validator fallback only when no verdict was delivered. See
 [runtime contracts](agent/runtime-integrations.md).
 
 ## OpenCode model profiles

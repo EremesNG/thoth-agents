@@ -88,10 +88,10 @@
   referenced from their own manifests, outside the other's auto-discovery path.
 - Pi adds verdicts through `src/pi.ts` on completion notifications,
   `subagent_result`, and task-mode `subagent_run`. OpenCode's
-  `src/hooks/oracle-gate-verdict/` appends verdicts only to completed foreground
-  Oracle `subagent` output. Background synthetic completions have no mutable
-  admission hook and require the explicit compact-validator fallback. All
-  delivery paths preserve the envelope. Root accepts exactly one verdict outside
+  `src/hooks/oracle-gate-verdict/` appends a frozen verdict to each background
+  Oracle gate completion report via `session.context`, reusing the same bytes
+  across requests and plugin reloads. All delivery paths preserve the envelope.
+  Root accepts exactly one verdict outside
   the fence, checks the assignment and record-prefix digest, and copies verdict
   and `recordSha256` into the record. It never re-emits an envelope to validate
   it; only no delivered verdict permits the compact CLI fallback. An unavailable

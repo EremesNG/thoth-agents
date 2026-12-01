@@ -20,11 +20,22 @@ model profile ships.
 The native `subagent` tool takes `agent`, `description`, `prompt`, optional
 `background`, `model` and continuation `sessionID`. Native completion wakes the
 owner; there is no `task`/`task_status` alias or `@role` dispatch contract.
-Completed foreground Oracle gate results receive exactly one
-`thoth-gate-verdict` line. Running placeholders and non-gate results are unchanged.
-Background completions enter as synthetic host messages without a mutable
-admission hook: root must run the explicit compact-validator fallback from the
-installed `thoth-sdd` skill on the unchanged result.
+Background Oracle gate completion reports receive exactly one
+`thoth-gate-verdict` line. OpenCode 2.3.0 wraps the report as
+`<subagent sessionID=... state="completed">`; 2.4.3 uses
+`<background-result kind="subagent" ...>`. The `session.context` hook appends the
+verdict in the parent request without changing the envelope or stored transcript.
+The plugin freezes the verdict at first validation and persists it by parent
+session ID and report message ID, so subsequent requests and plugin reloads
+reuse the same bytes. Running placeholders and non-gate results are unchanged.
+Only when no verdict was delivered does root run the explicit compact-validator
+fallback from the installed `thoth-sdd` skill on the unchanged report.
+
+The hook uses completion metadata (`source: "subagent"`, `agent: "oracle"`,
+`state: "completed"`) and a standalone `thoth-result` fence to identify gate
+reports. Authorized API callers can also set that metadata on synthetic messages;
+it is not proof of provenance. Root still judges provenance, content, and the
+validator fields.
 
 ## Model profiles and TUI
 

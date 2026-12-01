@@ -81,10 +81,11 @@ initialize missing `.thoth/` governance, preserving project content. SDD loads
 its references, templates and validators from the packaged skill.
 
 Delegation uses native `subagent` with host permissions; only orchestrator may
-delegate. Foreground Oracle gate results receive a compact verdict; background
-synthetic completions require the explicit validator fallback. Retry fallback
-uses bounded `switchModel`; keyed instructions survive compaction without
-per-request system/history rewrites. Host LSP overrides have no plugin API
+delegate. Background Oracle gate completion reports receive a frozen compact
+verdict, stable across requests and plugin reloads. Use the explicit validator
+fallback only when no verdict was delivered. Retry fallback uses bounded
+`switchModel`; keyed instructions survive compaction without per-request
+system/history rewrites. Host LSP overrides have no plugin API
 and must be configured separately. See
 [runtime contracts](agent/runtime-integrations.md) for details.
 

@@ -110,19 +110,18 @@ Root presents accepted results to the user as readable prose.
 - **Delivery surfaces:** Pi (`src/pi.ts`, `src/pi-gate-verdict.ts`) attaches verdicts
   on completion notifications, `subagent_result`, and task-mode `subagent_run`;
   match the delivered `taskId` to the assignment. OpenCode's
-  `src/hooks/oracle-gate-verdict/` appends verdicts to completed foreground Oracle
-  `subagent` results only, validating structured raw child output as a bare
-  envelope only when it appears verbatim in visible content, otherwise falling
-  back to validating the visible native-wrapper content.
-  Native string or normalized text-part content is preserved; `running`
-  placeholders are unchanged. Background
-  completions admitted later as synthetic `<subagent ... state="completed">`
-  messages carry no verdict: root uses the explicit compact validator fallback
-  on the unchanged result (a bare fence or one native `<subagent ...>...</subagent>`
-  wrapper with an end-anchored fence). The native header is opaque because host
-  descriptions are unescaped; apart from the native prefix/completed-state marker,
-  only structural fence/verdict lines are rejected there. Header/body ambiguity
-  is accepted, without prose/nesting interpretation. This is the same fallback
+  `src/hooks/oracle-gate-verdict/` appends one frozen verdict to each background
+  Oracle gate completion report via `session.context`, without changing the
+  envelope or stored transcript. The same bytes are delivered across requests
+  and plugin reloads. Running placeholders are unchanged. Only when no verdict
+  was delivered does root use the explicit compact validator fallback on the
+  unchanged result. Both validation paths accept a bare fence or a native
+  report with an end-anchored fence: `<subagent ... state="completed">` on 2.3.0
+  or `<background-result kind="subagent" ...>` on 2.4.3. Native descriptions are
+  unescaped. The 2.3.0 parser treats the header as opaque after checking the
+  native prefix and completed-state marker; the 2.4.3 parser requires the
+  native attribute order and the envelope directly after the header. Both require
+  exactly two structural fence lines and no verdict line. This is the same fallback
   used for Codex multi-agent v2 and Claude background
   runs without hand-back. Claude Code's UserPromptSubmit hook validates
   Subagent hand-back reports (foreground or

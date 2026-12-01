@@ -123,23 +123,28 @@ function checkExpectations(options, issue) {
 }
 
 const isFenceLine = (line) => /^(?:`{3,}|~{3,})/.test(line);
-const isVerdictLine = (line) => line.startsWith('thoth-gate-verdict ');
+const isVerdictLine = (line) => /^\s*thoth-gate-verdict(?:\s|$)/.test(line);
 
-function unwrapSubagent(message, lines) {
+function unwrapOpenCodeReport(message, lines) {
+  if (message.startsWith('<background-result ')) {
+    if (lines.at(-1) !== '</background-result>') return '';
+    const report = lines.slice(0, -1).join('\n');
+    // OpenCode 2.4.3 emits these attributes in order. The description is
+    // interpolated verbatim and may contain quotes or newlines.
+    const header =
+      /^<background-result kind="subagent" sessionID="[^"\n]+" state="completed" description="[\s\S]*?">\n/.exec(
+        report,
+      );
+    return header ? report.slice(header[0].length).trim() : '';
+  }
   if (!message.startsWith('<subagent ')) return message;
   if (lines.at(-1) !== '</subagent>') return '';
   const opener = lines.lastIndexOf('```thoth-result');
   if (opener < 1) return '';
   const header = lines.slice(0, opener).join('\n').trimEnd();
-  // Native descriptions are interpolated verbatim, not escaped attributes.
-  // Only structural lines and the completed-state marker are authoritative.
-  if (
-    !header.includes('state="completed"') ||
-    lines
-      .slice(0, opener)
-      .some((line) => isFenceLine(line) || isVerdictLine(line))
-  )
-    return '';
+  // Preserve the legacy opaque header: the caller has already checked the
+  // complete report for extra structural lines, including in the description.
+  if (!header.includes('state="completed"')) return '';
   return lines.slice(opener, -1).join('\n').trim();
 }
 
@@ -149,7 +154,7 @@ function parseEnvelope(message) {
   // Check structural lines in the complete delivery, including the header.
   const singleEnvelope =
     lines.filter(isFenceLine).length === 2 && !lines.some(isVerdictLine);
-  const trimmed = singleEnvelope ? unwrapSubagent(complete, lines) : '';
+  const trimmed = singleEnvelope ? unwrapOpenCodeReport(complete, lines) : '';
   const block = new RegExp(
     `^\`\`\`${contract.fence}\\r?\\n([\\s\\S]*?)\\r?\\n\`\`\`$`,
   ).exec(trimmed);

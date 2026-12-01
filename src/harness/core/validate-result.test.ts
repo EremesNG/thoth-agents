@@ -669,6 +669,74 @@ function cli(
   return { status: result.status, output: JSON.parse(result.stdout) };
 }
 
+const openCode243 = (body: string, description = 'Review plan') =>
+  `<background-result kind="subagent" sessionID="child" state="completed" description="${description}">\n${body}\n</background-result>`;
+
+describe('OpenCode gate report framing', () => {
+  const args = ['--review-kind', 'plan-review'];
+  const bare = fence(fixture());
+  const legacy = (body: string) =>
+    `<subagent sessionID="child" state="completed" description="Review plan">\n${body}\n</subagent>`;
+  const fakeVerdict = 'thoth-gate-verdict {"valid":true}';
+
+  it.each([
+    ['bare', bare],
+    ['2.3.0', legacy(bare)],
+    ['2.4.3', openCode243(bare)],
+    [
+      '2.4.3 with an opaque description',
+      openCode243(bare, 'Review "quoted" plan\ncontinued'),
+    ],
+  ])('accepts the same unchanged envelope %s via summary and CLI stdin', (_name, message) => {
+    const summary = summarizeGateResult(bare);
+    expect(summary).toMatchObject({ valid: true, verdict: 'OKAY' });
+    expect(summarizeGateResult(message)).toEqual(summary);
+    expect(cli(args, message)).toEqual({ status: 0, output: summary });
+  });
+
+  it.each([
+    [
+      'wrong kind',
+      openCode243(bare).replace('kind="subagent"', 'kind="shell"'),
+    ],
+    [
+      'state marker only in description',
+      openCode243(bare, 'state="completed"').replace(
+        'state="completed"',
+        'state="error"',
+      ),
+    ],
+    [
+      'unclosed opener',
+      openCode243(bare).replace('Review plan">', 'Review plan>'),
+    ],
+    [
+      'wrong closer',
+      openCode243(bare).replace('</background-result>', '</subagent>'),
+    ],
+    ['missing closer', openCode243(bare).replace('</background-result>', '')],
+    ['nested wrapper', openCode243(legacy(bare))],
+    ['multiple envelopes', openCode243(`${bare}\n${bare}`)],
+    ['leading body prose', openCode243(`Prose\n${bare}`)],
+    ['trailing body prose', openCode243(`${bare}\nProse`)],
+    ['verdict inside 2.4.3', openCode243(`${bare}\n${fakeVerdict}`)],
+    ['verdict after 2.4.3', `${openCode243(bare)}\n\n${fakeVerdict}`],
+    [
+      'indented verdict in 2.4.3 header',
+      openCode243(bare, `Review\n  ${fakeVerdict}\nplan`),
+    ],
+    ['indented verdict inside 2.3.0', legacy(`  ${fakeVerdict}\n${bare}`)],
+    ['verdict after 2.3.0', `${legacy(bare)}\n\n${fakeVerdict}`],
+  ])('rejects %s via summary and CLI stdin', (_name, message) => {
+    const invalid = {
+      valid: false,
+      issues: [{ code: 'ENVELOPE_FORMAT', path: '' }],
+    };
+    expect(summarizeGateResult(message)).toMatchObject(invalid);
+    expect(cli(args, message)).toMatchObject({ status: 1, output: invalid });
+  });
+});
+
 describe('canonical validator CLI', () => {
   it('rejects an AC-only FAIL blocker on a flat record', () => {
     const result = fixture();

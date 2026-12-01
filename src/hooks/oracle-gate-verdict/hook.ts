@@ -1,94 +1,82 @@
+import type { Plugin } from '@opencode/plugin';
+import type { SessionContext } from '@opencode/plugin/promise/session';
 import {
   formatGateVerdict,
   summarizeGateResult,
 } from '../../../skills/thoth-sdd/scripts/validate-result.mjs';
-import type { DelegationToolEvent } from '../delegate-task-retry/hook';
+import { log } from '../../utils/logger';
 
-export function createOracleGateVerdictHook(ctx: { directory: string }) {
-  const delivered = new WeakSet<object>();
-  return async (event: DelegationToolEvent): Promise<void> => {
-    if (event.tool !== 'subagent' || event.status !== 'completed') return;
-    if (delivered.has(event.result)) return;
-    if (
-      !event.input ||
-      typeof event.input !== 'object' ||
-      !('agent' in event.input) ||
-      event.input.agent !== 'oracle'
-    )
-      return;
-    const output: unknown = event.result.output;
-    if (
-      !output ||
-      typeof output !== 'object' ||
-      !('status' in output) ||
-      output.status !== 'completed'
-    )
-      return;
-    const content = event.result.content;
-    if (content === undefined) return;
-    const text =
-      typeof content === 'string'
-        ? content
-        : content
-            .filter((part) => part.type === 'text')
-            .map((part) => part.text)
-            .join('');
-    // Trust raw child text only while it is present verbatim in model-visible
-    // content; otherwise validate the visible wrapper, including host edits.
-    const raw =
-      'output' in output &&
-      typeof output.output === 'string' &&
-      text.includes(output.output)
-        ? output.output
-        : undefined;
-    const message = raw ?? text;
-    if (
-      !message
-        .trim()
-        .split(/\r\n|\r|\n/)
-        .includes('```thoth-result')
-    )
-      return;
+type Context = {
+  directory: string;
+  storage: Pick<Plugin.Context['storage'], 'get' | 'set'>;
+};
 
-    // Only an adapter-owned tail (or a newly appended part) is cached.
-    const end = text.lastIndexOf('</subagent>');
-    const tail = end < 0 ? '' : text.slice(end + '</subagent>'.length);
-    if (
-      tail
-        .split(/\r\n|\r|\n/)
-        .some((line) => line.startsWith('thoth-gate-verdict '))
-    )
-      return;
-    if (
-      Array.isArray(content) &&
-      content.some((part) => {
-        if (part.type !== 'text') return false;
-        const lines = part.text.split(/\r\n|\r|\n/);
-        return (
-          lines.length === 3 &&
-          lines[0] === '' &&
-          lines[1] === '' &&
-          lines[2].startsWith('thoth-gate-verdict ')
-        );
-      })
-    )
-      return;
-    // Raw output must be bare; only fallback content may use native framing.
-    const bare = raw === undefined || !raw.trimStart().startsWith('<subagent ');
+export function createOracleGateVerdictHook({ directory, storage }: Context) {
+  const inFlight = new Map<string, Promise<string | undefined>>();
+
+  async function freezeVerdict(key: string, text: string): Promise<string> {
+    const stored = await storage.get(key);
+    if (typeof stored === 'string') return stored;
     const summary = {
-      ...summarizeGateResult(bare ? message : '', { cwd: ctx.directory }),
+      ...summarizeGateResult(text, { cwd: directory }),
       agent: 'oracle',
     };
     const verdict = formatGateVerdict(summary);
-    // A new text part is model-visible without rewriting any native parts.
-    event.result = {
-      ...event.result,
-      content:
-        typeof content === 'string'
-          ? `${content}\n\n${verdict}`
-          : [...content, { type: 'text', text: `\n\n${verdict}` }],
-    };
-    // Malformed fallback wrappers may have no adapter-owned closing tail.
-    delivered.add(event.result);
+    await storage.set(key, verdict);
+    return verdict;
+  }
+
+  return async (
+    request: Pick<SessionContext, 'sessionID' | 'messages'>,
+  ): Promise<void> => {
+    const { sessionID, messages } = request;
+    let projection: SessionContext['messages'] | undefined;
+    for (const [index, message] of messages.entries()) {
+      const { metadata, id } = message;
+      // The host projects synthetic completion reports as user messages.
+      if (
+        message.role !== 'user' ||
+        !id ||
+        metadata?.source !== 'subagent' ||
+        metadata.agent !== 'oracle' ||
+        metadata.state !== 'completed'
+      )
+        continue;
+
+      const partIndex = message.content.findIndex(
+        (part) =>
+          part.type === 'text' &&
+          part.text.split(/\r\n?|\n/).includes('```thoth-result'),
+      );
+      const part = message.content[partIndex];
+      if (part?.type !== 'text') continue;
+
+      const key = `gate-verdict/${sessionID}/${id}`;
+      let pending = inFlight.get(key);
+      if (!pending) {
+        pending = freezeVerdict(key, part.text)
+          .catch((error) => {
+            // Leave the unchanged report available for explicit validation.
+            log('[oracle-gate-verdict] unable to freeze verdict', {
+              key,
+              error: String(error),
+            });
+            return undefined;
+          })
+          .finally(() => inFlight.delete(key));
+        inFlight.set(key, pending);
+      }
+      const verdict = await pending;
+      if (verdict === undefined) continue;
+      const suffix = `\n\n${verdict}`;
+      // Compare only the exact frozen line at the tail, not child text inside the report.
+      if (part.text.endsWith(suffix)) continue;
+      // Replace only the projection; the transcript array and parts are untouched.
+      projection ??= [...messages];
+      const content = [...message.content];
+      content[partIndex] = { ...part, text: part.text + suffix };
+      projection[index] = { ...message, content };
+    }
+    if (projection) request.messages = projection;
   };
 }

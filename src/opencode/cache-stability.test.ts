@@ -71,6 +71,16 @@ async function host() {
       },
     };
   };
+  const stored = new Map<
+    string,
+    Awaited<ReturnType<Context['storage']['get']>>
+  >();
+  const storage = {
+    get: async (key) => stored.get(key),
+    set: async (key, value) => {
+      stored.set(key, value);
+    },
+  } satisfies Pick<Context['storage'], 'get' | 'set'>;
   const domains = {
     agent: { transform: transform('agent') },
     tool: { transform: transform('tool'), hook: hook('tool') },
@@ -99,6 +109,7 @@ async function host() {
   // Only the registration surface is needed; absent host APIs fail loudly.
   await plugin.setup({
     location: { directory },
+    storage,
     ...domains,
   } as unknown as Context);
   await eventsDone;
@@ -163,7 +174,7 @@ async function record(id: string, title = id) {
 }
 
 describe('real v2 setup cache-stability guard', () => {
-  it('captures every registration and explicitly forbids request context hooks', async () => {
+  it('captures every registration including the single request context hook', async () => {
     const h = await host();
     expect(h.registrations).toEqual([
       'agent.transform',
@@ -177,10 +188,10 @@ describe('real v2 setup cache-stability guard', () => {
       'session.retry',
       'session.prompt',
       'session.compaction',
+      'session.context',
       'event.subscribe',
     ]);
-    // A future context hook must trigger review, not silently escape this guard.
-    expect(h.hooks.has('session.context')).toBe(false);
+    expect(h.hooks.get('session.context')).toHaveLength(1);
     expect(h.subscriptions).toEqual([
       {
         types: ['session.created', 'session.status', 'session.deleted'],
@@ -242,31 +253,82 @@ describe('real v2 setup cache-stability guard', () => {
     expect(first.put).toHaveBeenCalledTimes(2);
   });
 
-  it('appends delegation verdicts only to the current result without editing history', async () => {
+  it('keeps the request prefix byte-stable after an Oracle verdict and a record edit', async () => {
     const h = await host();
-    const event = {
-      ...prefix(),
-      tool: 'subagent',
-      input: { agent: 'oracle', description: 'Review plan', prompt: 'Review' },
-      status: 'completed',
-      result: {
-        output: { sessionID: 'child', status: 'completed' },
-        content:
-          '<subagent sessionID="child" state="completed">\n```thoth-result\n{invalid json}\n```\n</subagent>',
+    const recordPath = join(directory, 'reviewed.md');
+    await writeFile(recordPath, '## Authorization\nAUTHORIZED\n');
+    const envelope = {
+      schemaVersion: 1,
+      role: 'oracle',
+      status: 'complete',
+      conclusion: 'The implementation passed.',
+      evidence: [
+        {
+          id: 'e1',
+          kind: 'file',
+          locator: 'src/example.ts',
+          claim: 'Checked.',
+          basis: 'observed',
+          uncertainty: 'none',
+        },
+      ],
+      verification: [
+        {
+          check: 'focused tests',
+          method: 'vitest',
+          outcome: 'pass',
+          evidenceIds: ['e1'],
+          reason: 'Passed.',
+        },
+      ],
+      risks: [],
+      openQuestions: [],
+      nextAction: null,
+      review: {
+        kind: 'final-verification',
+        verdict: 'PASS',
+        reviewedRecord: 'reviewed.md',
+        // SHA-256 of the empty prefix before the Authorization heading.
+        reviewedRecordSha256:
+          'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
       },
     };
-    const original = structuredClone(event);
-    const history = event.messages;
-    await h.call('tool.execute.after', event);
-    expect(event.result.content.startsWith(original.result.content)).toBe(true);
-    expect(event.result.content.slice(original.result.content.length)).toMatch(
-      /^\n\nthoth-gate-verdict /,
+    const text = `<subagent sessionID="child" state="completed" description="Verify">\n\`\`\`thoth-result\n${JSON.stringify(envelope)}\n\`\`\`\n</subagent>`;
+    const completion = {
+      id: 'msg_completion',
+      role: 'user',
+      metadata: {
+        source: 'subagent',
+        childID: 'child',
+        agent: 'oracle',
+        state: 'completed',
+      },
+      content: [{ type: 'text', text }],
+    };
+    const transcript = { sessionID: 'ses_parent', ...prefix() };
+    transcript.messages.push(completion);
+    const original = structuredClone(transcript);
+    const first = { ...transcript };
+    await h.call('session.context', first);
+    const delivered = first.messages.at(-1)?.content[0].text;
+    expect(delivered?.slice(text.length)).toMatch(
+      /^\n\nthoth-gate-verdict .*"valid":true.*"recordDigest":"match"/,
     );
-    expect({ ...event, result: original.result }).toEqual(original);
-    expect(event.messages).toBe(history);
-    const delivered = structuredClone(event);
-    await h.call('tool.execute.after', event);
-    expect(event).toEqual(delivered);
+    expect(transcript).toEqual(original);
+    expect(first.messages.slice(0, -1)).toEqual(original.messages.slice(0, -1));
+    const cachedBytes = JSON.stringify(first);
+
+    await writeFile(recordPath, '# Changed\n## Authorization\nAUTHORIZED\n');
+    const next = structuredClone(transcript);
+    next.messages.push({
+      role: 'user',
+      content: [{ type: 'text', text: 'Later request' }],
+    });
+    await h.call('session.context', next);
+
+    expect(
+      JSON.stringify({ ...next, messages: next.messages.slice(0, -1) }),
+    ).toBe(cachedBytes);
   });
 
   it('keeps retry and permission decisions out of the cached prefix', async () => {

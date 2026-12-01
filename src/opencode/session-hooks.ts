@@ -1,5 +1,6 @@
 import type { Plugin } from '@opencode/plugin';
 import { ForegroundFallbackManager } from '../hooks/foreground-fallback';
+import { createOracleGateVerdictHook } from '../hooks/oracle-gate-verdict';
 import { log } from '../utils/logger';
 import type { OpenCodeDependencies } from './context';
 import { SessionState } from './session-state';
@@ -41,6 +42,13 @@ export async function registerSessionHooks(
       ],
     });
   });
+  await ctx.session.hook(
+    'context',
+    createOracleGateVerdictHook({
+      directory: deps.directory,
+      storage: ctx.storage,
+    }),
+  );
 
   // The v2 promise adapter owns/auto-closes these iterators on plugin unload.
   // No detached timers, watchers, or process-level listeners are installed.

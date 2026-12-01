@@ -35,7 +35,6 @@ function completed(
     status: 'completed',
     result: {
       output: { sessionID: 'child', status, output: content },
-      // OpenCode 2.2.5 normalizes tool content before execute.after hooks.
       content: [
         {
           type: 'text',
@@ -47,22 +46,7 @@ function completed(
 }
 
 describe('v2 delegation delivery', () => {
-  test('appends exactly one verdict to completed foreground Oracle content', async () => {
-    const deliver = await setup();
-    const event = completed();
-    const original = event.result.content;
-    await deliver(event);
-    expect(event.result.content.at(-1)?.text).toMatch(
-      /thoth-gate-verdict .*"valid":false/,
-    );
-    expect(event.result.content.slice(0, original.length)).toEqual(original);
-    expect(original).toHaveLength(1);
-    const delivered = structuredClone(event);
-    await deliver(event);
-    expect(event).toEqual(delivered);
-  });
-
-  test('recovers native subagent errors without modifying successful child prose', async () => {
+  test('recovers native subagent errors using both existing hooks', async () => {
     const deliver = await setup();
     const error = new Error('Invalid arguments: JSON parse error');
     const event = { tool: 'subagent', status: 'error', error };
@@ -87,7 +71,7 @@ describe('v2 delegation delivery', () => {
       },
     ],
     ['host-backgrounded', completed('oracle', 'running')],
-    ['non-Oracle', completed('worker')],
+    ['legacy foreground Oracle gate', completed()],
     ['non-gate', completed('oracle', 'completed', 'Use the simpler plan.')],
   ])('leaves %s unchanged', async (_name, event) => {
     const deliver = await setup();

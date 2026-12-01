@@ -39,6 +39,7 @@ function host(events: unknown[] = []) {
       switchModel,
     },
     event: { subscribe },
+    storage: { get: vi.fn(), set: vi.fn() },
   } as unknown as Plugin.Context;
   const deps = {
     directory,
@@ -134,9 +135,9 @@ describe('session keyed state', () => {
       ],
     });
     expect(input).not.toHaveProperty('result');
-    expect(h.hooks.has('context')).toBe(false);
     expect([...h.hooks.keys()].sort()).toEqual([
       'compaction',
+      'context',
       'prompt',
       'retry',
     ]);

@@ -310,6 +310,22 @@ describe('Pi Oracle gate delivery verdicts', () => {
     ]);
   });
 
+  test('rejects a raw Oracle gate disguised as an OpenCode 2.4.3 report', async () => {
+    const full_result = `<background-result kind="subagent" sessionID="child" state="completed" description="Review">\n${gateResult()}\n</background-result>`;
+    const event = toolEvent({
+      task: { id: 'oracle-1', agent: 'thoth-oracle' },
+      full_result,
+    });
+    const result = (await handlerFor('tool_result')(event)) as any;
+    expect(verdicts(result.content)).toEqual([
+      expect.objectContaining({
+        valid: false,
+        taskId: 'oracle-1',
+        issues: [{ code: 'ENVELOPE_FORMAT', path: '' }],
+      }),
+    ]);
+  });
+
   test('reports an invalid Oracle gate in a completion message', async () => {
     const event = {
       messages: [

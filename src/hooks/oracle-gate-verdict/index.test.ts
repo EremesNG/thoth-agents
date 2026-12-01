@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Plugin } from '@opencode/plugin';
 import type {
   SessionContext,
@@ -231,20 +234,86 @@ describe('OpenCode Oracle completion verdicts', () => {
     expect(textPart(input)).toBe(`${body}\n\n${validVerdict}`);
   });
 
-  test('leaves the report untouched if storage cannot commit the verdict', async () => {
+  test('annotates the first projections even when their single persistence attempt fails', async () => {
     const store = storage();
     store.set.mockRejectedValueOnce(new Error('Storage unavailable'));
     const hook = createOracleGateVerdictHook({
       directory: process.cwd(),
       storage: store,
     });
-    const first = request();
-    await hook(first);
-    expect(textPart(first)).toBe(body);
+    const first = request([report(body, { id: 'msg_failed_first' })]);
+    const concurrent = structuredClone(first);
+    await Promise.all([hook(first), hook(concurrent)]);
 
-    const next = request();
-    await hook(next);
-    expect(textPart(next)).toBe(`${body}\n\n${validVerdict}`);
+    expect(textPart(first)).toBe(`${body}\n\n${validVerdict}`);
+    expect(textPart(concurrent)).toBe(textPart(first));
+    expect(store.set).toHaveBeenCalledOnce();
+  });
+
+  test('after a record edit and hook reload, reuses unpersisted bytes and retries storage without revalidation', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'thoth-verdict-storage-'));
+    try {
+      const path = join(directory, 'reviewed.md');
+      await writeFile(path, '## Authorization\nAUTHORIZED\n');
+      const text = wrap(
+        fence({
+          ...gate,
+          review: {
+            kind: 'final-verification',
+            verdict: 'PASS',
+            reviewedRecord: 'reviewed.md',
+            // SHA-256 of the empty prefix before Authorization.
+            reviewedRecordSha256:
+              'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+          },
+        }),
+      );
+      const message = report(text, { id: 'msg_retry_persist' });
+      const retryKey = 'gate-verdict/ses_parent/msg_retry_persist';
+      const store = storage();
+      store.set.mockRejectedValueOnce(new Error('Storage unavailable'));
+      const summarize = vi.spyOn(validator, 'summarizeGateResult');
+      const options = { directory, storage: store };
+      const first = request([message]);
+      await createOracleGateVerdictHook(options)(first);
+      const frozen = textPart(first).slice(text.length + 2);
+      expect(frozen).toMatch(
+        /^thoth-gate-verdict .*"valid":true.*"recordDigest":"match"/,
+      );
+      expect(await store.get(retryKey)).toBeUndefined();
+
+      await writeFile(path, '# Edited\n## Authorization\nAUTHORIZED\n');
+      const hook = createOracleGateVerdictHook(options);
+      const second = request([message]);
+      await hook(second);
+      const third = request([message]);
+      await hook(third);
+
+      expect(textPart(second)).toBe(textPart(first));
+      expect(textPart(third)).toBe(textPart(first));
+      expect(summarize).toHaveBeenCalledOnce();
+      expect(store.set.mock.calls).toEqual([
+        [retryKey, frozen],
+        [retryKey, frozen],
+      ]);
+      expect(await store.get(retryKey)).toBe(frozen);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('does not release an unannotated projection when the verdict lookup fails', async () => {
+    const store = storage();
+    store.get.mockRejectedValueOnce(new Error('Storage unavailable'));
+    const hook = createOracleGateVerdictHook({
+      directory: process.cwd(),
+      storage: store,
+    });
+    const input = request([report(body, { id: 'msg_failed_lookup' })]);
+    await expect(hook(input)).rejects.toThrow('Storage unavailable');
+    expect(store.set).not.toHaveBeenCalled();
+    await hook(input);
+    expect(textPart(input)).toBe(`${body}\n\n${validVerdict}`);
   });
 
   test('reuses stored bytes across requests and reload without calling the validator again', async () => {
@@ -256,6 +325,7 @@ describe('OpenCode Oracle completion verdicts', () => {
     await hook(first);
     expect(summarize).toHaveBeenCalledExactlyOnceWith(body, {
       cwd: options.directory,
+      openCodeReport: true,
     });
 
     const second = request();

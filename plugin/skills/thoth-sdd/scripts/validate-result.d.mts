@@ -48,6 +48,8 @@ export function validateResult(
 ): ResultValidation;
 export interface GateSummaryOptions {
   cwd?: string;
+  /** Enable native OpenCode report framing, not raw child text from other hosts. */
+  openCodeReport?: boolean;
 }
 export interface GateResultSummary {
   valid: boolean;

@@ -123,38 +123,63 @@ function checkExpectations(options, issue) {
 }
 
 const isFenceLine = (line) => /^(?:`{3,}|~{3,})/.test(line);
-const isVerdictLine = (line) => /^\s*thoth-gate-verdict(?:\s|$)/.test(line);
+const isVerdictLine = (line) => line.startsWith('thoth-gate-verdict ');
+const isOpenCodeVerdictLine = (line) =>
+  /^\s*thoth-gate-verdict(?:\s|$)/.test(line);
 
-function unwrapOpenCodeReport(message, lines) {
-  if (message.startsWith('<background-result ')) {
-    if (lines.at(-1) !== '</background-result>') return '';
-    const report = lines.slice(0, -1).join('\n');
-    // OpenCode 2.4.3 emits these attributes in order. The description is
-    // interpolated verbatim and may contain quotes or newlines.
-    const header =
-      /^<background-result kind="subagent" sessionID="[^"\n]+" state="completed" description="[\s\S]*?">\n/.exec(
-        report,
-      );
-    return header ? report.slice(header[0].length).trim() : '';
-  }
+function unwrapSubagent(message, lines) {
   if (!message.startsWith('<subagent ')) return message;
   if (lines.at(-1) !== '</subagent>') return '';
   const opener = lines.lastIndexOf('```thoth-result');
   if (opener < 1) return '';
   const header = lines.slice(0, opener).join('\n').trimEnd();
-  // Preserve the legacy opaque header: the caller has already checked the
-  // complete report for extra structural lines, including in the description.
-  if (!header.includes('state="completed"')) return '';
+  // Native descriptions are interpolated verbatim, not escaped attributes.
+  // Only structural lines and the completed-state marker are authoritative.
+  if (
+    !header.includes('state="completed"') ||
+    lines
+      .slice(0, opener)
+      .some((line) => isFenceLine(line) || isVerdictLine(line))
+  )
+    return '';
   return lines.slice(opener, -1).join('\n').trim();
 }
 
-function parseEnvelope(message) {
+function unwrapBackgroundResult(lines) {
+  if (lines.at(-1) !== '</background-result>') return '';
+  const opener = lines.lastIndexOf('```thoth-result');
+  if (opener < 1) return '';
+  const header = lines.slice(0, opener);
+  // The host interpolates descriptions verbatim. Match the entire header at
+  // the fence boundary, not the first quote-angle-newline within a description.
+  if (
+    !/^<background-result kind="subagent" sessionID="[^"\n]+" state="completed" description="[\s\S]*">(?:\n[^\S\n]*)*$/.test(
+      header.join('\n'),
+    ) ||
+    header
+      .slice(1)
+      .some((line) =>
+        /^\s*<\/?(?:background-result|subagent)(?:\s|>)/.test(line),
+      )
+  )
+    return '';
+  return lines.slice(opener, -1).join('\n').trim();
+}
+
+function parseEnvelope(message, openCodeReport = false) {
   const complete = typeof message === 'string' ? message.trim() : '';
   const lines = complete.split(/\r\n|\r|\n/);
   // Check structural lines in the complete delivery, including the header.
   const singleEnvelope =
-    lines.filter(isFenceLine).length === 2 && !lines.some(isVerdictLine);
-  const trimmed = singleEnvelope ? unwrapOpenCodeReport(complete, lines) : '';
+    lines.filter(isFenceLine).length === 2 &&
+    !lines.some(openCodeReport ? isOpenCodeVerdictLine : isVerdictLine);
+  let trimmed = '';
+  if (singleEnvelope) {
+    trimmed =
+      openCodeReport && complete.startsWith('<background-result ')
+        ? unwrapBackgroundResult(lines)
+        : unwrapSubagent(complete, lines);
+  }
   const block = new RegExp(
     `^\`\`\`${contract.fence}\\r?\\n([\\s\\S]*?)\\r?\\n\`\`\`$`,
   ).exec(trimmed);
@@ -427,8 +452,8 @@ function summarizeValidation(envelope, result, cwd) {
   };
 }
 
-export function summarizeGateResult(message, { cwd } = {}) {
-  const parsed = parseEnvelope(message);
+export function summarizeGateResult(message, { cwd, openCodeReport } = {}) {
+  const parsed = parseEnvelope(message, openCodeReport);
   return summarizeValidation(
     parsed.envelope,
     validateEnvelope(parsed, {
@@ -443,7 +468,7 @@ export function formatGateVerdict(summary) {
 }
 
 export const RESULT_VALIDATOR_USAGE =
-  'node validate-result.mjs [--role oracle] [--review-kind plan-review|final-verification] [--record-sha256 <hex>] [--no-record] [--input <path>]';
+  'node validate-result.mjs [--role oracle] [--review-kind plan-review|final-verification] [--record-sha256 <hex>] [--no-record] [--opencode-report] [--input <path>]';
 function main(args) {
   const print = (result, envelope) =>
     console.log(
@@ -456,23 +481,24 @@ function main(args) {
     '--review-kind': 'reviewKind',
     '--record-sha256': 'recordSha256',
     '--no-record': 'noRecord',
+    '--opencode-report': 'openCodeReport',
     '--input': 'input',
   };
   const seen = new Set();
   for (let index = 0; index < args.length; index++) {
     const flag = args[index];
+    const isSwitch = flag === '--no-record' || flag === '--opencode-report';
     if (
       !Object.hasOwn(names, flag) ||
       seen.has(flag) ||
-      (flag !== '--no-record' &&
-        (!args[index + 1] || args[index + 1].startsWith('--')))
+      (!isSwitch && (!args[index + 1] || args[index + 1].startsWith('--')))
     ) {
       print({ valid: false, issues: [{ code: 'CLI_USAGE', path: '' }] });
       return 2;
     }
     seen.add(flag);
-    if (flag === '--no-record') {
-      options.noRecord = true;
+    if (isSwitch) {
+      options[names[flag]] = true;
       continue;
     }
     const value = args[++index];
@@ -494,7 +520,7 @@ function main(args) {
     print({ valid: false, issues: [{ code: 'CLI_INPUT', path: '' }] });
     return 2;
   }
-  const parsed = parseEnvelope(message);
+  const parsed = parseEnvelope(message, options.openCodeReport);
   const result = validateEnvelope(parsed, options);
   print(result, parsed.envelope);
   if (result.valid) return 0;

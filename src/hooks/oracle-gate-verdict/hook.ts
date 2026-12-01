@@ -11,18 +11,44 @@ type Context = {
   storage: Pick<Plugin.Context['storage'], 'get' | 'set'>;
 };
 
+const PROCESS_VERDICTS = Symbol.for('thoth-agents.opencode-gate-verdict.v1');
+const shared = globalThis as typeof globalThis & {
+  [PROCESS_VERDICTS]?: {
+    inFlight: Map<string, Promise<string>>;
+    unpersisted: Map<string, string>;
+  };
+};
+
 export function createOracleGateVerdictHook({ directory, storage }: Context) {
-  const inFlight = new Map<string, Promise<string | undefined>>();
+  // Survive plugin reloads in this process. A process restart cannot recover
+  // verdict bytes whose persistence never succeeded.
+  shared[PROCESS_VERDICTS] ??= { inFlight: new Map(), unpersisted: new Map() };
+  const { inFlight, unpersisted } = shared[PROCESS_VERDICTS];
 
   async function freezeVerdict(key: string, text: string): Promise<string> {
-    const stored = await storage.get(key);
-    if (typeof stored === 'string') return stored;
-    const summary = {
-      ...summarizeGateResult(text, { cwd: directory }),
-      agent: 'oracle',
-    };
-    const verdict = formatGateVerdict(summary);
-    await storage.set(key, verdict);
+    let verdict = unpersisted.get(key);
+    if (verdict === undefined) {
+      // A failed lookup cannot distinguish a missing verdict from frozen bytes.
+      // Do not release a request with an unannotated or recalculated prefix.
+      const stored = await storage.get(key);
+      if (typeof stored === 'string') return stored;
+      const summary = {
+        ...summarizeGateResult(text, { cwd: directory, openCodeReport: true }),
+        agent: 'oracle',
+      };
+      verdict = formatGateVerdict(summary);
+      unpersisted.set(key, verdict);
+    }
+    try {
+      await storage.set(key, verdict);
+      unpersisted.delete(key);
+    } catch (error) {
+      // Deliver the frozen bytes now; replay will retry persisting these bytes.
+      log('[oracle-gate-verdict] unable to persist verdict', {
+        key,
+        error: String(error),
+      });
+    }
     return verdict;
   }
 
@@ -54,21 +80,12 @@ export function createOracleGateVerdictHook({ directory, storage }: Context) {
       const key = `gate-verdict/${sessionID}/${id}`;
       let pending = inFlight.get(key);
       if (!pending) {
-        pending = freezeVerdict(key, part.text)
-          .catch((error) => {
-            // Leave the unchanged report available for explicit validation.
-            log('[oracle-gate-verdict] unable to freeze verdict', {
-              key,
-              error: String(error),
-            });
-            return undefined;
-          })
-          .finally(() => inFlight.delete(key));
+        pending = freezeVerdict(key, part.text).finally(() =>
+          inFlight.delete(key),
+        );
         inFlight.set(key, pending);
       }
-      const verdict = await pending;
-      if (verdict === undefined) continue;
-      const suffix = `\n\n${verdict}`;
+      const suffix = `\n\n${await pending}`;
       // Compare only the exact frozen line at the tail, not child text inside the report.
       if (part.text.endsWith(suffix)) continue;
       // Replace only the projection; the transcript array and parts are untouched.

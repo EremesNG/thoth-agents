@@ -390,6 +390,28 @@ describe('shared gate verdict hook runtime', () => {
     expect(payload).toEqual(original);
   });
 
+  test('rejects raw OpenCode 2.4.3 wrappers from Claude and Codex Oracle hooks', () => {
+    const text = `<background-result kind="subagent" sessionID="child" state="completed" description="Review">\n${gateMessage}\n</background-result>`;
+    const codex = {
+      hook_event_name: 'PostToolUse',
+      cwd: process.cwd(),
+      tool_name: 'wait_agent',
+      tool_response: JSON.stringify({
+        status: { 'thread-oracle': { completed: text } },
+        timed_out: false,
+      }),
+    };
+    for (const [payload, event] of [
+      [claudePayload(text), 'PostToolUse'],
+      [handbackPayload(handbackFrame(text)), 'UserPromptSubmit'],
+      [codex, 'PostToolUse'],
+    ] as const) {
+      expect(verdicts(payload, event)).toMatchObject([
+        { valid: false, issues: [{ code: 'ENVELOPE_FORMAT', path: '' }] },
+      ]);
+    }
+  });
+
   test('joins Claude text blocks and reports invalid envelopes without blocking or replacing output', () => {
     const payload = claudePayload();
     payload.tool_response.content = [

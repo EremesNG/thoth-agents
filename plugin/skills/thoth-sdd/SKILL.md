@@ -237,9 +237,10 @@ from the installed thoth-sdd SKILL.md directory, exactly as for
 `scripts/validate.mjs`, and run:
 
 ```text
-node "<skill-dir>/scripts/validate-result.mjs" --review-kind <kind> [--record-sha256 <hex>] [--no-record] [--input <path>]
+node "<skill-dir>/scripts/validate-result.mjs" --review-kind <kind> [--record-sha256 <hex>] [--no-record] [--opencode-report] [--input <path>]
 ```
 
+Add `--opencode-report` only for an unchanged native OpenCode background report.
 Supply the unchanged native result through stdin or an existing `--input <path>`;
 never extract, rewrite, or wrap the envelope or create persisted evidence files.
 The CLI prints only the compact summary, not the envelope. Set `--review-kind`

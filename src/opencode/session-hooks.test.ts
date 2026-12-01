@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import type { Plugin } from '@opencode/plugin';
 import type { SessionHooks } from '@opencode/plugin/promise/session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,9 +57,9 @@ function host(events: unknown[] = []) {
 }
 
 async function record(id: string, text = `# Change: ${id}\n`) {
-  const path = join(directory, '.thoth', 'changes', id);
-  await mkdir(path, { recursive: true });
-  await writeFile(join(path, `${basename(id)}.md`), text);
+  const root = join(directory, '.thoth', 'changes');
+  await mkdir(root, { recursive: true });
+  await writeFile(join(root, `${id}.md`), text);
 }
 
 describe('session keyed state', () => {
@@ -143,24 +143,39 @@ describe('session keyed state', () => {
     ]);
   });
 
-  it('updates record content/removal and excludes malformed records and archive descendants', async () => {
+  it('lists only top-level Markdown files as active records', async () => {
+    await record('active', '**Phase**: implement\n');
+    const root = join(directory, '.thoth', 'changes');
+    await mkdir(join(root, 'legacy'));
+    await writeFile(join(root, 'legacy', 'legacy.md'), '# Legacy\n');
+    await mkdir(join(root, 'archive'));
+    await writeFile(join(root, 'archive', 'old.md'), '# Old\n');
+    await mkdir(join(root, 'directory.md'));
+    await writeFile(join(root, 'notes.txt'), '# Notes\n');
+    const h = host();
+    await registerSessionHooks(h.ctx, h.deps);
+    await h.call('prompt', { sessionID: 'parent' } as never);
+    expect(h.put.mock.calls[0][0].value.split('\n')).toEqual([
+      'Thoth state',
+      'Active SDD records:',
+      '- .thoth/changes/active.md — active (**Phase**: implement)',
+      'Running delegated sessions:',
+      '- none',
+    ]);
+  });
+
+  it('updates the published state when a record changes or is removed', async () => {
     await record('active', '# Change: Active\n**Status**: implementing\n');
-    await record('archive/old');
-    await mkdir(join(directory, '.thoth', 'changes', 'no-record'));
     const h = host();
     await registerSessionHooks(h.ctx, h.deps);
     await h.call('prompt', { sessionID: 'parent' } as never);
     expect(h.put.mock.calls[0][0].value).toContain(
       'Change: Active (**Status**: implementing)',
     );
-    expect(h.put.mock.calls[0][0].value).not.toContain('no-record');
-    expect(h.put.mock.calls[0][0].value).not.toContain('old');
     await record('active', '# Change: Active\n**Status**: ready\n');
     await h.call('prompt', { sessionID: 'parent' } as never);
     expect(h.put.mock.calls.at(-1)?.[0].value).toContain('(**Status**: ready)');
-    await rm(join(directory, '.thoth', 'changes', 'active'), {
-      recursive: true,
-    });
+    await rm(join(directory, '.thoth', 'changes', 'active.md'));
     await h.call('prompt', { sessionID: 'parent' } as never);
     expect(h.put.mock.calls.at(-1)?.[0].value).toContain(
       'Active SDD records:\n- none',
@@ -222,7 +237,6 @@ describe('session keyed state', () => {
   it('publishes deterministic records only when rendered state changes', async () => {
     await record('zeta');
     await record('alpha');
-    await record('archive');
     const h = host();
     await registerSessionHooks(h.ctx, h.deps);
     await h.call('prompt', { sessionID: 'parent' } as never);
@@ -231,7 +245,7 @@ describe('session keyed state', () => {
       sessionID: 'parent',
       key: 'thoth.state',
       value:
-        'Thoth state\nActive SDD records:\n- .thoth/changes/alpha/alpha.md — Change: alpha\n- .thoth/changes/zeta/zeta.md — Change: zeta\nRunning delegated sessions:\n- none',
+        'Thoth state\nActive SDD records:\n- .thoth/changes/alpha.md — Change: alpha\n- .thoth/changes/zeta.md — Change: zeta\nRunning delegated sessions:\n- none',
     });
     const reads = vi.mocked(readFile).mock.calls.length;
     await Promise.all([

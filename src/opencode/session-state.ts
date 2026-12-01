@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Plugin } from '@opencode/plugin';
 
@@ -92,11 +92,11 @@ export class SessionState {
     );
     const active = new Set<string>();
     for (const entry of entries) {
-      if (!entry.isDirectory() || entry.name === 'archive') continue;
-      const id = entry.name;
-      const path = join(root, id, `${id}.md`);
+      if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+      const id = entry.name.slice(0, -3);
+      const path = join(root, entry.name);
       try {
-        const info = await stat(path);
+        const info = await lstat(path);
         if (!info.isFile()) continue;
         active.add(id);
         const fingerprint = `${info.mtimeMs}:${info.ctimeMs}:${info.size}`;
@@ -118,9 +118,7 @@ export class SessionState {
       if (!active.has(id)) this.records.delete(id);
     return [...this.records]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(
-        ([id, record]) => `- .thoth/changes/${id}/${id}.md — ${record.label}`,
-      );
+      .map(([id, record]) => `- .thoth/changes/${id}.md — ${record.label}`);
   }
 
   private async publish(sessionID: SessionID): Promise<string> {

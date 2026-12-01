@@ -168,7 +168,7 @@ function prefix() {
 }
 
 async function record(id: string, title = id) {
-  const root = join(directory, '.thoth', 'changes', id);
+  const root = join(directory, '.thoth', 'changes');
   await mkdir(root, { recursive: true });
   await writeFile(join(root, `${id}.md`), `# ${title}\n`);
 }
@@ -239,7 +239,7 @@ describe('real v2 setup cache-stability guard', () => {
       sessionID: 'parent',
       key: 'thoth.state',
       value:
-        'Thoth state\nActive SDD records:\n- .thoth/changes/alpha/alpha.md — alpha\n- .thoth/changes/zeta/zeta.md — zeta\nRunning delegated sessions:\n- none',
+        'Thoth state\nActive SDD records:\n- .thoth/changes/alpha.md — alpha\n- .thoth/changes/zeta.md — zeta\nRunning delegated sessions:\n- none',
     });
     // Inventory changed, rendered value did not: still no write.
     await record('alpha');
@@ -248,7 +248,7 @@ describe('real v2 setup cache-stability guard', () => {
     await record('beta');
     await first.call('session.prompt', input);
     expect(first.put).toHaveBeenCalledTimes(2);
-    expect(first.put.mock.calls[1][0].value).toContain('beta/beta.md — beta');
+    expect(first.put.mock.calls[1][0].value).toContain('beta.md — beta');
     await first.call('session.prompt', input);
     expect(first.put).toHaveBeenCalledTimes(2);
   });

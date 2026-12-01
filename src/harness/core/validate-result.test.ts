@@ -685,8 +685,11 @@ describe('OpenCode gate report framing', () => {
     ['2.3.0', legacy(bare)],
     ['2.4.3', openCode243(bare)],
     [
-      '2.4.3 with a native description containing a false header delimiter',
-      openCode243(bare, 'Review <meta name="plan">\nThen check the result'),
+      '2.4.3 with an unambiguous multiline description',
+      openCode243(
+        bare,
+        'Review <meta name="plan"> first\nThen check the result',
+      ),
     ],
   ])('accepts the same unchanged envelope %s via summary and CLI stdin', (_name, message) => {
     const summary = summarizeGateResult(bare);
@@ -695,6 +698,33 @@ describe('OpenCode gate report framing', () => {
       summary,
     );
     expect(cli(openCodeArgs, message)).toEqual({ status: 0, output: summary });
+  });
+
+  it('rejects byte-identical multiline description and child prose with ambiguous 2.4.3 boundaries', () => {
+    const description = 'Review <meta name="plan">';
+    const multilineDescription = openCode243(
+      bare,
+      `${description}\nThen check the result`,
+    );
+    const childProse = openCode243(
+      `Then check the result">\n${bare}`,
+      description.slice(0, -2),
+    );
+    expect(multilineDescription).toBe(childProse);
+
+    const invalid = {
+      valid: false,
+      issues: [{ code: 'ENVELOPE_FORMAT', path: '' }],
+    };
+    for (const message of [multilineDescription, childProse]) {
+      expect(
+        summarizeGateResult(message, { openCodeReport: true }),
+      ).toMatchObject(invalid);
+      expect(cli(openCodeArgs, message)).toMatchObject({
+        status: 1,
+        output: invalid,
+      });
+    }
   });
 
   it('requires OpenCode framing opt-in for a 2.4.3 report without changing legacy default framing', () => {

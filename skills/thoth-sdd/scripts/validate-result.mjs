@@ -150,9 +150,10 @@ function unwrapBackgroundResult(lines) {
   const opener = lines.lastIndexOf('```thoth-result');
   if (opener < 1) return '';
   const header = lines.slice(0, opener);
-  // The host interpolates descriptions verbatim. Match the entire header at
-  // the fence boundary, not the first quote-angle-newline within a description.
+  // Descriptions are unescaped. With two possible terminators, the lines
+  // between them could be child prose rather than part of the description.
   if (
+    header.filter((line) => line.endsWith('">')).length !== 1 ||
     !/^<background-result kind="subagent" sessionID="[^"\n]+" state="completed" description="[\s\S]*">(?:\n[^\S\n]*)*$/.test(
       header.join('\n'),
     ) ||

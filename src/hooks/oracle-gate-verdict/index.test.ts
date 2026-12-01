@@ -234,23 +234,29 @@ describe('OpenCode Oracle completion verdicts', () => {
     expect(textPart(input)).toBe(`${body}\n\n${validVerdict}`);
   });
 
-  test('annotates the first projections even when their single persistence attempt fails', async () => {
+  test('rejects both concurrent first requests and leaves both projections unchanged when their shared write fails', async () => {
     const store = storage();
-    store.set.mockRejectedValueOnce(new Error('Storage unavailable'));
+    const failure = new Error('Storage unavailable');
+    store.set.mockRejectedValueOnce(failure);
     const hook = createOracleGateVerdictHook({
       directory: process.cwd(),
       storage: store,
     });
     const first = request([report(body, { id: 'msg_failed_first' })]);
     const concurrent = structuredClone(first);
-    await Promise.all([hook(first), hook(concurrent)]);
+    const original = structuredClone(first);
+    const results = await Promise.allSettled([hook(first), hook(concurrent)]);
 
-    expect(textPart(first)).toBe(`${body}\n\n${validVerdict}`);
-    expect(textPart(concurrent)).toBe(textPart(first));
+    expect(results).toEqual([
+      { status: 'rejected', reason: failure },
+      { status: 'rejected', reason: failure },
+    ]);
+    expect(first).toEqual(original);
+    expect(concurrent).toEqual(original);
     expect(store.set).toHaveBeenCalledOnce();
   });
 
-  test('after a record edit and hook reload, reuses unpersisted bytes and retries storage without revalidation', async () => {
+  test('after a record edit, persists the identical pending bytes before delivery and reuses them after reload', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'thoth-verdict-storage-'));
     try {
       const path = join(directory, 'reviewed.md');
@@ -275,22 +281,27 @@ describe('OpenCode Oracle completion verdicts', () => {
       const summarize = vi.spyOn(validator, 'summarizeGateResult');
       const options = { directory, storage: store };
       const first = request([message]);
-      await createOracleGateVerdictHook(options)(first);
-      const frozen = textPart(first).slice(text.length + 2);
+      await expect(createOracleGateVerdictHook(options)(first)).rejects.toThrow(
+        'Storage unavailable',
+      );
+      expect(textPart(first)).toBe(text);
+      const frozen = store.set.mock.calls[0]?.[1];
       expect(frozen).toMatch(
         /^thoth-gate-verdict .*"valid":true.*"recordDigest":"match"/,
       );
       expect(await store.get(retryKey)).toBeUndefined();
 
       await writeFile(path, '# Edited\n## Authorization\nAUTHORIZED\n');
-      const hook = createOracleGateVerdictHook(options);
       const second = request([message]);
-      await hook(second);
-      const third = request([message]);
-      await hook(third);
+      await createOracleGateVerdictHook(options)(second);
+      expect(await store.get(retryKey)).toBe(frozen);
+      expect(textPart(second)).toBe(`${text}\n\n${frozen}`);
 
-      expect(textPart(second)).toBe(textPart(first));
-      expect(textPart(third)).toBe(textPart(first));
+      const reloaded = request([message]);
+      store.get.mockClear();
+      await createOracleGateVerdictHook(options)(reloaded);
+      expect(store.get).toHaveBeenCalledExactlyOnceWith(retryKey);
+      expect(textPart(reloaded)).toBe(textPart(second));
       expect(summarize).toHaveBeenCalledOnce();
       expect(store.set.mock.calls).toEqual([
         [retryKey, frozen],

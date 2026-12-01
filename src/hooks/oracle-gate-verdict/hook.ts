@@ -4,7 +4,6 @@ import {
   formatGateVerdict,
   summarizeGateResult,
 } from '../../../skills/thoth-sdd/scripts/validate-result.mjs';
-import { log } from '../../utils/logger';
 
 type Context = {
   directory: string;
@@ -20,8 +19,7 @@ const shared = globalThis as typeof globalThis & {
 };
 
 export function createOracleGateVerdictHook({ directory, storage }: Context) {
-  // Survive plugin reloads in this process. A process restart cannot recover
-  // verdict bytes whose persistence never succeeded.
+  // Pending bytes survive plugin reloads in this process.
   shared[PROCESS_VERDICTS] ??= { inFlight: new Map(), unpersisted: new Map() };
   const { inFlight, unpersisted } = shared[PROCESS_VERDICTS];
 
@@ -39,16 +37,9 @@ export function createOracleGateVerdictHook({ directory, storage }: Context) {
       verdict = formatGateVerdict(summary);
       unpersisted.set(key, verdict);
     }
-    try {
-      await storage.set(key, verdict);
-      unpersisted.delete(key);
-    } catch (error) {
-      // Deliver the frozen bytes now; replay will retry persisting these bytes.
-      log('[oracle-gate-verdict] unable to persist verdict', {
-        key,
-        error: String(error),
-      });
-    }
+    // A failed write rejects the request and leaves these exact bytes pending.
+    await storage.set(key, verdict);
+    unpersisted.delete(key);
     return verdict;
   }
 

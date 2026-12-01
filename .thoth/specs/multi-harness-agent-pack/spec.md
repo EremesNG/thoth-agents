@@ -166,7 +166,7 @@ Canonical skills and generated prompts MUST encode the seven phases explore, res
 
 - **GIVEN** generated plugin skills
 - **WHEN** packaging runs
-- **THEN** they match canonical skills with the seven-phase vocabulary 
+- **THEN** they match canonical skills with the seven-phase vocabulary
 
 ### Requirement: Fresh delegation at work boundaries
 
@@ -198,7 +198,7 @@ The canonical orchestration policy MUST permit resuming or steering an existing 
 
 - **GIVEN** a Codex root whose completed Explorer child mapped one area during the explore phase of the current objective
 - **WHEN** the root needs another read-only Explorer question in that same phase
-- **THEN** it MAY send it with `followup_task` to that child, while a new phase, a different mutable surface or a first Oracle gate judgment uses a newly spawned child 
+- **THEN** it MAY send it with `followup_task` to that child, while a new phase, a different mutable surface or a first Oracle gate judgment uses a newly spawned child
 
 ### Requirement: Fresh independent judgment
 
@@ -208,7 +208,7 @@ The first Oracle plan review and first final verification of a gate MUST use a f
 
 - **GIVEN** a harness without native continuation
 - **WHEN** a gate is retried
-- **THEN** a fresh Oracle receives the prior findings ledger 
+- **THEN** a fresh Oracle receives the prior findings ledger
 
 ### Requirement: Status is not reuse
 
@@ -240,7 +240,7 @@ Pi root guidance MUST use one direct subagent_run with explicit canonical agent 
 
 - **GIVEN** an agent definition or configuration that previously requested task mode
 - **WHEN** root calls subagent_run or subagent_continue without mode
-- **THEN** the child runs in background, and only an explicit `mode: "task"` invocation blocks 
+- **THEN** the child runs in background, and only an explicit `mode: "task"` invocation blocks
 
 ### Requirement: Expose routable role contracts
 
@@ -462,21 +462,21 @@ The Codex plugin MUST deliver the ambient root prompt through a `SessionStart` h
 
 ### Requirement: Delivery-time Oracle gate verdicts
 
-Each harness integration MUST validate Oracle gate envelopes at native result delivery with the bundled validator and add exactly one compact `thoth-gate-verdict` line per delivered message (Pi background completion notifications, `subagent_result` and task-mode `subagent_run` results, completed foreground OpenCode `subagent` tool results, Claude Code `SubagentHandback` reports delivered to the root as `<agent-message>` prompts and completed foreground `Agent` results whose content carries the report, Codex multi-agent v1 `wait_agent` results) without altering the envelope, MUST leave non-Oracle and non-gate results unchanged, and root MUST NOT re-emit an envelope to validate it when a verdict was delivered; where a delivery path exposes no native hook (Codex multi-agent v2 `FINAL_ANSWER` inter-agent messages, Claude Code background runs without hand-back, OpenCode background `subagent` completions admitted as synthetic messages), the integration MUST declare that capability gap and root MUST use the explicit validator fallback, which MUST print only the compact summary.
+Each harness integration MUST validate Oracle gate envelopes at native result delivery with the bundled validator and add exactly one compact `thoth-gate-verdict` line per delivered message (Pi background completion notifications, `subagent_result` and task-mode `subagent_run` results, OpenCode background `subagent` completion reports projected into the parent session request whose host metadata names the `oracle` agent in `completed` state, Claude Code `SubagentHandback` reports delivered to the root as `<agent-message>` prompts and completed foreground `Agent` results whose content carries the report, Codex multi-agent v1 `wait_agent` results) without altering the envelope, MUST for OpenCode background Oracle reports freeze each verdict at first validation and deliver the same bytes on every later request or reload for that report, MUST leave non-Oracle and non-gate results unchanged, and root MUST NOT re-emit an envelope to validate it when a verdict was delivered; where a delivery path exposes no native hook (Codex multi-agent v2 `FINAL_ANSWER` inter-agent messages, Claude Code background runs without hand-back), the integration MUST declare that capability gap and root MUST use the explicit validator fallback, which MUST print only the compact summary.
 
 #### Scenario: Delivery-time Oracle gate verdicts
 
-- **GIVEN** an OpenCode root whose foreground `subagent` call to the Oracle completes with a valid plan-review envelope
-- **WHEN** the tool result is delivered
-- **THEN** exactly one `thoth-gate-verdict` line reporting valid, plan-review and the verdict is appended without altering the envelope, while a background Oracle completion arrives without a verdict and root uses the explicit validator fallback
+- **GIVEN** an OpenCode 2.3.0 root whose background `subagent` call to the Oracle completes with a valid plan-review envelope
+- **WHEN** the completion report is projected into the next parent request and again after the plugin reloads
+- **THEN** exactly one identical `thoth-gate-verdict` line reporting valid, plan-review and the verdict follows the unaltered envelope in both requests, and the stored transcript is unchanged
 
 ### Requirement: Native OpenCode v2 plugin integration
 
-The OpenCode integration MUST be a `@opencode/plugin` v2 plugin that registers the six roles, tools, MCP servers, `/thoth-init` and owned skills through OpenCode domain APIs, delegates through the native `subagent` tool, enforces role delegation boundaries through OpenCode permissions, and MUST NOT rewrite the system prompt, tool list or prior messages per request.
+The OpenCode integration MUST be a `@opencode/plugin` v2 plugin that registers the six roles, tools, MCP servers, `/thoth-init` and owned skills through OpenCode domain APIs, delegates through the native `subagent` tool, enforces role delegation boundaries through OpenCode permissions, and MUST NOT rewrite the system prompt, tool list or prior messages per request, except that it MAY append a frozen Oracle gate verdict to a background Oracle completion report identically on every request from the first request that contains it.
 
 #### Scenario: Native OpenCode v2 plugin integration
 
-- **GIVEN** OpenCode 2.2.6 with thoth-agents installed
+- **GIVEN** OpenCode 2.3.0 with thoth-agents installed
 - **WHEN** a session starts and the orchestrator delegates
 - **THEN** the six roles are listed with `orchestrator` as default, delegation uses `subagent`, a non-orchestrator `subagent` call is denied, and successive requests keep a byte-stable system prompt and message prefix
 

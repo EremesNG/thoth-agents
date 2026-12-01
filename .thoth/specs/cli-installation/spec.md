@@ -98,7 +98,7 @@ The OpenCode plugin MUST register the five canonical thoth-owned workflow skills
 
 - **GIVEN** a complete installed thoth-agents package and a stale `thoth-sdd` copy under `~/.config/opencode/skills/`
 - **WHEN** `install --agent=opencode` runs and the operator confirms the move
-- **THEN** the copy is moved unchanged into the backup directory and OpenCode 2.2.6 lists all five owned skills once with paths inside the installed package
+- **THEN** the copy is moved unchanged into the backup directory and OpenCode 2.3.0 lists all five owned skills once with paths inside the installed package
 
 ### Requirement: Pin the OpenCode plugin to the executing release
 
@@ -264,7 +264,7 @@ CLI help, status and operation messaging, and routed public installation guidanc
 
 - **GIVEN** installation and update help or documentation
 - **WHEN** an operator reads the OpenCode guidance
-- **THEN** it explains the exact-version pin, the OpenCode 2.2.6 minimum and that re-running the latest CLI installer or applying Update is the supported update mechanism
+- **THEN** it explains the exact-version pin, the OpenCode 2.3.0 minimum and that re-running the latest CLI installer or applying Update is the supported update mechanism
 
 ### Requirement: Expose truthful Pi operations
 
@@ -404,12 +404,12 @@ The CLI MUST provide Codex `uninstall`, removing only attributable thoth-agents 
 - **WHEN** `uninstall --agent=codex` runs
 - **THEN** the edited TOML and the unrelated entry are preserved and reported, and every unmodified thoth-owned surface is removed
 
-### Requirement: Require OpenCode 2.2.6 or later
+### Requirement: Require OpenCode 2.3.0 or later
 
-OpenCode installation and update MUST parse the detected host version and MUST fail before writing any configuration when OpenCode is missing, unparseable, a prerelease or older than 2.2.6.
+OpenCode installation and update MUST parse the detected host version and MUST fail before writing any configuration when OpenCode is missing, unparseable, a prerelease or older than 2.3.0.
 
-#### Scenario: Require OpenCode 2.2.6 or later
+#### Scenario: Require OpenCode 2.3.0 or later
 
-- **GIVEN** an OpenCode host reporting version 2.2.5
+- **GIVEN** an OpenCode host reporting version 2.2.6
 - **WHEN** `install --agent=opencode` runs
-- **THEN** it fails with a message requiring OpenCode 2.2.6 or later and writes no configuration
+- **THEN** it fails with a message requiring OpenCode 2.3.0 or later and writes no configuration

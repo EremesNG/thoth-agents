@@ -8,31 +8,12 @@ import {
 
 describe('Pi agent writer', () => {
   test('includes minimal memory reads for all specialists and codemode only for research', () => {
-    const roles = [
-      'explorer',
-      'librarian',
-      'oracle',
-      'designer',
-      'worker',
-    ] as const;
+    const roles = ['explorer', 'oracle', 'designer', 'worker'] as const;
     expect(
       roles.map((role) => [role, getPiSpecialistDefaultTools(role)]),
     ).toEqual([
       [
         'explorer',
-        [
-          'read',
-          'bash',
-          'grep',
-          'find',
-          'ls',
-          'mem_recall',
-          'mem_get',
-          'codemode',
-        ],
-      ],
-      [
-        'librarian',
         [
           'read',
           'bash',
@@ -97,7 +78,6 @@ describe('Pi agent writer', () => {
     );
     expect(agents.map((artifact) => artifact.path)).toEqual([
       'agents/thoth-explorer.md',
-      'agents/thoth-librarian.md',
       'agents/thoth-oracle.md',
       'agents/thoth-designer.md',
       'agents/thoth-worker.md',
@@ -107,8 +87,6 @@ describe('Pi agent writer', () => {
     ).toBe(false);
     const expectedTools: Record<string, string> = {
       'agents/thoth-explorer.md':
-        'read, bash, grep, find, ls, mem_recall, mem_get, codemode',
-      'agents/thoth-librarian.md':
         'read, bash, grep, find, ls, mem_recall, mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check',
       'agents/thoth-oracle.md':
         'read, bash, grep, find, ls, mem_recall, mem_get',
@@ -139,13 +117,13 @@ describe('Pi agent writer', () => {
         `name: ${artifact.path.slice('agents/'.length, -'.md'.length)}`,
       );
     }
-    const librarian = agents.find(
-      (artifact) => artifact.path === 'agents/thoth-librarian.md',
+    const explorer = agents.find(
+      (artifact) => artifact.path === 'agents/thoth-explorer.md',
     );
-    expect(librarian?.content).toContain('provider is loaded');
-    expect(librarian?.content).not.toContain('tool allowlist');
+    expect(explorer?.content).toContain('provider is loaded');
+    expect(explorer?.content).not.toContain('tool allowlist');
     for (const artifact of agents.filter(
-      (artifact) => artifact.path !== 'agents/thoth-librarian.md',
+      (artifact) => artifact.path !== 'agents/thoth-explorer.md',
     )) {
       expect(artifact.content).not.toContain('\nasync: true\n');
     }

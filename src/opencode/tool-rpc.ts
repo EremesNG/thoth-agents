@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 export const ToolRoleSchema = z.enum([
   'explorer',
-  'librarian',
   'oracle',
   'designer',
   'worker',

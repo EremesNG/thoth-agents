@@ -2,16 +2,10 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 export type CodexInstallScope = 'project' | 'user';
-export type CodexRoleName =
-  | 'explorer'
-  | 'librarian'
-  | 'oracle'
-  | 'designer'
-  | 'worker';
+export type CodexRoleName = 'explorer' | 'oracle' | 'designer' | 'worker';
 
 export const CODEX_ROLE_NAMES = [
   'explorer',
-  'librarian',
   'oracle',
   'designer',
   'worker',

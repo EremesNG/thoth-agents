@@ -306,7 +306,7 @@ describe('OpenCode operations adapter v0.3', () => {
     expect(titles).toEqual(
       expect.arrayContaining([
         'Ensure OpenCode plugin points at thoth-agents@0.4.8',
-        'Write thoth-agents six-role config',
+        'Write thoth-agents five-role config',
         'Inspect package-provided thoth-owned OpenCode skills',
         'Install required external skills',
         'Plan provider-owned thoth-mem setup',
@@ -581,7 +581,7 @@ describe('OpenCode operations adapter v0.3', () => {
     ).toBe(false);
   });
 
-  test('previews six-role sync and all global skill installation', () => {
+  test('previews five-role sync and all global skill installation', () => {
     const sync = buildOpenCodeSyncPlan(context());
     const install = buildOpenCodeInstallPlan(context());
     const previews = [...sync.items, ...install.items]
@@ -627,7 +627,7 @@ describe('OpenCode operations adapter v0.3', () => {
     ).toEqual(MODEL_MAPPINGS.openai);
     expect(result.changedTargets).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ observed: 'six-role roster written' }),
+        expect.objectContaining({ observed: 'five-role roster written' }),
         expect.objectContaining({ label: 'Required OpenCode skills' }),
       ]),
     );
@@ -699,7 +699,6 @@ describe('OpenCode operations adapter v0.3', () => {
     const store = openCodeProfileStore();
     store.save('global', 'custom', {
       agents: {
-        librarian: { model: 'custom/librarian', variant: 'selected-librarian' },
         worker: { model: 'custom/worker' },
         explorer: { variant: 'profile-explorer' },
       },
@@ -740,10 +739,7 @@ describe('OpenCode operations adapter v0.3', () => {
     expect(document.profiles.agents.agents.worker).toEqual({
       model: 'openai/gpt-5.6-terra',
     });
-    expect(document.profiles.agents.agents.librarian).toEqual({
-      model: 'custom/librarian',
-      variant: 'selected-librarian',
-    });
+    expect(document.profiles.agents.agents).not.toHaveProperty('librarian');
     expect(document.profiles.custom.agents.worker).toEqual({
       model: 'custom/worker',
     });

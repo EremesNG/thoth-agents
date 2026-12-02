@@ -812,7 +812,7 @@ function seedHookBundle(home: string): void {
   for (const file of [
     'hooks.json',
     'context.cjs',
-    ...['root', 'designer', 'explorer', 'librarian', 'oracle', 'worker'].map(
+    ...['root', 'designer', 'explorer', 'oracle', 'worker'].map(
       (role) => `payloads/${role}.md`,
     ),
   ])
@@ -978,13 +978,7 @@ describe('released 0.7.0 migration through public operations', () => {
       const plan = buildPlan(operationContext);
       expect(plan.canApply).toBe(true);
       expect(applyCodexPlan(plan).applied).toBe(true);
-      for (const role of [
-        'explorer',
-        'librarian',
-        'oracle',
-        'designer',
-        'worker',
-      ]) {
+      for (const role of ['explorer', 'oracle', 'designer', 'worker']) {
         expect(readFileSync(rolePath(home, role), 'utf8')).not.toContain(
           'developer_instructions = """',
         );
@@ -999,8 +993,8 @@ describe('released 0.7.0 migration through public operations', () => {
         readFileSync(join(home, '.codex/AGENTS.md.bak'), 'utf8'),
       ).toContain('released root');
       const state = JSON.parse(readFileSync(managedModelsPath(home), 'utf8'));
-      expect(Object.keys(state.roleDigests)).toHaveLength(5);
-      expect(Object.keys(state.roleStructureDigests)).toHaveLength(5);
+      expect(Object.keys(state.roleDigests)).toHaveLength(4);
+      expect(Object.keys(state.roleStructureDigests)).toHaveLength(4);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -1020,24 +1014,22 @@ describe('released 0.7.0 migration through public operations', () => {
         state.models = { 'thoth-agents-worker.toml': 42 };
       else {
         const digests = Object.fromEntries(
-          ['explorer', 'librarian', 'oracle', 'designer', 'worker'].map(
-            (role) => {
-              const content = `${readFileSync(rolePath(home, role), 'utf8')}# prior owned rendering
+          ['explorer', 'oracle', 'designer', 'worker'].map((role) => {
+            const content = `${readFileSync(rolePath(home, role), 'utf8')}# prior owned rendering
 `;
-              writeFileSync(rolePath(home, role), content);
-              const bytes =
-                kind === 'structure-digest'
-                  ? content.replace(
-                      /^model(?:_reasoning_effort)?\s*=.*(?:\r?\n|$)/gm,
-                      '',
-                    )
-                  : content;
-              return [
-                `thoth-agents-${role}.toml`,
-                createHash('sha256').update(bytes).digest('hex'),
-              ];
-            },
-          ),
+            writeFileSync(rolePath(home, role), content);
+            const bytes =
+              kind === 'structure-digest'
+                ? content.replace(
+                    /^model(?:_reasoning_effort)?\s*=.*(?:\r?\n|$)/gm,
+                    '',
+                  )
+                : content;
+            return [
+              `thoth-agents-${role}.toml`,
+              createHash('sha256').update(bytes).digest('hex'),
+            ];
+          }),
         );
         state[
           kind === 'structure-digest' ? 'roleStructureDigests' : 'roleDigests'
@@ -1060,13 +1052,7 @@ describe('released 0.7.0 migration through public operations', () => {
       const plan = buildCodexUpdatePlan(context(dir, home));
       expect(plan.canApply).toBe(true);
       expect(applyCodexPlan(plan).applied).toBe(true);
-      for (const role of [
-        'explorer',
-        'librarian',
-        'oracle',
-        'designer',
-        'worker',
-      ]) {
+      for (const role of ['explorer', 'oracle', 'designer', 'worker']) {
         const content = readFileSync(rolePath(home, role), 'utf8');
         expect(content).toContain(
           'Role instructions are delivered as developer context',
@@ -1099,8 +1085,8 @@ describe('released 0.7.0 migration through public operations', () => {
       const paths = [
         managedModelsPath(home),
         join(home, '.codex/AGENTS.md'),
-        ...['explorer', 'librarian', 'oracle', 'designer', 'worker'].map(
-          (role) => rolePath(home, role),
+        ...['explorer', 'oracle', 'designer', 'worker'].map((role) =>
+          rolePath(home, role),
         ),
       ];
       const before = paths.map((path) => readFileSync(path, 'utf8'));

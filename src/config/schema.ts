@@ -1,11 +1,11 @@
 import { z } from 'zod';
+import { omitRetiredResearchRole } from './retired-role';
 
 const AGENT_NAMES = [
   'orchestrator',
   'oracle',
   'designer',
   'explorer',
-  'librarian',
   'worker',
 ] as const;
 
@@ -42,16 +42,16 @@ export const ManualAgentPlanSchema = z
     }
   });
 
-export const ManualPlanSchema = z
-  .object({
+export const ManualPlanSchema = z.preprocess(
+  omitRetiredResearchRole,
+  z.strictObject({
     orchestrator: ManualAgentPlanSchema,
     oracle: ManualAgentPlanSchema,
     designer: ManualAgentPlanSchema,
     explorer: ManualAgentPlanSchema,
-    librarian: ManualAgentPlanSchema,
     worker: ManualAgentPlanSchema,
-  })
-  .strict();
+  }),
+);
 
 export type ManualAgentName = (typeof MANUAL_AGENT_NAMES)[number];
 export type ManualAgentPlan = z.infer<typeof ManualAgentPlanSchema>;
@@ -62,9 +62,9 @@ const SupportedAgentRecordKeySchema = z
   .string()
   .regex(/^(?!quick$|deep$).+$/, 'Unsupported removed agent role');
 
-const FallbackChainsSchema = z.record(
-  SupportedAgentRecordKeySchema,
-  AgentModelChainSchema,
+const FallbackChainsSchema = z.preprocess(
+  omitRetiredResearchRole,
+  z.record(SupportedAgentRecordKeySchema, AgentModelChainSchema),
 );
 
 export type FallbackAgentName = (typeof FALLBACK_AGENT_NAMES)[number];
@@ -137,7 +137,10 @@ export const PluginConfigSchema = z.object({
   balanceProviderUsage: z.boolean().optional(),
   manualPlan: ManualPlanSchema.optional(),
   agents: z
-    .record(SupportedAgentRecordKeySchema, AgentOverrideConfigSchema)
+    .preprocess(
+      omitRetiredResearchRole,
+      z.record(SupportedAgentRecordKeySchema, AgentOverrideConfigSchema),
+    )
     .optional(),
   disabled_mcps: z.array(z.string()).optional(),
   fallback: FailoverConfigSchema.optional(),

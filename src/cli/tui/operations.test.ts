@@ -271,10 +271,6 @@ describe('TUI operations', () => {
       agents: {
         explorer: { model: 'root/explorer' },
         worker: { model: 'root/worker', variant: 'root-worker-variant' },
-        librarian: {
-          model: 'root/librarian',
-          variant: 'root-librarian-variant',
-        },
       },
     });
     const store = openCodeProfileStore();
@@ -282,7 +278,6 @@ describe('TUI operations', () => {
       agents: {
         explorer: { variant: 'custom-explorer-variant' },
         worker: { model: 'custom/worker', variant: 'custom-worker-variant' },
-        librarian: { model: 'custom/librarian' },
       },
     });
     store.setGlobalActive('custom');
@@ -297,11 +292,6 @@ describe('TUI operations', () => {
       role: 'worker',
       model: 'custom/worker',
       effort: { kind: 'effort', value: 'custom-worker-variant' },
-    });
-    expect(roles.find(({ role }) => role === 'librarian')).toEqual({
-      role: 'librarian',
-      model: 'custom/librarian',
-      effort: { kind: 'inherit' },
     });
   });
 
@@ -436,7 +426,7 @@ describe('TUI operations', () => {
         roles.find((role) => role.role === 'worker')?.effort,
       ).toBeUndefined();
       expect(roles.find((role) => role.role === 'explorer')).toMatchObject({
-        model: 'haiku',
+        model: 'sonnet',
       });
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -489,7 +479,6 @@ describe('TUI operations', () => {
     const roles = getClaudeCodeModelRoles();
     expect(roles.map((role) => role.role)).toEqual([
       'explorer',
-      'librarian',
       'oracle',
       'designer',
       'worker',
@@ -612,7 +601,6 @@ describe('shipped model restoration', () => {
     const { getShippedModelRoles } = await import('../model-defaults');
     const expected = [
       ['explorer', 'gpt-6-luna', 'max'],
-      ['librarian', 'gpt-6-luna', 'max'],
       ['oracle', 'gpt-6.2-sol', 'xhigh'],
       ['designer', 'gpt-6-luna', 'max'],
       ['worker', 'gpt-6-luna', 'max'],
@@ -640,8 +628,7 @@ describe('shipped model restoration', () => {
       ]),
     ]);
     expect(compact('claude')).toEqual([
-      ['explorer', 'haiku', 'medium'],
-      ['librarian', 'sonnet', 'high'],
+      ['explorer', 'sonnet', 'medium'],
       ['oracle', 'opus', 'high'],
       ['designer', 'sonnet', 'medium'],
       ['worker', 'sonnet', 'medium'],
@@ -686,7 +673,6 @@ test('restore plans retain missing or unsupported Codex effort diagnostics', asy
       ready.items.map(({ preview }) => JSON.parse(preview ?? '{}')),
     ).toEqual([
       { role: 'explorer', model: 'gpt-6-luna', effort: 'max' },
-      { role: 'librarian', model: 'gpt-6-luna', effort: 'max' },
       { role: 'oracle', model: 'gpt-6.2-sol', effort: 'xhigh' },
       { role: 'designer', model: 'gpt-6-luna', effort: 'max' },
       { role: 'worker', model: 'gpt-6-luna', effort: 'max' },
@@ -700,7 +686,7 @@ test('restore plans retain missing or unsupported Codex effort diagnostics', asy
     expect(unsupported.canApply).toBe(false);
     const claude = buildRestoreModelPlan('claude', [], source);
     expect(claude.canApply).toBe(false);
-    expect(claude.items).toHaveLength(5);
+    expect(claude.items).toHaveLength(4);
     expect(
       claude.warnings.some(
         ({ code }) => code === 'claude-code-model-cache-owned',

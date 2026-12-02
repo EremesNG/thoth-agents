@@ -133,7 +133,7 @@ describe('Codex 0.162.1 hook trust', () => {
   it.each([
     'win32',
     'linux',
-  ] as const)('trusts the new delivery declaration on %s without changing root/role hashes', (platform) => {
+  ] as const)('trusts the new delivery declaration on %s with expected root and four-role matcher hashes', (platform) => {
     const artifact = codexAdapter
       .render({ projectRoot: process.cwd() })
       .artifacts.find(
@@ -144,7 +144,7 @@ describe('Codex 0.162.1 hook trust', () => {
       'test:session_start:0:0':
         'sha256:08e76f0d3fae100991f3e7735681833a19e3a8f1fc0eb7ea53e0bf52d7cc21fc',
       'test:subagent_start:0:0':
-        'sha256:3325f77ea820492b2762908cbb2d957ead63be0bda938cba974ad2ac5a7e9fb0',
+        'sha256:503779502f67f59e48b50a4040184caba3bc1d04ae00d4a3c4ae2c498e2ff639',
       'test:post_tool_use:0:0':
         'sha256:4f046bcabe9e0faaea318a69a7d1262fa31f988fe1e0b9470a0fb8626095a4c1',
     });

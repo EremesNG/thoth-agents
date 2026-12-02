@@ -87,7 +87,7 @@ describe('Claude Code adapter v0.3', () => {
     });
   });
 
-  test('renders five specialists plus the main-thread orchestrator', () => {
+  test('renders four specialists plus the main-thread orchestrator', () => {
     const paths = render()
       .artifacts.filter((entry) => entry.kind === 'agent-config')
       .map((entry) => entry.path);
@@ -95,7 +95,6 @@ describe('Claude Code adapter v0.3', () => {
     expect(paths).toEqual([
       'agents/designer.md',
       'agents/explorer.md',
-      'agents/librarian.md',
       'agents/oracle.md',
       'agents/orchestrator.md',
       'agents/worker.md',
@@ -109,6 +108,7 @@ describe('Claude Code adapter v0.3', () => {
         String(artifact(artifacts, suffix)?.content),
       )?.[1];
 
+    expect(modelOf('agents/explorer.md')).toBe('sonnet');
     expect(modelOf('agents/oracle.md')).toBe('opus');
     expect(modelOf('agents/worker.md')).toBe('sonnet');
   });
@@ -123,7 +123,6 @@ describe('Claude Code adapter v0.3', () => {
     expect(effortOf(defaults, 'agents/explorer.md')).toBe('medium');
     expect(effortOf(defaults, 'agents/designer.md')).toBe('medium');
     expect(effortOf(defaults, 'agents/worker.md')).toBe('medium');
-    expect(effortOf(defaults, 'agents/librarian.md')).toBe('high');
     expect(effortOf(defaults, 'agents/oracle.md')).toBe('high');
 
     const overridden = renderWithConfig({
@@ -145,13 +144,7 @@ describe('Claude Code adapter v0.3', () => {
     expect(renderClaudeCodeRootInstructions()).toContain(
       'thoth-agents:designer',
     );
-    for (const name of [
-      'explorer',
-      'librarian',
-      'oracle',
-      'designer',
-      'worker',
-    ]) {
+    for (const name of ['explorer', 'oracle', 'designer', 'worker']) {
       const content = String(
         artifact(result.artifacts, `agents/${name}.md`)?.content,
       );

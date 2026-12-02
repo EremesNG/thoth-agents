@@ -5,7 +5,6 @@ export type PiSpecialistName = `thoth-${PiSpecialistRole}`;
 
 export const PI_SPECIALIST_ROLES: readonly PiSpecialistRole[] = [
   'explorer',
-  'librarian',
   'oracle',
   'designer',
   'worker',

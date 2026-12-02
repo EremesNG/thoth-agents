@@ -2,7 +2,6 @@
 type BuiltinAgentName =
   | 'orchestrator'
   | 'explorer'
-  | 'librarian'
   | 'oracle'
   | 'designer'
   | 'worker';
@@ -11,7 +10,6 @@ export type AgentName = BuiltinAgentName | (string & {});
 
 export const SUBAGENT_NAMES = [
   'explorer',
-  'librarian',
   'oracle',
   'designer',
   'worker',
@@ -22,7 +20,6 @@ export const ORCHESTRATOR_NAME = 'orchestrator' as const;
 export const ALL_AGENT_NAMES: readonly BuiltinAgentName[] = [
   ORCHESTRATOR_NAME,
   'explorer',
-  'librarian',
   'oracle',
   'designer',
   'worker',
@@ -31,13 +28,12 @@ export const ALL_AGENT_NAMES: readonly BuiltinAgentName[] = [
 // Subagent delegation rules: which agents can spawn which subagents
 // orchestrator: can spawn all subagents (full delegation)
 // worker/designer: leaf nodes — no default delegation
-// explorer/librarian/oracle: cannot spawn any subagents (leaf nodes)
+// explorer/oracle: cannot spawn any subagents (leaf nodes)
 // Unknown agent types not listed here default to explorer-only access
 export const SUBAGENT_DELEGATION_RULES: Record<AgentName, readonly string[]> = {
   orchestrator: SUBAGENT_NAMES,
   designer: [],
   explorer: [],
-  librarian: [],
   oracle: [],
   worker: [],
 };
@@ -45,7 +41,6 @@ export const SUBAGENT_DELEGATION_RULES: Record<AgentName, readonly string[]> = {
 /** Previous shipped defaults, retained only for upgrade comparison. */
 export const LEGACY_OPENAI_PRESET = {
   explorer: { model: 'gpt-6-luna', effort: 'low' },
-  librarian: { model: 'gpt-6-luna', effort: 'high' },
   oracle: { model: 'gpt-6-astra', effort: 'medium' },
   designer: { model: 'gpt-6-sol', effort: 'medium' },
   worker: { model: 'gpt-6-luna', effort: 'max' },
@@ -71,7 +66,6 @@ export function previousOpenAIPresets(role: BuiltinAgentName) {
 
 export const CONFIRMED_OPENAI_SUBAGENT_PRESET = {
   explorer: { model: 'gpt-6-luna', effort: 'max' },
-  librarian: { model: 'gpt-6-luna', effort: 'max' },
   oracle: { model: 'gpt-6.2-sol', effort: 'xhigh' },
   designer: { model: 'gpt-6-luna', effort: 'max' },
   worker: { model: 'gpt-6-luna', effort: 'max' },
@@ -92,7 +86,6 @@ function buildDefaultModels(): Record<AgentName, string | undefined> {
   const defaults: Record<AgentName, string | undefined> = {
     orchestrator: undefined,
     explorer: undefined,
-    librarian: undefined,
     oracle: undefined,
     designer: undefined,
     worker: undefined,

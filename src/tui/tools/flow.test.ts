@@ -82,12 +82,11 @@ function harness(
 }
 
 describe('tool permissions flow', () => {
-  it('lists the five specialists with summaries and scope markers', async () => {
+  it('lists the four specialists with summaries and scope markers', async () => {
     const h = harness([
       (options) => {
         expect(options.map((o) => o.value)).toEqual([
           'explorer',
-          'librarian',
           'oracle',
           'designer',
           'worker',
@@ -96,7 +95,7 @@ describe('tool permissions flow', () => {
           description: '2 denied, 1 ask',
         });
         expect(options[0].title).toMatch(/^G /);
-        expect(options[3].title).toMatch(/^P /);
+        expect(options[2].title).toMatch(/^P /);
         return undefined;
       },
     ]);

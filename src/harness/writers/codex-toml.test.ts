@@ -119,14 +119,7 @@ describe('Codex TOML writer', () => {
         approval_policy: 'on-request',
         sandbox_mode: 'workspace-write',
         'skills.config': { enabled: true, sources: ['repo'] },
-        agents: [
-          'orchestrator',
-          'explorer',
-          'librarian',
-          'oracle',
-          'designer',
-          'worker',
-        ],
+        agents: ['orchestrator', 'explorer', 'oracle', 'designer', 'worker'],
       },
     });
     const mcp = renderCodexToml({

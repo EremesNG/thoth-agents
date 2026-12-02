@@ -21,7 +21,6 @@ function capturePiHandlers(): Map<string, PiHandler> {
 
 const PI_SPECIALIST_ROLES = [
   'explorer',
-  'librarian',
   'oracle',
   'designer',
   'worker',
@@ -31,8 +30,8 @@ function seedPackageSpecialists(packageRoot: string): void {
   mkdirSync(join(packageRoot, 'pi', 'agents'), { recursive: true });
   for (const role of PI_SPECIALIST_ROLES)
     writeFileSync(
-      join(packageRoot, 'pi', 'agents', `${role}.md`),
-      `---\nname: ${role}\nmanaged-by: thoth-agents\n---\n`,
+      join(packageRoot, 'pi', 'agents', `thoth-${role}.md`),
+      `---\nname: thoth-${role}\nmanaged-by: thoth-agents\n---\n`,
     );
 }
 
@@ -216,6 +215,41 @@ describe('native Pi extension', () => {
     }
   });
 
+  test('notifies once about a retired overlay while materializing the active specialists', () => {
+    const root = mkdtempSync(join(tmpdir(), 'thoth-pi-overlay-'));
+    try {
+      const packageRoot = join(root, 'package');
+      const piRoot = join(root, 'home');
+      seedPackageSpecialists(packageRoot);
+      mkdirSync(join(root, '.pi'));
+      writeFileSync(
+        join(root, '.pi/subagents.json'),
+        JSON.stringify({
+          agents: {
+            'thoth-librarian': { tools: ['read'] },
+          },
+        }),
+      );
+      const handlers = new Map<string, PiHandler>();
+      piExtension(
+        { on: (name, handler) => handlers.set(name, handler) },
+        { packageRoot, piRoot },
+      );
+      const notify = vi.fn();
+      for (let i = 0; i < 2; i++)
+        handlers.get('session_start')?.({}, { cwd: root, ui: { notify } });
+      expect(
+        notify.mock.calls.filter(([message]) =>
+          /librarian.*merged into explorer/.test(message),
+        ),
+      ).toHaveLength(1);
+      expect(existsSync(join(piRoot, 'agents/thoth-explorer.md'))).toBe(true);
+      expect(existsSync(join(piRoot, 'agents/thoth-librarian.md'))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test('j0k3r lean child resources filter lifecycle hooks after Thoth activation', async () => {
     const root = mkdtempSync(join(tmpdir(), 'thoth-pi-lean-session-'));
     try {
@@ -274,7 +308,14 @@ describe('native Pi extension', () => {
 describe('tools command ownership handoff', () => {
   const key = Symbol.for('thoth-agents.pi-subagents.tools-panel.v1');
   const shared = globalThis as typeof globalThis & { [key]?: any };
+  let piRoot: string;
+  beforeEach(() => {
+    piRoot = mkdtempSync(join(tmpdir(), 'thoth-pi-tool-ownership-'));
+    vi.stubEnv('PI_CODING_AGENT_DIR', piRoot);
+  });
   afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(piRoot, { recursive: true, force: true });
     delete shared[key];
   });
   test('root registers only the optional adapter, not the tools command', () => {

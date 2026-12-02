@@ -547,7 +547,6 @@ max_concurrent_threads_per_session = 3
 
   test.each([
     ['explorer', 'gpt-6-luna', 'low', 'gpt-6-luna', 'max'],
-    ['librarian', 'gpt-6-luna', 'high', 'gpt-6-luna', 'max'],
     ['oracle', 'gpt-6-astra', 'medium', 'gpt-6.2-sol', 'xhigh'],
     ['designer', 'gpt-6-sol', 'medium', 'gpt-6-luna', 'max'],
     ['worker', 'gpt-6-luna', 'max', 'gpt-6-luna', 'max'],
@@ -605,7 +604,6 @@ max_concurrent_threads_per_session = 3
       });
       const expected = {
         oracle: { model: 'gpt-6.2-sol', effort: 'xhigh' },
-        librarian: { model: 'gpt-6-luna', effort: 'max' },
         explorer: { model: 'gpt-6-luna', effort: 'max' },
         designer: { model: 'gpt-6-luna', effort: 'max' },
         worker: { model: 'gpt-6-luna', effort: 'max' },
@@ -730,7 +728,7 @@ max_concurrent_threads_per_session = 3
 
       const formatted = formatCodexSetupPlan(plan);
       expect(formatted).not.toContain('AGENTS.md');
-      expect(formatted.match(/- write-role-toml:/g)).toHaveLength(5);
+      expect(formatted.match(/- write-role-toml:/g)).toHaveLength(4);
       expect(formatted).toContain('- merge-toml:');
       expect(formatted).not.toContain('.codex/plugins');
       expect(formatted).not.toContain('.agents/plugins/marketplace.json');
@@ -763,7 +761,7 @@ max_concurrent_threads_per_session = 3
     }
   });
 
-  test('apply preserves root instructions and writes five specialists without mutating plugin-manager state', () => {
+  test('apply preserves root instructions and writes four specialists without mutating plugin-manager state', () => {
     const dir = mkdtempSync(join(tmpdir(), 'codex-install-'));
     try {
       const home = join(dir, 'home');
@@ -1587,6 +1585,51 @@ max_concurrent_threads_per_session = 3
     }
   });
 
+  test.each([
+    'unedited',
+    'edited',
+    'unowned',
+  ])('retires only the tracked unedited Codex TOML (%s)', (kind) => {
+    const dir = mkdtempSync(join(tmpdir(), 'codex-retire-'));
+    try {
+      const home = join(dir, 'home');
+      applyFreshCodexSetup(dir, home);
+      const target = rolePath(home, 'librarian');
+      const original = 'name = "librarian"\nmodel = "gpt-6-luna"\n';
+      const content =
+        kind === 'edited' ? `${original}# operator edit\n` : original;
+      writeFileSync(target, content);
+      const state = JSON.parse(readFileSync(managedModelsPath(home), 'utf8'));
+      if (kind !== 'unowned') {
+        const key = basename(target);
+        state.models[key] = 'gpt-6-luna';
+        state.roleDigests[key] = createHash('sha256')
+          .update(original)
+          .digest('hex');
+        writeFileSync(managedModelsPath(home), JSON.stringify(state));
+      }
+      const result = applyCodexSetup(
+        buildCodexSetupPlan({
+          reset: false,
+          scope: 'user',
+          projectRoot: dir,
+          homeDir: home,
+          packageRoot: PACKAGE_ROOT,
+        }),
+      );
+      expect(result.success).toBe(true);
+      if (kind === 'unedited') expect(existsSync(target)).toBe(false);
+      else {
+        expect(readFileSync(target, 'utf8')).toBe(content);
+        expect(result.diagnostics).toContainEqual(
+          expect.stringMatching(/preserved.*librarian/i),
+        );
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('handles legacy Codex role model tracking', () => {
     const dir = mkdtempSync(join(tmpdir(), 'codex-install-'));
     try {
@@ -1597,7 +1640,7 @@ max_concurrent_threads_per_session = 3
       const explorerDefault = roleModel(readFileSync(explorer, 'utf8'));
       writeFileSync(
         librarian,
-        replaceRoleModel(readFileSync(librarian, 'utf8'), 'legacy-user-model'),
+        'name = "librarian"\nmodel = "legacy-user-model"\n',
       );
       rmSync(managedModelsPath(home), { force: true });
 
@@ -1744,7 +1787,7 @@ function seedHookBundle(home: string): void {
   for (const file of [
     'hooks.json',
     'context.cjs',
-    ...['root', 'designer', 'explorer', 'librarian', 'oracle', 'worker'].map(
+    ...['root', 'designer', 'explorer', 'oracle', 'worker'].map(
       (role) => `payloads/${role}.md`,
     ),
   ])

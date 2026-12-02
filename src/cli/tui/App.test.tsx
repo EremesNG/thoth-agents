@@ -242,7 +242,6 @@ function operations(
       if (harness === 'codex') {
         return [
           { role: 'explorer', model: 'gpt-5.3-codex-spark' },
-          { role: 'librarian', model: 'gpt-5.4-mini' },
           { role: 'oracle', model: 'gpt-5.5' },
           { role: 'designer', model: 'gpt-5.4-mini' },
           { role: 'worker', model: 'gpt-5.5' },
@@ -251,7 +250,6 @@ function operations(
       return [
         { role: 'orchestrator', model: 'openai/gpt-5.4' },
         { role: 'explorer', model: 'openai/gpt-5.4-mini' },
-        { role: 'librarian', model: 'openai/gpt-5.4-mini' },
         { role: 'oracle', model: 'openai/gpt-5.4' },
         { role: 'designer', model: 'openai/gpt-5.4-mini' },
         { role: 'worker', model: 'openai/gpt-5.4' },
@@ -1702,7 +1700,7 @@ describe('interactive TUI', () => {
     await manualExplorer(stdin);
 
     expect(lastFrame()).toContain('*explorer: gpt-5.3-codex-sparkmanual-model');
-    for (let index = 0; index < 6; index += 1) await press(stdin, 'j');
+    for (let index = 0; index < 5; index += 1) await press(stdin, 'j');
     await press(stdin, '\r');
     const planned = ops.modelPlanRoles.at(-1);
     expect(planned).toEqual([
@@ -1722,7 +1720,7 @@ describe('interactive TUI', () => {
     );
 
     await dirtyExplorer(stdin);
-    for (let index = 0; index < 5; index += 1) await press(stdin, 'j');
+    for (let index = 0; index < 4; index += 1) await press(stdin, 'j');
     await press(stdin, '\r');
 
     expect(ops.modelPlanRoles.at(-1)).toEqual([
@@ -1737,7 +1735,7 @@ describe('interactive TUI', () => {
     const { stdin } = render(<App operations={ops} exitOnQuit={false} />);
 
     await dirtyExplorer(stdin);
-    for (let index = 0; index < 6; index += 1) await press(stdin, 'j');
+    for (let index = 0; index < 5; index += 1) await press(stdin, 'j');
     await press(stdin, '\r');
 
     expect(ops.modelPlanRoles.at(-1)).toEqual([
@@ -1840,7 +1838,7 @@ describe('restore defaults menu', () => {
     expect(ops.applied).toEqual([]);
     await press(stdin, 'a');
     expect(ops.applied).toHaveLength(1);
-    expect(ops.applied[0]?.items).toHaveLength(5);
+    expect(ops.applied[0]?.items).toHaveLength(4);
     await press(stdin, 'c');
     expect(lastFrame()).toContain('oracle: gpt-6.2-sol');
     expect(lastFrame()).not.toContain('*oracle');

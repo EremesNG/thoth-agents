@@ -14,7 +14,7 @@ export interface PiAgentDefinitionInput {
   skills?: readonly string[];
 }
 
-const LIBRARIAN_RESEARCH_TOOLS = [
+const EXPLORER_RESEARCH_TOOLS = [
   'mcp__context7',
   'mcp',
   'web_search',
@@ -34,8 +34,7 @@ export function getPiSpecialistDefaultTools(role: PiSpecialistRole): string[] {
     'ls',
     'mem_recall',
     'mem_get',
-    ...(role === 'explorer' || role === 'librarian' ? ['codemode'] : []),
-    ...(role === 'librarian' ? LIBRARIAN_RESEARCH_TOOLS : []),
+    ...(role === 'explorer' ? ['codemode', ...EXPLORER_RESEARCH_TOOLS] : []),
   ];
 }
 

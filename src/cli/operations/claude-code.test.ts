@@ -439,8 +439,7 @@ describe('claudeCodeOperationAdapter', () => {
     const roles = defaultClaudeCodeModelRoles();
     const modelOf = (role: string) =>
       roles.find((entry) => entry.role === role)?.model;
-    expect(modelOf('explorer')).toBe('haiku');
-    expect(modelOf('librarian')).toBe('sonnet');
+    expect(modelOf('explorer')).toBe('sonnet');
     expect(modelOf('oracle')).toBe('opus');
     expect(modelOf('designer')).toBe('sonnet');
     expect(modelOf('worker')).toBe('sonnet');
@@ -536,7 +535,7 @@ Keep cache content.
 `;
   writeFileSync(path, content);
   const plan = buildRestoreModelPlan('claude', [], context());
-  expect(plan.items).toHaveLength(5);
+  expect(plan.items).toHaveLength(4);
   expect(plan.canApply).toBe(false);
   expect(
     plan.warnings.some(

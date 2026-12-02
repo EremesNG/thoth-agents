@@ -38,7 +38,6 @@ async function host() {
     toolState,
     agents: {
       explorer: { permission: { edit: 'deny', read: 'allow', task: 'deny' } },
-      librarian: {},
       oracle: {},
       designer: {},
       worker: {},
@@ -83,7 +82,6 @@ it('groups inventory by permission action, evaluates shipped defaults, and expos
   expect([...output.value.specialists].sort()).toEqual([
     'designer',
     'explorer',
-    'librarian',
     'oracle',
     'worker',
   ]);
@@ -254,7 +252,7 @@ it('requires a concrete shipped base effect on every action row', async () => {
     }
   }
   expect(
-    output.value.roles.find(({ role }) => role === 'librarian')?.actions[0]
+    output.value.roles.find(({ role }) => role === 'oracle')?.actions[0]
       ?.baseEffect,
   ).toBe('ask');
   const row = output.value.roles[0]?.actions[0];

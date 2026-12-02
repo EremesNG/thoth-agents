@@ -183,12 +183,6 @@ describe('loadPluginConfig', () => {
             fallback2: 'chutes/kimi-k2.5',
             fallback3: 'opencode/gpt-5-nano',
           },
-          librarian: {
-            primary: 'openai/gpt-5.4',
-            fallback1: 'anthropic/claude-opus-4-6',
-            fallback2: 'chutes/kimi-k2.5',
-            fallback3: 'opencode/gpt-5-nano',
-          },
           worker: {
             primary: 'openai/gpt-5.4',
             fallback1: 'anthropic/claude-opus-4-6',
@@ -235,12 +229,6 @@ describe('loadPluginConfig', () => {
             fallback3: 'opencode/gpt-5-nano',
           },
           explorer: {
-            primary: 'openai/gpt-5.4-mini',
-            fallback1: 'anthropic/claude-sonnet-4.6',
-            fallback2: 'chutes/kimi-k2.5',
-            fallback3: 'opencode/gpt-5-nano',
-          },
-          librarian: {
             primary: 'openai/gpt-5.4-mini',
             fallback1: 'anthropic/claude-sonnet-4.6',
             fallback2: 'chutes/kimi-k2.5',
@@ -863,14 +851,16 @@ describe('JSONC config support', () => {
     expect(config.agents?.oracle?.model).toBe('json-model');
   });
 
-  test('loads user config from .jsonc', () => {
+  test('loads user JSONC and warns without applying retired options', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const userOpencodeDir = path.join(tempDir, 'user-config', 'opencode');
     fs.mkdirSync(userOpencodeDir, { recursive: true });
     fs.writeFileSync(
       path.join(userOpencodeDir, 'thoth-agents.jsonc'),
       `{
         // User config with comments
-        "agents": { "librarian": { "model": "user-librarian" } }
+        "agents": { "librarian": { "model": false }, "explorer": { "model": "user-explorer" } },
+        "fallback": { "chains": { "librarian": false, "worker": ["openai/worker"] } }
       }`,
     );
 
@@ -878,7 +868,12 @@ describe('JSONC config support', () => {
     fs.mkdirSync(projectDir, { recursive: true });
 
     const config = loadPluginConfig(projectDir);
-    expect(config.agents?.librarian?.model).toBe('user-librarian');
+    expect(config.agents).toEqual({ explorer: { model: 'user-explorer' } });
+    expect(config.fallback?.chains).toEqual({ worker: ['openai/worker'] });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/librarian.*merged into explorer/),
+    );
+    warn.mockRestore();
   });
 
   test('merges user .jsonc with project .jsonc', () => {

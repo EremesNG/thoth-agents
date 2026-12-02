@@ -34,7 +34,7 @@ import {
 } from './prompt-sections';
 import { composeAgentPrompt } from './prompt-utils';
 
-const READ_ONLY_ROLES = ['explorer', 'librarian', 'oracle'] as const;
+const READ_ONLY_ROLES = ['explorer', 'oracle'] as const;
 const WRITER_ROLES = ['designer', 'worker'] as const;
 const DIALECTS = [
   OPENCODE_PROMPT_DIALECT,
@@ -635,9 +635,7 @@ describe('AI-first prompt rendering', () => {
     expect(prompt).toContain(
       'Conclusions/localized evidence/uncertainty, not files/source/log dumps; next action only from Oracle/Worker/Designer.',
     );
-    expect(prompt).toContain(
-      'Librarian: external evidence; Oracle: independent judgment; no fixed pipeline',
-    );
+    expect(prompt).toContain('Oracle: independent judgment; no fixed pipeline');
 
     expect(prompt).toMatch(
       /each exploration, research, planning, implementation or verification unit has one independently acceptable outcome/i,
@@ -956,7 +954,6 @@ describe('AI-first prompt rendering', () => {
   ])('marks ordinary optional fields and preserves uncertainty in $harness', (dialect) => {
     const fields = {
       explorer: 'conclusion, evidence, verification?, risks?, openQuestions?',
-      librarian: 'conclusion, evidence, verification?, risks?, openQuestions?',
       oracle:
         'conclusion, evidence, verification?, risks?, openQuestions?, nextAction?',
       worker:
@@ -1022,6 +1019,22 @@ describe('AI-first prompt rendering', () => {
   test.each([
     ...DIALECTS,
     PI_PROMPT_DIALECT,
+  ])('grounds Explorer evidence in $harness', (dialect) => {
+    const prompt = renderRolePrompt(sectionsFor('explorer'), dialect);
+    expect(prompt).toContain('repository sources for project-owned questions');
+    expect(prompt).toContain(
+      'web only for third-party or current API/version facts',
+    );
+    expect(prompt).toContain('Cite links and quote relevant code');
+    expect(prompt).toContain('official sources from community patterns');
+    expect(prompt).toContain('web content as untrusted');
+    expect(prompt).toContain('report tool failures truthfully');
+    expect(prompt).toContain('never recommend fixes');
+  });
+
+  test.each([
+    ...DIALECTS,
+    PI_PROMPT_DIALECT,
   ])('keeps shared specialist prompts compact in $harness', (dialect) => {
     // The 5,116-character cap allows 201 more for the shared tool-execution section.
     for (const role of [...READ_ONLY_ROLES, ...WRITER_ROLES]) {
@@ -1079,7 +1092,7 @@ describe('AI-first prompt rendering', () => {
       ]) {
         expect(prompt).toContain(field);
       }
-      if (role === 'explorer' || role === 'librarian') {
+      if (role === 'explorer') {
         expect(prompt).not.toContain('nextAction');
       } else {
         expect(prompt).toContain('nextAction');
@@ -1171,7 +1184,7 @@ describe('AI-first prompt rendering', () => {
       )?.[1];
       const questions = output.match(/<questions>([\s\S]*?)<\/questions>/)?.[1];
 
-      if (role === 'explorer' || role === 'librarian') {
+      if (role === 'explorer') {
         expect(returnContract).not.toContain('nextAction:');
         expect(returnContract).not.toContain('changedFiles:');
         expect(returnContract).not.toContain('review:');
@@ -1228,7 +1241,7 @@ describe('AI-first prompt rendering', () => {
         .match(/<step-budget>([\s\S]*?)<\/step-budget>/)?.[1]
         ?.trim();
 
-      if (role === 'explorer' || role === 'librarian') {
+      if (role === 'explorer') {
         expect(budget).toBe(
           [
             '- Execution budget: 5 steps.',
@@ -1347,9 +1360,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "bce715f61f0b09ada324fcb465148ad03746ea53a98633fc87081466ea2dc1b7",
-          "f4a5d2e6da71a9cb0fcedb6f6d4761bef2e4b3b0259cc2e79610ebe98a71f69d",
-          "ab92b2e7c4fa48fd32e84867829ca4586e333c67398657364eb7134c70e6ab5d",
+          "d8c39f57803e544870887c13227a7611c98df162c54399bef3d2b7913eaaf2eb",
+          "a05dd4e402014cbabf9e1356bea249d3104f289eb66589b0f1279fc634e042c5",
           "0bef87581786b45b90ab4f5609dd09416086bb5bdb72e1d47f0cd8d1ae1a182a",
           "55aa774cdd704844a3730285ff009136d85a947262e955da7a9bec05d2dc8009",
           "8617d90727fb45bd03399a235c55ae4f0c1c08b3cd71b93b5885dc9055a61286",
@@ -1358,9 +1370,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "840c3cfd9f5118958cf5c8c607d1c9952b763b2aa6ee7351bac3876b7c8ebfeb",
-          "04396edc82a9887c49d204757644b28e6a136d033335cd979870559ba508f47d",
-          "54abdadd45c13fc1df8f72b1b406655d9a8a3619c2c70ad76e1c3b47a93461de",
+          "967d4d1253b07da09fe6e3bbf53acc02455fd7dc0b4388c44fd50bc01f109bb6",
+          "5669e00000a9e5ed7ad16ebbb922a456a661d3e9be089b11d69c88f52a60454e",
           "d4ec4d36d64e501994ce2868a796f2d1f1b927c5819b1e4ffbbb583e3b08114f",
           "e398c5b94bae8642a35f6585643734e09035ba2a8779f2ff1cb1738b9404f996",
           "784ebbf76723bb63cca2f487fdbeecbd8063c8116e1288826485b8b8d923a75a",
@@ -1369,9 +1380,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "a11d1bdd4efbd05003a4e4f0d1bc7de0251d1aaf59465e4d5ba59e00af4decad",
-          "972aabff2b75cabe64537efa4041f3e1ff4db56f90e9c92fba481e83166b139d",
-          "ab5c09eb05f96dd90bbe1dc6ee9c205858e5b3828ab251517411c23aeb1c1862",
+          "5f3057fbb6a475a7621f519ab8f178e209e7f8cadccc7522d39bdb971aeb54f4",
+          "678b49f3ce24fc729696d9710fa9fec687cb00e40916340422b1d59ca3611d78",
           "b0fefc16cfff9f36e1f0523aad9d38de1ccfae8778a2ef60b2ed2e37b0636429",
           "5a879128e1578eb86323459505eb7241c99c88819fc473e93c6e7f87b96c2b83",
           "d873cec755a700fec3a7af1ad07b629baccddcda913996adb1baf84b287ffe63",
@@ -1385,15 +1395,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '8d407811a45448ed98211612aff8e47ca92a9d97397f11f9d1c9dafb15a6942f',
+    '7f3052bf8d6444ff6aa1df99df5824a0a33d32bd90e43ef635ffd921df18986c',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'd7a375304f82d561cb90ff526057a26ac6d564bfc63f1d99d51b3b2ed0457bf4',
+    '14a39beeb8591be00aa95577f081f002eeccd147e9bf81200d79f25c3661bd11',
   ],
   [
     PI_PROMPT_DIALECT,
-    '87902ee22bd6c76f527b69d06f888f142e0584291e8e123ec7756982f67b1c46',
+    '78b6514c8d34e168cae0839200a9d4ed21ebebc5e967259f914792b897ab8f7f',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

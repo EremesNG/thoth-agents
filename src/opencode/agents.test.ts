@@ -56,7 +56,7 @@ describe('OpenCode agent registration', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  test('without override files preserves the shipped permission arrays for all six roles', async () => {
+  test('without override files preserves the shipped permission arrays for all five roles', async () => {
     const { ctx, deps, registered } = fixture(root);
     await registerAgents(ctx, deps);
     for (const { name } of deps.agentDefs) {
@@ -109,6 +109,34 @@ describe('OpenCode agent registration', () => {
     }
     expect(registered.orchestrator.permissions).toEqual(
       translatePermissionRules(deps.agents.orchestrator.permission),
+    );
+  });
+
+  test('uses Explorer web permissions with a denial beside a stale tool override', async () => {
+    mkdirSync(join(root, 'thoth'));
+    writeFileSync(
+      join(root, 'thoth/tools.json'),
+      JSON.stringify({
+        version: 1,
+        roles: {
+          explorer: { overrides: [{ action: 'webfetch', effect: 'deny' }] },
+          librarian: null,
+        },
+      }),
+    );
+    const { ctx, deps, registered } = fixture(root);
+    await registerAgents(ctx, deps);
+    expect(Object.keys(registered)).not.toContain('librarian');
+    const rules = registered.explorer.permissions as PermissionRule[];
+    expect(rules).toContainEqual({
+      action: 'webfetch',
+      resource: '*',
+      effect: 'allow',
+    });
+    expect(evaluateAction(rules, undefined, 'webfetch').effect).toBe('deny');
+    expect(evaluateAction(rules, undefined, 'exa_search').effect).toBe('allow');
+    expect(deps.toolState.state.warnings).toContainEqual(
+      expect.stringMatching(/librarian.*merged into explorer/),
     );
   });
 
@@ -408,7 +436,6 @@ describe('OpenCode agent registration', () => {
     expect(editor.update.mock.calls.map(([id]) => id)).toEqual([
       'orchestrator',
       'explorer',
-      'librarian',
       'oracle',
       'designer',
       'worker',

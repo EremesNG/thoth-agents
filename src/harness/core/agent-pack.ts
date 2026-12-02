@@ -18,7 +18,6 @@ export {
 export type AgentRoleName =
   | 'orchestrator'
   | 'explorer'
-  | 'librarian'
   | 'oracle'
   | 'designer'
   | 'worker';
@@ -117,7 +116,6 @@ export interface AgentPackContract {
 export const AGENT_ROLE_NAMES = [
   'orchestrator',
   'explorer',
-  'librarian',
   'oracle',
   'designer',
   'worker',
@@ -162,39 +160,23 @@ export const AGENT_ROLES = [
     mode: 'read-only',
     dispatch: 'task',
     canMutateWorkspace: false,
-    scope: 'local repository discovery',
+    scope: 'repository discovery and external research',
     responsibility:
-      'Resolve broad or uncertain repository questions and return distilled evidence.',
+      'Resolve uncertain local or external facts with distilled evidence.',
     useWhen: [
-      'Local source, effective flow, responsibility, repository ownership, or behavior is unknown or uncertain.',
+      'Uncertain repository source, flow, ownership or behavior; current or unfamiliar external facts.',
     ],
-    doNotUseWhen: ['Not for implementation, edits, or known narrow questions.'],
+    doNotUseWhen: [
+      'Not for implementation, edits, or stable facts already known.',
+    ],
     escalateWhen: [
-      'Send external evidence to librarian and mutation scope to root.',
+      'Report contradictory or insufficient evidence or mutation scope to root.',
     ],
     toolGovernance: [
-      'uses read, search, and code-navigation tools only',
+      'uses read-only repository and research tools',
       'does not mutate files or delegate further',
     ],
-    verification: ['reports inspected paths, confidence, and remaining gaps'],
-  },
-  {
-    name: 'librarian',
-    mode: 'read-only',
-    dispatch: 'task',
-    canMutateWorkspace: false,
-    scope:
-      'authoritative external research with local confirmation when needed',
-    responsibility:
-      'Gather current authoritative evidence and separate documented facts from inference.',
-    useWhen: ['Current authoritative external evidence is required.'],
-    doNotUseWhen: ['Not for implementation, edits, or purely local discovery.'],
-    escalateWhen: ['Report contradictory or insufficient sources to root.'],
-    toolGovernance: [
-      'uses research and read-only local tools',
-      'does not mutate files or delegate further',
-    ],
-    verification: ['provides direct sources for substantive external claims'],
+    verification: ['reports inspected sources, confidence, and remaining gaps'],
   },
   {
     name: 'oracle',
@@ -287,7 +269,7 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
     'Direct-work exceptions: known low-risk mechanical work (reviewed commits included), no rediscovery; minimal authorized low-risk edits with known scope/verification, no discovery/independent judgment. Literal edit: user-supplied exact old→new only. Once per user request across items/subtasks: one literal old-text search; exactly one occurrence → replace without logic/behavior change; focused verification, no follow-on discovery. Else delegate (ambiguity, caller/test inspection, second search).',
   ],
   writerRouting: [
-    'Route by behavior ownership, not symptom/file. Unknown cause/owner: Explorer first, then route by cause. Known bounded work: direct dispatch. Librarian: external evidence; Oracle: independent judgment; no fixed pipeline.',
+    'Route by behavior ownership, not symptom/file. Unknown cause/owner: Explorer first, then route by cause. Known bounded work: direct dispatch. Oracle: independent judgment; no fixed pipeline.',
     'Split mixed presentation/engineering at an agreed interface. User/root spec sets system/game rules & balance; Worker implements.',
   ],
   evidenceHandling: [
@@ -436,7 +418,6 @@ const WRITER_RETURN_FIELDS = [
 export const AGENT_RETURN_CONTRACT = {
   orchestrator: HANDOFF_RETURN_FIELDS,
   explorer: DISCOVERY_RETURN_FIELDS,
-  librarian: DISCOVERY_RETURN_FIELDS,
   oracle: [...DISCOVERY_RETURN_FIELDS, 'nextAction?'],
   designer: WRITER_RETURN_FIELDS,
   worker: WRITER_RETURN_FIELDS,

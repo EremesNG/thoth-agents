@@ -127,7 +127,6 @@ describe('generateIntegrationPackages', () => {
       ).toEqual([
         'designer.md',
         'explorer.md',
-        'librarian.md',
         'oracle.md',
         'root.md',
         'worker.md',
@@ -139,7 +138,7 @@ describe('generateIntegrationPackages', () => {
       expect(existsSync(join(pluginRoot, 'agents', 'orchestrator.md'))).toBe(
         true,
       );
-      expect(canonicalClaudeAgents).toHaveLength(6);
+      expect(canonicalClaudeAgents).toHaveLength(5);
       for (const artifact of canonicalClaudeAgents) {
         expect(readFileSync(join(pluginRoot, artifact.path), 'utf8')).toBe(
           artifact.content,

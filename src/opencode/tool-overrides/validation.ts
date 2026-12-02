@@ -1,4 +1,8 @@
 import {
+  RETIRED_RESEARCH_ROLE,
+  RETIRED_RESEARCH_ROLE_WARNING,
+} from '../../config/retired-role.js';
+import {
   type ActionOverride,
   SPECIALIST_ROLES,
   type SpecialistRole,
@@ -45,7 +49,11 @@ export function parseToolsDocument(
   for (const [role, entry] of Object.entries(value.roles)) {
     const canonical = SPECIALIST_ROLES.find((name) => name === role);
     if (!canonical) {
-      warnings.push(`Unknown specialist role ignored: ${role}`);
+      warnings.push(
+        role === RETIRED_RESEARCH_ROLE
+          ? RETIRED_RESEARCH_ROLE_WARNING
+          : `Unknown specialist role ignored: ${role}`,
+      );
       continue;
     }
     if (!object(entry)) throw new Error(`Invalid overrides for ${role}`);

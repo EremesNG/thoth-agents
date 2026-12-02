@@ -15,7 +15,6 @@ import {
 import type { AgentConfig as SDKAgentConfig } from './agent-config';
 import { createDesignerAgent } from './designer';
 import { createExplorerAgent } from './explorer';
-import { createLibrarianAgent } from './librarian';
 import { createOracleAgent } from './oracle';
 import { type AgentDefinition, createOrchestratorAgent } from './orchestrator';
 import {
@@ -42,7 +41,6 @@ type BuiltinPermissionPreset = NonNullable<SDKAgentConfig['permission']>;
 type BuiltinPermissionPresetName =
   | 'orchestrator'
   | 'explorer'
-  | 'librarian'
   | 'oracle'
   | 'designer'
   | 'worker';
@@ -81,21 +79,8 @@ const BUILTIN_PERMISSION_PRESETS = {
     bash: 'allow',
     question: 'allow',
     skill: 'allow',
-    edit: 'deny',
-    todowrite: 'deny',
-    task: 'deny',
-  },
-  librarian: {
-    read: 'allow',
-    glob: 'allow',
-    grep: 'allow',
-    external_directory: 'allow',
-    bash: 'allow',
     webfetch: 'allow',
     exa: 'allow',
-    codesearch: 'allow',
-    question: 'allow',
-    skill: 'allow',
     edit: 'deny',
     todowrite: 'deny',
     task: 'deny',
@@ -262,7 +247,6 @@ export function isSubagent(name: string): name is SubagentName {
 
 const SUBAGENT_FACTORIES: Record<CanonicalOpenAISubagentName, AgentFactory> = {
   explorer: createExplorerAgent,
-  librarian: createLibrarianAgent,
   oracle: createOracleAgent,
   designer: createDesignerAgent,
   worker: createWorkerAgent,

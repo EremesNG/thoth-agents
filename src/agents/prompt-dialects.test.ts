@@ -211,8 +211,8 @@ describe('prompt dialects', () => {
     expect(PI_PROMPT_DIALECT.tools.roleReference('worker')).toBe(
       'subagent_run({ agent: "thoth-worker", task: "…" })',
     );
-    expect(PI_PROMPT_DIALECT.tools.roleReference('librarian')).toBe(
-      'subagent_run({ agent: "thoth-librarian", task: "…" })',
+    expect(PI_PROMPT_DIALECT.tools.roleReference('explorer')).toBe(
+      'subagent_run({ agent: "thoth-explorer", task: "…" })',
     );
     expect(PI_PROMPT_DIALECT.tools.lifecycle.freshDelegation).toContain(
       'one canonical `agent` and a fresh bounded `task`',

@@ -21,16 +21,15 @@ describe('agent-pack contract', () => {
     );
   });
 
-  test('exposes the six-role adaptive roster', () => {
+  test('exposes the five-role adaptive roster', () => {
     expect(getAgentPackContract().roles.map(({ name }) => name)).toEqual([
       'orchestrator',
       'explorer',
-      'librarian',
       'oracle',
       'designer',
       'worker',
     ]);
-    expect(AGENT_ROLE_NAMES).toHaveLength(6);
+    expect(AGENT_ROLE_NAMES).toHaveLength(5);
   });
 
   test('models every specialist dispatch as a native task', () => {
@@ -250,7 +249,7 @@ describe('agent-pack contract', () => {
 
   test('keeps one writer and read-only judgment boundaries', () => {
     expect(getAgentPackContract().orchestrationPolicy.singleWriter).toBe(true);
-    for (const name of ['explorer', 'librarian', 'oracle'] as const) {
+    for (const name of ['explorer', 'oracle'] as const) {
       expect(getAgentRole(name)).toMatchObject({
         mode: 'read-only',
         canMutateWorkspace: false,
@@ -290,7 +289,7 @@ describe('agent-pack contract', () => {
 
   test('defines evidence-only discovery returns and preserves judgment and writer handoffs', () => {
     const contract = getAgentPackContract().returnContract;
-    for (const role of ['explorer', 'librarian'] as const) {
+    for (const role of ['explorer'] as const) {
       expect(contract[role]).toEqual([
         'conclusion',
         'evidence',
@@ -324,12 +323,7 @@ describe('agent-pack contract', () => {
     }
   });
   test('keeps all role renderers loadable without non-gate envelope schemas', () => {
-    for (const role of [
-      'explorer',
-      'librarian',
-      'designer',
-      'worker',
-    ] as const) {
+    for (const role of ['explorer', 'designer', 'worker'] as const) {
       expect(renderSpecialistResultContract(role)).toBe(
         `Markdown: ${getAgentPackContract().returnContract[role].join(', ')}. Omit empty ?; absent≠safe/none: not supplied. Note unknowns/unrun checks${role === 'worker' || role === 'designer' ? '. Report checks run or why not run.' : ''}`,
       );

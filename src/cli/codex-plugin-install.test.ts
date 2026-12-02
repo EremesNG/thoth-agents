@@ -817,7 +817,7 @@ describe('installed Codex hook capability', () => {
     for (const file of [
       'hooks.json',
       'context.cjs',
-      ...['root', 'designer', 'explorer', 'librarian', 'oracle', 'worker'].map(
+      ...['root', 'designer', 'explorer', 'oracle', 'worker'].map(
         (role) => `payloads/${role}.md`,
       ),
     ])
@@ -834,7 +834,7 @@ describe('installed Codex hook capability', () => {
     ).toBe(false);
   });
 
-  test('requires an enabled plugin and all eight hook files in its reported version cache', () => {
+  test('requires an enabled plugin and all seven hook files in its reported version cache', () => {
     const config = testConfig('hook-capability');
     const state: ManagerState = {
       marketplace: true,
@@ -855,7 +855,7 @@ describe('installed Codex hook capability', () => {
     for (const path of [
       'hooks.json',
       'context.cjs',
-      ...['root', 'designer', 'explorer', 'librarian', 'oracle', 'worker'].map(
+      ...['root', 'designer', 'explorer', 'oracle', 'worker'].map(
         (role) => `payloads/${role}.md`,
       ),
     ]) {
@@ -865,7 +865,7 @@ describe('installed Codex hook capability', () => {
     for (const file of [
       'hooks.json',
       'context.cjs',
-      ...['root', 'designer', 'explorer', 'librarian', 'oracle', 'worker'].map(
+      ...['root', 'designer', 'explorer', 'oracle', 'worker'].map(
         (role) => `payloads/${role}.md`,
       ),
     ]) {

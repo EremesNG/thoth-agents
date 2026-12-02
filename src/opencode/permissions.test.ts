@@ -8,8 +8,7 @@ import { registerPermissions } from './permissions';
 describe('ordered OpenCode role permissions', () => {
   test.each([
     ['orchestrator', 'allow', 'allow', 'allow', 'allow', 'allow'],
-    ['explorer', 'deny', 'deny', 'allow', 'ask', 'deny'],
-    ['librarian', 'deny', 'deny', 'allow', 'allow', 'deny'],
+    ['explorer', 'deny', 'deny', 'allow', 'allow', 'deny'],
     ['oracle', 'deny', 'deny', 'allow', 'allow', 'deny'],
     ['designer', 'allow', 'deny', 'ask', 'ask', 'deny'],
     ['worker', 'allow', 'deny', 'ask', 'allow', 'deny'],
@@ -86,7 +85,6 @@ describe('ordered OpenCode role permissions', () => {
   test.each([
     'orchestrator',
     'explorer',
-    'librarian',
     'oracle',
     'designer',
     'worker',

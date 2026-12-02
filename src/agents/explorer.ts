@@ -32,7 +32,7 @@ export function createExplorerAgent(
   return {
     name: 'explorer',
     description:
-      'Read-only local discovery agent for fast codebase search, references, and repository mapping.',
+      'Read-only repository discovery and external research for uncertain project or third-party facts.',
     config: {
       model,
       temperature: 0.1,

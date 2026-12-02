@@ -2,8 +2,10 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findPackageRoot } from './cli/package-root';
+import { resolvePiPaths } from './cli/pi-paths';
 import { syncPiSpecialists } from './cli/pi-resources';
 import { createPiToolsPanelAdapter } from './cli/pi-tool-config';
+import { RETIRED_RESEARCH_ROLE_WARNING } from './config/retired-role';
 import { renderPiRootInstructions } from './harness/adapters/pi';
 import { PI_ROOT_END, PI_ROOT_START } from './harness/writers/pi-agent';
 import {
@@ -123,6 +125,7 @@ export default function thothAgentsPiExtension(
     adapter: createPiToolsPanelAdapter(globalPiRoot(options)),
   };
   let toolsOwnershipWarned = false;
+  const shownSyncWarnings = new Set<string>();
   const frozenGateVerdicts = new PiContextGateVerdicts(
     pi.appendEntry?.bind(pi),
   );
@@ -197,10 +200,25 @@ export default function thothAgentsPiExtension(
         options.packageRoot ??
         findPackageRoot(dirname(fileURLToPath(import.meta.url)));
       if (!packageRoot) return;
-      syncPiSpecialists({
+      const sync = syncPiSpecialists({
         packageRoot,
         piRoot: globalPiRoot(options),
+        projectRoots: resolvePiPaths({ cwd: ctx?.cwd }).projectAgentRoots,
       });
+      if (ctx?.ui?.notify) {
+        const warnings = sync.diagnostics.filter((message) =>
+          message.includes(RETIRED_RESEARCH_ROLE_WARNING),
+        );
+        if (sync.conflicts.length)
+          warnings.push(
+            `${sync.error} Conflicts: ${sync.conflicts.join(', ')}`,
+          );
+        for (const warning of warnings) {
+          if (shownSyncWarnings.has(warning)) continue;
+          shownSyncWarnings.add(warning);
+          ctx.ui.notify(warning, 'warning');
+        }
+      }
     } catch {
       // A direct package install may be degraded; never reject a valid Pi session.
     }

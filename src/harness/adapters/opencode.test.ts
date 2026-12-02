@@ -55,7 +55,7 @@ describe('OpenCode harness adapter v0.3', () => {
       expect.soft(root).not.toContain(phrase);
     }
   });
-  test('renders the canonical six-role roster without adaptation drift', () => {
+  test('renders the canonical five-role roster without adaptation drift', () => {
     const rendered = renderOpenCodeAgentConfigs();
 
     expect(Object.keys(rendered)).toEqual(['orchestrator', ...SUBAGENT_NAMES]);

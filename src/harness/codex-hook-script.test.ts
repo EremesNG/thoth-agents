@@ -44,13 +44,7 @@ describe('Codex hook command runtime', () => {
       const roles = result.artifacts
         .filter((a) => a.kind === 'agent-config')
         .map((a) => String(a.content).match(/^name = "([^"]+)"/m)?.[1]);
-      expect(roles).toEqual([
-        'explorer',
-        'librarian',
-        'oracle',
-        'designer',
-        'worker',
-      ]);
+      expect(roles).toEqual(['explorer', 'oracle', 'designer', 'worker']);
       for (const role of [undefined, ...roles]) {
         const event = role ? 'SubagentStart' : 'SessionStart';
         expect(

@@ -4,7 +4,6 @@ import { z } from 'zod';
 export const ProfileRoleSchema = z.enum([
   'orchestrator',
   'explorer',
-  'librarian',
   'oracle',
   'designer',
   'worker',

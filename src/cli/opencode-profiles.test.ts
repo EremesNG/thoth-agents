@@ -28,20 +28,20 @@ it('matches runtime scalar and array pairs through root and profile inheritance'
         variant: 'high',
       },
       oracle: { model: [{ id: 'p/oracle', variant: 'low' }], variant: 'high' },
-      librarian: { model: 'p/librarian' },
+      explorer: { model: 'p/explorer' },
       designer: { variant: 'low' },
     },
   };
   expect(effectiveOpenCodeProfile(config).agents).toMatchObject({
     worker: { model: 'p/base' },
     oracle: { model: 'p/oracle', variant: 'low' },
-    librarian: { model: 'p/librarian' },
+    explorer: { model: 'p/explorer' },
     designer: { model: 'openai/gpt-6-luna', variant: 'low' },
   });
   expect(effectiveOpenCodeProfile(config).agents.worker).not.toHaveProperty(
     'variant',
   );
-  expect(effectiveOpenCodeProfile(config).agents.librarian).not.toHaveProperty(
+  expect(effectiveOpenCodeProfile(config).agents.explorer).not.toHaveProperty(
     'variant',
   );
   const store = openCodeProfileStore();
@@ -59,6 +59,46 @@ it('matches runtime scalar and array pairs through root and profile inheritance'
   expect(effectiveOpenCodeProfile(config).agents.oracle).toEqual({
     model: 'p/new',
   });
+});
+
+it('warns when reading a mixed legacy profile and root config without changing Explorer choices', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const store = openCodeProfileStore();
+    const file = store.paths.global;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        active: 'mixed',
+        profiles: {
+          mixed: { agents: { librarian: null, explorer: { variant: 'high' } } },
+        },
+      }),
+    );
+    const profile = effectiveOpenCodeProfile({
+      agents: {
+        librarian: { model: 'ignored/model' },
+        explorer: { model: 'custom/explorer' },
+      },
+    });
+    expect(profile.agents).not.toHaveProperty('librarian');
+    expect(profile.agents.explorer).toEqual({
+      model: 'custom/explorer',
+      variant: 'high',
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/librarian.*merged into explorer.*profiles[.]json/),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /librarian.*merged into explorer.*thoth-agents[.]json/,
+      ),
+    );
+  } finally {
+    warn.mockRestore();
+  }
 });
 
 it('advances previous shipped pairs in openai and the active agents roster, preserving overrides and unrelated profiles', () => {

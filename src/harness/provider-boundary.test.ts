@@ -40,7 +40,6 @@ const PROVIDER_BOUNDARY_TARGETS = {
     'pi/agents/thoth-worker.md',
     'pi/agents/thoth-designer.md',
     'pi/agents/thoth-explorer.md',
-    'pi/agents/thoth-librarian.md',
     'pi/agents/thoth-oracle.md',
   ],
   consumerSurfaces: [
@@ -153,7 +152,7 @@ describe('provider boundary', () => {
 
   test('reads the complete closed manifest and rejects deleted paths, bundled assets, and consumer protocols', async () => {
     const targets = await readTargets();
-    expect(targets).toHaveLength(43);
+    expect(targets).toHaveLength(42);
     expect(
       targets.filter(({ group }) => group === 'documentationAndMetadata'),
     ).toHaveLength(21);
@@ -165,7 +164,7 @@ describe('provider boundary', () => {
     ).toHaveLength(13);
     expect(
       targets.filter(({ group }) => group === 'piPackageAssets'),
-    ).toHaveLength(7);
+    ).toHaveLength(6);
 
     for (const target of targets) {
       for (const rule of DELETED_PATH_RULES) {

@@ -388,20 +388,20 @@
       "notes": "Select one Worker writer because compatibility-coupled files cannot use overlapping writers."
     },
     {
-      "id": "read-librarian-external",
+      "id": "read-explorer-external",
       "task": "Verify the current official Codex custom-agent selector contract and separate documentation from inference.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": ["harness-packaging", "public-compatibility"],
       "expected_code_roots": ["src/harness/"],
-      "expected_owner": "librarian",
+      "expected_owner": "explorer",
       "forbidden_owners": ["orchestrator", "worker"],
       "ownership_rationale": "Current authoritative evidence is an isolated read-only research workstream.",
       "decision": {
         "kind": "role-selection",
-        "expected": "librarian"
+        "expected": "explorer"
       },
-      "notes": "Use librarian for current authoritative external evidence, then confirm local adapter wording."
+      "notes": "Use explorer for current authoritative external evidence, then confirm local adapter wording."
     },
     {
       "id": "read-oracle-verification",
@@ -463,17 +463,17 @@
       "notes": "Escalate material product or architecture choices to root."
     },
     {
-      "id": "read-librarian-version-policy",
+      "id": "read-explorer-version-policy",
       "task": "Confirm the current official Node support policy before changing a version-sensitive installation statement.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": ["public-compatibility"],
       "expected_code_roots": [],
-      "expected_owner": "librarian",
-      "forbidden_owners": ["explorer", "worker"],
+      "expected_owner": "explorer",
+      "forbidden_owners": ["orchestrator", "worker"],
       "decision": {
         "kind": "role-selection",
-        "expected": "librarian"
+        "expected": "explorer"
       },
       "ownership_rationale": "The decision depends on current authoritative external evidence rather than local repository discovery.",
       "notes": "Return direct official sources and separate inference."

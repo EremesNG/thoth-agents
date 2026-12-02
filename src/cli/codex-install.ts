@@ -10,6 +10,10 @@ import { basename, dirname, join, parse, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { previousOpenAIPresets } from '../config/constants';
 import {
+  RETIRED_RESEARCH_ROLE,
+  RETIRED_RESEARCH_ROLE_WARNING,
+} from '../config/retired-role';
+import {
   codexAdapter,
   renderLegacyCodexAgentArtifacts,
 } from '../harness/adapters/codex';
@@ -79,6 +83,7 @@ export interface CodexSetupPlanItem {
   renderedModel?: string;
   /** Apply-time guard captured while planning. */
   expectedContent?: string;
+  expectedDigest?: string;
   expectedAbsent?: boolean;
   /** Raw legacy file bytes: never decode/re-encode operator content. */
   legacyRootBytes?: Buffer;
@@ -108,7 +113,7 @@ export interface CodexApplyResult {
 const ROOT_START = '<!-- thoth-agents:codex-root:start -->';
 const ROOT_END = '<!-- thoth-agents:codex-root:end -->';
 export const MANAGED_MODEL_STATE_VERSION = 1;
-const OBSOLETE_CODEX_ROLES = ['quick', 'deep'] as const;
+const OBSOLETE_CODEX_ROLES = ['quick', 'deep', RETIRED_RESEARCH_ROLE] as const;
 const RECOVERY_FILE = '.thoth-agents-install-recovery.json';
 
 function lstatIfPresent(path: string) {
@@ -120,7 +125,7 @@ function lstatIfPresent(path: string) {
   }
 }
 
-function fingerprint(content: string): string {
+function fingerprint(content: string | Buffer): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
@@ -222,10 +227,15 @@ function assertApplyGuard(item: CodexSetupPlanItem): void {
       );
     return;
   }
-  if (item.expectedContent !== undefined) {
+  if (item.expectedDigest !== undefined || item.expectedContent !== undefined) {
+    const current = lstatIfPresent(item.targetPath)
+      ? readFileSync(item.targetPath)
+      : undefined;
     if (
-      !lstatIfPresent(item.targetPath) ||
-      readFileSync(item.targetPath, 'utf8') !== item.expectedContent
+      !current ||
+      (item.expectedDigest !== undefined
+        ? fingerprint(current) !== item.expectedDigest
+        : current.toString('utf8') !== item.expectedContent)
     )
       throw new Error(
         `Managed Codex target changed after planning: ${item.targetPath}`,
@@ -761,18 +771,33 @@ export function buildCodexSetupPlan(
       assertSafeCodexRolePath(targetPath, agentsDir);
       if (!lstatIfPresent(targetPath)) return [];
       const key = roleManagedModelStateKey(targetPath);
-      if (!(key in managedModelState.models))
+      const expectedDigest =
+        role === RETIRED_RESEARCH_ROLE
+          ? fingerprint(readFileSync(targetPath))
+          : undefined;
+      if (expectedDigest !== undefined) {
+        // The full last-written digest, not the looser structure digest, protects model/effort edits too.
+        if (managedModelState.roleDigests?.[key] !== expectedDigest) {
+          ownershipDiagnostics.push(
+            `Preserved edited or unattributed retired Codex role: ${targetPath}. ${RETIRED_RESEARCH_ROLE_WARNING} Review or remove the preserved file manually.`,
+          );
+          return [];
+        }
+        delete nextManagedModelState.roleDigests?.[key];
+        delete nextManagedModelState.roleStructureDigests?.[key];
+      } else if (!(key in managedModelState.models))
         throw new Error(
           `Obsolete Codex role lacks thoth-agents ownership state and was preserved: ${targetPath}. Remove it explicitly before retrying.`,
         );
+      const item: CodexSetupPlanItem = {
+        kind: 'role-subagent-toml',
+        action: 'retire-obsolete-role-toml',
+        targetPath,
+        description: `Retire attributable obsolete Codex role ${role}.`,
+        requiresBackup: false,
+      };
       return [
-        addApplyGuard({
-          kind: 'role-subagent-toml' as const,
-          action: 'retire-obsolete-role-toml' as const,
-          targetPath,
-          description: `Retire attributable obsolete Codex role ${role}.`,
-          requiresBackup: false,
-        }),
+        expectedDigest ? { ...item, expectedDigest } : addApplyGuard(item),
       ];
     },
   );

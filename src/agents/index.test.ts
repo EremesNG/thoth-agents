@@ -12,13 +12,12 @@ type PermissionRecord = Exclude<
 const ROLE_NAMES = [
   'orchestrator',
   'explorer',
-  'librarian',
   'oracle',
   'designer',
   'worker',
 ] as const;
 
-const READ_ONLY_ROLES = ['explorer', 'librarian', 'oracle'] as const;
+const READ_ONLY_ROLES = ['explorer', 'oracle'] as const;
 const WRITER_ROLES = ['designer', 'worker'] as const;
 
 function getAgent(name: string, config?: PluginConfig) {
@@ -33,7 +32,7 @@ function permission(name: string, config?: PluginConfig): PermissionRecord {
 }
 
 describe('OpenCode v0.3 agent roster', () => {
-  test('creates the six-role adaptive roster', () => {
+  test('creates the five-role adaptive roster', () => {
     expect(createAgents().map((agent) => agent.name)).toEqual(ROLE_NAMES);
     expect(SUBAGENT_NAMES).toEqual(ROLE_NAMES.slice(1));
   });
@@ -90,7 +89,6 @@ describe('OpenCode v0.3 defaults', () => {
     expect(getAgentConfigs()).toMatchObject({
       orchestrator: { model: 'openai/gpt-6.2-sol', variant: 'high' },
       explorer: { model: 'openai/gpt-6-luna', variant: 'max' },
-      librarian: { model: 'openai/gpt-6-luna', variant: 'max' },
       oracle: { model: 'openai/gpt-6.2-sol', variant: 'xhigh' },
       designer: { model: 'openai/gpt-6-luna', variant: 'max' },
       worker: { model: 'openai/gpt-6-luna', variant: 'max' },

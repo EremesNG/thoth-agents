@@ -207,7 +207,7 @@ describe('real v2 setup cache-stability guard', () => {
     vi.setSystemTime(new Date('2026-06-15T12:34:56Z'));
     // No sorting/canonicalization: iteration order is part of the cached bytes.
     const second = definitions(await host());
-    expect(first.agents).toHaveLength(6);
+    expect(first.agents).toHaveLength(5);
     expect(first.tools).toHaveLength(6);
     for (const agent of first.agents) expect(agent.system).toBeTruthy();
     for (const tool of first.tools) {

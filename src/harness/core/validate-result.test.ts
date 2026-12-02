@@ -297,7 +297,6 @@ describe('Oracle gate result validation', () => {
   });
   it.each([
     'explorer',
-    'librarian',
     'designer',
     'worker',
   ])('rejects nongate role %s', (role) => {
@@ -1230,10 +1229,7 @@ describe('canonical validator CLI', () => {
       ['--opencode-report', 'true'],
       ['--role'],
       ['--role', 'root'],
-      ...['explorer', 'librarian', 'designer', 'worker'].map((role) => [
-        '--role',
-        role,
-      ]),
+      ...['explorer', 'designer', 'worker'].map((role) => ['--role', role]),
       ...['diagnosis', 'advice'].map((kind) => ['--review-kind', kind]),
       ['--review-kind', 'unknown'],
       ['--record-sha256', 'bad'],

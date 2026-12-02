@@ -404,7 +404,7 @@ function targetForLiteConfig(state?: ManagedState): ManagedTarget {
     path: getExistingLiteConfigPath(),
     label: 'thoth-agents config',
     ...(state ? { state } : {}),
-    expected: `six-role ${OPENAI_PROFILE} roster`,
+    expected: `five-role ${OPENAI_PROFILE} roster`,
   };
 }
 
@@ -1033,8 +1033,8 @@ function getOpenCodeManagedStatus(
       displayName: 'OpenCode',
       state: 'drift',
       summary: selectedNamedProfile
-        ? 'A valid named OpenCode profile is active outside the managed six-role roster.'
-        : 'thoth-agents config does not match the expected six-role roster.',
+        ? 'A valid named OpenCode profile is active outside the managed five-role roster.'
+        : 'thoth-agents config does not match the expected five-role roster.',
       targets: [
         { ...mainTarget, state: 'installed' },
         { ...liteTarget, state: 'drift' },
@@ -1288,7 +1288,7 @@ function buildOpenCodeCompletePlan(
         backup: defaultBackup(getExistingConfigPath()),
       },
       {
-        title: 'Write thoth-agents six-role config',
+        title: 'Write thoth-agents five-role config',
         target: targetForLiteConfig(),
         preview: JSON.stringify(generatedConfig, null, 2),
         backup: defaultBackup(getExistingLiteConfigPath()),
@@ -1390,7 +1390,7 @@ export function buildOpenCodeSyncPlan(
         backup: defaultBackup(getExistingConfigPath()),
       },
       {
-        title: 'Write thoth-agents six-role config',
+        title: 'Write thoth-agents five-role config',
         target: targetForLiteConfig(),
         preview: JSON.stringify(generatedConfig, null, 2),
         backup: defaultBackup(litePath),
@@ -1982,7 +1982,7 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
   }
   changedTargets.push({
     ...targetForLiteConfig('installed'),
-    observed: 'six-role roster written',
+    observed: 'five-role roster written',
   });
   changedTargets.push({
     ...targetForProfiles(),

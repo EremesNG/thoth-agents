@@ -3,6 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import {
+  RETIRED_RESEARCH_ROLE,
+  RETIRED_RESEARCH_ROLE_WARNING,
+} from '../../config/retired-role.js';
 import { defaultModelProfile } from './resolver.js';
 import {
   type EffectiveRoster,
@@ -82,11 +86,18 @@ export function parseRoleProfile(value: unknown): RoleProfile {
   };
 }
 
-export function parseNamedModelProfile(value: unknown): NamedModelProfile {
+export function parseNamedModelProfile(
+  value: unknown,
+  warn?: (message: string) => void,
+): NamedModelProfile {
   if (!object(value) || !object(value.agents))
     throw new Error('Profile must contain an agents object');
   const agents: NamedModelProfile['agents'] = {};
   for (const [role, override] of Object.entries(value.agents)) {
+    if (role === RETIRED_RESEARCH_ROLE) {
+      warn?.(RETIRED_RESEARCH_ROLE_WARNING);
+      continue;
+    }
     const canonical = PROFILE_ROLES.find((name) => name === role);
     if (!canonical) throw new Error(`Unknown profile role: ${role}`);
     agents[canonical] = parseRoleProfile(override);
@@ -97,6 +108,7 @@ export function parseNamedModelProfile(value: unknown): NamedModelProfile {
 /** Strict parser for editors; runtime readers catch errors and warn instead. */
 export function parseModelProfilesDocument(
   raw: unknown,
+  warn?: (message: string) => void,
 ): ModelProfilesDocument {
   if (!object(raw) || raw.version !== 1 || !object(raw.profiles))
     throw new Error('Expected version 1 and a profiles object');
@@ -105,7 +117,9 @@ export function parseModelProfilesDocument(
     const name = validateProfileName(key, true);
     if (Object.hasOwn(profiles, name))
       throw new Error(`Duplicate profile: ${name}`);
-    profiles[name] = parseNamedModelProfile(value);
+    profiles[name] = parseNamedModelProfile(value, (message) =>
+      warn?.(`${message} (profile: ${name})`),
+    );
   }
   return {
     version: 1,
@@ -146,10 +160,14 @@ export class ModelProfileStore {
     return defaultModelProfile(this.options.roster ?? {});
   }
 
-  private load(scope: ProfileScope): ModelProfilesDocument {
+  private load(
+    scope: ProfileScope,
+    warn = this.options.warn,
+  ): ModelProfilesDocument {
     try {
       return parseModelProfilesDocument(
         JSON.parse(fs.readFileSync(this.paths[scope], 'utf8')),
+        (message) => warn?.(`${message} (${this.paths[scope]})`),
       );
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT')
@@ -163,7 +181,10 @@ export class ModelProfileStore {
 
   read(scope: ProfileScope, warnings: string[] = []): ModelProfilesDocument {
     try {
-      return this.load(scope);
+      return this.load(scope, (warning) => {
+        warnings.push(warning);
+        this.options.warn?.(warning);
+      });
     } catch (error) {
       const warning = String(error);
       warnings.push(warning);
@@ -210,7 +231,7 @@ export class ModelProfileStore {
     options: { expected?: NamedModelProfile | null } = {},
   ): void {
     const key = validateProfileName(name, true);
-    const next = parseNamedModelProfile(value);
+    const next = parseNamedModelProfile(value, this.options.warn);
     const document = this.load(scope);
     const existing = Object.hasOwn(document.profiles, key)
       ? document.profiles[key]

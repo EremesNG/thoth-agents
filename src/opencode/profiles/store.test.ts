@@ -49,6 +49,30 @@ it('matches OpenCode config path semantics with injected environment and home', 
   );
 });
 
+it('uses the active mixed legacy profile and warns without rewriting it', () => {
+  const legacy = {
+    version: 1,
+    active: 'mixed',
+    profiles: {
+      mixed: {
+        agents: { librarian: false, explorer: { model: 'custom/explorer' } },
+      },
+    },
+  };
+  write('global', legacy);
+  expect(store.resolve()).toMatchObject({
+    name: 'mixed',
+    profile: { agents: { explorer: { model: 'custom/explorer' } } },
+    warnings: [expect.stringMatching(/librarian.*merged into explorer/)],
+  });
+  expect(store.read('global').profiles.mixed.agents).not.toHaveProperty(
+    'librarian',
+  );
+  expect(JSON.parse(fs.readFileSync(store.paths.global, 'utf8'))).toEqual(
+    legacy,
+  );
+});
+
 it('selects session then project pin then global active then effective virtual default with shadowing', () => {
   write('global', {
     version: 1,

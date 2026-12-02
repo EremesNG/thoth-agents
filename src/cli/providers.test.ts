@@ -37,10 +37,6 @@ describe('providers', () => {
       model: 'openai/gpt-6.2-sol',
       variant: 'xhigh',
     });
-    expect(agents.librarian).toEqual({
-      model: 'openai/gpt-6-luna',
-      variant: 'max',
-    });
     expect(agents.explorer).toEqual({
       model: 'openai/gpt-6-luna',
       variant: 'max',
@@ -76,15 +72,14 @@ describe('providers', () => {
     expect(
       (agents.orchestrator as Record<string, unknown>).mcps,
     ).toBeUndefined();
-    expect((agents.librarian as Record<string, unknown>).mcps).toBeUndefined();
+    expect((agents.explorer as Record<string, unknown>).mcps).toBeUndefined();
   });
 
-  test('OpenAI profile includes the canonical six-role roster', () => {
+  test('OpenAI profile includes the canonical five-role roster', () => {
     const agents = Object.keys(MODEL_MAPPINGS.openai).sort();
     expect(agents).toEqual([
       'designer',
       'explorer',
-      'librarian',
       'oracle',
       'orchestrator',
       'worker',

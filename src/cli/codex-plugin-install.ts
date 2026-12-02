@@ -7,7 +7,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
-import { getCodexHome } from './codex-paths';
+import { CODEX_ROLE_NAMES, getCodexHome } from './codex-paths';
 
 const PLUGIN_NAME = 'thoth-agents';
 const MARKETPLACE_NAME = 'thoth-plugins';
@@ -608,9 +608,7 @@ export function checkCodexHookCapability(
     const files = [
       'hooks.json',
       'context.cjs',
-      ...['root', 'designer', 'explorer', 'librarian', 'oracle', 'worker'].map(
-        (role) => `payloads/${role}.md`,
-      ),
+      ...['root', ...CODEX_ROLE_NAMES].map((role) => `payloads/${role}.md`),
     ];
     for (const file of files) {
       const parts = [...bundleParts, 'codex-hooks', ...file.split('/')];
@@ -632,7 +630,7 @@ export function checkCodexHookCapability(
       success: true,
       bundlePath,
       diagnostics: [
-        `Codex hook prerequisite passed: ${pluginId} ${config.localPluginBundlePath ? 'local bundle' : 'enabled installed bundle'} contains all eight codex-hooks artifacts; hook trust is a separate review.`,
+        `Codex hook prerequisite passed: ${pluginId} ${config.localPluginBundlePath ? 'local bundle' : 'enabled installed bundle'} contains all ${files.length} codex-hooks artifacts; hook trust is a separate review.`,
       ],
     };
   } catch (error) {

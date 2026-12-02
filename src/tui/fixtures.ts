@@ -33,14 +33,7 @@ export function makeState(overrides: Partial<ProfileState> = {}): ProfileState {
     defaultProfile: {
       agents: { designer: { model: 'openai/gpt-5-mini', variant: 'low' } },
     },
-    roles: [
-      'orchestrator',
-      'explorer',
-      'librarian',
-      'oracle',
-      'designer',
-      'worker',
-    ],
+    roles: ['orchestrator', 'explorer', 'oracle', 'designer', 'worker'],
     selections: { global: 'deep', project: 'fast' },
     effective: {
       name: 'fast',

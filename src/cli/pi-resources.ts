@@ -1,7 +1,13 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { isSeq, parseDocument } from 'yaml';
 import { previousOpenAIPresets } from '../config/constants';
+import {
+  hasRetiredResearchRole,
+  RETIRED_RESEARCH_ROLE,
+  RETIRED_RESEARCH_ROLE_WARNING,
+} from '../config/retired-role';
 import {
   PI_SPECIALIST_ROLES,
   piSpecialistName,
@@ -12,7 +18,32 @@ import {
 } from './pi-managed-write';
 import { readPiSpecialistToolOverrides } from './pi-tool-config';
 
-const OBSOLETE_PI_SPECIALIST_NAMES = ['thoth-quick', 'thoth-deep'] as const;
+const RETIRED_PI_RESEARCH_NAME = `thoth-${RETIRED_RESEARCH_ROLE}`;
+const OBSOLETE_PI_SPECIALIST_NAMES = [
+  'thoth-quick',
+  'thoth-deep',
+  RETIRED_PI_RESEARCH_NAME,
+] as const;
+// Exact globally installed definition shipped in thoth-agents v0.18.0. The
+// ownership marker alone cannot distinguish the shipped text from an edit.
+const RETIRED_PI_RESEARCH_DIGEST =
+  '4fb255ec6310a63fa28529c0af5f1ba6a3c0a40f29ba2cddbdaeda90efb2d76c';
+const PRE_MERGE_EXPLORER_TOOLS =
+  'read, bash, grep, find, ls, mem_recall, mem_get, codemode';
+
+function retiredOverlayWarning(path: string): string | undefined {
+  try {
+    const { agents } = JSON.parse(readFileSync(path, 'utf8'));
+    if (
+      hasRetiredResearchRole(agents) ||
+      (agents && Object.hasOwn(agents, RETIRED_PI_RESEARCH_NAME))
+    ) {
+      return `${RETIRED_RESEARCH_ROLE_WARNING} (${path})`;
+    }
+  } catch {
+    // The native subagents runtime owns diagnostics for unreadable/invalid overlays.
+  }
+}
 
 export const PI_SPECIALIST_NAMES = PI_SPECIALIST_ROLES.map(piSpecialistName);
 export interface PiSpecialistSyncOptions {
@@ -114,7 +145,13 @@ function preserveOverrides(
       : undefined;
   frontmatter = replaceField(frontmatter, 'effort', effort);
   frontmatter = replaceField(frontmatter, 'thinking', undefined);
-  if (toolOverrides.tools)
+  if (
+    toolOverrides.tools &&
+    !(
+      role === 'explorer' &&
+      toolOverrides.tools.join(', ') === PRE_MERGE_EXPLORER_TOOLS
+    )
+  )
     frontmatter = replaceField(
       frontmatter,
       'tools',
@@ -141,13 +178,21 @@ export function syncPiSpecialists(
       diagnostics.push(
         `Project-local Pi specialists may shadow package-owned global definitions: ${root}. Prefer the project tool overlay in .pi/subagents.json (agents.<name>.tools); use /subagents-tools Project scope and c to convert a shadowing copy.`,
       );
+  const overlayDirs = new Set([
+    options.piRoot,
+    ...(options.projectRoots ?? []).map(dirname),
+  ]);
+  for (const dir of overlayDirs) {
+    const warning = retiredOverlayWarning(join(dir, 'subagents.json'));
+    if (warning) diagnostics.push(warning);
+  }
   try {
     const prepared: Array<{
       target: string;
       content: string;
       expectedBefore: string | null;
     }> = [];
-    const retired: Array<{ target: string; content: string }> = [];
+    const retired: Array<{ target: string; content: Buffer }> = [];
 
     // Preflight every write and retirement before mutating anything. A role
     // filename alone is never ownership evidence.
@@ -164,10 +209,20 @@ export function syncPiSpecialists(
       const target = join(options.piRoot, 'agents', `${name}.md`);
       assertSafePiManagedPath(target);
       if (!existsSync(target)) continue;
-      const current = readFileSync(target, 'utf8');
-      if (field(current, 'managed-by') !== 'thoth-agents')
+      const current = readFileSync(target);
+      if (field(current.toString('utf8'), 'managed-by') !== 'thoth-agents') {
         conflicts.push(target);
-      else retired.push({ target, content: current });
+      } else if (
+        name === RETIRED_PI_RESEARCH_NAME &&
+        createHash('sha256').update(current).digest('hex') !==
+          RETIRED_PI_RESEARCH_DIGEST
+      ) {
+        diagnostics.push(
+          `Preserved edited or unverifiable retired Pi specialist: ${target}. ${RETIRED_RESEARCH_ROLE_WARNING} Review or remove the preserved file manually.`,
+        );
+      } else {
+        retired.push({ target, content: current });
+      }
     }
     if (conflicts.length > 0)
       return {
@@ -218,13 +273,8 @@ export function syncPiSpecialists(
       for (const retiredItem of retired) {
         const { target, content } = retiredItem;
         assertSafePiManagedPath(target);
-        const current = existsSync(target)
-          ? readFileSync(target, 'utf8')
-          : undefined;
-        if (
-          current !== content ||
-          field(current ?? '', 'managed-by') !== 'thoth-agents'
-        )
+        const current = existsSync(target) ? readFileSync(target) : undefined;
+        if (!current?.equals(content))
           throw new Error(
             `Managed Pi obsolete role changed before retirement and was preserved: ${target}`,
           );

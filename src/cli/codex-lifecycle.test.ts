@@ -124,14 +124,7 @@ function hookFixture(pluginId = 'thoth-agents@thoth-plugins') {
     'codex-hooks',
   );
   mkdirSync(join(bundle, 'payloads'), { recursive: true });
-  for (const role of [
-    'root',
-    'worker',
-    'oracle',
-    'designer',
-    'explorer',
-    'librarian',
-  ])
+  for (const role of ['root', 'worker', 'oracle', 'designer', 'explorer'])
     writeFileSync(join(bundle, 'payloads', `${role}.md`), 'context');
   writeFileSync(join(bundle, 'context.cjs'), '');
   const declarations = {
@@ -283,13 +276,7 @@ it('doctor succeeds only when plugin, trust, Node, all roles, capacity and root 
   const { roleStructureFingerprint } = await import('./codex-install');
   const state = JSON.parse(readFileSync(f.state, 'utf8'));
   state.roleStructureDigests = {};
-  for (const role of [
-    'worker',
-    'designer',
-    'oracle',
-    'explorer',
-    'librarian',
-  ]) {
+  for (const role of ['worker', 'designer', 'oracle', 'explorer']) {
     const name = `thoth-agents-${role}.toml`;
     const content = `name = "${role}"\nmodel = "gpt-5"\n`;
     writeFileSync(join(f.context.codexHome, 'agents', name), content);

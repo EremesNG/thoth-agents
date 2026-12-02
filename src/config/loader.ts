@@ -1,12 +1,18 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { z } from 'zod';
 import { stripJsonComments } from '../cli/config-io';
 import { getConfigDir } from '../cli/paths';
+import {
+  configHasRetiredResearchRole,
+  RETIRED_RESEARCH_ROLE_WARNING,
+} from './retired-role';
 import { type PluginConfig, PluginConfigSchema } from './schema';
 
 const PROMPTS_DIR_NAME = 'thoth-agents';
-type PluginConfigInput = z.input<typeof PluginConfigSchema>;
+// The loaded values are schema-validated but may omit fields with defaults.
+type PluginConfigInput = {
+  [Key in keyof PluginConfig]: Partial<PluginConfig[Key]>;
+};
 
 /** Keep schema-normalized values only where the source explicitly supplied a key. */
 function withoutInjectedDefaults(parsed: unknown, raw: unknown): unknown {
@@ -53,6 +59,11 @@ function loadConfigFromPath(
       ('preset' in rawConfig || 'presets' in rawConfig)
     ) {
       unsupportedKeyPaths.add(configPath);
+    }
+    if (configHasRetiredResearchRole(rawConfig)) {
+      console.warn(
+        `[thoth-agents] ${RETIRED_RESEARCH_ROLE_WARNING} (${configPath})`,
+      );
     }
     const result = PluginConfigSchema.safeParse(rawConfig);
 

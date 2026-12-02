@@ -117,7 +117,7 @@ describe('plugin runtime compatibility', () => {
       expect(register).toHaveBeenCalledExactlyOnceWith(ctx, registration.deps);
     }
   });
-  test('publishes one native Pi extension, one skill root, and five specialist assets', () => {
+  test('publishes one native Pi extension, one skill root, and four specialist assets', () => {
     const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));
     expect(packageJson.keywords).toContain('pi-package');
     expect(packageJson.pi).toEqual({
@@ -131,7 +131,6 @@ describe('plugin runtime compatibility', () => {
     ).toEqual([
       'thoth-designer.md',
       'thoth-explorer.md',
-      'thoth-librarian.md',
       'thoth-oracle.md',
       'thoth-worker.md',
     ]);

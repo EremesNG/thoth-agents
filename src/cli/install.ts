@@ -183,7 +183,7 @@ function formatConfigSummary(dryRun: boolean | undefined): string {
   lines.push(`${BOLD}Configuration Summary${RESET}`);
   lines.push('');
   lines.push(`  ${BOLD}Profile:${RESET} ${BLUE}openai${RESET}`);
-  lines.push(`  ${SYMBOLS.check} Six-role adaptive thoth-agents roster`);
+  lines.push(`  ${SYMBOLS.check} Five-role adaptive thoth-agents roster`);
   lines.push(`  ${SYMBOLS.check} OpenAI models by default`);
   lines.push(
     `  ${SYMBOLS.check} Proportional SDD and ID-named substantial-change records`,
@@ -480,7 +480,7 @@ async function runInstall(
   const modelsInfo = 'Default configuration uses OpenAI models.';
   console.log(`${BOLD}${modelsInfo}${RESET}`);
   console.log(
-    `  ${DIM}Includes the six-role adaptive roster, native parallel delegation, and proportional SDD governance.${RESET}`,
+    `  ${DIM}Includes the five-role adaptive roster, native parallel delegation, and proportional SDD governance.${RESET}`,
   );
   return 0;
 }

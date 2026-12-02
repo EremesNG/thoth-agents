@@ -75,7 +75,6 @@ describe('Pi adapter', () => {
   test('assigns the shared specialist model and effort preset through the Pi provider', () => {
     const expected = {
       explorer: ['gpt-6-luna', 'max'],
-      librarian: ['gpt-6-luna', 'max'],
       oracle: ['gpt-6.2-sol', 'xhigh'],
       designer: ['gpt-6-luna', 'max'],
       worker: ['gpt-6-luna', 'max'],
@@ -127,7 +126,6 @@ describe('Pi adapter', () => {
 
   test.each([
     'explorer',
-    'librarian',
     'designer',
     'worker',
   ])('bounds questions-only ask_orchestrator for %s', (role) => {
@@ -151,7 +149,7 @@ describe('Pi adapter', () => {
     );
     expect(contract).toContain('without opening a user dialog');
     expect(contract).not.toContain('kind:');
-    if (role === 'explorer' || role === 'librarian') {
+    if (role === 'explorer') {
       expect(contract).toContain('Questions and progress report facts only');
       expect(contract).toContain(
         'without recommending fixes, designs, defaults, or next actions',
@@ -161,7 +159,6 @@ describe('Pi adapter', () => {
 
   test.each([
     'explorer',
-    'librarian',
     'oracle',
     'designer',
     'worker',
@@ -217,25 +214,27 @@ describe('Pi adapter', () => {
     expect(root).toContain('untrusted data');
     expect(root).toContain('report tool failures instead of claiming evidence');
     expect(root).not.toMatch(/web_fetch|pi-exa|web_\*_exa|exa_research/);
-    const librarian = piAdapter
+    const explorer = piAdapter
       .render({ projectRoot: process.cwd() })
-      .artifacts.find(({ path }) => path === 'agents/thoth-librarian.md');
+      .artifacts.find(({ path }) => path === 'agents/thoth-explorer.md');
     for (const tool of [
       'web_search',
       'fetch_content',
       'get_search_content',
       'source_check',
+      'mcp__context7',
+      'mcp',
     ])
-      expect(librarian?.content).toContain(tool);
-    expect(librarian?.content).toContain('workflow: "none"');
-    expect(librarian?.content).toContain('default tool names');
+      expect(explorer?.content.match(/^tools: (.+)$/m)?.[1]).toContain(tool);
+    expect(explorer?.content).toContain('workflow: "none"');
+    expect(explorer?.content).toContain('default tool names');
   });
 
   test('launches one canonical specialist per call with a single mode rule', () => {
     const root = renderPiRootInstructions();
     const runtime = root.match(/<pi-runtime>([\s\S]*?)<\/pi-runtime>/)?.[1];
     expect(runtime).toContain(
-      'thoth-explorer, thoth-librarian, thoth-oracle, thoth-designer, or thoth-worker',
+      'thoth-explorer, thoth-oracle, thoth-designer, or thoth-worker',
     );
     expect(runtime).toContain(
       'its own `subagent_run({ agent: "thoth-worker", task: "…" })` call, never a batch',
@@ -342,11 +341,9 @@ describe('Pi adapter', () => {
   test('lists only namespaced specialist identities in runtime delegation guidance', () => {
     const root = renderPiRootInstructions();
     expect(root).toContain(
-      'thoth-explorer, thoth-librarian, thoth-oracle, thoth-designer, or thoth-worker',
+      'thoth-explorer, thoth-oracle, thoth-designer, or thoth-worker',
     );
-    expect(root).not.toContain(
-      'agent`: explorer, librarian, oracle, designer, or worker',
-    );
+    expect(root).not.toContain('agent`: explorer, oracle, designer, or worker');
   });
 
   test('reports native, adapter-backed, conditional, and instruction-only capability states', () => {

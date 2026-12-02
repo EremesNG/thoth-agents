@@ -1,5 +1,10 @@
 import { previousOpenAIPresets } from '../config/constants';
 import {
+  configHasRetiredResearchRole,
+  RETIRED_RESEARCH_ROLE_WARNING,
+} from '../config/retired-role';
+import {
+  DEFAULT_PROFILE,
   type EffectiveRoster,
   ModelProfileStore,
   type NamedModelProfile,
@@ -18,6 +23,7 @@ export function openCodeProfileStore(
     cwd: process.cwd(),
     configDir: getConfigDir(),
     roster,
+    warn: (message) => console.warn(`[thoth-agents] ${message}`),
   });
 }
 
@@ -27,17 +33,26 @@ export function activeOpenCodeProfile(): {
 } {
   const store = openCodeProfileStore();
   const document = store.read('global');
+  const name = document.active;
   return {
-    name: document.active,
-    profile: document.active
-      ? store.lookup(document.active, 'global')?.profile
-      : undefined,
+    name,
+    profile:
+      name === DEFAULT_PROFILE
+        ? store.defaultProfile()
+        : name
+          ? document.profiles[name]
+          : undefined,
   };
 }
 
 export function effectiveOpenCodeProfile(
   config: Record<string, unknown> | null,
 ): NamedModelProfile {
+  if (configHasRetiredResearchRole(config)) {
+    console.warn(
+      `[thoth-agents] ${RETIRED_RESEARCH_ROLE_WARNING} (thoth-agents.json configuration)`,
+    );
+  }
   const root = (config?.agents ?? {}) as EffectiveRoster;
   const roster: EffectiveRoster = Object.fromEntries(
     PROFILE_ROLES.map((role) => [

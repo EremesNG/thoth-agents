@@ -13,7 +13,7 @@ export function makeToolState(): ToolState {
       locked: action === 'subagent',
     })) as ToolState['roles'][number]['actions'];
   return {
-    specialists: ['explorer', 'librarian', 'oracle', 'designer', 'worker'],
+    specialists: ['explorer', 'oracle', 'designer', 'worker'],
     inventory: [
       { action: 'bash', tools: ['bash'], locked: false },
       { action: 'webfetch', tools: ['webfetch'], locked: false },
@@ -24,62 +24,66 @@ export function makeToolState(): ToolState {
       },
       { action: 'subagent', tools: ['subagent_run'], locked: true },
     ],
-    roles: (
-      ['explorer', 'librarian', 'oracle', 'designer', 'worker'] as const
-    ).map((role) => {
-      if (role === 'explorer')
+    roles: (['explorer', 'oracle', 'designer', 'worker'] as const).map(
+      (role) => {
+        if (role === 'explorer')
+          return {
+            role,
+            effectiveScope: 'global' as const,
+            global: {
+              present: true,
+              revision: 'g1',
+              overrides: [
+                { action: 'webfetch', effect: 'deny' as const, matchCount: 1 },
+                { action: 'github*', effect: 'ask' as const, matchCount: 1 },
+                {
+                  action: 'mcp_gone_*',
+                  effect: 'deny' as const,
+                  matchCount: 0,
+                },
+              ],
+            },
+            project: empty,
+            actions: actions([
+              ['bash', 'allow', 'default'],
+              ['webfetch', 'deny', 'global', 'allow'],
+              ['github', 'ask', 'global', 'deny'],
+              ['subagent', 'deny', 'default'],
+            ]),
+          };
+        if (role === 'designer')
+          return {
+            role,
+            effectiveScope: 'project' as const,
+            global: empty,
+            project: {
+              present: true,
+              revision: 'p1',
+              overrides: [
+                { action: 'bash', effect: 'allow' as const, matchCount: 1 },
+              ],
+            },
+            actions: actions([
+              ['bash', 'allow', 'project', 'deny'],
+              ['webfetch', 'allow', 'default'],
+              ['github', 'deny', 'default'],
+              ['subagent', 'deny', 'default'],
+            ]),
+          };
         return {
           role,
-          effectiveScope: 'global' as const,
-          global: {
-            present: true,
-            revision: 'g1',
-            overrides: [
-              { action: 'webfetch', effect: 'deny' as const, matchCount: 1 },
-              { action: 'github*', effect: 'ask' as const, matchCount: 1 },
-              { action: 'mcp_gone_*', effect: 'deny' as const, matchCount: 0 },
-            ],
-          },
+          effectiveScope: 'default' as const,
+          global: empty,
           project: empty,
           actions: actions([
             ['bash', 'allow', 'default'],
-            ['webfetch', 'deny', 'global', 'allow'],
-            ['github', 'ask', 'global', 'deny'],
-            ['subagent', 'deny', 'default'],
-          ]),
-        };
-      if (role === 'designer')
-        return {
-          role,
-          effectiveScope: 'project' as const,
-          global: empty,
-          project: {
-            present: true,
-            revision: 'p1',
-            overrides: [
-              { action: 'bash', effect: 'allow' as const, matchCount: 1 },
-            ],
-          },
-          actions: actions([
-            ['bash', 'allow', 'project', 'deny'],
             ['webfetch', 'allow', 'default'],
             ['github', 'deny', 'default'],
             ['subagent', 'deny', 'default'],
           ]),
         };
-      return {
-        role,
-        effectiveScope: 'default' as const,
-        global: empty,
-        project: empty,
-        actions: actions([
-          ['bash', 'allow', 'default'],
-          ['webfetch', 'allow', 'default'],
-          ['github', 'deny', 'default'],
-          ['subagent', 'deny', 'default'],
-        ]),
-      };
-    }),
+      },
+    ),
     warnings: [],
   };
 }

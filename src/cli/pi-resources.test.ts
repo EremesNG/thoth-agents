@@ -36,6 +36,94 @@ function fixture() {
 }
 
 describe('Pi specialist synchronization', () => {
+  test('reports the ignored retired project overlay without rewriting it', () => {
+    const options = fixture();
+    const projectRoot = join(options.packageRoot, '.pi');
+    const overlay = join(projectRoot, 'subagents.json');
+    mkdirSync(projectRoot);
+    const content = JSON.stringify({
+      agents: {
+        'thoth-librarian': { model: 'ignored/model', tools: ['read'] },
+        'thoth-explorer': { tools: ['grep'] },
+      },
+    });
+    writeFileSync(overlay, content);
+    const result = syncPiSpecialists({
+      ...options,
+      projectRoots: [join(projectRoot, 'agents')],
+    });
+    expect(result.success).toBe(true);
+    expect(result.diagnostics).toEqual([
+      expect.stringMatching(/librarian.*merged into explorer/),
+    ]);
+    expect(readFileSync(overlay, 'utf8')).toBe(content);
+  });
+
+  test.each([
+    'unedited',
+    'edited',
+    'unowned',
+  ])('retires only the unedited previous Pi definition (%s)', (kind) => {
+    const options = fixture();
+    const target = join(options.piRoot, 'agents', 'thoth-librarian.md');
+    mkdirSync(dirname(target), { recursive: true });
+    const shipped = readFileSync(
+      new URL('./fixtures/pi-v0.18-retired-librarian.md', import.meta.url),
+      'utf8',
+    );
+    const content =
+      kind === 'unedited'
+        ? shipped
+        : kind === 'edited'
+          ? `${shipped}operator edit
+`
+          : shipped.replace('managed-by: thoth-agents', 'managed-by: operator');
+    writeFileSync(target, content);
+    const result = syncPiSpecialists(options);
+    if (kind === 'unowned') {
+      expect(result).toMatchObject({
+        success: false,
+        changed: [],
+        conflicts: [target],
+      });
+      expect(existsSync(join(dirname(target), 'thoth-explorer.md'))).toBe(
+        false,
+      );
+    } else {
+      expect(result.success).toBe(true);
+      expect(existsSync(join(dirname(target), 'thoth-explorer.md'))).toBe(true);
+    }
+    if (kind === 'unedited') expect(existsSync(target)).toBe(false);
+    else expect(readFileSync(target, 'utf8')).toBe(content);
+    if (kind === 'edited')
+      expect(result.diagnostics).toEqual([
+        expect.stringMatching(/edited.*thoth-librarian/),
+      ]);
+  });
+
+  test.each([
+    'read, bash, grep, find, ls, mem_recall, mem_get, codemode',
+    'read, grep',
+  ])('updates prior shipped Explorer tools but preserves explicit changes (%s)', (tools) => {
+    const options = fixture();
+    const asset = piAdapter
+      .render({ projectRoot: process.cwd() })
+      .artifacts.find(({ path }) => path === 'agents/thoth-explorer.md');
+    const bundled = String(asset?.content);
+    writeFileSync(
+      join(options.packageRoot, 'pi', 'agents', 'thoth-explorer.md'),
+      bundled,
+    );
+    const target = join(options.piRoot, 'agents', 'thoth-explorer.md');
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, bundled.replace(/^tools:.*$/m, `tools: "${tools}"`));
+    expect(syncPiSpecialists(options).success).toBe(true);
+    const installed = readFileSync(target, 'utf8');
+    if (tools === 'read, grep')
+      expect(installed).toContain(`tools: "${tools}"`);
+    else expect(installed.match(/^tools:.*$/m)?.[0]).toContain('web_search');
+  });
+
   test('recommends project tool overlays when project definitions may shadow globals', () => {
     const options = fixture();
     const projectRoot = join(options.packageRoot, '.pi', 'agents');
@@ -103,7 +191,6 @@ Old body.
 
   test.each([
     ['explorer', 'gpt-6-luna', 'low', 'gpt-6-luna', 'max'],
-    ['librarian', 'gpt-6-luna', 'high', 'gpt-6-luna', 'max'],
     ['oracle', 'gpt-6-astra', 'medium', 'gpt-6.2-sol', 'xhigh'],
     ['designer', 'gpt-6-sol', 'medium', 'gpt-6-luna', 'max'],
     ['worker', 'gpt-6-luna', 'max', 'gpt-6-luna', 'max'],
@@ -198,7 +285,7 @@ Old body.
     expect(workerContent).toContain('effort: max');
     const explorerContent = readFileSync(explorer, 'utf8');
     expect(explorerContent).toContain(
-      'tools: "read, bash, grep, find, ls, mem_recall, mem_get, codemode"',
+      'tools: "read, bash, grep, find, ls, mem_recall, mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check"',
     );
     expect(explorerContent).not.toMatch(/^subagent_mode:/m);
     expect(syncPiSpecialists(options).changed).toEqual([]);
@@ -366,7 +453,33 @@ Old body.
     expect(readFileSync(target, 'utf8')).toBe(legacy);
   });
 
-  test('preserves malformed semantic tool fields byte-for-byte with diagnostics', () => {
+  test.each([
+    {
+      role: 'worker',
+      fields: 'defaults: &defaults [read]\ntools: *defaults',
+      diagnostic: /worker.*anchors|worker.*aliases/i,
+    },
+    {
+      role: 'explorer',
+      fields: 'tools: read\n"tools" : [bash]',
+      diagnostic: /explorer.*duplicate.*tools/i,
+    },
+    {
+      role: 'designer',
+      fields: 'tools: read\n  - bash',
+      diagnostic: /designer.*tools.*continuation/i,
+    },
+    {
+      role: 'oracle',
+      fields: 'disallowed_tools: read\n"disallowed_tools" : bash',
+      diagnostic: /oracle.*duplicate.*disallowed_tools/i,
+    },
+    {
+      role: 'designer',
+      fields: 'tools:\n  - read\n    - bash',
+      diagnostic: /designer.*tools.*continuation/i,
+    },
+  ] as const)('preserves malformed semantic tool fields byte-for-byte with diagnostics ($role: $fields)', (item) => {
     const options = fixture();
     for (const artifact of piAdapter.render({ projectRoot: process.cwd() })
       .artifacts) {
@@ -375,55 +488,50 @@ Old body.
         String(artifact.content),
       );
     }
-    const cases = [
-      {
-        role: 'worker',
-        fields: 'defaults: &defaults [read]\ntools: *defaults',
-        diagnostic: /worker.*anchors|worker.*aliases/i,
-      },
-      {
-        role: 'explorer',
-        fields: 'tools: read\n"tools" : [bash]',
-        diagnostic: /explorer.*duplicate.*tools/i,
-      },
-      {
-        role: 'librarian',
-        fields: 'tools: read\n  - bash',
-        diagnostic: /librarian.*tools.*continuation/i,
-      },
-      {
-        role: 'oracle',
-        fields: 'disallowed_tools: read\n"disallowed_tools" : bash',
-        diagnostic: /oracle.*duplicate.*disallowed_tools/i,
-      },
-      {
-        role: 'designer',
-        fields: 'tools:\n  - read\n    - bash',
-        diagnostic: /designer.*tools.*continuation/i,
-      },
-    ] as const;
-    const agents = join(options.piRoot, 'agents');
-    mkdirSync(agents, { recursive: true });
-    const originals = new Map<string, string>();
-    for (const { role, fields } of cases) {
-      const name = `thoth-${role}`;
-      const target = join(agents, `${name}.md`);
-      const content = `---\nname: ${name}\nmanaged-by: thoth-agents\n${fields}\n---\nKeep this exact file.\n`;
-      originals.set(target, content);
-      writeFileSync(target, content);
-    }
-
+    const target = join(options.piRoot, 'agents', `thoth-${item.role}.md`);
+    mkdirSync(dirname(target), { recursive: true });
+    const content = `---
+name: thoth-${item.role}
+managed-by: thoth-agents
+${item.fields}
+---
+Keep this exact file.
+`;
+    writeFileSync(target, content);
     const result = syncPiSpecialists(options);
-
     expect(result.success).toBe(true);
-    expect(result.changed).toEqual([]);
-    for (const { diagnostic } of cases)
-      expect(result.diagnostics.join('\n')).toMatch(diagnostic);
-    for (const [target, content] of originals)
-      expect(readFileSync(target, 'utf8')).toBe(content);
+    expect(result.changed).not.toContain(target);
+    expect(result.diagnostics.join('\n')).toMatch(item.diagnostic);
+    expect(readFileSync(target, 'utf8')).toBe(content);
   });
 
-  test('sync interprets escaped semantic keys and refuses ambiguous duplicates', () => {
+  test.each([
+    {
+      role: 'worker',
+      fields: '"\\u0074ools": [read]',
+      accepted: 'tools: "read"',
+    },
+    {
+      role: 'explorer',
+      fields: 'tools: read\n"\\u0074ools" : [bash]',
+      diagnostic: /explorer.*duplicate.*tools/i,
+    },
+    {
+      role: 'designer',
+      fields: '"disallowed_\\u0074ools": bash',
+      accepted: 'disallowed_tools: "bash"',
+    },
+    {
+      role: 'oracle',
+      fields: 'disallowed_tools: read\n? disallowed_tools\n: bash',
+      diagnostic: /oracle.*duplicate.*disallowed_tools/i,
+    },
+    {
+      role: 'designer',
+      fields: 'tools: read\n# comment\n  - bash',
+      diagnostic: /designer.*Invalid Pi specialist YAML frontmatter/i,
+    },
+  ] as const)('sync interprets escaped semantic keys and refuses ambiguous duplicates ($role: $fields)', (item) => {
     const options = fixture();
     for (const artifact of piAdapter.render({ projectRoot: process.cwd() })
       .artifacts) {
@@ -432,59 +540,25 @@ Old body.
         String(artifact.content),
       );
     }
-    const cases = [
-      {
-        role: 'worker',
-        fields: '"\\u0074ools": [read]',
-        accepted: 'tools: "read"',
-      },
-      {
-        role: 'explorer',
-        fields: 'tools: read\n"\\u0074ools" : [bash]',
-        diagnostic: /explorer.*duplicate.*tools/i,
-      },
-      {
-        role: 'librarian',
-        fields: '"disallowed_\\u0074ools": bash',
-        accepted: 'disallowed_tools: "bash"',
-      },
-      {
-        role: 'oracle',
-        fields: 'disallowed_tools: read\n? disallowed_tools\n: bash',
-        diagnostic: /oracle.*duplicate.*disallowed_tools/i,
-      },
-      {
-        role: 'designer',
-        fields: 'tools: read\n# comment\n  - bash',
-        diagnostic: /designer.*Invalid Pi specialist YAML frontmatter/i,
-      },
-    ] as const;
-    const agents = join(options.piRoot, 'agents');
-    mkdirSync(agents, { recursive: true });
-    const originals = new Map<string, string>();
-    for (const { role, fields } of cases) {
-      const target = join(agents, `thoth-${role}.md`);
-      const content = `---\nname: thoth-${role}\nmanaged-by: thoth-agents\n${fields}\n---\nKeep this exact file.\n`;
-      originals.set(target, content);
-      writeFileSync(target, content);
-    }
-
+    const target = join(options.piRoot, 'agents', `thoth-${item.role}.md`);
+    mkdirSync(dirname(target), { recursive: true });
+    const content = `---
+name: thoth-${item.role}
+managed-by: thoth-agents
+${item.fields}
+---
+Keep this exact file.
+`;
+    writeFileSync(target, content);
     const result = syncPiSpecialists(options);
-
     expect(result.success).toBe(true);
-    expect(result.changed).toHaveLength(2);
-    for (const item of cases)
-      if ('diagnostic' in item)
-        expect(result.diagnostics.join('\n')).toMatch(item.diagnostic);
-    for (const [target, content] of originals) {
-      const current = readFileSync(target, 'utf8');
-      const role = target.match(/thoth-(\w+)\.md$/)?.[1];
-      const accepted = cases.find(
-        (item) => 'accepted' in item && item.role === role,
-      );
-      if (accepted && 'accepted' in accepted)
-        expect(current).toContain(accepted.accepted);
-      else expect(current).toBe(content);
+    if ('diagnostic' in item) {
+      expect(result.changed).not.toContain(target);
+      expect(result.diagnostics.join('\n')).toMatch(item.diagnostic);
+      expect(readFileSync(target, 'utf8')).toBe(content);
+    } else {
+      expect(result.changed).toContain(target);
+      expect(readFileSync(target, 'utf8')).toContain(item.accepted);
     }
   });
 

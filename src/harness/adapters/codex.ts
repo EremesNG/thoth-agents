@@ -63,7 +63,7 @@ function createCodexPluginPackageManifest(context: HarnessRenderContext): {
     name: 'thoth-agents',
     version: readRootPackageVersion(context),
     description:
-      'Bundled AI-first work skills and MCP configuration; the six-role global Codex layer requires thoth-agents CLI setup.',
+      'Bundled AI-first work skills and MCP configuration; the five-role global Codex layer requires thoth-agents CLI setup.',
   };
 }
 

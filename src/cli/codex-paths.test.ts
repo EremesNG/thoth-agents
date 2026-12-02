@@ -17,7 +17,6 @@ describe('Codex path resolution', () => {
     );
     expect(targets.roleAgentPaths.map((target) => target.role)).toEqual([
       'explorer',
-      'librarian',
       'oracle',
       'designer',
       'worker',

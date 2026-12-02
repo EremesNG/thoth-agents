@@ -50,8 +50,8 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
     ),
   );
   writeFileSync(
-    join(agents, 'thoth-librarian.md'),
-    readFileSync(join(agents, 'thoth-librarian.md'), 'utf8').replace(
+    join(agents, 'thoth-designer.md'),
+    readFileSync(join(agents, 'thoth-designer.md'), 'utf8').replace(
       '---\nInstructions',
       'tools:\n  - lookup_docs\n  - read\n---\nInstructions',
     ),
@@ -65,25 +65,12 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
   );
 
   const snapshot = readPiToolConfig(piRoot);
-  expect(snapshot.roles).toHaveLength(5);
+  expect(snapshot.roles).toHaveLength(4);
   expect(
     snapshot.roles.map(({ role, defaultTools }) => [role, defaultTools]),
   ).toEqual([
     [
       'explorer',
-      [
-        'read',
-        'bash',
-        'grep',
-        'find',
-        'ls',
-        'mem_recall',
-        'mem_get',
-        'codemode',
-      ],
-    ],
-    [
-      'librarian',
       [
         'read',
         'bash',
@@ -134,9 +121,9 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
   expect(snapshot.roles.find(({ role }) => role === 'explorer')).toMatchObject({
     tools: ['read', 'bash'],
   });
-  expect(
-    snapshot.roles.find(({ role }) => role === 'librarian')?.tools,
-  ).toEqual(['lookup_docs', 'read']);
+  expect(snapshot.roles.find(({ role }) => role === 'designer')?.tools).toEqual(
+    ['lookup_docs', 'read'],
+  );
   expect(snapshot.roles.find(({ role }) => role === 'oracle')?.tools).toEqual([
     'retired_extension',
     'read',
@@ -656,8 +643,8 @@ test('reports partial writes with a refreshed retry snapshot', () => {
   const snapshot = readPiToolConfig(piRoot);
   const roles = [
     { role: 'explorer' as const, tools: ['first_tool'] },
-    { role: 'librarian' as const, tools: ['second_tool'] },
-    { role: 'oracle' as const, tools: ['third_tool'] },
+    { role: 'oracle' as const, tools: ['second_tool'] },
+    { role: 'designer' as const, tools: ['third_tool'] },
   ];
   const originalWrite = managedWrite.writePiManagedText;
   let count = 0;
@@ -678,14 +665,13 @@ test('reports partial writes with a refreshed retry snapshot', () => {
   const retry = savePiToolConfig(partial.snapshot, roles);
   expect(retry).toMatchObject({
     success: true,
-    changedRoles: ['librarian', 'oracle'],
+    changedRoles: ['oracle', 'designer'],
   });
   expect(readPiToolConfig(piRoot).roles.map(({ tools }) => tools)).toEqual([
     ['first_tool'],
     ['second_tool'],
     ['third_tool'],
     readPiToolConfig(piRoot).roles[3]?.defaultTools,
-    readPiToolConfig(piRoot).roles[4]?.defaultTools,
   ]);
 });
 

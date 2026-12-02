@@ -107,13 +107,9 @@ function roleArtifacts(config?: PluginConfig): HarnessArtifact[] {
                 ]
               : []),
             '- Optional brief `notify_orchestrator({ message: "…" })` progress/checkpoint updates return immediately, are recorded on this task, and do not trigger a root turn; root still owns progress tracking.',
-            ...(role.name === 'explorer' || role.name === 'librarian'
+            ...(role.name === 'explorer'
               ? [
                   '- Questions and progress report facts only: include options and evidence without recommending fixes, designs, defaults, or next actions.',
-                ]
-              : []),
-            ...(role.name === 'librarian'
-              ? [
                   '- Before claiming research evidence, verify that the Context7, web-access, or MCP provider is loaded and that every required tool is registered.',
                   '- Use the pi-web-access default tool names: call `web_search` with `workflow: "none"` for delegated research, use `fetch_content` for retrieval, `get_search_content` for selected or paginated results, and `source_check` for claim checks. Operator aliases or disabled tools can make these defaults unavailable; report provider or tool failures instead of claiming evidence.',
                 ]

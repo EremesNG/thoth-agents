@@ -54,9 +54,26 @@ it('resolves hermetic paths with the CLI precedence', () => {
   expect([...SPECIALIST_ROLES].sort()).toEqual([
     'designer',
     'explorer',
-    'librarian',
     'oracle',
     'worker',
+  ]);
+});
+
+it('preserves Explorer rules and warns about the retired role in a mixed document', () => {
+  const overrides = [{ action: 'webfetch', effect: 'deny' }];
+  raw(
+    'global',
+    JSON.stringify({
+      version: 1,
+      roles: { explorer: { overrides }, librarian: false },
+    }),
+  );
+  const state = store.resolve();
+  expect(state.effective).toEqual({
+    explorer: { origin: 'global', overrides },
+  });
+  expect(state.warnings).toEqual([
+    expect.stringMatching(/librarian.*merged into explorer/),
   ]);
 });
 

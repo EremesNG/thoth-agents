@@ -50,8 +50,7 @@ export const CLAUDE_CODE_CAPABILITIES: HarnessCapabilities =
   CLAUDE_CODE_PROMPT_DIALECT.capabilities.capabilities;
 
 export const CLAUDE_CODE_SUBAGENT_DEFAULT_MODELS = {
-  explorer: 'haiku',
-  librarian: 'sonnet',
+  explorer: 'sonnet',
   oracle: 'opus',
   designer: 'sonnet',
   worker: 'sonnet',
@@ -66,7 +65,6 @@ export const CLAUDE_CODE_SUBAGENT_DEFAULT_EFFORTS = {
   explorer: 'medium',
   designer: 'medium',
   worker: 'medium',
-  librarian: 'high',
   oracle: 'high',
 } as const satisfies Record<ClaudeCodeSubagentName, string>;
 
@@ -218,7 +216,7 @@ function createPluginManifest(
     name: 'thoth-agents',
     version: readRootPackageVersion(context),
     description:
-      'Adaptive multi-harness agent pack with six roles and proportional SDD governance for Claude Code.',
+      'Adaptive multi-harness agent pack with five roles and proportional SDD governance for Claude Code.',
     author: { name: 'thoth-agents' },
     hooks: './claude-hooks/hooks.json',
   };

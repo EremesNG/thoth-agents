@@ -109,14 +109,13 @@ const ROUTING_CASES: RoutingCase[] = [
     id: 'read-explorer-discovery',
     expectedOwner: 'explorer',
     forbiddenOwners: ['orchestrator', 'designer', 'worker'],
-    ownerTrigger:
-      /source.*flow.*responsibility.*ownership.*behavior.*unknown or uncertain/i,
+    ownerTrigger: /uncertain repository source.*flow.*ownership.*behavior/i,
   },
   {
-    id: 'read-librarian-external',
-    expectedOwner: 'librarian',
+    id: 'read-explorer-external',
+    expectedOwner: 'explorer',
     forbiddenOwners: ['orchestrator', 'worker'],
-    ownerTrigger: /current authoritative external evidence is required/i,
+    ownerTrigger: /current or unfamiliar external facts/i,
   },
   {
     id: 'read-oracle-verification',
@@ -358,7 +357,12 @@ describe('canonical agent routing', () => {
         .length;
 
     expect(behavioral.length).toBeGreaterThanOrEqual(15);
-    expect(ownerCount('librarian')).toBeGreaterThanOrEqual(2);
+    expect(
+      behavioral.filter(
+        ({ id, expected_owner }) =>
+          expected_owner === 'explorer' && /external|version-policy/.test(id),
+      ),
+    ).toHaveLength(2);
     expect(ownerCount('designer')).toBeGreaterThanOrEqual(2);
     expect(
       behavioral
@@ -454,7 +458,6 @@ describe('canonical agent routing', () => {
 
   test.each([
     'explorer',
-    'librarian',
     'oracle',
   ] as const)('%s rejects mutation and names escalation', (name) => {
     const role = getAgentRole(name);
@@ -465,7 +468,7 @@ describe('canonical agent routing', () => {
 
   test('preserves one-writer ownership and compact child results', () => {
     expect(getAgentPackContract().orchestrationPolicy.singleWriter).toBe(true);
-    for (const role of ['explorer', 'librarian'] as const) {
+    for (const role of ['explorer'] as const) {
       const description = renderAgentRoutingDescription(getAgentRole(role));
       expect(description).toContain(
         'Return: compact markdown fields: conclusion, evidence, verification?, risks?, openQuestions?',

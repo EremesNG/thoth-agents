@@ -9,7 +9,7 @@
     {
       "path": "agents/designer.md",
       "kind": "agent-config",
-      "sha256": "sha256:3be361c32df7e0d495c3a5da6d17b257d662684096d2d71ac5f14de70ec76afa"
+      "sha256": "sha256:70799272886b2aacb3a6be3b8b431f540c2ea696566ca3bb00d3c4391c479b35"
     },
     {
       "path": "agents/explorer.md",
@@ -29,12 +29,12 @@
     {
       "path": "agents/orchestrator.md",
       "kind": "agent-config",
-      "sha256": "sha256:d485c14f8efb9ce86f5f28f4669bed23933b645c6ac0d8460c3d5b8e6d098d9a"
+      "sha256": "sha256:a5f137a15d40f79633ae2552490edcb485175d42d18f26a40eb6f087fb52b0f2"
     },
     {
       "path": "agents/worker.md",
       "kind": "agent-config",
-      "sha256": "sha256:020060b370457d5e23ca11473b9ccffd267aea5a2b746871f719cbfcd7fd56c0"
+      "sha256": "sha256:ee4db169f82a449c0b516d34e3e8fe1dd9a33ceee04021e3de02a630ead282fd"
     },
     {
       "path": "claude-hooks/hooks.json",

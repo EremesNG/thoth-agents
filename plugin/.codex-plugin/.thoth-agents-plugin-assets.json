@@ -17,7 +17,7 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/designer.md",
       "reference": "./codex-hooks/payloads/designer.md",
-      "sha256": "sha256:fd94c3e82dadd6f7a737ae556d4e306040a2479f17b6ef094b1443d5812db0b8"
+      "sha256": "sha256:162b8d11cb509efe02a402b43f911142e7d275da11e419564d81eded30a314d1"
     },
     {
       "field": "hooks",
@@ -41,13 +41,13 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/root.md",
       "reference": "./codex-hooks/payloads/root.md",
-      "sha256": "sha256:6e95d11471db632cf73c3c29c3d2ede7fabb84464ffb14abef92dc9a4038e056"
+      "sha256": "sha256:68ffb386ce6e65c597b41cf2037d1c1c6dc481683c7278251f09cd12f686c94d"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/worker.md",
       "reference": "./codex-hooks/payloads/worker.md",
-      "sha256": "sha256:caf70ed7e0064bc97299aa8eb7634ade951c74f8b0a69d1e2d0dcf01f1d96922"
+      "sha256": "sha256:efb8fc358253607cfe1336da1c091f059fb02d0c5197b1a718544075c090f46e"
     },
     {
       "field": "mcpServers",

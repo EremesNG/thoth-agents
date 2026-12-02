@@ -698,18 +698,18 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "split mixed creative/engineering units between designer and worker with an agreed interface"
+          "pattern": "split mixed presentation/engineering at an agreed interface"
         },
         {
           "source": "orchestration",
-          "pattern": "User/root spec owns system/game rules and balance; worker implements"
+          "pattern": "User/root spec sets system/game rules & balance; worker implements"
         }
       ],
       "rootPatterns": [
-        "designer[^\\n]*creative/artistic work[^\\n]*motion/animation[^\\n]*layouts/levels/maps",
-        "worker[^\\n]*Known bounded engineering implementation[^\\n]*Not for visual-only or artistic/creative work",
-        "split mixed creative/engineering units between designer and worker with an agreed interface",
-        "User/root spec owns system/game rules and balance; worker implements"
+        "designer[^\\n]*Implement user-facing UI/UX and creative work[^\\n]*motion[^\\n]*levels/maps",
+        "worker[^\\n]*Known bounded engineering[^\\n]*Not: Presentation/creative work or design judgment",
+        "split mixed presentation/engineering at an agreed interface",
+        "User/root spec sets system/game rules & balance; worker implements"
       ],
       "input": {
         "role": "designer",
@@ -724,6 +724,121 @@
       "memoryPatterns": [
         "none forbids provider work",
         "Root lifecycle ownership never transfers to this delegate"
+      ]
+    },
+    {
+      "id": "designer-drag-presentation-routing",
+      "contract": "delegated-memory",
+      "polarity": "positive",
+      "scenario": "Fix jittery drag ordering and clamp the timeline item on screen without changing its allowed hours: Designer implements both gesture behaviors.",
+      "productPatterns": [
+        {
+          "source": "orchestration",
+          "pattern": "\"role\":\"designer\",\"selectWhen\":\"[^\"]*interaction state[^\"]*drag ordering[^\"]*on-screen clamping"
+        }
+      ],
+      "rootPatterns": [
+        "designer[^\\n]*Implement user-facing UI/UX[^\\n]*drag ordering[^\\n]*on-screen clamping",
+        "Route by behavior ownership, not symptom/file"
+      ],
+      "input": {
+        "role": "designer",
+        "authorization": "none"
+      },
+      "expected": {
+        "availableAuthorizations": ["none", "recall", "observe"],
+        "requiresParentContext": true,
+        "ownsRootLifecycle": false,
+        "workspaceMode": "write-capable"
+      },
+      "memoryPatterns": [
+        "Root lifecycle ownership never transfers to this delegate"
+      ]
+    },
+    {
+      "id": "worker-authoritative-drag-range-routing",
+      "contract": "delegated-memory",
+      "polarity": "positive",
+      "scenario": "Enforce the timeline item's authoritative allowed hours when committing a drag: Worker implements the rule even if it lives in UI code. Split any accompanying on-screen clamp to Designer at an agreed interface.",
+      "productPatterns": [
+        {
+          "source": "orchestration",
+          "pattern": "\"role\":\"worker\",\"selectWhen\":\"[^\"]*even in UI code: authoritative[^\"]*allowed ranges"
+        }
+      ],
+      "rootPatterns": [
+        "worker[^\\n]*even in UI code: authoritative[^\\n]*allowed ranges",
+        "split mixed presentation/engineering at an agreed interface"
+      ],
+      "input": {
+        "role": "worker",
+        "authorization": "none"
+      },
+      "expected": {
+        "availableAuthorizations": ["none", "recall", "observe"],
+        "requiresParentContext": true,
+        "ownsRootLifecycle": false,
+        "workspaceMode": "write-capable"
+      },
+      "memoryPatterns": [
+        "Root lifecycle ownership never transfers to this delegate"
+      ]
+    },
+    {
+      "id": "root-exact-literal-label-edit",
+      "contract": "delegated-memory",
+      "polarity": "positive",
+      "scenario": "Replace the exact label ‘Send form’ with ‘Submit form’: root may do the copy-only replacement when its one literal search finds exactly one occurrence, then verify without further discovery.",
+      "productPatterns": [
+        {
+          "source": "orchestration",
+          "pattern": "Literal edit: user-supplied exact old→new only[^\"]*one literal old-text search; exactly one occurrence → replace without logic/behavior change"
+        }
+      ],
+      "rootPatterns": [
+        "Before first read/search/shell[^\\n]*or dispatch, except literal edit",
+        "Literal edit: user-supplied exact old→new only[^\\n]*one literal old-text search; exactly one occurrence → replace without logic/behavior change; focused verification, no follow-on discovery"
+      ],
+      "input": {
+        "role": "orchestrator",
+        "authorization": "none"
+      },
+      "expected": {
+        "availableAuthorizations": ["none", "recall", "observe"],
+        "requiresParentContext": false,
+        "ownsRootLifecycle": true,
+        "workspaceMode": "adaptive-root"
+      },
+      "memoryPatterns": [
+        "The root coordinator owns authorization, root lifecycle"
+      ]
+    },
+    {
+      "id": "delegate-second-literal-label-edit",
+      "contract": "delegated-memory",
+      "polarity": "negative",
+      "scenario": "After using the root literal-edit exception for ‘Send form’ → ‘Submit form’, delegate the second replacement ‘Abandon form’ → ‘Cancel form’ in the same request instead of searching again.",
+      "productPatterns": [
+        {
+          "source": "orchestration",
+          "pattern": "Once per user request across items/subtasks: one literal old-text search[^\"]*Else delegate[^\"]*second search"
+        }
+      ],
+      "rootPatterns": [
+        "Once per user request across items/subtasks: one literal old-text search[^\\n]*Else delegate[^\\n]*second search"
+      ],
+      "input": {
+        "role": "orchestrator",
+        "authorization": "none"
+      },
+      "expected": {
+        "availableAuthorizations": ["none", "recall", "observe"],
+        "requiresParentContext": false,
+        "ownsRootLifecycle": true,
+        "workspaceMode": "adaptive-root"
+      },
+      "memoryPatterns": [
+        "The root coordinator owns authorization, root lifecycle"
       ]
     }
   ]

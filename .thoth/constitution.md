@@ -1,17 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: 10.2.0 -> 11.0.0
-- Modified principles: Principle 2 redefines SDD as seven phases (explore, resolve uncertainty, classify, plan, implement, verify, archive), resume-test classification and the flat `.thoth/changes/<id>.md` record; Principle 3 replaces closeout with archive-stage provenance; Principle 4 scopes substantial final Oracle review to named R-n risks, requires cited blocking findings (max three) and bounds gate retries with three-round escalation and same-gate continuation.
+- Version change: 11.0.0 -> 12.0.0
+- Modified principles: Principle 3 removes the `librarian` role (merged into `explorer`, which now covers local and external evidence), leaving a five-role pack, and restates designer ownership (user-facing presentation and creative work in any medium) and worker ownership (engineering of any size, including authoritative rules in UI code).
 - Added sections: None
 - Removed sections: None
-- Templates: ✅ skills/thoth-constitution/templates/constitution.md; ✅ skills/thoth-sdd (SKILL, references, template, validators); ✅ root/Oracle prompts and generated plugin/Pi assets; ✅ docs
-- Follow-up TODOs: None (propagated in change sdd-odd-simplification)
+- Templates: ✅ skills/thoth-constitution/templates/constitution.md (names no roster; unchanged); ⏳ role prompts, generated plugin/Pi assets and docs (propagated by change unify-explorer-specialist-prompts)
+- Follow-up TODOs: Complete propagation in change unify-explorer-specialist-prompts
 -->
 # thoth-agents Project Constitution
 
-**Version**: 11.0.0<br>
+**Version**: 12.0.0<br>
 **Ratified**: 2026-06-16<br>
-**Last amended**: 2026-11-27
+**Last amended**: 2026-12-02
 
 ## Principles
 
@@ -60,10 +60,10 @@ auto-incremented as part of workflow execution.
 
 ### 3. Bounded roles and authorization
 
-The pack contains `orchestrator`, `explorer`, `librarian`, `oracle`, `designer`,
-and `worker`. Explorer, librarian, and Oracle are read-only; designer owns
-material UI/UX and creative/artistic work; worker owns bounded engineering
-implementation regardless of complexity. Delegation depth is one, each mutable surface has one writer, and no
+The pack contains `orchestrator`, `explorer`, `oracle`, `designer`, and
+`worker`. Explorer (local and external evidence) and Oracle are read-only;
+designer owns user-facing presentation and creative work in any medium; worker
+owns bounded engineering of any size, including authoritative rules in UI code. Delegation depth is one, each mutable surface has one writer, and no
 writer approves their own work.
 
 For substantial work, optional read-only Oracle plan review follows ready only

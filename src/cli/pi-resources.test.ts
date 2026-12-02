@@ -9,8 +9,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
-import { loadSubagentsFromDir } from '../../pi-packages/pi-subagents/src/config';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { loadSubagents } from '../../pi-packages/pi-subagents/src/config';
 import { piAdapter } from '../harness/adapters/pi';
 import { mergePiSubagentsConfig } from './pi-install';
 import { readPiModelConfig, savePiModelConfig } from './pi-model-config';
@@ -19,6 +19,7 @@ import { readPiToolConfig, savePiToolConfig } from './pi-tool-config';
 
 const roots: string[] = [];
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
 });
@@ -61,11 +62,14 @@ describe('Pi specialist synchronization', () => {
   });
 
   test.each([
-    'unedited',
-    'unowned',
-  ])('retires only the unedited previous Pi definition (%s)', (kind) => {
+    ['agents', 'unedited'],
+    ['agents', 'unowned'],
+    ['subagents', 'unedited'],
+    ['subagents', 'unowned'],
+  ] as const)('preflights and retires the previous Pi definition in %s (%s)', (dir, kind) => {
     const options = fixture();
-    const target = join(options.piRoot, 'agents', 'thoth-librarian.md');
+    const target = join(options.piRoot, dir, 'thoth-librarian.md');
+    const explorer = join(options.piRoot, 'agents', 'thoth-explorer.md');
     mkdirSync(dirname(target), { recursive: true });
     const shipped = readFileSync(
       new URL('./fixtures/pi-v0.18-retired-librarian.md', import.meta.url),
@@ -83,12 +87,10 @@ describe('Pi specialist synchronization', () => {
         changed: [],
         conflicts: [target],
       });
-      expect(existsSync(join(dirname(target), 'thoth-explorer.md'))).toBe(
-        false,
-      );
+      expect(existsSync(explorer)).toBe(false);
     } else {
       expect(result.success).toBe(true);
-      expect(existsSync(join(dirname(target), 'thoth-explorer.md'))).toBe(true);
+      expect(existsSync(explorer)).toBe(true);
     }
     if (kind === 'unedited') expect(existsSync(target)).toBe(false);
     else expect(readFileSync(target, 'utf8')).toBe(content);
@@ -96,11 +98,14 @@ describe('Pi specialist synchronization', () => {
   });
 
   test.each([
-    false,
-    true,
-  ])('retires a discoverable edited librarian without losing bytes (backup collision: %s)', (collision) => {
+    ['agents', false],
+    ['agents', true],
+    ['subagents', false],
+    ['subagents', true],
+  ] as const)('retires a discoverable edited librarian from %s without losing bytes (backup collision: %s)', (dir, collision) => {
     const options = fixture();
-    const agentsDir = join(options.piRoot, 'agents');
+    vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
+    const agentsDir = join(options.piRoot, dir);
     const target = join(agentsDir, 'thoth-librarian.md');
     const backup = `${target}.bak`;
     const content = Buffer.from(
@@ -110,7 +115,7 @@ describe('Pi specialist synchronization', () => {
     writeFileSync(target, content);
     if (collision) writeFileSync(backup, 'earlier backup');
     const discover = () =>
-      loadSubagentsFromDir(agentsDir, 'global').map(({ name }) => name);
+      loadSubagents(options.packageRoot).map(({ name }) => name);
     expect(discover()).toEqual(['thoth-librarian']);
 
     const result = syncPiSpecialists(options);

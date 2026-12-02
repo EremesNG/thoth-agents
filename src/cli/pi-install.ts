@@ -47,6 +47,7 @@ import {
 import { type PiPathOptions, type PiPaths, resolvePiPaths } from './pi-paths';
 import {
   hasPiSpecialistOwnership,
+  isRetiredPiSpecialistFilename,
   RETIRED_PI_RESEARCH_NAME,
   syncPiSpecialists,
 } from './pi-resources';
@@ -1019,7 +1020,7 @@ function findAgentConflicts(paths: PiPaths): string[] {
       const role = frontmatterValue(content, 'name');
       const filenameRole = name.slice(0, -'.md'.length).toLowerCase();
       if (
-        filenameRole === RETIRED_PI_RESEARCH_NAME ||
+        isRetiredPiSpecialistFilename(name) ||
         role === RETIRED_PI_RESEARCH_NAME
       ) {
         if (!hasPiSpecialistOwnership(content))

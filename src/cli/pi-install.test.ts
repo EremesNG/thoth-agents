@@ -3829,6 +3829,42 @@ describe('Pi setup', () => {
     ]);
   });
 
+  test.each([
+    ['agents', 'thoth-librarian.md'],
+    ['agents', ' THOTH-LIBRARIAN .md'],
+    ['subagents', 'thoth-librarian.md'],
+    ['subagents', ' THOTH-LIBRARIAN .md'],
+  ])('blocks an unowned retired role in %s before setup mutates anything (%s)', (dir, filename) => {
+    const paths = fixture();
+    const piRoot = join(paths.homeDir, '.pi', 'agent');
+    const target = join(piRoot, dir, filename);
+    const original =
+      '---\ndescription: Operator definition\n---\nCustom role\n';
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, original);
+    const commands: string[] = [];
+    const plan = buildPiSetupPlan({
+      ...paths,
+      commandExecutor: (command) => {
+        commands.push(command);
+        return { exitCode: 1, stdout: '', stderr: 'unexpected command' };
+      },
+    });
+
+    expect(plan.ready).toBe(false);
+    expect(plan.blockers).toContainEqual(expect.stringContaining(target));
+    expect(applyPiSetup(plan)).toMatchObject({
+      success: false,
+      failedStep: 'preflight',
+      changed: [],
+    });
+    expect(commands).toEqual([]);
+    expect(readFileSync(target, 'utf8')).toBe(original);
+    expect(existsSync(`${target}.bak`)).toBe(false);
+    expect(existsSync(join(piRoot, 'agents', 'thoth-explorer.md'))).toBe(false);
+    expect(existsSync(join(piRoot, 'settings.json'))).toBe(false);
+  });
+
   test('preserves unrelated MCP fields for the exact managed merge', () => {
     expect(
       mergePiGrepMcpConfig({

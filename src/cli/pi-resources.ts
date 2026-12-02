@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync, linkSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  linkSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isSeq, parseDocument } from 'yaml';
 import { previousOpenAIPresets } from '../config/constants';
@@ -19,11 +25,18 @@ import {
 import { readPiSpecialistToolOverrides } from './pi-tool-config';
 
 export const RETIRED_PI_RESEARCH_NAME = `thoth-${RETIRED_RESEARCH_ROLE}`;
-const OBSOLETE_PI_SPECIALIST_NAMES = [
-  'thoth-quick',
-  'thoth-deep',
-  RETIRED_PI_RESEARCH_NAME,
-] as const;
+export const RETIRED_PI_BACKUP_WARNING =
+  'Backed up edited retired Pi specialist';
+const OBSOLETE_PI_SPECIALIST_NAMES = ['thoth-quick', 'thoth-deep'] as const;
+
+export function isRetiredPiSpecialistFilename(filename: string): boolean {
+  // Match the native loader's .md filter and normalized filename identity.
+  return (
+    filename.endsWith('.md') &&
+    filename.slice(0, -'.md'.length).trim().toLowerCase() ===
+      RETIRED_PI_RESEARCH_NAME
+  );
+}
 // Exact globally installed definition shipped in thoth-agents v0.18.0. The
 // ownership marker alone cannot distinguish the shipped text from an edit.
 const RETIRED_PI_RESEARCH_DIGEST =
@@ -188,6 +201,7 @@ function linkRetiredPiBackup(target: string): string {
 export function syncPiSpecialists(
   options: PiSpecialistSyncOptions,
 ): PiSpecialistSyncResult {
+  const agentsRoot = join(options.piRoot, 'agents');
   const changed: string[] = [];
   const conflicts: string[] = [];
   const diagnostics: string[] = [];
@@ -216,15 +230,29 @@ export function syncPiSpecialists(
     // Preflight every write and retirement before mutating anything. A role
     // filename alone is never ownership evidence.
     for (const name of PI_SPECIALIST_NAMES) {
-      const target = join(options.piRoot, 'agents', `${name}.md`);
+      const target = join(agentsRoot, `${name}.md`);
       assertSafePiManagedPath(target);
       if (existsSync(target)) {
         const current = readFileSync(target, 'utf8');
         if (!hasPiSpecialistOwnership(current)) conflicts.push(target);
       }
     }
-    for (const name of OBSOLETE_PI_SPECIALIST_NAMES) {
-      const target = join(options.piRoot, 'agents', `${name}.md`);
+    const obsoleteTargets = OBSOLETE_PI_SPECIALIST_NAMES.map((name) => ({
+      target: join(agentsRoot, `${name}.md`),
+      isResearchRole: false,
+    }));
+    // The native loader reads both global roots; quick/deep cleanup is unchanged.
+    for (const root of [agentsRoot, join(options.piRoot, 'subagents')]) {
+      if (!existsSync(root)) continue;
+      for (const filename of readdirSync(root).filter(
+        isRetiredPiSpecialistFilename,
+      ))
+        obsoleteTargets.push({
+          target: join(root, filename),
+          isResearchRole: true,
+        });
+    }
+    for (const { target, isResearchRole } of obsoleteTargets) {
       assertSafePiManagedPath(target);
       if (!existsSync(target)) continue;
       const current = readFileSync(target);
@@ -233,7 +261,7 @@ export function syncPiSpecialists(
         continue;
       }
       const edited =
-        name === RETIRED_PI_RESEARCH_NAME &&
+        isResearchRole &&
         createHash('sha256').update(current).digest('hex') !==
           RETIRED_PI_RESEARCH_DIGEST;
       retired.push({ target, content: current, edited });
@@ -251,7 +279,7 @@ export function syncPiSpecialists(
     for (const role of PI_SPECIALIST_ROLES) {
       const name = piSpecialistName(role);
       const source = join(options.packageRoot, 'pi', 'agents', `${name}.md`);
-      const target = join(options.piRoot, 'agents', `${name}.md`);
+      const target = join(agentsRoot, `${name}.md`);
       if (!existsSync(source))
         throw new Error(`Missing package-owned Pi specialist asset: ${source}`);
       let content = readFileSync(source, 'utf8');
@@ -292,7 +320,7 @@ export function syncPiSpecialists(
           const backup = linkRetiredPiBackup(target);
           changed.push(backup);
           diagnostics.push(
-            `Backed up edited retired Pi specialist to ${backup}. Librarian was merged into explorer.`,
+            `${RETIRED_PI_BACKUP_WARNING} to ${backup}. Librarian was merged into explorer.`,
           );
         }
         rmSync(target);

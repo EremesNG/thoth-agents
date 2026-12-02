@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PI_ROOT_END, PI_ROOT_START } from './harness/writers/pi-agent';
 import piExtension, { type PiExtensionApi } from './pi';
@@ -245,6 +245,45 @@ describe('native Pi extension', () => {
       ).toHaveLength(1);
       expect(existsSync(join(piRoot, 'agents/thoth-explorer.md'))).toBe(true);
       expect(existsSync(join(piRoot, 'agents/thoth-librarian.md'))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('session start warns where edited retired specialists were backed up', () => {
+    const root = mkdtempSync(join(tmpdir(), 'thoth-pi-retired-backup-'));
+    try {
+      const packageRoot = join(root, 'package');
+      const piRoot = join(root, 'home');
+      seedPackageSpecialists(packageRoot);
+      const targets = ['agents', 'subagents'].map((dir) =>
+        join(piRoot, dir, 'thoth-librarian.md'),
+      );
+      for (const target of targets) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(
+          target,
+          '---\nname: thoth-librarian\nmanaged-by: thoth-agents\n---\nOperator edit\n',
+        );
+      }
+      const handlers = new Map<string, PiHandler>();
+      piExtension(
+        { on: (name, handler) => handlers.set(name, handler) },
+        { packageRoot, piRoot },
+      );
+      const notify = vi.fn();
+      for (let i = 0; i < 2; i++)
+        handlers.get('session_start')?.({}, { cwd: root, ui: { notify } });
+      for (const target of targets) {
+        const backup = `${target}.bak`;
+        expect(existsSync(backup)).toBe(true);
+        expect(
+          notify.mock.calls.filter(
+            ([message, level]) =>
+              level === 'warning' && message.includes(backup),
+          ),
+        ).toHaveLength(1);
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

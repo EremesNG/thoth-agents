@@ -3,7 +3,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findPackageRoot } from './cli/package-root';
 import { resolvePiPaths } from './cli/pi-paths';
-import { syncPiSpecialists } from './cli/pi-resources';
+import {
+  RETIRED_PI_BACKUP_WARNING,
+  syncPiSpecialists,
+} from './cli/pi-resources';
 import { createPiToolsPanelAdapter } from './cli/pi-tool-config';
 import { RETIRED_RESEARCH_ROLE_WARNING } from './config/retired-role';
 import { renderPiRootInstructions } from './harness/adapters/pi';
@@ -206,8 +209,10 @@ export default function thothAgentsPiExtension(
         projectRoots: resolvePiPaths({ cwd: ctx?.cwd }).projectAgentRoots,
       });
       if (ctx?.ui?.notify) {
-        const warnings = sync.diagnostics.filter((message) =>
-          message.includes(RETIRED_RESEARCH_ROLE_WARNING),
+        const warnings = sync.diagnostics.filter(
+          (message) =>
+            message.startsWith(RETIRED_RESEARCH_ROLE_WARNING) ||
+            message.startsWith(RETIRED_PI_BACKUP_WARNING),
         );
         if (sync.conflicts.length)
           warnings.push(

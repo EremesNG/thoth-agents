@@ -4,47 +4,23 @@
 
 ### Requirement: Support exactly four harnesses
 
-The system MUST support OpenCode, Codex, Claude Code, and Pi; OpenCode MUST remain the default when no harness is selected, and unsupported harnesses MUST fail explicitly without fallback artifacts or dispatch.
+The system MUST support OpenCode, Codex, Claude Code, and Pi; OpenCode MUST remain the default when no harness is selected, and unsupported harnesses MUST fail explicitly without fallback artifacts or dispatch. Pi installation MUST complete the native delegation and research packages, managed grep.app MCP configuration, root instructions, the four canonical specialist definitions, owned skills, required external skills, provider setup (published-package installs only; explicit local-package-root installs omit it and print separate local provider-install guidance) and ledger record in order; `--dry-run` MUST report every intended command and managed target without changing Pi package, file, skill, provider or ledger state; a failed mandatory step MUST report bounded partial-state diagnostics without recording complete installation. The Pi integration MUST NOT change existing OpenCode, Codex or Claude Code adapter, installation, delegation, provider or generated-package behavior, and active package, CI, skill and documentation surfaces MUST require Node.js `>=22.19`.
 
-#### Scenario: US1 - Install the complete Pi agent pack 1
+#### Scenario: Support exactly four harnesses
 
 - **GIVEN** Pi `0.86.1` or a compatible evidenced release, Node.js `>=22.19`, and an empty isolated Pi home
 - **WHEN** `thoth-agents install --agent=pi` is applied
-- **THEN** the native Pi delegation and research packages, managed grep.app MCP configuration, root instructions, five canonical specialist definitions, owned skills, required external skills, provider setup, and Pi ledger record are completed in order
+- **THEN** the native Pi delegation and research packages, managed grep.app MCP configuration, root instructions, four canonical specialist definitions (explorer, oracle, designer, worker), owned skills, required external skills, provider setup, and Pi ledger record are completed in order
 
-#### Scenario: US1 - Install the complete Pi agent pack 2
+### Requirement: Preserve the five-role contract
 
-- **GIVEN** the same environment
-- **WHEN** the installation is run with `--dry-run`
-- **THEN** every intended command and managed target is reported and no Pi package, file, skill, provider, or ledger state is changed
+The native Pi package MUST derive one ambient orchestrator root and the four explorer, oracle, designer, and worker specialists from the canonical role contracts, MUST NOT create an orchestrator child definition, and MUST preserve role prompts, model/effort metadata where Pi supports them (including max through @thoth-agents/pi-subagents effort), memory envelopes, ownership, and return contracts. The retired quick/deep writer tier and the retired librarian role MUST NOT remain an active role or alias. Root lifecycle injection MUST provide exactly one current adaptive-root contract without duplicate APPEND_SYSTEM.md persistence. Five owned skills MUST resolve from the package manifest without copied global duplicates. Specialist synchronization MUST make exactly four attributable definitions discoverable for @thoth-agents/pi-subagents, MUST remove a previously thoth-owned librarian definition, and MUST preserve/report unowned canonical conflicts instead of overwriting them. No native child identity marker may be invented.
 
-#### Scenario: US1 - Install the complete Pi agent pack 3
+#### Scenario: Preserve the five-role contract
 
-- **GIVEN** any mandatory Pi-owned, thoth-agents-owned, external-skill, or provider step fails
-- **WHEN** installation finishes
-- **THEN** it reports bounded partial-state diagnostics and does not record complete installation
-
-#### Scenario: US4 - Preserve existing harnesses while raising the runtime floor 1
-
-- **GIVEN** an existing OpenCode, Codex, or Claude workflow
-- **WHEN** the Pi integration is present
-- **THEN** its existing adapter, installation, delegation, provider, and generated-package behavior is unchanged
-
-#### Scenario: US4 - Preserve existing harnesses while raising the runtime floor 2
-
-- **GIVEN** active package, CI, skill, and documentation surfaces
-- **WHEN** runtime requirements are evaluated
-- **THEN** they consistently require Node.js `>=22.19`
-
-### Requirement: Preserve the six-role contract
-
-The native Pi package MUST derive one ambient orchestrator root and the five explorer, librarian, oracle, designer, and worker specialists from the canonical role contracts, MUST NOT create an orchestrator child definition, and MUST preserve role prompts, model/effort metadata where Pi supports them (including max through @thoth-agents/pi-subagents effort), memory envelopes, ownership, and return contracts. The retired quick/deep writer tier MUST NOT remain an active role or alias. Root lifecycle injection MUST provide exactly one current adaptive-root contract without duplicate APPEND_SYSTEM.md persistence. Five owned skills MUST resolve from the package manifest without copied global duplicates. Specialist synchronization MUST make exactly five attributable definitions discoverable for @thoth-agents/pi-subagents and preserve/report unowned canonical conflicts instead of overwriting them. No native child identity marker may be invented.
-
-#### Scenario: Preserve the six-role contract
-
-- **GIVEN** generated specialists and lean child resources
-- **WHEN** a child executes
-- **THEN** its role and model/effort contract remain intact without root prompt injection
+- **GIVEN** a Pi install that previously synchronized a thoth-owned `thoth-librarian.md`
+- **WHEN** specialists are synchronized
+- **THEN** exactly the four explorer, oracle, designer and worker definitions are discoverable, the owned librarian definition is removed, and each child keeps its role and model/effort contract without root prompt injection
 
 ### Requirement: Use adaptive-root delegation
 
@@ -86,13 +62,13 @@ The Pi extension and specialist definitions MUST apply the strongest native root
 
 ### Requirement: Publish a native Pi package with runtime-autonomous assets
 
-The published thoth-agents npm artifact MUST identify as a Pi package, MUST declare exactly one compiled native extension and the five packaged thoth-owned workflow skills through supported Pi manifest fields, MUST ship the five canonical specialist resources, and MUST remain usable from its installed package root without invoking the thoth-agents CLI or network during ordinary Pi runtime. Exactly five attributable specialists MUST be discoverable globally for @thoth-agents/pi-subagents; unowned canonical conflicts MUST be preserved/reported. Root injection MUST remain singular without persistent duplicate APPEND_SYSTEM.md, and manifest skills MUST not acquire global copies. Installation MUST verify the exact first-party package before downstream work, preserve zero-mutation preview, block unowned replacement and all downstream work on first-party failure, and restore/verify receipt-bound prior source and path on failed replacement. Explicit normalized local-package-root installation MUST match executing identity/version, verify Pi canonical source and resolved path, complete downstream packages/skills/ledger, omit provider setup and print separate local provider-install guidance.
+The published thoth-agents npm artifact MUST identify as a Pi package, MUST declare exactly one compiled native extension and the five packaged thoth-owned workflow skills through supported Pi manifest fields, MUST ship the four canonical specialist resources, and MUST remain usable from its installed package root without invoking the thoth-agents CLI or network during ordinary Pi runtime. Exactly four attributable specialists MUST be discoverable globally for @thoth-agents/pi-subagents, and the packed-package verifier MUST expect exactly those four; unowned canonical conflicts MUST be preserved/reported. Root injection MUST remain singular without persistent duplicate APPEND_SYSTEM.md, and manifest skills MUST not acquire global copies. Installation MUST verify the exact first-party package before downstream work, preserve zero-mutation preview, block unowned replacement and all downstream work on first-party failure, and restore/verify receipt-bound prior source and path on failed replacement. Explicit normalized local-package-root installation MUST match executing identity/version, verify Pi canonical source and resolved path, complete downstream packages/skills/ledger, omit provider setup and print separate local provider-install guidance.
 
 #### Scenario: Publish a native Pi package with runtime-autonomous assets
 
 - **GIVEN** a built package
-- **WHEN** Pi assets are verified
-- **THEN** five @thoth-agents/pi-subagents-compatible definitions ship without copied external implementation
+- **WHEN** Pi assets are verified with the packed-package verifier
+- **THEN** exactly four @thoth-agents/pi-subagents-compatible definitions (explorer, oracle, designer, worker) ship without copied external implementation and no librarian definition is present
 
 ### Requirement: Publish shared plugin bundles
 
@@ -134,13 +110,13 @@ Pi installation MUST install and verify the exact executing thoth-agents package
 
 ### Requirement: Distinguish capability gaps from generation failure
 
-Pi capability reporting MUST independently identify first-party package state as missing, conflicting, configured, loadable, observed-at-install, unobserved, or unavailable; MUST reserve observed-at-install for a real Pi subprocess whose final provider request contains exactly one current root marker for the receipt's exact source and manifest/extension digests; and MUST independently report packaged-skill discovery, specialist materialization, delegation, research, external credentials, provider setup, and unsupported security or lifecycle guarantees. Direct native-package activation with missing external dependencies MUST degrade truthfully without crashing or claiming complete installation. Delegation reporting MUST describe @thoth-agents/pi-subagents, lean resource requirements, project override limits and unproven forced-exit cleanup truthfully. Update MUST preserve specialist discovery and unrelated operator content while removing only attributable legacy root/skill copies. Status MUST report each layer independently without advancing or inferring the last-complete ledger. Incomplete/conflicting Sync or Update MUST return bounded repair/manual guidance without harness fallback. Native root injection, package skill discovery, five attributable specialist definitions and external/provider ownership MUST remain intact; non-Pi behavior MUST remain unchanged.
+Pi capability reporting MUST independently identify first-party package state as missing, conflicting, configured, loadable, observed-at-install, unobserved, or unavailable; MUST reserve observed-at-install for a real Pi subprocess whose final provider request contains exactly one current root marker for the receipt's exact source and manifest/extension digests; and MUST independently report packaged-skill discovery, specialist materialization, delegation, research, external credentials, provider setup, and unsupported security or lifecycle guarantees. Direct native-package activation with missing external dependencies MUST degrade truthfully without crashing or claiming complete installation. Delegation reporting MUST describe @thoth-agents/pi-subagents, lean resource requirements, project override limits and unproven forced-exit cleanup truthfully. Update MUST preserve specialist discovery and unrelated operator content while removing only attributable legacy root/skill copies, MUST retire an owned unedited `thoth-librarian.md`, MUST rename an edited thoth-owned one in place to a no-clobber `.md.bak` so Pi no longer discovers it, and MUST detect an unowned `thoth-librarian.md` in the shared early ownership preflight before any public Sync, Install or Update mutation. Status MUST report each layer independently without advancing or inferring the last-complete ledger. Incomplete/conflicting Sync or Update MUST return bounded repair/manual guidance without harness fallback. Native root injection, package skill discovery, four attributable specialist definitions and external/provider ownership MUST remain intact; non-Pi behavior MUST remain unchanged.
 
 #### Scenario: Distinguish capability gaps from generation failure
 
-- **GIVEN** missing or conflicting delegation runtime
-- **WHEN** status is requested
-- **THEN** it reports bounded actionable state without inventing complete installation or live execution proof
+- **GIVEN** a Pi home with an edited thoth-owned `thoth-librarian.md`, and another Pi home with an unowned `thoth-librarian.md` and pending MCP changes
+- **WHEN** Update runs on each
+- **THEN** the first completes with the edited file renamed to `thoth-librarian.md.bak` and four discoverable specialists, and the second is rejected by the early preflight with bounded guidance and zero public changes
 
 ### Requirement: Preserve provider ownership
 
@@ -150,13 +126,13 @@ evidence as supported, degraded, or unsupported.
 
 ### Requirement: Use OpenAI as the only OpenCode built-in profile
 
-Generated OpenCode model configuration MUST contain only the `openai` built-in profile for the six-role roster in the global profiles file. It MUST NOT generate Kimi, Copilot, ZAI/GLM, or mixed-provider mappings, and MUST NOT write `preset` or `presets` keys.
+Generated OpenCode model configuration MUST contain only the `openai` built-in profile for the five-role roster (orchestrator, explorer, oracle, designer, worker) in the global profiles file. It MUST NOT generate Kimi, Copilot, ZAI/GLM, or mixed-provider mappings, and MUST NOT write `preset` or `presets` keys.
 
 #### Scenario: Use OpenAI as the only OpenCode built-in profile
 
 - **GIVEN** a fresh OpenCode install
 - **WHEN** thoth-agents writes model configuration
-- **THEN** the global profiles file contains the `openai` profile for all six roles and thoth-agents.json contains no `preset` or `presets` key
+- **THEN** the global profiles file contains the `openai` profile for the five roles and no `librarian` entry, and thoth-agents.json contains no `preset` or `presets` key
 
 ### Requirement: Bundle the proportional SDD contract
 
@@ -244,13 +220,13 @@ Pi root guidance MUST use one direct subagent_run with explicit canonical agent 
 
 ### Requirement: Expose routable role contracts
 
-Every root MUST present the complete specialist roster with equally salient positive and negative semantic triggers, MUST consider all five specialists during task shaping, and MUST distinguish role existence from an actual dispatch decision: broad or uncertain local repository discovery selects `explorer` with a read-only assignment; current, unfamiliar, version-sensitive or externally sourced facts select `librarian`, while stable facts already established locally do not; material UI/UX, interaction, accessibility, visual-quality or creative/artistic work selects `designer` with bounded ownership and designer-owned visual and creative verification; known bounded engineering implementation, regardless of complexity, selects `worker` with one independently checkable outcome and bounded mutable surface when delegation has a concrete benefit and is permitted by the user's ownership instruction, not a narrow-versus-complex writer tier; when source, scope and checks are known for a minimal authorized low-risk edit and no discovery or independent judgment is needed, root retains the bounded work, including commits of already reviewed changes, and an additional targeted search or file count does not force delegation; material architecture, security, persistent diagnosis, contradictory evidence or high-cost uncertainty that would change confidence or authorization selects a fresh read-only `oracle`. When the user requests direct work without delegation, root performs the authorized scope directly, preserves operator-selected model and effort, and reports any unavailable independent review without claiming independent PASS or archive. For a delegated assignment with one checkable outcome, exact known entrypoints and skill paths, focused checks and a return/stop condition, when native attention fires, an agreed milestone is missed, or two consecutive attempts make no evidential progress, root inspects and steers, narrows, or safely stops the assignment instead of waiting for a generous timeout, with native notifications/waits authoritative and no polling or custom scheduler. When relevant inputs are stable after implementation, the writer reuses fresh evidence, reruns only checks invalidated by changes, reconciles background commands, and preserves the substantive handoff across late notifications.
+Every root MUST present the complete specialist roster with equally salient positive and negative semantic triggers, MUST consider all four specialists during task shaping, and MUST distinguish role existence from an actual dispatch decision: uncertain local repository discovery and current, unfamiliar, version-sensitive or externally sourced facts select `explorer` with a read-only assignment, while stable facts already established locally do not; user-facing presentation and creative work in any medium selects `designer` with bounded ownership and designer-owned visual and creative verification; known bounded engineering of any size, including authoritative rules in UI code, selects `worker` with one independently checkable outcome and bounded mutable surface when delegation has a concrete benefit and is permitted by the user's ownership instruction, not a narrow-versus-complex writer tier; when source, scope and checks are known for a minimal authorized low-risk edit and no discovery or independent judgment is needed, root retains the bounded work, including commits of already reviewed changes; material architecture, security, persistent diagnosis, contradictory evidence or high-cost uncertainty that would change confidence or authorization selects a fresh read-only `oracle`. When the user requests direct work without delegation, root performs the authorized scope directly, preserves operator-selected model and effort, and reports any unavailable independent review without claiming independent PASS or archive. For a delegated assignment with one checkable outcome, exact known entrypoints and skill paths, focused checks and a return/stop condition, when native attention fires, an agreed milestone is missed, or two consecutive attempts make no evidential progress, root inspects and steers, narrows, or safely stops the assignment instead of waiting for a generous timeout, with native notifications/waits authoritative and no polling or custom scheduler. When relevant inputs are stable after implementation, the writer reuses fresh evidence, reruns only checks invalidated by changes, reconciles background commands, and preserves the substantive handoff across late notifications.
 
 #### Scenario: Expose routable role contracts
 
-- **GIVEN** a request for a level's visual layout, a character animation or narrative copy together with its gameplay logic
-- **WHEN** the root selects writers
-- **THEN** it selects `designer` for the creative output and `worker` for the engineering logic, never routing creative work to `worker` as nonvisual implementation
+- **GIVEN** a request needing a library's current API facts and the repository location that calls it
+- **WHEN** the root shapes work
+- **THEN** it selects `explorer` for both evidence questions and no `librarian` role is offered
 
 ### Requirement: Use the strongest truthful native role selector
 
@@ -284,31 +260,13 @@ Pi root instructions MUST use the session-local task-list tool for useful multi-
 
 ### Requirement: Expose complementary Pi web tools
 
-Pi root and librarian guidance MUST use pi-web-access default names web_search, fetch_content, get_search_content, and source_check; librarian MUST receive those tools while obsolete web_fetch, web_*_exa, and exa_research_* permissions are removed. Noninteractive research MUST use the upstream noninteractive search workflow, treat retrieved content as untrusted, and report provider/tool failures truthfully. Other roles, Context7, grep, and other harnesses MUST retain their current boundaries. Thoth MUST NOT implement provider clients or configure credentials.
+Pi root and explorer guidance MUST use pi-web-access default names web_search, fetch_content, get_search_content, and source_check; explorer MUST receive those tools while obsolete web_fetch, web_*_exa, and exa_research_* permissions are removed. Explorer MUST use repository sources for project-owned questions and web research only for third-party or current API/version facts, cite links, quote relevant code, and distinguish official sources from community patterns. Noninteractive research MUST use the upstream noninteractive search workflow, treat retrieved content as untrusted, and report provider/tool failures truthfully. Other roles, Context7, grep, and other harnesses MUST retain their current boundaries. Thoth MUST NOT implement provider clients or configure credentials.
 
-#### Scenario: US2 - Research through the replacement tools 1
+#### Scenario: Expose complementary Pi web tools
 
-- **GIVEN** generated Pi agents
-- **WHEN** research is delegated
-- **THEN** librarian has web_search, fetch_content, get_search_content, and source_check, and no obsolete web_fetch or pi-exa tool patterns
-
-#### Scenario: US2 - Research through the replacement tools 2
-
-- **GIVEN** a noninteractive librarian session
+- **GIVEN** generated Pi agents and a noninteractive explorer session researching a library's current API
 - **WHEN** it searches
-- **THEN** guidance selects the supported noninteractive workflow and reports failures without fabricating evidence
-
-#### Scenario: US2 - Research through the replacement tools 3
-
-- **GIVEN** other specialist roles and other harnesses
-- **WHEN** packages are regenerated
-- **THEN** their permissions and behavior remain unchanged
-
-#### Scenario: US2 - Research through the replacement tools 4
-
-- **GIVEN** Exa-backed search
-- **WHEN** operator guidance describes capabilities
-- **THEN** it does not promise dedicated pi-exa answer, similarity, or research-planner tools
+- **THEN** explorer has web_search, fetch_content, get_search_content and source_check, no obsolete web_fetch or pi-exa patterns, uses the noninteractive workflow, labels official versus community sources, and reports failures without fabricating evidence
 
 ### Requirement: Bound direct root consultation
 
@@ -352,13 +310,13 @@ The adopted runtime MUST produce Atelier-compatible session references, usage me
 
 ### Requirement: Keep discovery roles evidence-only
 
-Explorer and Librarian MUST return facts with evidence and, when non-empty, verification, risks and open questions only, MUST NOT recommend fixes, designs, defaults or next actions, and MUST escalate an open question it cannot settle as the question with its possible options and the facts for each option without choosing one. Oracle judgment and Worker/Designer implementation handoffs MUST keep their role boundaries and field sets, MAY omit empty optional fields in ordinary results, and every harness MUST render the same role-specific return contract.
+Explorer MUST return facts with evidence and, when non-empty, verification, risks and open questions only, MUST NOT recommend fixes, designs, defaults or next actions, and MUST escalate an open question it cannot settle as the question with its possible options and the facts for each option without choosing one. Oracle judgment and Worker/Designer implementation handoffs MUST keep their role boundaries and field sets, MAY omit empty optional fields in ordinary results, and every harness MUST render the same role-specific return contract.
 
 #### Scenario: Keep discovery roles evidence-only
 
-- **GIVEN** an Explorer or Librarian assignment that ends with findings and an open choice it cannot settle
-- **WHEN** the specialist returns in any harness
-- **THEN** its return lists facts and the open question with options and their facts, omits empty optional fields, contains no recommendation or next action, and root decides or asks Oracle
+- **GIVEN** an Explorer assignment covering local and external evidence that ends with an open choice it cannot settle
+- **WHEN** it returns in any harness
+- **THEN** its return lists facts with sources and the open question with options and their facts, omits empty optional fields, contains no recommendation or next action, and root decides or asks Oracle
 
 ### Requirement: Own session-scoped Pi background shell jobs
 
@@ -472,13 +430,13 @@ Each harness integration MUST validate Oracle gate envelopes at native result de
 
 ### Requirement: Native OpenCode v2 plugin integration
 
-The OpenCode integration MUST be a `@opencode/plugin` v2 plugin that registers the six roles, tools, MCP servers, `/thoth-init` and owned skills through OpenCode domain APIs, delegates through the native `subagent` tool, enforces role delegation boundaries through OpenCode permissions, and MUST NOT rewrite the system prompt, tool list or prior messages per request, except that it MAY append a frozen Oracle gate verdict to a background Oracle completion report identically on every request from the first request that contains it.
+The OpenCode integration MUST be a `@opencode/plugin` v2 plugin that registers the five roles, tools, MCP servers, `/thoth-init` and owned skills through OpenCode domain APIs, delegates through the native `subagent` tool, enforces role delegation boundaries through OpenCode permissions, and MUST NOT rewrite the system prompt, tool list or prior messages per request, except that it MAY append a frozen Oracle gate verdict to a background Oracle completion report identically on every request from the first request that contains it.
 
 #### Scenario: Native OpenCode v2 plugin integration
 
 - **GIVEN** OpenCode 2.3.0 with thoth-agents installed
 - **WHEN** a session starts and the orchestrator delegates
-- **THEN** the six roles are listed with `orchestrator` as default, delegation uses `subagent`, a non-orchestrator `subagent` call is denied, and successive requests keep a byte-stable system prompt and message prefix
+- **THEN** the five roles are listed with `orchestrator` as default and no `librarian`, delegation uses `subagent`, a non-orchestrator `subagent` call is denied, and successive requests keep a byte-stable system prompt and message prefix
 
 ### Requirement: Manage OpenCode subagent model profiles
 
@@ -492,13 +450,13 @@ The OpenCode plugin MUST expose `/subagents-model` from its `./tui` entry using 
 
 ### Requirement: Manage OpenCode subagent tool permissions
 
-The OpenCode plugin MUST expose `/subagents-tools` from its `./tui` entry using native dialogs to manage, for each of the five specialists, ordered overrides mapping an action name or OpenCode wildcard pattern to allow, ask or deny, stored in `<opencode-config-dir>/thoth/tools.json` and `<project>/.opencode/thoth/tools.json` where a project entry for a role replaces the global entry. When a role has effective overrides they MUST be applied as `resource:"*"` permission rules after the role's shipped rules and before a final non-editable `subagent` deny; without overrides the registered permissions MUST equal the shipped ones exactly; saving MUST reload agents; the orchestrator MUST NOT be affected.
+The OpenCode plugin MUST expose `/subagents-tools` from its `./tui` entry using native dialogs to manage, for each of the four specialists, ordered overrides mapping an action name or OpenCode wildcard pattern to allow, ask or deny, stored in `<opencode-config-dir>/thoth/tools.json` and `<project>/.opencode/thoth/tools.json` where a project entry for a role replaces the global entry. When a role has effective overrides they MUST be applied as `resource:"*"` permission rules after the role's shipped rules and before a final non-editable `subagent` deny; without overrides the registered permissions MUST equal the shipped ones exactly; saving MUST reload agents; the orchestrator MUST NOT be affected. A retired `librarian` entry MUST be ignored with a warning while other roles' entries stay effective.
 
 #### Scenario: Manage OpenCode subagent tool permissions
 
-- **GIVEN** a global override denying `webfetch` for explorer
+- **GIVEN** a global override denying `webfetch` for explorer and a stale `librarian` entry in the same file
 - **WHEN** the orchestrator spawns explorer
-- **THEN** the explorer session is not offered `webfetch` and other roles keep their shipped access
+- **THEN** the explorer session is not offered `webfetch`, a warning names the librarian merge, and other roles keep their shipped or overridden access
 
 ### Requirement: Split creative and engineering ownership
 
@@ -539,3 +497,53 @@ Default root and specialist instructions for every supported harness MUST state 
 - **GIVEN** the rendered root or any specialist prompt for OpenCode, Codex, Claude Code or Pi
 - **WHEN** it is inspected
 - **THEN** it contains the same-message tool-call dependency guidance
+
+### Requirement: Ignore retired librarian configuration
+
+Configuration, profiles and tool overrides that still name `librarian` MUST NOT fail installation, loading or rendering; the entry MUST be ignored with a clear warning stating that librarian was merged into explorer, and MUST NOT be migrated automatically.
+
+#### Scenario: Ignore retired librarian configuration
+
+- **GIVEN** an OpenCode profile and a Pi project overlay that set a `librarian` model and tools
+- **WHEN** thoth-agents loads them
+- **THEN** loading succeeds, a warning names the merge into explorer, and explorer keeps its own configured or default values
+
+### Requirement: Carry the user request to specialists
+
+Every root assignment MUST quote verbatim the relevant, shareable part of the user's request as intent reference, MUST NOT forward secrets or credentials, MUST mark omitted content without revealing it, and MUST NOT quote injected non-user text as the request. Specialists MUST execute only the assigned scope, MUST treat an intentional split of the request across assignments as normal, and MUST report a genuine contradiction between the assignment and the quoted request to root instead of silently resolving it or expanding scope.
+
+#### Scenario: Carry the user request to specialists
+
+- **GIVEN** a user request containing an API key and two independent fixes split into two assignments, one of which contradicts the quoted request
+- **WHEN** root dispatches and the specialists work
+- **THEN** each assignment quotes only its relevant text with the key shown as `[secret omitted]`, neither specialist treats the split as a conflict, and the contradicting assignment is reported to root rather than resolved silently
+
+### Requirement: Report image evidence exactly
+
+Every specialist reading images MUST extract visible text, code and errors exactly, report only what is visible, mark blurred, cropped or ambiguous content as uncertain, and never guess.
+
+#### Scenario: Report image evidence exactly
+
+- **GIVEN** a screenshot with a partly cropped error message
+- **WHEN** a specialist reports it
+- **THEN** the visible text is quoted exactly and the cropped part is marked uncertain rather than completed
+
+### Requirement: Guard writer shell use and report checks precisely
+
+Worker and Designer MUST verify the target of destructive or broad shell commands before running them, quote paths, and use a dry run when practical, and their returns MUST list changes by file and each check as the command or method used with its result, including visual or manual verification, plus skipped checks with the reason.
+
+#### Scenario: Guard writer shell use and report checks precisely
+
+- **GIVEN** a Worker assignment that deletes generated files and runs focused tests
+- **WHEN** it returns
+- **THEN** it confirmed the deletion target before running it, and lists changed files, each test command with its result, and any skipped check with its reason
+
+### Requirement: Apply general designer quality guidance
+
+Designer guidance MUST include compact, medium-neutral quality criteria (preserve existing conventions, hierarchy and readability, consistent states, accessibility, responsive or resolution behavior where applicable, purposeful motion, concrete UX issues with evidence) that remain subordinate to project instructions, skills and existing design systems.
+
+#### Scenario: Apply general designer quality guidance
+
+- **GIVEN** a project whose AGENTS.md defines its own design system
+- **WHEN** Designer implements a UI change
+- **THEN** it follows the project's system and applies the general criteria only where the project is silent

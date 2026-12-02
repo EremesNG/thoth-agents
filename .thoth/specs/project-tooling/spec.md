@@ -26,35 +26,11 @@ NOT be used as authoritative dependency state for active workflows.
 
 Active package metadata, CI, release, bundled-skill compatibility declarations, generated guidance, and user documentation MUST require Node.js `>=22.19` consistently while preserving pnpm `11.2.2` as the authoritative package manager.
 
-#### Scenario: US1 - Install the complete Pi agent pack 1
+#### Scenario: Pin or Document Corepack Package Manager Behavior
 
-- **GIVEN** Pi `0.86.1` or a compatible evidenced release, Node.js `>=22.19`, and an empty isolated Pi home
-- **WHEN** `thoth-agents install --agent=pi` is applied
-- **THEN** the native Pi delegation and research packages, managed grep.app MCP configuration, root instructions, five canonical specialist definitions, owned skills, required external skills, provider setup, and Pi ledger record are completed in order
-
-#### Scenario: US1 - Install the complete Pi agent pack 2
-
-- **GIVEN** the same environment
-- **WHEN** the installation is run with `--dry-run`
-- **THEN** every intended command and managed target is reported and no Pi package, file, skill, provider, or ledger state is changed
-
-#### Scenario: US1 - Install the complete Pi agent pack 3
-
-- **GIVEN** any mandatory Pi-owned, thoth-agents-owned, external-skill, or provider step fails
-- **WHEN** installation finishes
-- **THEN** it reports bounded partial-state diagnostics and does not record complete installation
-
-#### Scenario: US4 - Preserve existing harnesses while raising the runtime floor 1
-
-- **GIVEN** an existing OpenCode, Codex, or Claude workflow
-- **WHEN** the Pi integration is present
-- **THEN** its existing adapter, installation, delegation, provider, and generated-package behavior is unchanged
-
-#### Scenario: US4 - Preserve existing harnesses while raising the runtime floor 2
-
-- **GIVEN** active package, CI, skill, and documentation surfaces
+- **GIVEN** active package, CI, release, skill and documentation surfaces
 - **WHEN** runtime requirements are evaluated
-- **THEN** they consistently require Node.js `>=22.19`
+- **THEN** they consistently require Node.js `>=22.19` and keep pnpm `11.2.2` authoritative
 
 ### Requirement: Run CI with pnpm Semantics
 Continuous integration MUST install dependencies and execute project checks with
@@ -224,4 +200,4 @@ The repository provides deterministic contract evaluation cases in the normal te
 
 - **GIVEN** a developer without `THOTH_EVAL_MODEL`
 - **WHEN** they run `pnpm test` or `pnpm run eval:pi`
-- **THEN** no real model is called and the live command explains the required configuration 
+- **THEN** no real model is called and the live command explains the required configuration

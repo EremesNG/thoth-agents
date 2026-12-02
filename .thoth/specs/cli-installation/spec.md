@@ -72,13 +72,13 @@ Applying any valid OpenCode model configuration plan MUST materialize a complete
 
 ### Requirement: Materialize the complete effective roster
 
-Before activation, the system MUST derive all six effective role configurations from the active profile, root configuration, and canonical defaults using field-level precedence, apply the requested role changes, and preserve unrelated profiles and configuration keys; applying with no dirty role MUST still materialize and activate the same complete `agents` profile.
+Before activation, the system MUST derive all five effective role configurations (orchestrator, explorer, oracle, designer, worker) from the active profile, root configuration, and canonical defaults using field-level precedence, apply the requested role changes, and preserve unrelated profiles and configuration keys; applying with no dirty role MUST still materialize and activate the same complete `agents` profile, and a stale `librarian` entry MUST NOT be materialized.
 
 #### Scenario: Materialize the complete effective roster
 
-- **GIVEN** no role is dirty and the TUI sends every displayed role
+- **GIVEN** no role is dirty, the TUI sends every displayed role, and the active profile still contains a `librarian` entry
 - **WHEN** the user selects Apply
-- **THEN** the same complete `agents` profile is materialized and activated
+- **THEN** the same complete five-role `agents` profile is materialized and activated without a librarian entry
 
 ### Requirement: Recognize the managed agents profile
 

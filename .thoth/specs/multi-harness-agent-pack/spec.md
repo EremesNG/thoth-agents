@@ -312,13 +312,13 @@ Pi root and librarian guidance MUST use pi-web-access default names web_search, 
 
 ### Requirement: Bound direct root consultation
 
-Default roots MUST delegate unlocated local discovery before searching and MUST limit direct code consultation to a known source and bounded question. A new discovery path or exhausted experimental cumulative budget of two fragments and approximately 200 lines per request MUST route missing evidence to a specialist. Tool, file and subtask changes MUST NOT reset the budget; required operating instructions and relevant coordination artifacts are excluded but MUST NOT hide source/log dumps. Explicit user ownership and required independent verification remain authoritative. Full custom prompt replacement MAY omit these defaults and MUST be documented truthfully.
+Default roots MUST delegate unlocated local discovery before searching and MUST limit direct code consultation to a known source and bounded question. A new discovery path or exhausted experimental cumulative budget of two fragments and approximately 200 lines per request MUST route missing evidence to a specialist. Tool, file and subtask changes MUST NOT reset the budget; required operating instructions and relevant coordination artifacts are excluded but MUST NOT hide source/log dumps. As the only discovery exception, when the user request supplies an exact old text and exact new text, root MAY, once per user request across all items and subtasks, run one literal search for the old text and, on exactly one occurrence, apply that replacement changing no logic or behavior, then verify it without follow-on discovery; zero or multiple occurrences, a missing or inferred new text, ambiguity, a behavior change, inspecting callers or tests, or a second search MUST delegate. Explicit user ownership and required independent verification remain authoritative. Full custom prompt replacement MAY omit these defaults and MUST be documented truthfully.
 
 #### Scenario: Bound direct root consultation
 
-- **GIVEN** an initially bounded known-source question reveals an unlocated dependency
-- **WHEN** another discovery path is needed
-- **THEN** the root delegates the remaining question without using accumulated context or remaining budget to justify continued discovery
+- **GIVEN** a user request to replace exact label text A with exact text B whose location is unknown, and a second exact replacement in the same request
+- **WHEN** one literal search for A finds exactly one occurrence
+- **THEN** root applies A→B and verifies it, delegates the second replacement instead of searching again, and would have delegated A→B had the search found zero or several occurrences
 
 ### Requirement: Configure adopted Pi subagents natively
 
@@ -502,13 +502,13 @@ The OpenCode plugin MUST expose `/subagents-tools` from its `./tui` entry using 
 
 ### Requirement: Split creative and engineering ownership
 
-Every root MUST route creative, artistic and aesthetic work (visual style, motion, layouts/levels, characters, visual/audio assets, branding, creative copy and narrative) to `designer` and engineering work (business logic, backend, systems, mechanic scripts, calculations, AI) to `worker`, MUST split a unit that mixes both into separate designer and worker units with an agreed interface, MUST keep system rules and balance decisions in the user/root specification, and designer guidance MUST use whatever creative tools the harness or project provides and report a capability gap otherwise without naming specific tools.
+Every root MUST route by behavior ownership, not by symptom or file location: user-facing presentation and creative work in any medium (web, mobile, desktop, TUI/CLI presentation, games, 3D/Blender, audio), including gesture and interaction state, visual feedback, on-screen clamping, input/camera feel, visual style, motion, layouts/levels, characters, visual/audio assets, branding, interface copy and narrative, to `designer` as implementer; engineering of any size and authoritative rules even when colocated in UI code (business, domain and game rules, validation, allowed ranges, data, state, persistence, networking, build, mechanic scripts, calculations, AI) to `worker`, which MUST return presentation or design-judgment work to the root. Roots MUST split a unit with both at an agreed interface, MUST have Explorer locate an unknown cause before choosing Designer or Worker, MUST keep system rules and balance decisions in the user/root specification, and designer guidance MUST use whatever creative tools the harness or project provides and report a capability gap otherwise without naming specific tools.
 
 #### Scenario: Split creative and engineering ownership
 
-- **GIVEN** a request to create a game character sprite and its movement mechanic
+- **GIVEN** a timeline item that can be dragged outside its allowed hours, where the component clamps on screen and a domain rule defines the allowed range, plus a login that intermittently hangs on "validating session"
 - **WHEN** the root shapes work
-- **THEN** the sprite and animation go to `designer`, the mechanic script goes to `worker`, and both share an agreed interface
+- **THEN** the on-screen clamp goes to `designer`, the allowed-range rule goes to `worker` with an agreed interface, and the login hang goes to Explorer first and to `worker` only after an engineering cause is located
 
 ### Requirement: Root-optimized handoffs and concise output style
 

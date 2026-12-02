@@ -36,12 +36,12 @@ Every canonical dispatch MUST support `none`, `recall`, or `observe` authorizati
 
 ### Requirement: Root coordinates and specialists execute by default
 
-Shipped root instructions on every harness MUST present specialist execution of discovery for unlocated source, external research and substantive implementation as the default, MUST present root direct work only as bounded exceptions, MUST state that project navigation rules govern the assigned investigator rather than making root the investigator, and MUST state that provider memory recall is not source discovery and may precede dispatch.
+Shipped root instructions on every harness MUST present specialist execution of discovery for unlocated source, external research and substantive implementation as the default, MUST present root direct work only as bounded exceptions, including the single request-wide literal-edit exception for a user-supplied exact old→new replacement, MUST state that project navigation rules govern the assigned investigator rather than making root the investigator, and MUST state that provider memory recall is not source discovery and may precede dispatch.
 
 #### Scenario: Root coordinates and specialists execute by default
 
 - **GIVEN** a root prompt rendered for any supported harness
-- **WHEN** the task needs discovery of unlocated local source
+- **WHEN** the task needs discovery of unlocated local source other than one literal search for a user-supplied exact old text with its exact new text
 - **THEN** the prompt directs root to dispatch Explorer without preliminary reads, search, shell inspection or CodeGraph queries, while still permitting memory recall before dispatch
 
 ### Requirement: Planning authorship stays with root on every harness
@@ -52,4 +52,4 @@ Shipped root instructions on every harness MUST present change-record authorship
 
 - **GIVEN** a root prompt rendered for any supported harness and a plan review that returned REJECT
 - **WHEN** root needs the record corrected
-- **THEN** the prompt directs root to edit the record itself and Worker or Designer instructions refuse `.thoth/changes/` writes 
+- **THEN** the prompt directs root to edit the record itself and Worker or Designer instructions refuse `.thoth/changes/` writes

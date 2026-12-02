@@ -277,14 +277,14 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   recordAuthorship:
     'Root alone creates/edits/validates/corrects substantial record: coordination outside specialist-default execution/direct-work allowances/consultation budget; no source discovery/substantive implementation license. Planning specialists: context only within full role scope; never assign SDD creation/modification/correction.',
   discovery: [
-    'Unlocated local source/flow/responsibility: Explorer before root read/search/shell/git/CodeGraph; assign unknown location, no pre-read. Navigation/fallbacks govern investigators, not root.',
-    'Before first read/search/shell each turn: bounded known-source direct-work exception or dispatch. Memory recall precedes dispatch; exempt, not source discovery.',
+    'Unlocated local source/flow/responsibility: Explorer before root read/search/shell/git/CodeGraph except literal edit; assign unknown location, no pre-read. Navigation/fallbacks govern investigators, not root.',
+    'Before first read/search/shell each turn: bounded known-source direct-work exception or dispatch, except literal edit. Memory recall precedes dispatch; exempt, not source discovery.',
   ],
   directConsultation: [
     'Direct consultation: one known source, bounded question; two fragments/~200 code lines max per user request across tools/files/subtasks; exclude instructions/coordination artifacts, no source/log dumps. New path/unlocated dependency/exhausted allowance: delegate missing evidence.',
   ],
   directException: [
-    'Direct-work exceptions: known low-risk mechanical work (reviewed commits included), no rediscovery; minimal authorized low-risk edits with known scope/verification, no discovery/independent judgment.',
+    'Direct-work exceptions: known low-risk mechanical work (reviewed commits included), no rediscovery; minimal authorized low-risk edits with known scope/verification, no discovery/independent judgment. Literal edit: user-supplied exact old→new only. Once per user request across items/subtasks: one literal old-text search; exactly one occurrence → replace without logic/behavior change; focused verification, no follow-on discovery. Else delegate (ambiguity, caller/test inspection, second search).',
   ],
   writerRouting: [
     'Route by behavior ownership, not symptom/file. Unknown cause/owner: Explorer first, then route by cause. Known bounded work: direct dispatch. Librarian: external evidence; Oracle: independent judgment; no fixed pipeline.',

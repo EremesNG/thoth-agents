@@ -164,8 +164,7 @@ describe('Claude Code adapter v0.3', () => {
   test('renders native root coordinator instructions with namespaced roles', () => {
     const instructions = renderClaudeCodeRootInstructions();
 
-    // Output-style +194 net of duplicate trims; cap +190 stays within +200.
-    expect(instructions.length).toBeLessThanOrEqual(14_690);
+    expect(instructions.length).toBeLessThanOrEqual(15_011);
     expect(instructions).toContain('Root:');
     expect(instructions).toContain('<implementation-ownership>');
     expect(instructions).toMatch(

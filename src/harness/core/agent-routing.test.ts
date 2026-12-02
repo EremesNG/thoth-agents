@@ -287,6 +287,46 @@ describe('canonical agent routing', () => {
     }
   });
 
+  test.each([
+    [
+      'direct-root-literal-label',
+      'orchestrator',
+      /user-supplied exact old→new only.*exactly one occurrence.*replace/i,
+    ],
+    [
+      'delegate-second-literal',
+      'delegate',
+      /once per user request across items\/subtasks.*else delegate.*second search/i,
+    ],
+    [
+      'delegate-literal-multiple-matches',
+      'delegate',
+      /exactly one occurrence.*else delegate/i,
+    ],
+    [
+      'delegate-literal-missing-new-text',
+      'delegate',
+      /user-supplied exact old→new only.*else delegate/i,
+    ],
+  ] as const)('%s follows the literal-edit rule in every harness', (id, expected, guidance) => {
+    const fixture = ROUTING_FIXTURE.cases.find(
+      (scenario) => scenario.id === id,
+    );
+    expect(fixture?.decision).toMatchObject({
+      kind: expected === 'orchestrator' ? 'direct-retention' : 'task-shaping',
+      expected,
+    });
+    if (expected === 'orchestrator') {
+      expect(fixture?.expected_owner).toBe('orchestrator');
+    } else {
+      expect(fixture?.expected_owner).toBeUndefined();
+      expect(fixture?.forbidden_owners).toContain('orchestrator');
+    }
+    for (const { harness, root } of renderRoutingSurfaces()) {
+      expect(root, harness).toMatch(guidance);
+    }
+  });
+
   test('only assigns documented phase-specific owners to phases in the classified workflow', () => {
     for (const { id, classification, phase } of ROUTING_FIXTURE.cases) {
       if (classification && phase) {

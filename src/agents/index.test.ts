@@ -172,11 +172,12 @@ describe('OpenCode v0.3 defaults', () => {
 });
 
 describe('OpenCode v0.3 prompt boundaries', () => {
+  const rootCap = 14_385; // Includes the request-wide literal-edit policy.
+
   test('keeps the root compact and coordinator-first', () => {
     const prompt = getAgent('orchestrator')?.config.prompt ?? '';
 
-    // Output-style +194 net of duplicate trims; cap +185 stays within +200.
-    expect(prompt.length).toBeLessThanOrEqual(14_010);
+    expect(prompt.length).toBeLessThanOrEqual(rootCap);
     expect(prompt).toContain('Root:');
     expect(prompt).toContain(
       'Direct-work exceptions: known low-risk mechanical work (reviewed commits included)',
@@ -217,8 +218,7 @@ describe('OpenCode v0.3 prompt boundaries', () => {
     for (const agent of createAgents()) {
       const length = agent.config.prompt?.length ?? 0;
       if (agent.name === 'orchestrator') {
-        // Output-style +194 net of duplicate trims; cap +185 stays within +200.
-        expect(length, agent.name).toBeLessThanOrEqual(14_010);
+        expect(length, agent.name).toBeLessThanOrEqual(rootCap);
       } else {
         // The child turn-end rule adds 116 characters including its bullet and newline.
         expect(length, agent.name).toBeLessThan(5_116);

@@ -80,6 +80,26 @@ describe('agent-pack contract', () => {
     );
   });
 
+  test('allows only a request-wide, user-supplied literal replacement as a discovery exception', () => {
+    const { directException, discovery } =
+      getAgentPackContract().orchestrationPolicy.implementationOwnership;
+    const literal = directException.join(' ').split('Literal edit: ')[1];
+    expect(literal).toMatch(/^user-supplied exact old→new only/i);
+    expect(literal).toMatch(/once per user request across items\/subtasks/i);
+    expect(literal).toMatch(
+      /one literal old-text search.*exactly one occurrence/i,
+    );
+    expect(literal).toMatch(
+      /replace without logic\/behavior change.*focused verification, no follow-on discovery/i,
+    );
+    expect(literal).toMatch(
+      /else delegate.*ambiguity.*caller\/test inspection.*second search/i,
+    );
+    expect(discovery.join(' ')).toMatch(
+      /Explorer before root.*except literal edit/i,
+    );
+  });
+
   test('limits direct root consultation and stops chained discovery', () => {
     const consultation =
       getAgentPackContract().orchestrationPolicy.implementationOwnership.directConsultation.join(

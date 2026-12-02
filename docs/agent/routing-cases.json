@@ -132,6 +132,63 @@
       "notes": "This is the bounded known-source exception, not a continuity or file-count rule."
     },
     {
+      "id": "direct-root-literal-label",
+      "task": "Replace the exact label ‘Send form’ with ‘Submit form’; one literal search finds exactly one occurrence and the replacement changes only copy.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "expected_owner": "orchestrator",
+      "forbidden_owners": ["designer", "worker", "explorer"],
+      "decision": { "kind": "direct-retention", "expected": "orchestrator" },
+      "notes": "Apply the supplied replacement and verify it without more discovery."
+    },
+    {
+      "id": "delegate-second-literal",
+      "task": "In the same request, also replace the exact label ‘Abandon form’ with ‘Cancel form’ after using the root literal-edit exception on the first label.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "forbidden_owners": ["orchestrator"],
+      "decision": {
+        "kind": "task-shaping",
+        "expected": "delegate",
+        "ready": ["delegate discovery for the second replacement"],
+        "blocked": ["second root literal search"]
+      }
+    },
+    {
+      "id": "delegate-literal-multiple-matches",
+      "task": "Replace the exact label ‘Send form’ with ‘Submit form’, but the one literal search returns two occurrences.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "forbidden_owners": ["orchestrator"],
+      "decision": {
+        "kind": "task-shaping",
+        "expected": "delegate",
+        "ready": ["delegate disambiguation"],
+        "blocked": ["root replacement or follow-on discovery"]
+      }
+    },
+    {
+      "id": "delegate-literal-missing-new-text",
+      "task": "Make the exact label ‘Send form’ clearer; the user does not supply exact new text and the source is unknown.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "forbidden_owners": ["orchestrator"],
+      "decision": {
+        "kind": "task-shaping",
+        "expected": "delegate",
+        "ready": ["delegate discovery, then delegate copy to Designer"],
+        "blocked": ["root literal search or invented replacement"]
+      }
+    },
+    {
       "id": "direct-exception-dependency-stop",
       "task": "A root consultation starts at a known prompt contract, then answering it requires following an uninspected adapter dependency.",
       "expected_primary": "agents-and-delegation",

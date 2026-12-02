@@ -466,6 +466,29 @@ describe('AI-first prompt rendering', () => {
 
   test.each(
     ROOT_RENDERERS,
+  )('bounds the literal edit at the first-tool gate in %s', (_harness, render) => {
+    const ownership = render().match(
+      /<implementation-ownership>([\s\S]*?)<\/implementation-ownership>/,
+    )?.[1];
+    expect(ownership).toMatch(
+      /Before first read\/search\/shell each turn:.*except literal edit/i,
+    );
+    const exception = ownership?.match(/Literal edit: (.+)/)?.[1];
+    expect(exception).toMatch(/^user-supplied exact old→new only/i);
+    expect(exception).toMatch(/once per user request across items\/subtasks/i);
+    expect(exception).toMatch(
+      /one literal old-text search.*exactly one occurrence/i,
+    );
+    expect(exception).toMatch(
+      /replace without logic\/behavior change.*focused verification, no follow-on discovery/i,
+    );
+    expect(exception).toMatch(
+      /else delegate.*ambiguity.*caller\/test inspection.*second search/i,
+    );
+  });
+
+  test.each(
+    ROOT_RENDERERS,
   )('anchors user-facing language to real human messages and explicit requests in %s', (_harness, render) => {
     const prompt = render();
     const workflow =
@@ -1299,10 +1322,9 @@ describe('AI-first prompt rendering', () => {
       'When `codemode` is available, batch independent reads, research and memory calls in one script',
     );
     const roots = [
-      // Existing caps include headroom for the shared tool-execution section.
-      [String(renderOpenCodeAgentConfigs().orchestrator?.prompt ?? ''), 14_211],
-      [renderCodexRootInstructions(), 15_491],
-      [renderClaudeCodeRootInstructions(), 14_891],
+      [String(renderOpenCodeAgentConfigs().orchestrator?.prompt ?? ''), 14_385],
+      [renderCodexRootInstructions(), 15_617],
+      [renderClaudeCodeRootInstructions(), 15_011],
       [piRoot, 17_361],
     ] as const;
     // Bound canonical ownership/navigation guidance plus native dialects; detailed procedures stay routed.
@@ -1325,7 +1347,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "fbc571f17cf9f12715adf8e7729163f9d4ba2bdb88c71f5e303e36d7b7930f83",
+          "bce715f61f0b09ada324fcb465148ad03746ea53a98633fc87081466ea2dc1b7",
           "f4a5d2e6da71a9cb0fcedb6f6d4761bef2e4b3b0259cc2e79610ebe98a71f69d",
           "ab92b2e7c4fa48fd32e84867829ca4586e333c67398657364eb7134c70e6ab5d",
           "0bef87581786b45b90ab4f5609dd09416086bb5bdb72e1d47f0cd8d1ae1a182a",
@@ -1336,7 +1358,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "ed0ab5d48be41cc3aa410845ce110568c587b506a259d5ca55b3f7ad2fce421f",
+          "840c3cfd9f5118958cf5c8c607d1c9952b763b2aa6ee7351bac3876b7c8ebfeb",
           "04396edc82a9887c49d204757644b28e6a136d033335cd979870559ba508f47d",
           "54abdadd45c13fc1df8f72b1b406655d9a8a3619c2c70ad76e1c3b47a93461de",
           "d4ec4d36d64e501994ce2868a796f2d1f1b927c5819b1e4ffbbb583e3b08114f",
@@ -1347,7 +1369,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "7781c7a1d8f4a428f9fd541f84bdb0532d6f8cf41f08ae604dfe4b0ab8818625",
+          "a11d1bdd4efbd05003a4e4f0d1bc7de0251d1aaf59465e4d5ba59e00af4decad",
           "972aabff2b75cabe64537efa4041f3e1ff4db56f90e9c92fba481e83166b139d",
           "ab5c09eb05f96dd90bbe1dc6ee9c205858e5b3828ab251517411c23aeb1c1862",
           "b0fefc16cfff9f36e1f0523aad9d38de1ccfae8778a2ef60b2ed2e37b0636429",
@@ -1363,15 +1385,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'c615c0c72e10fe0d3b9338f3c45033e90e702caa083b432055c03308e5b826fb',
+    '8d407811a45448ed98211612aff8e47ca92a9d97397f11f9d1c9dafb15a6942f',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'e06aed593e949a5ac8e30a7cf2c109dba7adffd40382d681c1f03e64c6e99572',
+    'd7a375304f82d561cb90ff526057a26ac6d564bfc63f1d99d51b3b2ed0457bf4',
   ],
   [
     PI_PROMPT_DIALECT,
-    '3e6eb8e4ff42346f5269f63fa49841523ad9b12fe2bf50834d650bee0e5ea014',
+    '87902ee22bd6c76f527b69d06f888f142e0584291e8e123ec7756982f67b1c46',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>
@@ -1391,7 +1413,7 @@ test('Codex hook root enforces capacity-aware scoped continuation', () => {
       )?.content,
   );
   // Check source-rendered guidance; the packaging unit regenerates the shipped copy.
-  expect(payload.length).toBeLessThanOrEqual(15_411);
+  expect(payload.length).toBeLessThanOrEqual(15_540);
   for (const rule of [
     'fork_turns: "none"',
     'role instructions from the plugin hook, not inherited history',

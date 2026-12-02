@@ -1195,6 +1195,12 @@ export function buildPiModelPlan(
 
 export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
   const source = planSources.get(plan);
+  const specialistWarnings: OperationWarning[] = [];
+  const addSpecialistWarnings = (diagnostics: readonly string[] = []) => {
+    specialistWarnings.push(
+      ...diagnostics.map((message) => warning(message, 'pi-specialist-sync')),
+    );
+  };
   const fileTargets = (paths: readonly string[]): ManagedTarget[] =>
     paths.map((path) => ({ kind: 'file', path, state: 'installed' }));
   const reject = (
@@ -1209,6 +1215,7 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
     backups: [],
     warnings: [
       ...plan.warnings,
+      ...specialistWarnings,
       warning(message, 'pi-apply-rejected', 'critical'),
     ],
     disclaimers: disclaimers(),
@@ -1288,6 +1295,7 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
       projectRoots: fresh.paths.projectAgentRoots,
     });
     changed.push(...resources.changed);
+    addSpecialistWarnings(resources.diagnostics);
     if (!resources.success)
       return reject(
         resources.error ?? 'Pi specialist sync failed.',
@@ -1317,7 +1325,7 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
         state: 'installed' as const,
       })),
       backups: [],
-      warnings: [],
+      warnings: specialistWarnings,
       disclaimers: disclaimers(),
     };
   }
@@ -1328,6 +1336,7 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
       commandExecutor: source.context.piCommandExecutor,
     });
     const applied = (source.context.applyPiSetup ?? applyPiSetup)(fresh);
+    addSpecialistWarnings(applied.specialistDiagnostics);
     const setupTargets = fileTargets(applied.changed);
     if (!applied.success)
       return reject(
@@ -1411,7 +1420,7 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
         state: 'installed' as const,
       })),
       backups: [],
-      warnings: completionEvidence.warnings,
+      warnings: [...specialistWarnings, ...completionEvidence.warnings],
       disclaimers: disclaimers(),
     };
   }

@@ -45,7 +45,11 @@ import {
   writePiPackageReceipt,
 } from './pi-package-receipt';
 import { type PiPathOptions, type PiPaths, resolvePiPaths } from './pi-paths';
-import { syncPiSpecialists } from './pi-resources';
+import {
+  hasPiSpecialistOwnership,
+  RETIRED_PI_RESEARCH_NAME,
+  syncPiSpecialists,
+} from './pi-resources';
 
 export const PI_MINIMUM_VERSION = '1.5.0';
 export const PI_NODE_MINIMUM = '22.19.0';
@@ -183,6 +187,7 @@ export interface PiApplyResult {
   success: boolean;
   changed: string[];
   diagnostics: string[];
+  specialistDiagnostics?: string[];
   error?: string;
   failedStep?: string;
   installedPackages: string[];
@@ -1003,7 +1008,7 @@ function frontmatterValue(content: string, field: string): string | undefined {
 }
 
 function findAgentConflicts(paths: PiPaths): string[] {
-  const canonical = new Set(PI_SPECIALIST_ROLES.map(piSpecialistName));
+  const canonical = new Set<string>(PI_SPECIALIST_ROLES.map(piSpecialistName));
   const conflicts: string[] = [];
   for (const root of [paths.agentsRoot, paths.alternateAgentsRoot]) {
     if (!existsSync(root)) continue;
@@ -1013,16 +1018,25 @@ function findAgentConflicts(paths: PiPaths): string[] {
       const content = readFileSync(path, 'utf8');
       const role = frontmatterValue(content, 'name');
       const filenameRole = name.slice(0, -'.md'.length).toLowerCase();
+      if (
+        filenameRole === RETIRED_PI_RESEARCH_NAME ||
+        role === RETIRED_PI_RESEARCH_NAME
+      ) {
+        if (!hasPiSpecialistOwnership(content))
+          conflicts.push(
+            `${path} defines retired specialist ${RETIRED_PI_RESEARCH_NAME} without thoth-agents ownership. Move it out of Pi's discovery directory or rename it to a non-.md filename before retrying.`,
+          );
+        continue;
+      }
+      if (frontmatterValue(content, 'managed-by') === PI_MANAGED_OWNER)
+        continue;
       const canonicalRole =
-        role && canonical.has(role as never)
+        role && canonical.has(role)
           ? role
-          : canonical.has(filenameRole as never)
+          : canonical.has(filenameRole)
             ? filenameRole
             : undefined;
-      if (
-        canonicalRole &&
-        frontmatterValue(content, 'managed-by') !== PI_MANAGED_OWNER
-      ) {
+      if (canonicalRole) {
         conflicts.push(
           `${path} defines canonical specialist ${canonicalRole} without thoth-agents ownership.`,
         );
@@ -1575,6 +1589,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
   let receiptCommitted = false;
   let configuredPackageRoot: string | undefined;
   let manualRecovery: string | undefined;
+  let specialistDiagnostics: string[] | undefined;
   try {
     // Validate every shared configuration surface before package commands mutate
     // the installation. The writer repeats these checks to narrow TOCTOU races.
@@ -2119,16 +2134,18 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
       piRoot: plan.paths.piRoot,
       projectRoots: plan.paths.projectAgentRoots,
     });
-    diagnostics.push(...resources.diagnostics);
+    specialistDiagnostics = resources.diagnostics;
+    diagnostics.push(...specialistDiagnostics);
+    changed.push(...resources.changed);
     if (!resources.success)
       throw new Error(
         resources.error ?? 'Pi specialist synchronization failed.',
       );
-    changed.push(...resources.changed);
     return {
       success: true,
       changed,
       diagnostics,
+      specialistDiagnostics,
       installedPackages,
       receiptCommitted,
       configuredPackageRoot,
@@ -2138,6 +2155,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
       success: false,
       changed,
       diagnostics,
+      specialistDiagnostics,
       error: error instanceof Error ? error.message : String(error),
       failedStep:
         installedPackages.length <

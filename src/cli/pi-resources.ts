@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, linkSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isSeq, parseDocument } from 'yaml';
 import { previousOpenAIPresets } from '../config/constants';
@@ -18,7 +18,7 @@ import {
 } from './pi-managed-write';
 import { readPiSpecialistToolOverrides } from './pi-tool-config';
 
-const RETIRED_PI_RESEARCH_NAME = `thoth-${RETIRED_RESEARCH_ROLE}`;
+export const RETIRED_PI_RESEARCH_NAME = `thoth-${RETIRED_RESEARCH_ROLE}`;
 const OBSOLETE_PI_SPECIALIST_NAMES = [
   'thoth-quick',
   'thoth-deep',
@@ -69,6 +69,10 @@ function field(content: string, name: string): string | undefined {
   const match = frontmatter?.match(new RegExp(`^${name}:[\\t ]*(.+)$`, 'm'));
   return match?.[1]?.trim();
 }
+export function hasPiSpecialistOwnership(content: string): boolean {
+  return field(content, 'managed-by') === 'thoth-agents';
+}
+
 function isSentinel(value: string, sentinel: string): boolean {
   return (
     value === sentinel || value === `"${sentinel}"` || value === `'${sentinel}'`
@@ -167,6 +171,20 @@ function preserveOverrides(
   return `${frontmatter}${next.slice(end)}`;
 }
 
+function linkRetiredPiBackup(target: string): string {
+  // Unlike renameSync, a hard link never replaces an existing destination.
+  // Unlink the discovery name only after the backup name has been secured.
+  for (let suffix = 0; ; suffix += 1) {
+    const backup = `${target}.bak${suffix === 0 ? '' : `.${suffix}`}`;
+    try {
+      linkSync(target, backup);
+      return backup;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  }
+}
+
 export function syncPiSpecialists(
   options: PiSpecialistSyncOptions,
 ): PiSpecialistSyncResult {
@@ -192,7 +210,8 @@ export function syncPiSpecialists(
       content: string;
       expectedBefore: string | null;
     }> = [];
-    const retired: Array<{ target: string; content: Buffer }> = [];
+    const retired: Array<{ target: string; content: Buffer; edited: boolean }> =
+      [];
 
     // Preflight every write and retirement before mutating anything. A role
     // filename alone is never ownership evidence.
@@ -201,8 +220,7 @@ export function syncPiSpecialists(
       assertSafePiManagedPath(target);
       if (existsSync(target)) {
         const current = readFileSync(target, 'utf8');
-        if (field(current, 'managed-by') !== 'thoth-agents')
-          conflicts.push(target);
+        if (!hasPiSpecialistOwnership(current)) conflicts.push(target);
       }
     }
     for (const name of OBSOLETE_PI_SPECIALIST_NAMES) {
@@ -210,19 +228,15 @@ export function syncPiSpecialists(
       assertSafePiManagedPath(target);
       if (!existsSync(target)) continue;
       const current = readFileSync(target);
-      if (field(current.toString('utf8'), 'managed-by') !== 'thoth-agents') {
+      if (!hasPiSpecialistOwnership(current.toString('utf8'))) {
         conflicts.push(target);
-      } else if (
+        continue;
+      }
+      const edited =
         name === RETIRED_PI_RESEARCH_NAME &&
         createHash('sha256').update(current).digest('hex') !==
-          RETIRED_PI_RESEARCH_DIGEST
-      ) {
-        diagnostics.push(
-          `Preserved edited or unverifiable retired Pi specialist: ${target}. ${RETIRED_RESEARCH_ROLE_WARNING} Review or remove the preserved file manually.`,
-        );
-      } else {
-        retired.push({ target, content: current });
-      }
+          RETIRED_PI_RESEARCH_DIGEST;
+      retired.push({ target, content: current, edited });
     }
     if (conflicts.length > 0)
       return {
@@ -241,10 +255,7 @@ export function syncPiSpecialists(
       if (!existsSync(source))
         throw new Error(`Missing package-owned Pi specialist asset: ${source}`);
       let content = readFileSync(source, 'utf8');
-      if (
-        field(content, 'name') !== name ||
-        field(content, 'managed-by') !== 'thoth-agents'
-      )
+      if (field(content, 'name') !== name || !hasPiSpecialistOwnership(content))
         throw new Error(`Invalid package-owned Pi specialist asset: ${source}`);
       const current = existsSync(target)
         ? readFileSync(target, 'utf8')
@@ -270,14 +281,20 @@ export function syncPiSpecialists(
         changed.push(item.target);
       }
       options.beforeRetireForTest?.();
-      for (const retiredItem of retired) {
-        const { target, content } = retiredItem;
+      for (const { target, content, edited } of retired) {
         assertSafePiManagedPath(target);
         const current = existsSync(target) ? readFileSync(target) : undefined;
         if (!current?.equals(content))
           throw new Error(
             `Managed Pi obsolete role changed before retirement and was preserved: ${target}`,
           );
+        if (edited) {
+          const backup = linkRetiredPiBackup(target);
+          changed.push(backup);
+          diagnostics.push(
+            `Backed up edited retired Pi specialist to ${backup}. Librarian was merged into explorer.`,
+          );
+        }
         rmSync(target);
         changed.push(target);
       }

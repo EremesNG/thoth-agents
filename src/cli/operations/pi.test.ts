@@ -12,6 +12,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { piAdapter } from '../../harness/adapters/pi';
 import { THOTH_OWNED_SKILL_NAMES } from '../../harness/core/owned-skills';
+import { getInstallLedgerPath } from '../install-ledger';
 import { getShippedModelRoles } from '../model-defaults';
 import { buildPiSetupPlan, PI_PACKAGE_SPECS } from '../pi-install';
 import {
@@ -117,8 +118,11 @@ function writeLocalPiReceipt(homeDir: string, packageRoot: string): string {
 }
 
 describe('Pi operations', () => {
-  const installedRuntime = (homeDir: string) => {
-    const packageList = PI_PACKAGE_SPECS.flatMap((spec) => {
+  const installedRuntime = (
+    homeDir: string,
+    firstParty?: { source: string; packageRoot: string },
+  ) => {
+    const externalPackages = PI_PACKAGE_SPECS.flatMap((spec) => {
       const installedPath = join(homeDir, 'external', spec.id);
       mkdirSync(installedPath, { recursive: true });
       writeFileSync(
@@ -126,7 +130,17 @@ describe('Pi operations', () => {
         JSON.stringify({ name: spec.packageName, version: spec.version }),
       );
       return [`  ${spec.source}`, `    ${installedPath}`];
-    }).join('\n');
+    });
+    const packageList = [
+      ...(firstParty
+        ? [
+            'User packages:',
+            `  ${firstParty.source}`,
+            `    ${firstParty.packageRoot}`,
+          ]
+        : []),
+      ...externalPackages,
+    ].join('\n');
     return (command: string, args: readonly string[]) => {
       if (command === 'node')
         return { exitCode: 0, stdout: 'v24.20.0', stderr: '' };
@@ -1745,6 +1759,116 @@ describe('Pi operations', () => {
           path: join(configuredRoot, 'skills', name, 'SKILL.md'),
         }),
       ),
+    );
+  });
+
+  test.each([
+    ['Sync', buildPiSyncPlan],
+    ['Install', buildPiInstallPlan],
+    ['Update', buildPiUpdatePlan],
+  ] as const)('blocks %s before any mutation when the retired librarian is unowned', (_action, buildPlan) => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-unowned-librarian-'));
+    roots.push(homeDir);
+    const packageRoot = join(homeDir, 'thoth-agents');
+    seedPiPackage(packageRoot);
+    const source = writeLocalPiReceipt(homeDir, packageRoot);
+    const runtime = installedRuntime(homeDir, { source, packageRoot });
+    const mutationCommands: string[][] = [];
+    const context: PiOperationContext = {
+      cwd: homeDir,
+      homeDir,
+      env: {},
+      packageRoot,
+      piCommandExecutor: (command, args) => {
+        if (args[0] !== '--version' && args[0] !== 'list') {
+          mutationCommands.push([command, ...args]);
+          return { exitCode: 1, stdout: '', stderr: 'unexpected mutation' };
+        }
+        return runtime(command, args);
+      },
+    };
+    const mcpPath = join(homeDir, '.config', 'mcp', 'mcp.json');
+    const settingsPath = join(homeDir, '.pi', 'agent', 'settings.json');
+    const ledgerPath = getInstallLedgerPath(context);
+    const tracked = [
+      [mcpPath, '{"mcpServers":{}}\n'],
+      [settingsPath, JSON.stringify({ packages: [source] })],
+      [
+        ledgerPath,
+        '{"schemaVersion":1,"harnesses":{"pi":{"version":"0.18.0"}}}\n',
+      ],
+    ] as const;
+    for (const [path, content] of tracked) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, content);
+    }
+    const preview = buildPlan(context);
+    expect(preview.blockerTargets).toEqual([]);
+    expect(preview.canApply).toBe(true);
+
+    const target = join(
+      homeDir,
+      '.pi',
+      'agent',
+      'agents',
+      'thoth-librarian.md',
+    );
+    const definition = '---\nname: thoth-librarian\n---\nCustom role\n';
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, definition);
+    const blockedPreview = buildPlan(context);
+    const result = applyPiPlan(preview);
+
+    expect(result).toMatchObject({ applied: false, changedTargets: [] });
+    expect(result.summary).toContain(target);
+    expect(result.summary).toMatch(/rename.*retry/i);
+    expect(blockedPreview.canApply).toBe(false);
+    expect(blockedPreview.blockerTargets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ observed: expect.stringContaining(target) }),
+      ]),
+    );
+    expect(mutationCommands).toEqual([]);
+    for (const [path, content] of tracked)
+      expect(readFileSync(path, 'utf8')).toBe(content);
+    expect(readFileSync(target, 'utf8')).toBe(definition);
+    expect(existsSync(join(dirname(target), 'thoth-explorer.md'))).toBe(false);
+  });
+
+  test('reports the edited librarian backup in the public Sync result', () => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-librarian-backup-'));
+    roots.push(homeDir);
+    const packageRoot = join(homeDir, 'thoth-agents');
+    seedPiPackage(packageRoot);
+    const source = writeLocalPiReceipt(homeDir, packageRoot);
+    const target = join(
+      homeDir,
+      '.pi',
+      'agent',
+      'agents',
+      'thoth-librarian.md',
+    );
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(
+      target,
+      '---\nname: thoth-librarian\nmanaged-by: thoth-agents\n---\nEdit\n',
+    );
+    const plan = buildPiSyncPlan({
+      cwd: homeDir,
+      homeDir,
+      env: {},
+      packageRoot,
+      piCommandExecutor: installedRuntime(homeDir, { source, packageRoot }),
+    });
+
+    const result = applyPiPlan(plan);
+    expect(result.applied).toBe(true);
+    expect(result.warnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          message: expect.stringContaining(`${target}.bak`),
+        }),
+      ]),
     );
   });
 

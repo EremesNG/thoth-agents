@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { loadSubagentsFromDir } from '../../pi-packages/pi-subagents/src/config';
 import { piAdapter } from '../harness/adapters/pi';
 import { mergePiSubagentsConfig } from './pi-install';
 import { readPiModelConfig, savePiModelConfig } from './pi-model-config';
@@ -61,7 +62,6 @@ describe('Pi specialist synchronization', () => {
 
   test.each([
     'unedited',
-    'edited',
     'unowned',
   ])('retires only the unedited previous Pi definition (%s)', (kind) => {
     const options = fixture();
@@ -74,10 +74,7 @@ describe('Pi specialist synchronization', () => {
     const content =
       kind === 'unedited'
         ? shipped
-        : kind === 'edited'
-          ? `${shipped}operator edit
-`
-          : shipped.replace('managed-by: thoth-agents', 'managed-by: operator');
+        : shipped.replace('managed-by: thoth-agents', 'managed-by: operator');
     writeFileSync(target, content);
     const result = syncPiSpecialists(options);
     if (kind === 'unowned') {
@@ -95,10 +92,36 @@ describe('Pi specialist synchronization', () => {
     }
     if (kind === 'unedited') expect(existsSync(target)).toBe(false);
     else expect(readFileSync(target, 'utf8')).toBe(content);
-    if (kind === 'edited')
-      expect(result.diagnostics).toEqual([
-        expect.stringMatching(/edited.*thoth-librarian/),
-      ]);
+    expect(existsSync(`${target}.bak`)).toBe(false);
+  });
+
+  test.each([
+    false,
+    true,
+  ])('retires a discoverable edited librarian without losing bytes (backup collision: %s)', (collision) => {
+    const options = fixture();
+    const agentsDir = join(options.piRoot, 'agents');
+    const target = join(agentsDir, 'thoth-librarian.md');
+    const backup = `${target}.bak`;
+    const content = Buffer.from(
+      '---\r\nname: thoth-librarian\r\nmanaged-by: thoth-agents\r\n---\r\nOperator edit: café\r\n',
+    );
+    mkdirSync(agentsDir, { recursive: true });
+    writeFileSync(target, content);
+    if (collision) writeFileSync(backup, 'earlier backup');
+    const discover = () =>
+      loadSubagentsFromDir(agentsDir, 'global').map(({ name }) => name);
+    expect(discover()).toEqual(['thoth-librarian']);
+
+    const result = syncPiSpecialists(options);
+
+    const savedPath = collision ? `${backup}.1` : backup;
+    expect(result.success).toBe(true);
+    expect(discover()).toEqual([...PI_SPECIALIST_NAMES].sort());
+    expect(existsSync(target)).toBe(false);
+    expect(readFileSync(savedPath)).toEqual(content);
+    expect(result.diagnostics).toEqual([expect.stringContaining(savedPath)]);
+    if (collision) expect(readFileSync(backup, 'utf8')).toBe('earlier backup');
   });
 
   test.each([

@@ -328,22 +328,38 @@ describe('AI-first prompt rendering', () => {
     expect(prompt).toContain(
       'Make concrete UX and creative choices; verify intent/style consistency.',
     );
-    expect(prompt).not.toMatch(/codex_generate_image|blender/i);
+    expect(prompt).not.toMatch(/codex_generate_image|blender[_-]\w+/i);
   });
 
   test.each(
     HARNESS_RENDERERS,
   )('renders tool-agnostic creative ownership in $harness', ({ render }) => {
     const prompt = render('designer');
-    expect(prompt).toContain('UI/UX and creative/artistic');
+    expect(prompt).toMatch(/user-facing presentation.*implementation/i);
+    expect(prompt).toMatch(/drag ordering.*on-screen clamping/i);
+    expect(prompt).toMatch(/3D\/Blender.*audio/i);
     expect(prompt).toContain(
       'Self-check creative assets for intent/style consistency',
     );
     expect(prompt).toContain(
       'Use the creative tools the harness or project provides; report a capability gap otherwise',
     );
-    expect(prompt).not.toMatch(/codex_generate_image|blender/i);
+    expect(prompt).not.toMatch(/codex_generate_image|blender[_-]\w+/i);
     expect(prompt).toContain('responsive and interaction states');
+  });
+
+  test.each(
+    HARNESS_RENDERERS,
+  )('renders authoritative engineering and the presentation handoff in $harness', ({
+    render,
+  }) => {
+    const prompt = render('worker');
+    expect(prompt).not.toMatch(/regardless of complexity/i);
+    expect(prompt).toMatch(/even in UI code.*authoritative.*allowed ranges/i);
+    expect(prompt).toMatch(
+      /return presentation or design judgment to root for Designer/i,
+    );
+    expect(prompt).toMatch(/do not delegate further/i);
   });
 
   test.each(
@@ -418,8 +434,8 @@ describe('AI-first prompt rendering', () => {
       );
     expect
       .soft(prompt)
-      .toContain(
-        'root direct work only under bounded implementation-ownership exceptions',
+      .toMatch(
+        /Direct-work exceptions:.*known scope\/verification, no discovery\/independent judgment/i,
       );
   });
 
@@ -551,9 +567,7 @@ describe('AI-first prompt rendering', () => {
       /unlocated local source\/flow\/responsibility.*Explorer before root.*search/is,
     );
     expect(prompt).toMatch(/assign unknown location/is);
-    expect(prompt).toMatch(
-      /known.*bounded implementation.*directly.*designer.*worker.*no mandatory Explorer/is,
-    );
+    expect(prompt).toMatch(/known bounded work: direct dispatch/i);
     expect(prompt).not.toMatch(/another search or dependency ends it/i);
     expect(prompt).toMatch(
       /direct-work exceptions: known low-risk mechanical work/i,
@@ -580,11 +594,12 @@ describe('AI-first prompt rendering', () => {
     expect(prompt).toMatch(/not runtime enforcement/i);
     expect(prompt).toMatch(/independent verification stays mandatory/i);
     expect(prompt).toContain(
-      'Split mixed creative/engineering units between designer and worker with an agreed interface.',
+      'Split mixed presentation/engineering at an agreed interface.',
     );
     expect(prompt).toContain(
-      'User/root spec owns system/game rules and balance; worker implements.',
+      'User/root spec sets system/game rules & balance; Worker implements.',
     );
+    expect(prompt).toMatch(/route by behavior ownership, not symptom\/file/i);
     expect(prompt).toContain(
       'no rediscovery; minimal authorized low-risk edits with known scope/verification, no discovery/independent judgment',
     );
@@ -598,7 +613,7 @@ describe('AI-first prompt rendering', () => {
       'Conclusions/localized evidence/uncertainty, not files/source/log dumps; next action only from Oracle/Worker/Designer.',
     );
     expect(prompt).toContain(
-      'librarian: external evidence; Oracle: independent judgment; no fixed all-role pipeline',
+      'Librarian: external evidence; Oracle: independent judgment; no fixed pipeline',
     );
 
     expect(prompt).toMatch(
@@ -1310,34 +1325,34 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "4209c25c856cce6ae71bebadec7b2d0882bf09ec70b40e36d64dba6f2447b397",
+          "fbc571f17cf9f12715adf8e7729163f9d4ba2bdb88c71f5e303e36d7b7930f83",
           "f4a5d2e6da71a9cb0fcedb6f6d4761bef2e4b3b0259cc2e79610ebe98a71f69d",
           "ab92b2e7c4fa48fd32e84867829ca4586e333c67398657364eb7134c70e6ab5d",
           "0bef87581786b45b90ab4f5609dd09416086bb5bdb72e1d47f0cd8d1ae1a182a",
-          "6f382aa84723c17319cb183303587e1aa0075dd8d22528952116e91eb170d6b8",
-          "33a19c4854d262f2b178c9fa5524f9931add5f5b22a567539281989b277202cd",
+          "55aa774cdd704844a3730285ff009136d85a947262e955da7a9bec05d2dc8009",
+          "8617d90727fb45bd03399a235c55ae4f0c1c08b3cd71b93b5885dc9055a61286",
         ],
       ],
       [
         "codex",
         [
-          "64311bc8a9127447e68cf31524a0c9496f1fd802f38de2b260c7cbaf703f567a",
+          "ed0ab5d48be41cc3aa410845ce110568c587b506a259d5ca55b3f7ad2fce421f",
           "04396edc82a9887c49d204757644b28e6a136d033335cd979870559ba508f47d",
           "54abdadd45c13fc1df8f72b1b406655d9a8a3619c2c70ad76e1c3b47a93461de",
           "d4ec4d36d64e501994ce2868a796f2d1f1b927c5819b1e4ffbbb583e3b08114f",
-          "53ac41a1a0a145d094e5c6eaf57a3ac9c40c1334186ced08b487b4ddb738a644",
-          "c94142b1cba2e2465d6650316fd6426c22d85955a894035a92a7bd073579dabe",
+          "e398c5b94bae8642a35f6585643734e09035ba2a8779f2ff1cb1738b9404f996",
+          "784ebbf76723bb63cca2f487fdbeecbd8063c8116e1288826485b8b8d923a75a",
         ],
       ],
       [
         "claude",
         [
-          "8404d9457dbb2134807e9460ba1111acd1d7e60b6bef88b041cb3b41aa7a2702",
+          "7781c7a1d8f4a428f9fd541f84bdb0532d6f8cf41f08ae604dfe4b0ab8818625",
           "972aabff2b75cabe64537efa4041f3e1ff4db56f90e9c92fba481e83166b139d",
           "ab5c09eb05f96dd90bbe1dc6ee9c205858e5b3828ab251517411c23aeb1c1862",
           "b0fefc16cfff9f36e1f0523aad9d38de1ccfae8778a2ef60b2ed2e37b0636429",
-          "722856ea303a0b570453f138acbb87bb75620151849ba23ab7264cec31ca7928",
-          "3a7ff51604d584a788c56b7b109ac355305f34954046bbd4048670e32b99c407",
+          "5a879128e1578eb86323459505eb7241c99c88819fc473e93c6e7f87b96c2b83",
+          "d873cec755a700fec3a7af1ad07b629baccddcda913996adb1baf84b287ffe63",
         ],
       ],
     ]
@@ -1348,15 +1363,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '889aed336f6bca03d0ce06b5b401a56be726ce3316637b0a6d997456b02accea',
+    'c615c0c72e10fe0d3b9338f3c45033e90e702caa083b432055c03308e5b826fb',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'a7ff423548e9187a1b8e7279f6127581b861e559d3e38dcfe6df9fad2ae3609e',
+    'e06aed593e949a5ac8e30a7cf2c109dba7adffd40382d681c1f03e64c6e99572',
   ],
   [
     PI_PROMPT_DIALECT,
-    '9077717653371e2da7c71e48719065b3b6929f927548080c4ee2c8aebe4bcfc0',
+    '3e6eb8e4ff42346f5269f63fa49841523ad9b12fe2bf50834d650bee0e5ea014',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

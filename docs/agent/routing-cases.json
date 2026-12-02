@@ -183,6 +183,115 @@
       "notes": "Select Designer; visual QA does not replace any independent verification required by material risk."
     },
     {
+      "id": "drag-ordering-feel",
+      "task": "Fix jittery drag ordering and snapping in the known timeline gesture handler without changing saved order rules.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "expected_owner": "designer",
+      "forbidden_owners": ["worker"],
+      "ownership_rationale": "Gesture and interaction state are presentation even when the request calls it a bug.",
+      "decision": {
+        "kind": "role-selection",
+        "expected": "designer"
+      }
+    },
+    {
+      "id": "drag-bounds-on-screen",
+      "task": "Clamp the timeline item on screen while dragging; the permitted hours are already defined and unchanged.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "expected_owner": "designer",
+      "forbidden_owners": ["worker"],
+      "ownership_rationale": "The clamp affects only on-screen feedback.",
+      "decision": {
+        "kind": "role-selection",
+        "expected": "designer"
+      }
+    },
+    {
+      "id": "drag-bounds-authoritative",
+      "task": "Enforce the authoritative allowed hours for a timeline item, even though the rule is currently implemented in the UI component.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "expected_owner": "worker",
+      "forbidden_owners": ["designer"],
+      "ownership_rationale": "Authoritative validation belongs to Worker, regardless of file location.",
+      "decision": {
+        "kind": "role-selection",
+        "expected": "worker"
+      }
+    },
+    {
+      "id": "drag-bounds-mixed",
+      "task": "Clamp the timeline item on screen during dragging and enforce its authoritative allowed hours when committing the change.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "decision": {
+        "kind": "task-shaping",
+        "expected": "split-at-agreed-interface",
+        "ready": [
+          "designer: on-screen clamp",
+          "worker: authoritative allowed-range rule"
+        ],
+        "blocked": ["one owner for both behaviors"]
+      }
+    },
+    {
+      "id": "login-hang-unknown-cause",
+      "task": "Login intermittently hangs on “validating session”; the cause and owner are unknown.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "decision": {
+        "kind": "task-shaping",
+        "expected": "explorer-before-writer",
+        "ready": ["explorer: locate cause"],
+        "blocked": [
+          "worker until an engineering cause is located",
+          "designer based on visible symptom alone"
+        ]
+      }
+    },
+    {
+      "id": "game-feel",
+      "task": "Tune the camera easing and the feel of player input without changing game rules or balance.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "expected_owner": "designer",
+      "forbidden_owners": ["worker"],
+      "ownership_rationale": "Camera and input feel are presentation; the user/root specification owns rules and balance.",
+      "decision": {
+        "kind": "role-selection",
+        "expected": "designer"
+      }
+    },
+    {
+      "id": "tui-layout",
+      "task": "Reflow the terminal settings screen’s layout and focus feedback without changing how setting values are validated.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "expected_owner": "designer",
+      "forbidden_owners": ["worker"],
+      "ownership_rationale": "TUI layout and interaction feedback are user-facing presentation.",
+      "decision": {
+        "kind": "role-selection",
+        "expected": "designer"
+      }
+    },
+    {
       "id": "writer-worker-known",
       "task": "Rename the already-identified export in src/agents/prompt-sections.ts and run its focused prompt-rendering test; do not change routing behavior.",
       "expected_primary": "agents-and-delegation",

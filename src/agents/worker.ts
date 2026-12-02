@@ -32,7 +32,7 @@ export function createWorkerAgent(
   return {
     name: 'worker',
     description:
-      'Write-capable agent for bounded engineering implementation regardless of complexity, with thorough context analysis, edge-case handling, and correctness verification.',
+      'Implements and verifies bounded engineering and authoritative rules, even in UI code; returns presentation or design judgment to root.',
     config: {
       model,
       temperature: 0.1,

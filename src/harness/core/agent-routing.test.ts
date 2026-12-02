@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import {
-  claudeCodeAdapter,
-  renderClaudeCodeRootInstructions,
-} from '../adapters/claude-code';
-import { codexAdapter, renderCodexRootInstructions } from '../adapters/codex';
+import { renderClaudeCodeRootInstructions } from '../adapters/claude-code';
+import { renderCodexRootInstructions } from '../adapters/codex';
 import { renderOpenCodeAgentConfigs } from '../adapters/opencode';
+import { renderPiRootInstructions } from '../adapters/pi';
 import type { HarnessId } from '../types';
 import {
   type AgentRoleName,
@@ -48,7 +46,7 @@ const ROUTING_CASES: RoutingCase[] = [
     expectedOwner: 'designer',
     forbiddenOwners: ['orchestrator', 'worker'],
     ownerTrigger:
-      /UI\/UX.*creative\/artistic.*visual style.*motion\/animation.*visual\/audio assets.*creative copy.*narrative/i,
+      /user-facing.*UI\/UX.*motion.*layout.*assets.*copy.*narrative/i,
     classification: 'small',
     phase: 'implement',
   },
@@ -56,8 +54,7 @@ const ROUTING_CASES: RoutingCase[] = [
     id: 'writer-worker-correctness',
     expectedOwner: 'worker',
     forbiddenOwners: ['orchestrator', 'designer'],
-    ownerTrigger:
-      /multi-file, edge-case-heavy, migration, concurrency, shared-contract, or high-risk/i,
+    ownerTrigger: /engineering.*correctness-critical/i,
     classification: 'substantial',
     phase: 'implement',
   },
@@ -65,10 +62,39 @@ const ROUTING_CASES: RoutingCase[] = [
     id: 'writer-worker-known',
     expectedOwner: 'worker',
     forbiddenOwners: ['orchestrator', 'designer'],
-    ownerTrigger:
-      /known bounded engineering implementation.*regardless of complexity/i,
+    ownerTrigger: /known bounded engineering of any size/i,
     classification: 'small',
     phase: 'implement',
+  },
+  {
+    id: 'drag-ordering-feel',
+    expectedOwner: 'designer',
+    forbiddenOwners: ['worker'],
+    ownerTrigger: /drag ordering.*feel/i,
+  },
+  {
+    id: 'drag-bounds-on-screen',
+    expectedOwner: 'designer',
+    forbiddenOwners: ['worker'],
+    ownerTrigger: /on-screen clamping/i,
+  },
+  {
+    id: 'drag-bounds-authoritative',
+    expectedOwner: 'worker',
+    forbiddenOwners: ['designer'],
+    ownerTrigger: /even in UI code.*authoritative.*allowed ranges/i,
+  },
+  {
+    id: 'game-feel',
+    expectedOwner: 'designer',
+    forbiddenOwners: ['worker'],
+    ownerTrigger: /game feel/i,
+  },
+  {
+    id: 'tui-layout',
+    expectedOwner: 'designer',
+    forbiddenOwners: ['worker'],
+    ownerTrigger: /TUI\/CLI.*layouts/i,
   },
   {
     id: 'direct-root-known',
@@ -129,38 +155,15 @@ const ROUTING_FIXTURE = JSON.parse(
 type RenderedSurface = {
   harness: HarnessId;
   root: string;
-  role: (role: AgentRoleName) => string;
 };
 
 function renderRoutingSurfaces(): RenderedSurface[] {
   const openCode = renderOpenCodeAgentConfigs();
-  const codex = codexAdapter.render({ projectRoot: process.cwd() });
-  const claude = claudeCodeAdapter.render({ projectRoot: process.cwd() });
-
   return [
-    {
-      harness: 'opencode',
-      root: String(openCode.orchestrator?.prompt ?? ''),
-      role: (role) => JSON.stringify(openCode[role] ?? {}),
-    },
-    {
-      harness: 'codex',
-      root: renderCodexRootInstructions(),
-      role: (role) =>
-        codex.artifacts
-          .filter((artifact) => artifact.path.includes(`-${role}.toml`))
-          .map((artifact) => String(artifact.content))
-          .join('\n'),
-    },
-    {
-      harness: 'claude',
-      root: renderClaudeCodeRootInstructions(),
-      role: (role) =>
-        claude.artifacts
-          .filter((artifact) => artifact.path.endsWith(`${role}.md`))
-          .map((artifact) => String(artifact.content))
-          .join('\n'),
-    },
+    { harness: 'opencode', root: String(openCode.orchestrator?.prompt ?? '') },
+    { harness: 'codex', root: renderCodexRootInstructions() },
+    { harness: 'claude', root: renderClaudeCodeRootInstructions() },
+    { harness: 'pi', root: renderPiRootInstructions() },
   ];
 }
 
@@ -223,6 +226,9 @@ describe('canonical agent routing', () => {
         surface.root,
         `${routingCase.id}:${surface.harness}:workflow-owner`,
       ).toMatch(/specialists execute by default.*you direct\/decide\/accept/is);
+      if (specialistDecision) {
+        expect(surface.root).toContain(specialistDecision.selectWhen);
+      }
       expect(surface.root).not.toMatch(/Direct micro-action/i);
       expect(surface.root).not.toMatch(/Artifact-backed implement follows/i);
       if (routingCase.expectedOwner === 'oracle') {
@@ -242,6 +248,42 @@ describe('canonical agent routing', () => {
       expect(surface.root).toContain(
         'Dispatch every admitted conflict-free ready unit',
       );
+    }
+  });
+
+  test.each([
+    {
+      id: 'drag-bounds-mixed',
+      expected: 'split-at-agreed-interface',
+      ready: [
+        'designer: on-screen clamp',
+        'worker: authoritative allowed-range rule',
+      ],
+      blocked: ['one owner for both behaviors'],
+      guidance: /split mixed presentation\/engineering at an agreed interface/i,
+    },
+    {
+      id: 'login-hang-unknown-cause',
+      expected: 'explorer-before-writer',
+      ready: ['explorer: locate cause'],
+      blocked: [
+        'worker until an engineering cause is located',
+        'designer based on visible symptom alone',
+      ],
+      guidance: /unknown cause\/owner.*Explorer first.*then route by cause/i,
+    },
+  ])('$id follows task-shaping prerequisites in every harness', ({
+    id,
+    expected,
+    ready,
+    blocked,
+    guidance,
+  }) => {
+    expect(
+      ROUTING_FIXTURE.cases.find((fixture) => fixture.id === id)?.decision,
+    ).toEqual({ kind: 'task-shaping', expected, ready, blocked });
+    for (const { harness, root } of renderRoutingSurfaces()) {
+      expect(root, harness).toMatch(guidance);
     }
   });
 
@@ -341,15 +383,11 @@ describe('canonical agent routing', () => {
   });
 
   test.each([
-    [
-      'designer',
-      /UI\/UX|creative\/artistic/i,
-      /engineering-only|correctness-heavy/i,
-    ],
+    ['designer', /user-facing.*UI\/UX/i, /engineering.*authoritative rules/i],
     [
       'worker',
       /bounded engineering|multi-file|edge-case|high-risk/i,
-      /visual.*only/i,
+      /presentation.*design judgment/i,
     ],
   ] as const)('%s exposes deterministic positive and negative writer routing', (name, use, nonUse) => {
     const role = getAgentRole(name);

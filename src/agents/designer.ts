@@ -32,7 +32,7 @@ export function createDesignerAgent(
   return {
     name: 'designer',
     description:
-      'Write-capable UI/UX and creative/artistic specialist owning approach, execution, and visual and creative verification.',
+      'Owns user-facing presentation and creative decisions, implementation, and verification across media.',
     config: {
       model,
       temperature: 0.4,

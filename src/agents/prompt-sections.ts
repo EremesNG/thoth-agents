@@ -294,7 +294,6 @@ const ROLE_SPECIFIC_RULES: Record<
     'Same-gate retry: prior findings ledger and repair-diff regressions only.',
   ],
   designer: [
-    'Own UI/UX and creative/artistic choices, implementation, and verification.',
     'Check relevant responsive and interaction states when feasible. Self-check creative assets for intent/style consistency.',
     'Use the creative tools the harness or project provides; report a capability gap otherwise.',
   ],

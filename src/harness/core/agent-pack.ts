@@ -220,20 +220,18 @@ export const AGENT_ROLES = [
     dispatch: 'task',
     canMutateWorkspace: true,
     scope:
-      'UI/UX and creative/artistic decisions, implementation, and verification',
+      'user-facing presentation and creative choices, implementation, and verification',
     responsibility:
-      'Own UI/UX, creative/artistic output, and aesthetic quality.',
+      'Own and implement presentation and creative work in any medium.',
     useWhen: [
-      'Material UI/UX, interaction, accessibility, visual quality, or creative/artistic work: visual style, motion/animation, layouts/levels/maps, characters, visual/audio assets, branding, creative copy, narrative.',
+      'Implement user-facing UI/UX and creative work: web/mobile/desktop, TUI/CLI, interaction state (drag ordering, snapping, on-screen clamping, visual feedback), accessibility, motion, visual style/layouts, input/camera/game feel, levels/maps, 3D/Blender scenes/assets, audio, characters, branding, interface copy, narrative.',
     ],
-    doNotUseWhen: [
-      'Not for engineering-only or correctness-heavy cross-cutting work.',
-    ],
+    doNotUseWhen: ['Engineering or authoritative rules.'],
     escalateWhen: [
-      'Escalate coupled contracts, migrations, or high risk to worker.',
+      'Return engineering work (e.g. coupled contracts, migrations, high-risk engineering) to root for Worker.',
     ],
     toolGovernance: [
-      'may edit focused UI/UX and creative/artistic files',
+      'may edit assigned presentation and creative work across media',
       'owns visual and creative QA, including screenshots',
       'does not delegate further',
     ],
@@ -246,15 +244,16 @@ export const AGENT_ROLES = [
     canMutateWorkspace: true,
     scope: 'bounded engineering implementation and verification',
     responsibility:
-      'Handle bounded engineering implementation (business logic, backend, systems, mechanic scripts, calculations, AI) with full local context, including exact low-risk edits and correctness-critical, multi-file, edge-case-heavy, or high-risk work.',
+      'Handle bounded engineering (business logic, backend, systems, mechanic scripts, calculations, AI) with full local context: exact low-risk edits through correctness-critical work (multi-file, edge-case-heavy, migration, concurrency, shared-contract, or high-risk).',
     useWhen: [
-      'Known bounded engineering implementation, regardless of complexity; root direct work only under bounded implementation-ownership exceptions.',
-      'Correctness-critical work may be multi-file, edge-case-heavy, migration, concurrency, shared-contract, or high-risk.',
+      'Known bounded engineering of any size, even in UI code: authoritative domain/game rules, validation, allowed ranges, data/state, persistence, network/build; correctness-critical too.',
     ],
     doNotUseWhen: [
-      'Not for visual-only or artistic/creative work, reviewed commits, or work explicitly retained by the user in root.',
+      'Presentation/creative work or design judgment; reviewed commits; user-retained root work.',
     ],
-    escalateWhen: ['Return product or architecture choices to root.'],
+    escalateWhen: [
+      'Return presentation or design judgment to root for Designer; return product or architecture choices to root.',
+    ],
     toolGovernance: [
       'may edit implementation and tests within the assigned surface',
       'validates shared behavior against related code and call sites',
@@ -288,8 +287,8 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
     'Direct-work exceptions: known low-risk mechanical work (reviewed commits included), no rediscovery; minimal authorized low-risk edits with known scope/verification, no discovery/independent judgment.',
   ],
   writerRouting: [
-    'Known bounded implementation: directly to designer/worker, no mandatory Explorer; librarian: external evidence; Oracle: independent judgment; no fixed all-role pipeline.',
-    'Split mixed creative/engineering units between designer and worker with an agreed interface. User/root spec owns system/game rules and balance; worker implements.',
+    'Route by behavior ownership, not symptom/file. Unknown cause/owner: Explorer first, then route by cause. Known bounded work: direct dispatch. Librarian: external evidence; Oracle: independent judgment; no fixed pipeline.',
+    'Split mixed presentation/engineering at an agreed interface. User/root spec sets system/game rules & balance; Worker implements.',
   ],
   evidenceHandling: [
     'Conclusions/localized evidence/uncertainty, not files/source/log dumps; next action only from Oracle/Worker/Designer. Never repeat delegated discovery; fill gaps via targeted requests or bounded identified-evidence inspection. Independent verification stays mandatory.',

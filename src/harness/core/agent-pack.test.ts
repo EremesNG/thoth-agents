@@ -123,7 +123,7 @@ describe('agent-pack contract', () => {
     );
     expect(ownership.discovery.join(' ')).toMatch(/unknown location/i);
     expect(ownership.writerRouting.join(' ')).toMatch(
-      /known.*bounded.*directly.*designer.*worker.*no mandatory Explorer/i,
+      /known bounded work: direct dispatch/i,
     );
   });
 
@@ -194,23 +194,31 @@ describe('agent-pack contract', () => {
   test('routes creative work to Designer and bounded engineering to Worker', () => {
     const worker = getAgentRole('worker');
     const contract = JSON.stringify(worker);
-    expect(contract).toContain('regardless of complexity');
-    expect(contract).toContain('Known bounded engineering implementation');
+    expect(contract).not.toContain('regardless of complexity');
+    expect(worker.useWhen.join(' ')).toContain(
+      'Known bounded engineering of any size',
+    );
+    expect(worker.responsibility).toMatch(
+      /multi-file.*edge-case-heavy.*migration.*concurrency.*shared-contract.*high-risk/i,
+    );
     expect(contract).not.toContain('narrow known low-risk edits');
     expect(contract).not.toContain('bulk mechanical changes');
     expect(contract).toContain(
       'business logic, backend, systems, mechanic scripts, calculations, AI',
     );
-    expect(worker.doNotUseWhen.join(' ')).toContain(
-      'visual-only or artistic/creative work',
+    expect(worker.doNotUseWhen.join(' ')).toMatch(
+      /presentation.*design judgment/i,
+    );
+    expect(worker.escalateWhen.join(' ')).toMatch(
+      /return presentation or design judgment to root for Designer/i,
     );
     const designer = getAgentRole('designer');
-    expect(designer.scope).toContain('UI/UX');
-    expect(designer.useWhen.join(' ')).toContain(
-      'visual style, motion/animation, layouts/levels/maps, characters, visual/audio assets, branding, creative copy, narrative',
+    expect(designer.scope).toMatch(/presentation.*implementation/i);
+    expect(designer.doNotUseWhen.join(' ')).toMatch(
+      /engineering.*authoritative rules/i,
     );
-    expect(designer.escalateWhen.join(' ')).toContain(
-      'coupled contracts, migrations, or high risk to worker',
+    expect(designer.escalateWhen.join(' ')).toMatch(
+      /return.*engineering.*to root/i,
     );
     expect(designer.toolGovernance.join(' ')).toContain(
       'visual and creative QA',

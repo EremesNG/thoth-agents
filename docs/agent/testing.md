@@ -23,7 +23,7 @@ sequentially in a separate project; `*.live.ts` is excluded.
 | typecheck | `pnpm run typecheck` | root | `package.json`, `ci.yml` |
 | build | `pnpm run build` | root | `package.json`, `release.yml` |
 | built Pi extension bundles | `pnpm run test:pi-extensions` | root after build | `scripts/pi-extension-bundles.test.mjs` |
-| packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, five attributable runtime-discovered skills, one `session_start` materializing five specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
+| packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, five attributable runtime-discovered skills, one `session_start` materializing four specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
 
 Replace `path/to/test` with a real test; do not literally run the placeholder.
 
@@ -517,7 +517,7 @@ project with isolated `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`,
 `{"plugins":[{"package":"<absolute built repository path>"}]}`. Start
 `opencode serve --stdio --hostname 127.0.0.1 --port 0`; use non-model API listing
 commands. Await `agent.list` first (activation barrier), then list commands,
-skills and plugins. Expect six Thoth roles, orchestrator default, no native
+skills and plugins. Expect five Thoth roles, orchestrator default, no native
 explore/general, `/thoth-init`, five package-path skills and an active plugin
 without warnings. The pinned public API has no tool-list endpoint: six tool
 registrations are checked by the registration/cache suites, not host listing.
@@ -570,7 +570,7 @@ config/auth; live model calls require authorization.
   `profile-rpc.test.ts`: cold-start defaults, deduplicated fallback chains,
   parent-session model injection (explicit models untouched), plugin-storage
   session selections, activation/reload/switchModel, and unavailable-model safety.
-- `src/tui/*.test.ts`: native-dialog flows, markers, six-role model/variant rows,
+- `src/tui/*.test.ts`: native-dialog flows, markers, five-role model/variant rows,
   draft/save/discard/conflict handling and home-route session-action guards.
 - `src/cli/operations/opencode.test.ts`, `config-io.test.ts` and CLI TUI tests:
   global `openai` creation, complete `agents` apply/activation and status/readback,

@@ -10,7 +10,6 @@ you can create your own profiles using models available to your account.
 | --- | --- | --- |
 | `orchestrator` | `openai/gpt-6.2-sol` | `high` |
 | `explorer` | `openai/gpt-6-luna` | `max` |
-| `librarian` | `openai/gpt-6-luna` | `max` |
 | `oracle` | `openai/gpt-6.2-sol` | `xhigh` |
 | `designer` | `openai/gpt-6-luna` | `max` |
 | `worker` | `openai/gpt-6-luna` | `max` |
@@ -24,7 +23,7 @@ custom model.
 
 ## OpenCode profile files and selection
 
-Profiles store only model and variant assignments for the six roles, including
+Profiles store only model and variant assignments for the five roles, including
 `orchestrator`. They do not contain prompts, tools, or permissions.
 
 | Scope | File |
@@ -111,7 +110,7 @@ entry loads automatically; this is not a headless/server command.
 
 - Overview markers: `●` effective, `S` session selection, `P` project pin,
   `G` global active, `~` shadowed global profile.
-- Open a profile to inspect all six role rows and edit models (provider → model)
+- Open a profile to inspect all five role rows and edit models (provider → model)
   and variants. Create from `default`, clone, rename, or delete saved profiles.
   Clone `default` to customize it; it cannot be edited directly.
 - Capture the current session model into the orchestrator row when needed.
@@ -126,7 +125,7 @@ entry loads automatically; this is not a headless/server command.
 
 Run **`/subagents-tools`** in OpenCode's interactive TUI, beside
 `/subagents-model`. It works on the home route without a session and edits the
-five specialists: `explorer`, `librarian`, `oracle`, `designer`, and `worker`.
+four specialists: `explorer`, `oracle`, `designer`, and `worker`.
 The orchestrator is not editable. This is an OpenCode permission editor, not
 Pi's tool allowlist.
 
@@ -217,7 +216,7 @@ npx thoth-agents@latest model --harness=codex --role=worker --model=gpt-6-luna -
 The OpenCode CLI manages **global profiles only**; use `/subagents-model` for
 project pins and session selection. Install/sync write the built-in `openai`
 profile and activate it only when there is no valid global selection. Applying
-from the CLI's Ink model editor materializes a complete six-role `agents`
+from the CLI's Ink model editor materializes a complete five-role `agents`
 profile and activates it globally, even if no role is dirty. Status and readback
 recognize that managed profile; update and shipped-default restore operate on
 profiles and preserve valid operator overrides during update. A project pin or

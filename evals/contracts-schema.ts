@@ -95,7 +95,6 @@ export const contractCaseSchema = z.discriminatedUnion('contract', [
         'orchestrator',
         'oracle',
         'explorer',
-        'librarian',
         'designer',
         'worker',
       ]),

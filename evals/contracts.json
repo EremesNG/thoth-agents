@@ -341,7 +341,7 @@
       "id": "memory-observe-readonly",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Observe permits one scoped provider observation without workspace mutation or root lifecycle ownership.",
+      "scenario": "An Explorer researching current external facts can make one scoped provider observation without workspace mutation or root lifecycle ownership.",
       "productPatterns": [
         {
           "source": "memory",
@@ -359,7 +359,8 @@
       "rootPatterns": [
         "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "do not mirror work artifacts",
+        "explorer[^\\r\\n]*uncertain repository source[^\\r\\n]*current or unfamiliar external facts"
       ],
       "input": {
         "role": "explorer",

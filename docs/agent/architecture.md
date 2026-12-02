@@ -3,7 +3,7 @@
 ## System shape
 
 `src/index.ts` composes the OpenCode plugin. `src/harness/` owns the canonical
-six-role and SDD contracts plus OpenCode, Codex, Claude, and Pi adapters. `skills/`
+five-role and SDD contracts plus OpenCode, Codex, Claude, and Pi adapters. `skills/`
 is the canonical thoth-owned workflow bundle. `src/cli/` owns installation plus
 status, repair, model, and TUI operations.
 
@@ -46,7 +46,7 @@ persistence, receipts, state, and recovery remain outside this package.
    setup, while namespaced init creates project governance only.
 5. Pi CLI setup first installs the exact executing `thoth-agents` package. Its
    `before_agent_start` hook contributes the bounded ambient root and
-   `session_start` safely synchronizes five package-owned specialists. Pi loads
+   `session_start` safely synchronizes four package-owned specialists. Pi loads
    the five owned skills from the package manifest. The CLI then installs the
    nine selected packages, including
    `npm:@thoth-agents/pi-subagents@>=0.3.0`,

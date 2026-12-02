@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="img/thoth-agents-header.webp" alt="Five cyber-Egyptian specialists led by Thoth, the Orchestrator" width="100%">
+  <img src="img/thoth-agents-header.webp" alt="Cyber-Egyptian agents led by Thoth, the Orchestrator" width="100%">
   <h1>Thoth-Agents</h1>
   <p><b>One conversation. The right specialists. A workflow that fits the task.</b></p>
   <p>Adaptive agent orchestration for OpenCode, Codex, Claude Code, and Pi.</p>
@@ -35,12 +35,12 @@ constraints, decisions, acceptance, and final synthesis in one root thread.
 Small changes stay small. Larger changes get a specification, a plan, and
 verification you can follow—without manually coordinating every agent.
 
-- **A team, not six conversations.** One adaptive Orchestrator coordinates five
-  specialists and brings their results back to you.
+- **One conversation, four specialists.** An adaptive Orchestrator coordinates
+  their work and brings the results back to you.
 - **Proportional process.** Small, clear, low-risk work stays artifact-free;
   substantial work uses one ID-named record and proportionate verification.
-- **Specialists execute by default.** Repository discovery, current documentation,
-  UI/UX, bounded implementation, and independent review have distinct roles.
+- **Specialists execute by default.** Repository and external research, UI/UX,
+  bounded implementation, and independent review have distinct roles.
 - **Models you can tune.** Configure models per role to suit your workflow and
   the providers available in your harness.
 - **Continuity between sessions.** Published installs include setup of
@@ -68,7 +68,7 @@ The commands below install at **global/user scope**.
 | <a href="https://github.com/anomalyco/opencode"><picture><source media="(prefers-color-scheme: dark)" srcset="https://svgl.app/library/opencode-dark.svg"><img src="https://svgl.app/library/opencode.svg" alt="OpenCode logo" width="48" height="48"></picture></a><br>**OpenCode** | OpenCode >=2.3.0 native v2 plugin, package skills, agent team, and memory setup. | `npx thoth-agents@latest install --agent=opencode` |
 | <a href="https://github.com/openai/codex"><img src="https://github.com/openai.png?size=120" alt="OpenAI logo — Codex" width="48" height="48"></a><br>**Codex** | Native plugin plus the required global agent and instruction setup. **Close Codex first.** | `npx thoth-agents@latest install --agent=codex` |
 | <a href="https://claude.com/product/claude-code"><img src="https://github.com/anthropics.png?size=120" alt="Anthropic logo — Claude Code" width="48" height="48"></a><br>**Claude Code** | Marketplace agents and skills, completed by the CLI's external skills and memory setup. | `npx thoth-agents@latest install --agent=claude` |
-| <a href="https://github.com/earendil-works/pi"><img src="https://raw.githubusercontent.com/EremesNG/thoth-mem/master/img/pi.svg" alt="Pi logo" width="48" height="48"></a><br>**Pi** | Native package, five specialists, delegation, research, theme, sidebar and background-task extensions, workflow skills, and memory setup. | `npx thoth-agents@latest install --agent=pi` |
+| <a href="https://github.com/earendil-works/pi"><img src="https://raw.githubusercontent.com/EremesNG/thoth-mem/master/img/pi.svg" alt="Pi logo" width="48" height="48"></a><br>**Pi** | Native package, four specialists, delegation, research, theme, sidebar and background-task extensions, workflow skills, and memory setup. | `npx thoth-agents@latest install --agent=pi` |
 
 Codex hooks require your trust; installation does not silently grant it. Consent
 during setup, or review and trust them in Codex via `/hooks` or the startup
@@ -123,7 +123,7 @@ server. Never grant the generic `mcp` gateway as a substitute.
 Manual rows show session match counts and case hints.
 Globs (including `*`) remain advanced, case-sensitive selections over all registered
 root tools; unmatched globs contribute nothing when a tool/server is not registered. Edit `disallowed_tools` manually for injected tools and trimming
-globs; only Oracle denies `ask_orchestrator` by default, while all five roles keep
+globs; only Oracle denies `ask_orchestrator` by default, while all four specialists keep
 `notify_orchestrator`. Child `ask_orchestrator({ message })` carries blocking
 questions only; `notify_orchestrator({ message })` records one-way progress or
 checkpoints and returns immediately without a root turn. Both are `model-only`
@@ -274,10 +274,10 @@ the change and select the fitting specialist.
 
 ### Research and review
 
-| Explorer | Librarian | Oracle |
-| :---: | :---: | :---: |
-| <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/librarian.webp" width="150" alt="Seshat as the Librarian"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
-| **Finds the relevant code.** Maps unfamiliar repository behavior before changes begin. | **Checks current sources.** Looks up authoritative documentation and external evidence. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it. |
+| Explorer | Oracle |
+| :---: | :---: |
+| <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
+| **Finds the relevant evidence.** Maps unfamiliar repository behavior and checks authoritative sources for current external facts. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it. |
 
 ### Design and implementation
 
@@ -339,14 +339,14 @@ Add `--apply` to apply a reviewed `sync` or `model` plan.
 
 Choose models your harness and provider account can access. OpenCode ships the
 **`openai` model profile**. Run `/subagents-model` inside OpenCode to edit named
-model/variant profiles for all six roles, including orchestrator. Selection is
+model/variant profiles for all five roles, including orchestrator. Selection is
 session → project pin → global active → read-only `default`. Profiles live in
 `<opencode-config-dir>/thoth/profiles.json` and
 `<project>/.opencode/thoth/profiles.json`; the CLI manages global profiles only.
 Other harnesses use their own model configuration and capability rules.
 
 In OpenCode, `/subagents-tools` edits global/project allow/ask/deny overrides for
-the five specialists, independently of model profiles. Project entries replace
+the four specialists, independently of model profiles. Project entries replace
 global entries per role; `subagent` stays locked. See the
 [tool-permission guide and limits](docs/provider-configurations.md#manage-tool-permissions-inside-opencode).
 

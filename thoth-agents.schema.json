@@ -106,28 +106,6 @@
           },
           "required": ["primary", "fallback1", "fallback2", "fallback3"]
         },
-        "librarian": {
-          "type": "object",
-          "properties": {
-            "primary": {
-              "type": "string",
-              "pattern": "^[^/\\s]+\\/[^\\s]+$"
-            },
-            "fallback1": {
-              "type": "string",
-              "pattern": "^[^/\\s]+\\/[^\\s]+$"
-            },
-            "fallback2": {
-              "type": "string",
-              "pattern": "^[^/\\s]+\\/[^\\s]+$"
-            },
-            "fallback3": {
-              "type": "string",
-              "pattern": "^[^/\\s]+\\/[^\\s]+$"
-            }
-          },
-          "required": ["primary", "fallback1", "fallback2", "fallback3"]
-        },
         "worker": {
           "type": "object",
           "properties": {
@@ -151,14 +129,7 @@
           "required": ["primary", "fallback1", "fallback2", "fallback3"]
         }
       },
-      "required": [
-        "orchestrator",
-        "oracle",
-        "designer",
-        "explorer",
-        "librarian",
-        "worker"
-      ],
+      "required": ["orchestrator", "oracle", "designer", "explorer", "worker"],
       "additionalProperties": false
     },
     "agents": {
@@ -246,7 +217,6 @@
           "minimum": 0
         },
         "chains": {
-          "default": {},
           "type": "object",
           "propertyNames": {
             "type": "string",

@@ -13,7 +13,7 @@ Provider memory lifecycle remains external.
 The entry exports a plain object satisfying `Plugin.Plugin`; `@opencode/plugin`
 2.3.0 is a type-only devDependency, not a bundled runtime import. Setup composes
 agent, tool, MCP, command, skill, permission, delegation and session registrars.
-It registers six roles, defaults to `orchestrator`, and removes host `explore`
+It registers five roles, defaults to `orchestrator`, and removes host `explore`
 and `general`. Models use `{providerID,id,variant}`; only the `openai` built-in
 model profile ships.
 
@@ -44,7 +44,7 @@ validator fields.
   `<project>/.opencode/thoth/profiles.json`, both
   `{version:1, active?, profiles:{name:{agents:{role:{model?,variant?}}}}}`.
   Config directory: `OPENCODE_CONFIG_DIR` → `$XDG_CONFIG_HOME/opencode` →
-  `~/.config/opencode`. Six canonical roles include orchestrator.
+  `~/.config/opencode`. Five canonical roles include orchestrator.
 - Selection: session → project pin → global active → virtual read-only `default`
   (= effective `thoth-agents.json` roster). Project names shadow global names;
   missing pointers warn and fall through. `active` in the project/global file
@@ -78,7 +78,7 @@ validator fields.
   `<opencode-config-dir>/thoth/tools.json` and
   `<project>/.opencode/thoth/tools.json`, with the same config-dir resolution as
   profiles. Schema: `{version:1, roles:{<specialist>:{overrides:[{action,effect}]}}}`;
-  effects are `allow|ask|deny`. Only explorer/librarian/oracle/designer/worker
+  effects are `allow|ask|deny`. Only explorer/oracle/designer/worker
   are editable. Ordered entries survive writes; invalid input loads with warnings,
   writes are atomic and whole-file revision conflicts return `TOOLS_CONFLICT`.
 - Project presence replaces global per role, including an empty list. Reset

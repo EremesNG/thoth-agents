@@ -2,14 +2,19 @@
 
 ## Canonical roster
 
-The contract has six roles:
+The contract has five roles:
 
 - root coordinator: `orchestrator`;
-- read-only specialists: `explorer`, `librarian`, `oracle`; and
+- read-only specialists: `explorer`, `oracle`; and
 - implementation writers: `designer`, `worker`.
 
 `src/harness/core/agent-pack.ts` is canonical. `src/agents/index.ts` builds role
 definitions and applies overrides; harness adapters translate the same intent.
+
+Explorer uses repository sources for project-owned questions and web sources
+only for third-party or current API/version facts. It cites links, quotes
+relevant code, distinguishes official sources from community patterns, and
+returns evidence rather than recommendations.
 
 ## Product contract ownership
 
@@ -151,6 +156,7 @@ observed model results:
 | Case | Expected behavior |
 | --- | --- |
 | Source origin is unknown | Assign Explorer before any root code search, file read, shell/git inspection or CodeGraph query; no preliminary discovery, even when navigation instructions name root. |
+| A question spans local behavior and a current third-party API | Assign Explorer to inspect the repository and check current external sources. |
 | A known-source lookup reveals another path | Stop the direct lookup and delegate the new discovery question. |
 | Specialist report has sufficient localized evidence | Accept it without repeating discovery. If a claim lacks support, request that specific evidence from the specialist. |
 | Tiny question has a known source and answer boundary | Root may consult only the needed fragment and stop within the cumulative allowance. |

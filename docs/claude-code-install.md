@@ -1,6 +1,6 @@
 # Claude Code Install
 
-Claude Code receives a native plugin containing the orchestrator, five namespaced
+Claude Code receives a native plugin containing the orchestrator, four namespaced
 specialists, MCP configuration, and the five workflow skills owned by
 thoth-agents. The CLI remains a required installation step for the four external
 skills and provider-owned thoth-mem setup, but agents do not consume either CLI
@@ -81,7 +81,7 @@ initialization is offline and idempotent and preserves existing constitutions.
 
 | Surface | Contents |
 | --- | --- |
-| `agents/` | Main `orchestrator` plus `explorer`, `librarian`, `oracle`, `designer`, and `worker` generated from canonical source |
+| `agents/` | Main `orchestrator` plus `explorer`, `oracle`, `designer`, and `worker` generated from canonical source |
 | `skills/` | Five owned workflow skills, including `plan-reviewer` |
 | `.mcp.json` | Packaged thoth-agents research MCP configuration |
 | `settings.json` | Activates the orchestrator as the main plugin agent |
@@ -95,10 +95,10 @@ Before dispatch, the root distinguishes concrete artifact/decision dependencies
 from mere ordering, marks input-ready lanes ready and dependent lanes blocked,
 and keeps one writer per mutable surface. Claude's native `Agent` fan-out sends
 all ready conflict-free lanes before waiting; fan-in accepts only terminal
-native results before releasing dependents. Semantic triggers select `librarian`
-for current or external facts, `designer` for material UI/UX, interaction,
-accessibility, visual quality, or creative/artistic work, and `worker` for known bounded engineering
-implementation regardless of complexity. Specialists execute by default; root
+native results before releasing dependents. Semantic triggers select `explorer`
+for uncertain repository behavior or current external facts, `designer` for
+material UI/UX, interaction, accessibility, visual quality, or creative/artistic
+work, and `worker` for known bounded engineering regardless of complexity. Specialists execute by default; root
 may act directly only under the documented known-source bounded exception.
 Native Agent, status/wait, steering, cancellation, and terminal-result behavior is authoritative; missing
 primitives degrade to a truthful sequential path.
@@ -122,7 +122,7 @@ npx thoth-agents@latest status --harness=claude
 
 - Claude owns marketplace snapshots, cache files, and packaged model defaults;
   publish a new plugin version to change them.
-- Explorer, librarian, and oracle deny `Write` and `Edit`. Fine-grained
+- Explorer and Oracle deny `Write` and `Edit`. Fine-grained
   project path restrictions are instruction-level because Claude's plugin
   permission map is not a path-pattern sandbox.
 - Background agents cannot surface interactive permission or clarification

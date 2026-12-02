@@ -57,6 +57,23 @@ describe('versioned behavioral contracts', () => {
     }
   });
 
+  test('delegated memory cases reject retired role names', () => {
+    const explorer = fixture.cases.find(
+      (item) =>
+        item.contract === 'delegated-memory' && item.input.role === 'explorer',
+    );
+    if (explorer?.contract !== 'delegated-memory')
+      throw new Error('Missing Explorer delegated-memory case');
+    const retired = {
+      ...explorer,
+      input: { ...explorer.input, role: 'librarian' },
+    };
+    expect(
+      contractCaseFileSchema.safeParse({ version: 1, cases: [retired] })
+        .success,
+    ).toBe(false);
+  });
+
   test('classification requires both understanding steps in order and a settled result', () => {
     const small = fixture.cases.find((item) => item.id === 'small-no-record');
     if (small?.contract !== 'small-proportionality')

@@ -56,8 +56,7 @@ block. Work execution never calls either CLI.
 | Role | Mode | Use |
 | --- | --- | --- |
 | `orchestrator` | adaptive root | Agreement, dependency shaping, acceptance, recovery and final synthesis |
-| `explorer` | read-only | Repository discovery for real uncertainty |
-| `librarian` | read-only | Current, unfamiliar, version-sensitive, or external facts |
+| `explorer` | read-only | Uncertain repository behavior and third-party or current API/version facts |
 | `oracle` | read-only | Optional plan review and independent, risk-scoped final judgment for substantial work |
 | `designer` | writer | Material UI/UX, interaction, accessibility, visual quality, and creative/artistic work |
 | `worker` | writer | Engineering implementation, including coupled, edge-case-heavy, or high-risk changes |
@@ -124,7 +123,7 @@ explicit compact-validator fallback only when no verdict was delivered. See
 ## OpenCode model profiles
 
 Run `/subagents-model` in OpenCode's TUI (auto-loaded package `./tui` entry).
-Native dialogs edit model/variant pairs for all six roles, including orchestrator.
+Native dialogs edit model/variant pairs for all five roles, including orchestrator.
 Use action rows to save drafts, activate/clear session or global selection, and
 pin/unpin the project. Markers: `●` effective, `S` session, `P` project, `G` global,
 `~` shadowed. Session-only actions require a session.

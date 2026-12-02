@@ -56,9 +56,9 @@ The plugin contains the five thoth-owned workflow skills, including
 `plan-reviewer`, packaged MCP configuration, and `codex-hooks/`:
 
 - `hooks.json`: `SessionStart` injects the ambient root prompt on startup,
-  resume, clear and compact; `SubagentStart` injects one of the five role prompts
-  by `agent_type` (`explorer`, `librarian`, `oracle`, `designer`, `worker`).
-- `context.cjs` and `payloads/`: a portable Node loader and six canonical prompt
+  resume, clear and compact; `SubagentStart` injects one of the four role prompts
+  by `agent_type` (`explorer`, `oracle`, `designer`, `worker`).
+- `context.cjs` and `payloads/`: a portable Node loader and five canonical prompt
   payloads, delivered as developer context without the default context limit.
 
 The Codex manifest explicitly references `./codex-hooks/hooks.json`. The shared
@@ -72,8 +72,8 @@ necessary to register roles and their sandbox settings.
 
 User-scope setup manages:
 
-- five thin `~/.codex/agents/thoth-agents-<role>.toml` files for `explorer`,
-  `librarian`, `oracle`, `designer`, and `worker`: name, description, a pointer
+- four thin `~/.codex/agents/thoth-agents-<role>.toml` files for `explorer`,
+  `oracle`, `designer`, and `worker`: name, description, a pointer
   to hook-delivered instructions, model, optional effort, and sandbox mode;
 - `~/.codex/agents/.thoth-agents-managed-models.json` for model/effort ownership,
   role fingerprints, prior capacity and consented trust ownership, plus the
@@ -94,7 +94,7 @@ Install/update/sync remove a well-formed legacy `thoth-agents:codex-root` block
 with a `.bak`, preserving surrounding bytes (and deleting a whitespace-only
 result). Ambiguous markers are preserved and reported. Before migrating that
 block or full-prompt TOMLs, the installed plugin must be enabled and contain
-`codex-hooks` declarations, loader and all six payloads. Install/update perform
+`codex-hooks` declarations, loader and all five payloads. Install/update perform
 the plugin step first; sync does not update the plugin and fails with update
 guidance if this prerequisite is missing. Trust consent is not a migration
 prerequisite, so review hooks before relying on the migrated setup.

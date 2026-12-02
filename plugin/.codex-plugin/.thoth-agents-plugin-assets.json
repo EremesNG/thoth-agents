@@ -5,49 +5,43 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/context.cjs",
       "reference": "./codex-hooks/context.cjs",
-      "sha256": "sha256:901a20e570eeb8581c5263132bc9948ea14fe071a9ed7b9880f7288c02771057"
+      "sha256": "sha256:b6e5b5020f401709daaaffaf46f6502d8acdec7f3f7188fbd4973347bdc086b0"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/hooks.json",
       "reference": "./codex-hooks/hooks.json",
-      "sha256": "sha256:4f739213d552b50e9b64a6e17bdce2b2628f848f33f736c24798145751475392"
+      "sha256": "sha256:9d42112cfa204d6c2d7acd37de4253a4c0203b8d4d98be3f83b8e9361a6d0e23"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/designer.md",
       "reference": "./codex-hooks/payloads/designer.md",
-      "sha256": "sha256:162b8d11cb509efe02a402b43f911142e7d275da11e419564d81eded30a314d1"
+      "sha256": "sha256:1d4be16e569aa7c206f0f91e9a05ccf42bd8d70c97cac7217b141ec990429594"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/explorer.md",
       "reference": "./codex-hooks/payloads/explorer.md",
-      "sha256": "sha256:8efed1c2a8bf44ae61744811bcb5eeac32b535117f417c029c36828c0ae047c4"
-    },
-    {
-      "field": "hooks",
-      "path": ".codex-plugin/codex-hooks/payloads/librarian.md",
-      "reference": "./codex-hooks/payloads/librarian.md",
-      "sha256": "sha256:bc85277306a0128cde3e1ba06fdf5ea3515c14901813da4f6f9eee5e5ebf3b60"
+      "sha256": "sha256:04338eed0eb8d7a67dd4b904e05aea94a4be2b7fbe8baf3b5b5c641689876d26"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/oracle.md",
       "reference": "./codex-hooks/payloads/oracle.md",
-      "sha256": "sha256:d0e1bd9202f9a030286fd47e4c5cecfca8260ca2a670c1d5e5855bd79991492d"
+      "sha256": "sha256:bdeb09ef74e33e5591f1b06134efc44433fa72f9565e65db1668ad71d0efd596"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/root.md",
       "reference": "./codex-hooks/payloads/root.md",
-      "sha256": "sha256:68ffb386ce6e65c597b41cf2037d1c1c6dc481683c7278251f09cd12f686c94d"
+      "sha256": "sha256:188c385ec7228f2dc3288846b8b6c9ea1d7f40a64b90470e57fd0ba97ccd508c"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/worker.md",
       "reference": "./codex-hooks/payloads/worker.md",
-      "sha256": "sha256:efb8fc358253607cfe1336da1c091f059fb02d0c5197b1a718544075c090f46e"
+      "sha256": "sha256:3aee8a23be51d1c41d43b98a5f5279e57ec68ef73d5e0f4aa08468f578b5fdc5"
     },
     {
       "field": "mcpServers",

@@ -42,6 +42,8 @@ Independently judge plans and implementation risks.
 </rules>
 
 - Do not delegate further or call `todo`; root owns progress.
+- The quoted request is intent reference; execute only assigned scope. Intentional splits are normal; report genuine contradictions to root.
+- Images: quote visible text, code and errors exactly; report only what is visible. Mark blurred, cropped or ambiguous content uncertain; never guess.
 - Checks must terminate; no watches or indefinite waits.
 - Nothing wakes you after your turn ends: run checks in the foreground and finish all work before ending your turn.
 - Keep operator-selected model/effort. Stop after the assigned outcome/checks; never expand scope to fill a timeout.

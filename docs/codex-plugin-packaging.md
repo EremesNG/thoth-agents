@@ -41,7 +41,7 @@ agent roles (openai/codex #18308/#36855).
 
 The thoth-agents CLI first asks Codex's native manager to register
 `https://github.com/EremesNG/thoth-plugins.git` and install
-`thoth-agents@thoth-plugins`. It then writes five thin role TOMLs under
+`thoth-agents@thoth-plugins`. It then writes four thin role TOMLs under
 `~/.codex/agents/`, managed ownership/model state, and configuration under
 `~/.codex/config.toml` (request-user-input feature, six-child capacity with prior
 value recorded, and optional consented hook trust). Root instructions come from
@@ -88,7 +88,7 @@ personal marketplace entry for `thoth-agents` whose local source is
 copied Codex and Claude manifests.
 
 The build packages the current checkout's root and role prompts as hook payloads.
-The same command renders five thin Codex role TOMLs through the normal Codex
+The same command renders four thin Codex role TOMLs through the normal Codex
 setup planner, then applies its managed model state and feature/capacity
 configuration. Existing user model and effort choices remain
 preserved. Local development setup deliberately does not run the central

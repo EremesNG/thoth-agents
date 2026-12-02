@@ -9,7 +9,7 @@ layer, validate:
 | Skills | Five packaged workflow skills and four CLI-installed external execution skills discoverable |
 | `/hooks` | Trusted `SessionStart` root and `SubagentStart` role hooks from `codex-hooks/`; Node on PATH |
 | `~/.codex/AGENTS.md` | No thoth root block; legacy block migrated with `.bak`, unrelated global guidance preserved |
-| `~/.codex/agents/` | Five thin `thoth-agents-<role>.toml` files and managed ownership/model state; no orchestrator child |
+| `~/.codex/agents/` | Four thin `thoth-agents-<role>.toml` files and managed ownership/model state; no orchestrator child |
 | `~/.codex/config.toml` | Request-user-input feature and six-child capacity merge; hook trust entries only with consent |
 | Project `.thoth/` | Minimum changes/archive/specs and constitution paths after `$thoth-init`; existing governance and history preserved |
 

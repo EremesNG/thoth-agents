@@ -133,7 +133,6 @@ try {
     JSON.stringify([
       'thoth-designer.md',
       'thoth-explorer.md',
-      'thoth-librarian.md',
       'thoth-oracle.md',
       'thoth-worker.md',
     ])

@@ -1,12 +1,11 @@
 # Codex Model Customization
 
-The mandatory Codex CLI setup creates five user custom-agent TOMLs under
+The mandatory Codex CLI setup creates four user custom-agent TOMLs under
 `~/.codex/agents/`. Their generated defaults are:
 
 | Role | Model | Reasoning effort |
 | --- | --- | --- |
 | `explorer` | `gpt-6-luna` | `max` |
-| `librarian` | `gpt-6-luna` | `max` |
 | `oracle` | `gpt-6.2-sol` | `xhigh` |
 | `designer` | `gpt-6-luna` | `max` |
 | `worker` | `gpt-6-luna` | `max` |

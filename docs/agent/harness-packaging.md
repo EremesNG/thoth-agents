@@ -3,7 +3,7 @@
 ## Entrypoints
 
 - `src/harness/registry.ts`: supported/default harnesses
-- `src/harness/core/agent-pack.ts`: six-role contract
+- `src/harness/core/agent-pack.ts`: five-role contract
 - `src/harness/core/sdd.ts`: route, phase and artifact contract
 - `src/harness/adapters/`: native translation
 - `src/harness/generate-integration-packages.ts`: shared Codex/Claude plugin
@@ -17,26 +17,26 @@
 - OpenCode remains default and requires >=2.3.0. `package.json#exports["."]`
   points to `dist/index.js`: the host prefers `server`, then the root export
   for both local directories and npm packages. The v2 domain plugin registers
-  six roles, six tools, MCPs, `/thoth-init` and five owned skills directly
+  five roles, six tools, MCPs, `/thoth-init` and five owned skills directly
   from absolute package paths. OpenCode config-discovered same-ID copies
   shadow them. Installation offers a confirmed backup move of legacy copies,
   never deletion; otherwise it warns. See [CLI installation](cli-installation.md)
   for consent, backup and restoration. Init is project-only.
 - Codex uses plugin-hook developer context: `SessionStart` injects the ambient
-  root on startup/resume/clear/compact; `SubagentStart` selects five role prompts
+  root on startup/resume/clear/compact; `SubagentStart` selects four role prompts
   by `agent_type`. The manifest explicitly references `codex-hooks/hooks.json`;
-  `codex-hooks/context.cjs` loads six generated `codex-hooks/payloads/*.md`
+  `codex-hooks/context.cjs` loads five generated `codex-hooks/payloads/*.md`
   files with no default context-size limit. This path avoids Claude Code's
   automatic `hooks/hooks.json` discovery in the shared bundle. Node >=22.19 on
   PATH is required, including for Desktop hooks.
 - Codex plugins carry skills/MCP/hooks but cannot register agent roles
-  (openai/codex #18308/#36855). The mandatory CLI therefore writes five thin
+  (openai/codex #18308/#36855). The mandatory CLI therefore writes four thin
   global TOMLs with name, description, hook-context pointer, model/effort and
   sandbox. It preserves operator model/effort and records ownership digests in
   managed state. No root is written to `~/.codex/AGENTS.md`; a valid legacy
   managed block is removed with a `.bak` and surrounding bytes preserved.
   Migration requires an enabled installed plugin with declarations, loader and
-  all six payloads; install/update do the plugin step first, while sync fails
+  all five payloads; install/update do the plugin step first, while sync fails
   and asks for update if the bundle is not hook-capable. `$thoth-init` creates
   project governance only.
 - Codex global config merges set `features.default_mode_request_user_input`
@@ -65,7 +65,7 @@
   preserves/reports operator changes or unverifiable ownership. It retains the
   request-user-input feature, provider thoth-mem surfaces, external skills and
   marketplace registration. See [Codex installation](../codex-install.md).
-- Claude packages root plus five generated namespaced subagents. Its manifest
+- Claude packages root plus four generated namespaced subagents. Its manifest
   explicitly references `claude-hooks/hooks.json`; UserPromptSubmit validates
   Subagent hand-back reports (foreground or background; `agent` is the agent id,
   match it to the Agent result's `agentId`) and adds `thoth-gate-verdict` lines as
@@ -103,7 +103,7 @@
   package-owned `pi/agents/*.md` assets plus `.thoth-agents-assets.json`; no
   orchestrator child or external implementation tree is packaged. Pi discovers
   the five owned skills from the manifest, while the shared synchronizer
-  materializes the five specialists for the separate
+  materializes the four specialists for the separate
   `@thoth-agents/pi-subagents` runtime from
   `npm:@thoth-agents/pi-subagents@>=0.3.0`.
   The root package and all thirteen `pi-packages/*` members declare Pi SDK peers
@@ -245,15 +245,16 @@
   flags or edit denials.
   Generated defaults are explicit:
   `read, bash, grep, find, ls, mem_recall, mem_get` for Oracle; Explorer adds
-  `codemode`; Designer and Worker add `edit, write` before the search tools;
-  Librarian adds its research tools and `codemode`. The only default memory
+  `codemode` and research tools (`mcp__context7`, `mcp`, `web_search`,
+  `fetch_content`, `get_search_content`, `source_check`); Designer and Worker
+  add `edit, write` before the search tools. The only default memory
   tools are `mem_recall` and `mem_get`. All omit `ask_user_question`, `todo` and
   third-party delegation tools. Every enabled child receives `ask_orchestrator`
   regardless of selection form unless denied. Only Oracle's generated definition
   declares `disallowed_tools`, denying `ask_orchestrator` for independent judgment
-  while keeping `notify_orchestrator`. All five roles receive notify guidance.
-  Other harnesses are unchanged. Manual advanced globs, including `*`, expand
-  against all registered root tools (active and inactive), minus native
+  while keeping `notify_orchestrator`. All four specialists receive notify guidance.
+  Manual advanced globs, including `*`, expand against all registered root tools
+  (active and inactive), minus native
   `subagent_*` exclusions and the definition's `disallowed_tools`.
   `disallowed_tools` is a comma-separated string or YAML list of exact names,
   subtracted after resolution, including injected tools. Manual frontmatter
@@ -385,7 +386,7 @@ With theme tool rendering enabled, pi-thoth-theme renders the builtin codemode
 tool as a compact card of nested calls (name, status and duration; up to eight
 collapsed, plus a remaining count). Expansion shows the script, output and
 errors. The renderer does not replace or wrap Pi's builtin implementation.
-Explorer and Librarian select codemode by default; lean children with codemode
+Explorer selects codemode by default; lean children with codemode
 selected load Pi's public codemode extension in mode `on`, scoped to their other
 selected tools.
 

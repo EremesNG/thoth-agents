@@ -218,8 +218,8 @@ describe('OpenCode v0.3 prompt boundaries', () => {
       if (agent.name === 'orchestrator') {
         expect(length, agent.name).toBeLessThanOrEqual(rootCap);
       } else {
-        // The child turn-end rule adds 116 characters including its bullet and newline.
-        expect(length, agent.name).toBeLessThan(5_116);
+        // Configured OpenCode prompts include the model profile and shared specialist rules.
+        expect(length, agent.name).toBeLessThan(5_400);
       }
     }
   });

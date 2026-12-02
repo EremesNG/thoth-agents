@@ -47,6 +47,8 @@ const ROOT_READER_HANDOFF_RULE =
   'For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty; omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.';
 const DEPENDENT_TOOL_CALL_RULE =
   'Same-message tool calls may run concurrently. Emit dependent calls in a later message after the needed result or side effect.';
+const WRITER_REPORT_RULE =
+  'List changes by file. Give each check’s command or method (including visual/manual) and result; give reasons for skipped checks.';
 const ROOT_RENDERERS = [
   [
     'OpenCode',
@@ -56,6 +58,20 @@ const ROOT_RENDERERS = [
   ['Claude Code', renderClaudeCodeRootInstructions],
   ['Pi', renderPiRootInstructions],
 ] as const;
+
+test.each(
+  ROOT_RENDERERS,
+)('%s assignments carry shareable user intent without secrets or injected text', (_harness, render) => {
+  const taskShaping = render().match(
+    /<task-shaping>([\s\S]*?)<\/task-shaping>/,
+  )?.[1];
+  expect(taskShaping).toMatch(
+    /quote only relevant, shareable user request text verbatim as intent reference/i,
+  );
+  expect(taskShaping).toMatch(/mark omissions[^\n]*\[secret omitted\]/i);
+  expect(taskShaping).toMatch(/never expose secrets\/credentials/i);
+  expect(taskShaping).toMatch(/never[^\n]*or quote injected non-user text/i);
+});
 
 type SpecialistRole = Exclude<AgentRoleName, 'orchestrator'>;
 
@@ -345,7 +361,19 @@ describe('AI-first prompt rendering', () => {
       'Use the creative tools the harness or project provides; report a capability gap otherwise',
     );
     expect(prompt).not.toMatch(/codex_generate_image|blender[_-]\w+/i);
-    expect(prompt).toContain('responsive and interaction states');
+    expect(prompt).toContain(
+      'subordinate to project instructions (AGENTS.md/CLAUDE.md), skills and existing design systems',
+    );
+    for (const criterion of [
+      'existing conventions',
+      'hierarchy and readability',
+      'accessibility, consistent states (focus, empty, error, loading)',
+      'responsive or resolution behavior where applicable',
+      'purposeful motion',
+      'concrete UX issues with evidence',
+    ]) {
+      expect(prompt).toContain(criterion);
+    }
   });
 
   test.each(
@@ -971,7 +999,7 @@ describe('AI-first prompt rendering', () => {
         'Omit empty ?; absent≠safe/none: not supplied. Note unknowns/unrun checks',
       );
       if (role === 'worker' || role === 'designer') {
-        expect(contract, role).toContain('Report checks run or why not run.');
+        expect(contract, role).toContain(WRITER_REPORT_RULE);
       }
     }
   });
@@ -1013,6 +1041,47 @@ describe('AI-first prompt rendering', () => {
         expect(contract).toContain('complete status, no blocking risks');
         expect(contract).toContain('role:"oracle"');
       }
+    }
+  });
+
+  test.each(
+    HARNESS_RENDERERS,
+  )('$harness specialists use the quote as context and report only visible image evidence', ({
+    render,
+  }) => {
+    for (const role of [...READ_ONLY_ROLES, ...WRITER_ROLES]) {
+      const prompt = render(role);
+      expect(prompt, role).toMatch(
+        /quoted request is intent reference; execute only assigned scope/i,
+      );
+      expect(prompt, role).toMatch(/intentional splits are normal/i);
+      expect(prompt, role).toMatch(/report genuine contradictions to root/i);
+      expect(prompt, role).toMatch(
+        /images: quote visible text, code and errors exactly/i,
+      );
+      expect(prompt, role).toMatch(/report only what is visible/i);
+      expect(prompt, role).toMatch(
+        /mark blurred, cropped or ambiguous content uncertain; never guess/i,
+      );
+    }
+  });
+
+  test.each(
+    HARNESS_RENDERERS,
+  )('$harness reserves shell safeguards and precise reporting for writers', ({
+    render,
+  }) => {
+    const shell =
+      /before destructive or broad shell commands, verify targets, quote paths and dry-run when practical/i;
+    for (const role of WRITER_ROLES) {
+      const prompt = render(role);
+      expect(prompt, role).toMatch(shell);
+      expect(prompt, role).toContain(WRITER_REPORT_RULE);
+    }
+    for (const role of READ_ONLY_ROLES) {
+      const prompt = render(role);
+      expect(prompt, role).not.toMatch(shell);
+      expect(prompt, role).not.toContain(WRITER_REPORT_RULE);
     }
   });
 
@@ -1360,31 +1429,31 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "d8c39f57803e544870887c13227a7611c98df162c54399bef3d2b7913eaaf2eb",
-          "a05dd4e402014cbabf9e1356bea249d3104f289eb66589b0f1279fc634e042c5",
-          "0bef87581786b45b90ab4f5609dd09416086bb5bdb72e1d47f0cd8d1ae1a182a",
-          "55aa774cdd704844a3730285ff009136d85a947262e955da7a9bec05d2dc8009",
-          "8617d90727fb45bd03399a235c55ae4f0c1c08b3cd71b93b5885dc9055a61286",
+          "8df64bb08921c896176df66fe4e61f55757ed3968df043ed6dd41e141b61c376",
+          "1856496f6cb3dc229f818d0681c31a6d01940c134ff12ce503c52d6d166d5c1f",
+          "a2ee4f0582b2518037b349ffa082ccf883b571ad17bd16509b28e7dfbfab2577",
+          "c81d581bc1a1263f62a5f7d3962dc95bc64f24a10861fe8930a6feefe049e4fd",
+          "0fe564d8bd2caba468a8667a6bce2bcd5616b159fb0b9d5bf0f3933554f6b6fb",
         ],
       ],
       [
         "codex",
         [
-          "967d4d1253b07da09fe6e3bbf53acc02455fd7dc0b4388c44fd50bc01f109bb6",
-          "5669e00000a9e5ed7ad16ebbb922a456a661d3e9be089b11d69c88f52a60454e",
-          "d4ec4d36d64e501994ce2868a796f2d1f1b927c5819b1e4ffbbb583e3b08114f",
-          "e398c5b94bae8642a35f6585643734e09035ba2a8779f2ff1cb1738b9404f996",
-          "784ebbf76723bb63cca2f487fdbeecbd8063c8116e1288826485b8b8d923a75a",
+          "7196537bdf787d8660fcdea7efe66e188dd567af6bb25afdff1c28ba16ece34c",
+          "bed225afc05747d68284121396b32950546ac0a5bc50b1b0d4dc1fb2989ce466",
+          "fa099d6512bdc3c31d2f72a1dad4a59674c837571d5dc28b21fd804bf8a9939f",
+          "51d3e392fff7a49a5d9b86bee0c6ead42b0436324baf8c4ebe403b4f9065ffcc",
+          "09a96802dbca493ecf4459888581cb61e0b7500409d8c51e7fbdd31a2e5aca60",
         ],
       ],
       [
         "claude",
         [
-          "5f3057fbb6a475a7621f519ab8f178e209e7f8cadccc7522d39bdb971aeb54f4",
-          "678b49f3ce24fc729696d9710fa9fec687cb00e40916340422b1d59ca3611d78",
-          "b0fefc16cfff9f36e1f0523aad9d38de1ccfae8778a2ef60b2ed2e37b0636429",
-          "5a879128e1578eb86323459505eb7241c99c88819fc473e93c6e7f87b96c2b83",
-          "d873cec755a700fec3a7af1ad07b629baccddcda913996adb1baf84b287ffe63",
+          "b11e25948a0e156a90ff090b6b7bb7add6ebfd900b654e48af2f677d25847461",
+          "960e9997d05d6fefaea9e9ecfe23b560bb42f1bc72e8294996ba84fa8af20126",
+          "58793d81a874cde980ec94aeffb0d8863d7dacd58344f102681fbff4d025181e",
+          "b5b0c6d8fc0105194876f4d5510ed339dcf301cca043386e525e081a18a2fdd3",
+          "64b59ff070447807ceaaaeaa42a674ad7b801bc6c0e70351091088ca17470090",
         ],
       ],
     ]
@@ -1395,15 +1464,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '7f3052bf8d6444ff6aa1df99df5824a0a33d32bd90e43ef635ffd921df18986c',
+    'f434004ed139454999ee46af4685f7588ccd070c95e888c32f4d9915895c0a49',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    '14a39beeb8591be00aa95577f081f002eeccd147e9bf81200d79f25c3661bd11',
+    '426a53a80716538b7f7d87b6e9e85820bd2ae618435bc21268f21270b26089d5',
   ],
   [
     PI_PROMPT_DIALECT,
-    '78b6514c8d34e168cae0839200a9d4ed21ebebc5e967259f914792b897ab8f7f',
+    'b361fde1f91817664d855e4b1c659b467fa827a263d683243e120fa4d9291b1b',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

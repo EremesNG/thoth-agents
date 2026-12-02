@@ -325,7 +325,7 @@ describe('agent-pack contract', () => {
   test('keeps all role renderers loadable without non-gate envelope schemas', () => {
     for (const role of ['explorer', 'designer', 'worker'] as const) {
       expect(renderSpecialistResultContract(role)).toBe(
-        `Markdown: ${getAgentPackContract().returnContract[role].join(', ')}. Omit empty ?; absent≠safe/none: not supplied. Note unknowns/unrun checks${role === 'worker' || role === 'designer' ? '. Report checks run or why not run.' : ''}`,
+        `Markdown: ${getAgentPackContract().returnContract[role].join(', ')}. Omit empty ?; absent≠safe/none: not supplied. Note unknowns/unrun checks${role === 'worker' || role === 'designer' ? '. List changes by file. Give each check’s command or method (including visual/manual) and result; give reasons for skipped checks.' : ''}`,
       );
     }
     expect(renderSpecialistResultContract('oracle')).toContain(

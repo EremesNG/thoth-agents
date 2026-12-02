@@ -291,7 +291,9 @@ const ROLE_SPECIFIC_RULES: Record<
     'Same-gate retry: prior findings ledger and repair-diff regressions only.',
   ],
   designer: [
-    'Check relevant responsive and interaction states when feasible. Self-check creative assets for intent/style consistency.',
+    'General quality guidance is subordinate to project instructions (AGENTS.md/CLAUDE.md), skills and existing design systems.',
+    'Preserve existing conventions; check hierarchy and readability, accessibility, consistent states (focus, empty, error, loading) and responsive or resolution behavior where applicable. Use purposeful motion; report concrete UX issues with evidence.',
+    'Self-check creative assets for intent/style consistency.',
     'Use the creative tools the harness or project provides; report a capability gap otherwise.',
   ],
   worker: [
@@ -324,6 +326,7 @@ function childSections(
       : [
           'Edit only the assigned work-unit surface. Never write .thoth/changes/ records; implementation starts only after authorization.',
           'Preserve unrelated working-tree changes and never use destructive Git cleanup.',
+          'Before destructive or broad shell commands, verify targets, quote paths and dry-run when practical.',
         ];
   const assignedOutcomeRules =
     role.mode === 'write-capable'
@@ -446,6 +449,8 @@ function renderSubagentRules(
       : dialect.tools.progressTool
         ? `- Do not delegate further or call \`${dialect.tools.progressTool}\`; root owns progress.`
         : '- Do not delegate further; root owns progress.',
+    '- The quoted request is intent reference; execute only assigned scope. Intentional splits are normal; report genuine contradictions to root.',
+    '- Images: quote visible text, code and errors exactly; report only what is visible. Mark blurred, cropped or ambiguous content uncertain; never guess.',
     '- Checks must terminate; no watches or indefinite waits.',
     '- Nothing wakes you after your turn ends: run checks in the foreground and finish all work before ending your turn.',
     '- Keep operator-selected model/effort. Stop after the assigned outcome/checks; never expand scope to fill a timeout.',

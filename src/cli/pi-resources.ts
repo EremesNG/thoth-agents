@@ -38,6 +38,8 @@ import {
 export { RETIRED_PI_RESEARCH_NAME } from './pi-retired-tools';
 export const RETIRED_PI_BACKUP_WARNING =
   'Backed up edited retired Pi specialist';
+export const PI_EXPLORER_ADVANCEMENT_BLOCKED =
+  'Pi Explorer default tool advancement';
 export const PI_RETIRED_MIGRATION_PLANNED =
   'Planned migration for retired role librarian';
 const OBSOLETE_PI_SPECIALIST_NAMES = ['thoth-quick', 'thoth-deep'] as const;
@@ -56,11 +58,6 @@ const RETIRED_PI_RESEARCH_DIGEST =
   '4fb255ec6310a63fa28529c0af5f1ba6a3c0a40f29ba2cddbdaeda90efb2d76c';
 const PRE_MERGE_EXPLORER_TOOLS =
   'read, bash, grep, find, ls, mem_recall, mem_get, codemode';
-const V018_LIBRARIAN_TOOLS = new Set(
-  `${PRE_MERGE_EXPLORER_TOOLS}, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check`.split(
-    ', ',
-  ),
-);
 const LIBRARIAN_MIGRATIONS_FIELD = 'thoth-librarian-tool-migrations';
 
 function librarianMigrationIds(node: unknown): string[] {
@@ -126,7 +123,7 @@ function readLibrarianSources(
           bytes,
           digest,
           live,
-          grants: tools.filter((tool) => !V018_LIBRARIAN_TOOLS.has(tool)),
+          grants: tools,
           restrictions: disallowedTools,
         });
       } catch (error) {
@@ -206,7 +203,7 @@ function preserveOverrides(
   next: string,
   current: string,
   role: (typeof PI_SPECIALIST_ROLES)[number],
-): string {
+): { content: string; blockedAdvancement: string[] } {
   const toolOverrides = readPiSpecialistToolOverrides(current, {
     expectedName: role === 'explorer' ? piSpecialistName(role) : undefined,
   });
@@ -228,7 +225,7 @@ function preserveOverrides(
   )
     throw new Error('skills must be a list of nonempty names or globs.');
   const end = next.indexOf('\n---', 4);
-  if (end < 0) return next;
+  if (end < 0) return { content: next, blockedAdvancement: [] };
   let frontmatter = next.slice(0, end);
 
   if (skills !== undefined)
@@ -263,17 +260,41 @@ function preserveOverrides(
       : undefined;
   frontmatter = replaceField(frontmatter, 'effort', effort);
   frontmatter = replaceField(frontmatter, 'thinking', undefined);
+  const marker =
+    role === 'explorer' ? document.get(LIBRARIAN_MIGRATIONS_FIELD) : undefined;
+  let tools = toolOverrides.tools;
+  let blockedAdvancement: string[] = [];
   if (
-    toolOverrides.tools &&
-    !(
-      role === 'explorer' &&
-      toolOverrides.tools.join(', ') === PRE_MERGE_EXPLORER_TOOLS
-    )
-  )
+    tools &&
+    role === 'explorer' &&
+    marker === undefined &&
+    tools.join(', ') === PRE_MERGE_EXPLORER_TOOLS
+  ) {
+    const previousTools = tools;
+    tools = undefined;
+    if (toolOverrides.disallowedTools?.length) {
+      const bundledTools =
+        readPiSpecialistToolOverrides(next).tools ??
+        getPiSpecialistDefaultTools('explorer');
+      const newTools = bundledTools.filter(
+        (tool) => !previousTools.includes(tool),
+      );
+      const { blocked } = mergePiRetiredToolGrants(
+        [],
+        newTools,
+        toolOverrides.disallowedTools,
+      );
+      if (blocked.length > 0) {
+        blockedAdvancement = blocked;
+        tools = bundledTools.filter((tool) => !blocked.includes(tool));
+      }
+    }
+  }
+  if (tools)
     frontmatter = replaceField(
       frontmatter,
       'tools',
-      JSON.stringify(toolOverrides.tools.join(', ')),
+      JSON.stringify(tools.join(', ')),
     );
   if (toolOverrides.disallowedTools !== undefined)
     frontmatter = replaceField(
@@ -282,16 +303,13 @@ function preserveOverrides(
       JSON.stringify(toolOverrides.disallowedTools.join(', ')),
     );
 
-  if (role === 'explorer') {
-    const ids = librarianMigrationIds(document.get(LIBRARIAN_MIGRATIONS_FIELD));
-    if (ids.length > 0)
-      frontmatter = replaceField(
-        frontmatter,
-        LIBRARIAN_MIGRATIONS_FIELD,
-        JSON.stringify(ids),
-      );
-  }
-  return `${frontmatter}${next.slice(end)}`;
+  if (marker !== undefined)
+    frontmatter = replaceField(
+      frontmatter,
+      LIBRARIAN_MIGRATIONS_FIELD,
+      JSON.stringify(librarianMigrationIds(marker)),
+    );
+  return { content: `${frontmatter}${next.slice(end)}`, blockedAdvancement };
 }
 
 function planExplorerMigration(
@@ -396,9 +414,6 @@ export function syncPiSpecialists(
       conflicts,
       diagnostics,
     );
-    const pending = librarianSources.filter(
-      ({ live, digest }) => !live || digest !== RETIRED_PI_RESEARCH_DIGEST,
-    );
     let notices = new Map<string, string>();
 
     // Preflight every write and retirement before mutating anything. A role
@@ -443,11 +458,16 @@ export function syncPiSpecialists(
         ? readFileSync(target, 'utf8')
         : undefined;
       try {
+        let blockedAdvancement: string[] = [];
         if (current !== undefined)
-          content = preserveOverrides(content, current, role);
+          ({ content, blockedAdvancement } = preserveOverrides(
+            content,
+            current,
+            role,
+          ));
         if (role === 'explorer') {
           const shadow =
-            pending.length > 0
+            librarianSources.length > 0
               ? globalPiExplorerShadow(options.piRoot, target)
               : undefined;
           if (shadow) {
@@ -455,8 +475,11 @@ export function syncPiSpecialists(
               `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${shadow} shadows the managed global Explorer; retired definitions were preserved for retry.`,
             );
           } else {
-            if (pending.length > 0)
-              ({ content, notices } = planExplorerMigration(content, pending));
+            if (librarianSources.length > 0)
+              ({ content, notices } = planExplorerMigration(
+                content,
+                librarianSources,
+              ));
             for (const item of librarianSources)
               if (item.live)
                 retired.push({
@@ -466,6 +489,10 @@ export function syncPiSpecialists(
                 });
           }
         }
+        if (blockedAdvancement.length > 0)
+          diagnostics.push(
+            `${PI_EXPLORER_ADVANCEMENT_BLOCKED} (${target}): blocked grants: ${blockedAdvancement.join(', ')}.`,
+          );
       } catch (error) {
         diagnostics.push(
           `Preserved ${name} unchanged because its tool, disallowed_tools, or skills override is malformed: ${error instanceof Error ? error.message : String(error)}. Fix the frontmatter explicitly before synchronizing this role.`,

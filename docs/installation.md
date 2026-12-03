@@ -779,12 +779,16 @@ the extension to register the command.
 
 ### Retired Librarian tool grants
 
-Pi automatically adds eligible Librarian tool customizations to Explorer. For
-Thoth-owned global `thoth-librarian.md` definitions and their retirement backups,
-only tools beyond the old shipped defaults move. Backups are preserved; the
-`thoth-librarian-tool-migrations` marker in Explorer prevents the same source
-from re-adding tools you later remove. Install, Update and Sync show planned
-global migrations in their previews without writing.
+Pi merges all missing tools from Thoth-owned global `thoth-librarian.md`
+definitions and their retirement backups into Explorer, including shipped tools
+and custom grants. This also applies when Explorer is customized or Librarian
+is unedited. Pi records each source in Explorer's `thoth-librarian-tool-migrations`
+marker in the same write, even if no tools were added, so the same source cannot
+restore tools you later remove. Pi then removes the unedited Librarian file or
+backs up an edited one; existing backups are preserved. If Pi selects another
+Explorer definition instead of the managed global one, the migration warns and
+leaves Librarian live until the shadow is removed. Install, Update and Sync show
+planned global migrations in their previews without writing.
 
 At startup, Pi also merges the current project's Librarian `tools.add` entries
 into Explorer in `.pi/subagents.json` and removes the retired entries. Install,

@@ -351,9 +351,11 @@ after global rules instead of replacing them. An empty project list inherits
 global rules, so existing projects may see permission changes. `subagent`
 stays locked. See the
 [tool-permission guide and limits](docs/provider-configurations.md#manage-tool-permissions-inside-opencode).
-Eligible Librarian grants migrate automatically to Explorer in
-[Pi](docs/installation.md#retired-librarian-tool-grants) and
-[OpenCode](docs/provider-configurations.md#retired-librarian-tool-grants);
+[Pi](docs/installation.md#retired-librarian-tool-grants) merges all missing
+Librarian tools, shipped or custom, unless Explorer denies them. This includes
+unedited Thoth-owned Librarian files, which stay live while another Explorer
+shadows the managed global definition. Eligible Librarian grants also migrate in
+[OpenCode](docs/provider-configurations.md#retired-librarian-tool-grants).
 Librarian denials and models do not migrate.
 
 See [Provider Configuration](docs/provider-configurations.md) and

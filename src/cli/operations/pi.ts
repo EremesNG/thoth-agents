@@ -65,6 +65,7 @@ import {
   readPiPackageReceipt,
 } from '../pi-package-receipt';
 import {
+  PI_EXPLORER_ADVANCEMENT_BLOCKED,
   PI_RETIRED_MIGRATION_PLANNED,
   syncPiSpecialists,
 } from '../pi-resources';
@@ -742,7 +743,9 @@ function statusFromPlan(
         message.startsWith(PI_RETIRED_MIGRATION_PLANNED) ||
           message.startsWith(PI_RETIRED_MIGRATION_SKIPPED)
           ? 'pi-librarian-migration-preview'
-          : 'pi-resource-shadowing',
+          : message.startsWith(PI_EXPLORER_ADVANCEMENT_BLOCKED)
+            ? 'pi-specialist-sync'
+            : 'pi-resource-shadowing',
       ),
     ),
     ...(ownership.state === 'configured-unowned' ||

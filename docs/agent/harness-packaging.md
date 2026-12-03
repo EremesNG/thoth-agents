@@ -258,12 +258,16 @@
   `subagent_*` exclusions and the definition's `disallowed_tools`.
   Retired Librarian tool grants migrate additively to Explorer. Global sync
   reads owned `thoth-librarian.md` definitions and their `.md.bak` or `.md.bak.N`
-  backups from both global discovery roots. It copies only tools beyond the
-  v0.18.0 shipped Librarian list and records each source digest in Explorer's
-  `thoth-librarian-tool-migrations` frontmatter in the same write, so later
-  removals are not undone. Install, Update and Sync preview global changes
-  without writing. Only Pi startup migrates the current project's
-  `.pi/subagents.json`: it merges `tools.add` from `thoth-librarian` or
+  backups from both global discovery roots. It merges every missing tool,
+  shipped or custom, unless Explorer denies it. It records each source digest
+  in Explorer's `thoth-librarian-tool-migrations` frontmatter in the same write,
+  even when no tools are added, so later removals are not undone. Unedited
+  definitions are merged before removal; edited definitions are backed up.
+  When another Explorer takes precedence over the canonical owned definition,
+  sync warns and leaves Librarian live until that shadow clears. Install,
+  Update and Sync preview global changes without writing. Only Pi startup
+  migrates the current project's `.pi/subagents.json`: it merges `tools.add`
+  from `thoth-librarian` or
   `librarian` into `thoth-explorer`, then removes the retired entries in the
   same write. Project Markdown is not migrated. Explorer's `disallowed_tools`
   and applicable project `tools.remove` entries still win.

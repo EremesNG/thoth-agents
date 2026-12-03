@@ -48,11 +48,15 @@ import { type PiPathOptions, type PiPaths, resolvePiPaths } from './pi-paths';
 import {
   hasPiSpecialistOwnership,
   isRetiredPiSpecialistFilename,
+  PI_EXPLORER_ADVANCEMENT_BLOCKED,
   PI_RETIRED_MIGRATION_PLANNED,
   RETIRED_PI_RESEARCH_NAME,
   syncPiSpecialists,
 } from './pi-resources';
-import { PI_RETIRED_MIGRATION_SKIPPED } from './pi-retired-tools';
+import {
+  globalPiExplorerShadow,
+  PI_RETIRED_MIGRATION_SKIPPED,
+} from './pi-retired-tools';
 
 export const PI_MINIMUM_VERSION = '1.5.0';
 export const PI_NODE_MINIMUM = '22.19.0';
@@ -1012,6 +1016,13 @@ function frontmatterValue(content: string, field: string): string | undefined {
 
 function findAgentConflicts(paths: PiPaths): string[] {
   const canonical = new Set<string>(PI_SPECIALIST_ROLES.map(piSpecialistName));
+  const explorerName = piSpecialistName('explorer');
+  const explorerTarget = join(paths.agentsRoot, `${explorerName}.md`);
+  const realExplorerTarget = existsSync(explorerTarget)
+    ? realpathSync.native(explorerTarget)
+    : undefined;
+  const unownedExplorers: string[] = [];
+  let hasOwnedLiveLibrarian = false;
   const conflicts: string[] = [];
   for (const root of [paths.agentsRoot, paths.alternateAgentsRoot]) {
     if (!existsSync(root)) continue;
@@ -1029,6 +1040,8 @@ function findAgentConflicts(paths: PiPaths): string[] {
           conflicts.push(
             `${path} defines retired specialist ${RETIRED_PI_RESEARCH_NAME} without thoth-agents ownership. Move it out of Pi's discovery directory or rename it to a non-.md filename before retrying.`,
           );
+        else if (isRetiredPiSpecialistFilename(name))
+          hasOwnedLiveLibrarian = true;
         continue;
       }
       if (frontmatterValue(content, 'managed-by') === PI_MANAGED_OWNER)
@@ -1039,13 +1052,31 @@ function findAgentConflicts(paths: PiPaths): string[] {
           : canonical.has(filenameRole)
             ? filenameRole
             : undefined;
-      if (canonicalRole) {
+      if (
+        canonicalRole === explorerName &&
+        !piPackagePathsEqual(path, explorerTarget) &&
+        (!realExplorerTarget ||
+          realpathSync.native(path) !== realExplorerTarget)
+      ) {
+        unownedExplorers.push(path);
+      } else if (canonicalRole) {
         conflicts.push(
           `${path} defines canonical specialist ${canonicalRole} without thoth-agents ownership.`,
         );
       }
     }
   }
+  // A native shadow is not a write destination. Leave it in place and let
+  // specialist sync defer retirement, but keep all canonical ownership guards.
+  const shadow =
+    hasOwnedLiveLibrarian && unownedExplorers.length > 0
+      ? globalPiExplorerShadow(paths.piRoot, explorerTarget)
+      : undefined;
+  for (const path of unownedExplorers)
+    if (path !== shadow)
+      conflicts.push(
+        `${path} defines canonical specialist ${explorerName} without thoth-agents ownership.`,
+      );
   return conflicts;
 }
 
@@ -1084,7 +1115,8 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
       ...preview.diagnostics.filter(
         (message) =>
           message.startsWith(PI_RETIRED_MIGRATION_PLANNED) ||
-          message.startsWith(PI_RETIRED_MIGRATION_SKIPPED),
+          message.startsWith(PI_RETIRED_MIGRATION_SKIPPED) ||
+          message.startsWith(PI_EXPLORER_ADVANCEMENT_BLOCKED),
       ),
     );
   }

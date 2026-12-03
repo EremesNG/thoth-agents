@@ -53,6 +53,23 @@ function writeDefinition(path: string, text: string): void {
   writeFileSync(path, text);
 }
 
+function shippedLibrarian(): string {
+  return readFileSync(
+    new URL('./fixtures/pi-v0.18-retired-librarian.md', import.meta.url),
+    'utf8',
+  );
+}
+
+const migrationMarker = 'thoth-librarian-tool-migrations';
+
+function markerFor(content: string): string {
+  const digest = createHash('sha256').update(content).digest('hex');
+  return `${migrationMarker}: ["${digest}"]`;
+}
+
+const preMergeExplorerTools =
+  'read, bash, grep, find, ls, mem_recall, mem_get, codemode';
+
 describe('Pi specialist synchronization', () => {
   test('records live, backup and numbered sources once before retirement', () => {
     const options = fixture();
@@ -100,65 +117,33 @@ describe('Pi specialist synchronization', () => {
     expect(getTools()).not.toContain('extra_tool');
   });
 
-  test('records a prompt-only source and keeps the marker during the pre-merge default advance', () => {
+  test('merges shipped and custom librarian grants into a customized Explorer in source order', () => {
     const options = fixture();
     const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
-    const source = join(options.piRoot, 'agents/thoth-librarian.md.bak');
-    const oldTools =
-      'read, bash, grep, find, ls, mem_recall, mem_get, codemode';
-    const bundled = readFileSync(
-      join(options.packageRoot, 'pi/agents/thoth-explorer.md'),
-      'utf8',
-    );
+    const backup = join(options.piRoot, 'agents/thoth-librarian.md.bak');
     writeDefinition(
       explorer,
-      bundled.replace(
-        '---\nthoth-explorer',
-        `tools: "${oldTools}"
----
-thoth-explorer`,
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: "grep, read"\n---\n',
+    );
+    writeDefinition(
+      backup,
+      librarianDefinition(
+        'tools: "read, web_search, mcp__codegraph, web_search"\n',
       ),
     );
-    const asset = join(options.packageRoot, 'pi/agents/thoth-explorer.md');
-    const rendered = (tools: string) =>
-      bundled.replace(
-        '---\nthoth-explorer',
-        `tools: "${tools}"\n---\nthoth-explorer`,
-      );
-    writeDefinition(asset, rendered(oldTools));
-    const shipped = readFileSync(
-      new URL('./fixtures/pi-v0.18-retired-librarian.md', import.meta.url),
-      'utf8',
-    );
-    const promptEdit = `${shipped}\nOperator prompt edit\n`;
-    writeDefinition(source, promptEdit);
-    const first = syncPiSpecialists(options);
-    expect(first.diagnostics).toEqual([
-      expect.stringContaining('added tools: none'),
+
+    expect(syncPiSpecialists(options).diagnostics).toEqual([
+      expect.stringContaining('added tools: web_search, mcp__codegraph;'),
     ]);
-    const digest = createHash('sha256').update(promptEdit).digest('hex');
-    const marker = `thoth-librarian-tool-migrations: ["${digest}"]`;
-    expect(readFileSync(explorer, 'utf8')).toContain(marker);
-    writeDefinition(asset, rendered(`${oldTools}, web_search`));
-    expect(syncPiSpecialists(options)).toMatchObject({
-      changed: [explorer],
-      diagnostics: [],
-    });
-    expect(readFileSync(explorer, 'utf8')).toContain('web_search');
-    expect(readFileSync(explorer, 'utf8')).toContain(marker);
-    expect(syncPiSpecialists(options)).toMatchObject({
-      changed: [],
-      diagnostics: [],
-    });
+    expect(
+      readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
+    ).toEqual(['grep', 'read', 'web_search', 'mcp__codegraph']);
   });
 
   test('records an owned backup even when its bytes match the shipped Librarian', () => {
     const options = fixture();
     const backup = join(options.piRoot, 'agents/thoth-librarian.md.bak');
-    const shipped = readFileSync(
-      new URL('./fixtures/pi-v0.18-retired-librarian.md', import.meta.url),
-      'utf8',
-    );
+    const shipped = shippedLibrarian();
     writeDefinition(backup, shipped);
     expect(syncPiSpecialists(options).diagnostics).toEqual([
       expect.stringContaining(`(${backup}): added tools: none;`),
@@ -176,24 +161,24 @@ thoth-explorer`,
     const source = join(options.piRoot, 'agents/thoth-librarian.md.bak');
     writeDefinition(
       explorer,
-      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\ndisallowed_tools: blocked_tool\n---\n',
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\ndisallowed_tools: "blocked_tool, web_search"\n---\n',
     );
     writeDefinition(
       source,
       librarianDefinition(
-        'tools: "blocked_tool, new_tool"\ndisallowed_tools: bash\n',
+        'tools: "blocked_tool, web_search, new_tool"\ndisallowed_tools: bash\n',
       ),
     );
     expect(syncPiSpecialists(options).diagnostics).toEqual([
       expect.stringMatching(
-        /added tools: new_tool; blocked grants: blocked_tool; unmigrated restrictions: bash/,
+        /added tools: new_tool; blocked grants: blocked_tool, web_search; unmigrated restrictions: bash/,
       ),
     ]);
     expect(
       readPiToolConfig(options.piRoot, ['explorer']).roles[0],
     ).toMatchObject({
       tools: ['read', 'new_tool'],
-      disallowedTools: ['blocked_tool'],
+      disallowedTools: ['blocked_tool', 'web_search'],
     });
   });
 
@@ -255,6 +240,78 @@ thoth-explorer`,
     );
     expect(readFileSync(`${source}.bak`, 'utf8')).toBe(live);
     expect(existsSync(source)).toBe(false);
+  });
+
+  test.each([
+    false,
+    true,
+  ])('merges the unedited librarian before removal (default Explorer: %s)', (defaults) => {
+    const options = fixture();
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
+    const shipped = shippedLibrarian();
+    if (!defaults)
+      writeDefinition(
+        explorer,
+        '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: "grep, read"\n---\n',
+      );
+    writeDefinition(librarian, shipped);
+
+    const result = syncPiSpecialists({
+      ...options,
+      beforeRetireForTest: () => {
+        expect(existsSync(librarian)).toBe(true);
+        expect(readFileSync(explorer, 'utf8')).toContain(markerFor(shipped));
+        expect(
+          readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
+        ).toContain('web_search');
+      },
+    });
+    const additions = defaults
+      ? 'none'
+      : 'bash, find, ls, mem_recall, mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check';
+    expect(result).toMatchObject({
+      success: true,
+      diagnostics: [expect.stringContaining(`added tools: ${additions};`)],
+    });
+    expect(existsSync(librarian)).toBe(false);
+    expect(existsSync(`${librarian}.bak`)).toBe(false);
+  });
+
+  test.each([
+    false,
+    true,
+  ])('keeps the unedited librarian live while the global Explorer is shadowed (owned shadow: %s)', (owned) => {
+    const options = fixture();
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const shadow = join(options.piRoot, 'subagents/thoth-explorer.md');
+    const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
+    const shipped = shippedLibrarian();
+    writeDefinition(
+      explorer,
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\n---\n',
+    );
+    const shadowContent = `---\nname: thoth-explorer\n${owned ? 'managed-by: thoth-agents\n' : ''}tools: read\n---\n`;
+    writeDefinition(shadow, shadowContent);
+    writeDefinition(librarian, shipped);
+
+    const deferred = syncPiSpecialists(options);
+    expect(deferred).toMatchObject({
+      success: true,
+      diagnostics: [expect.stringContaining(`${shadow} shadows`)],
+    });
+    expect(readFileSync(librarian, 'utf8')).toBe(shipped);
+    expect(readFileSync(shadow, 'utf8')).toBe(shadowContent);
+    expect(readFileSync(explorer, 'utf8')).not.toContain(migrationMarker);
+
+    rmSync(shadow);
+    expect(syncPiSpecialists(options).success).toBe(true);
+    expect(readFileSync(explorer, 'utf8')).toContain(markerFor(shipped));
+    expect(
+      readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
+    ).toContain('web_search');
+    expect(existsSync(librarian)).toBe(false);
+    expect(existsSync(`${librarian}.bak`)).toBe(false);
   });
 
   test('reports project overlay grants against the native global Explorer winner', () => {
@@ -493,6 +550,80 @@ thoth-explorer`,
     if (tools === 'read, grep')
       expect(installed).toContain(`tools: "${tools}"`);
     else expect(installed.match(/^tools:.*$/m)?.[0]).toContain('web_search');
+  });
+
+  test('does not restore bundled tools after a recorded migration and operator removal', () => {
+    const options = fixture();
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const backup = join(options.piRoot, 'agents/thoth-librarian.md.bak');
+    const bundled = readFileSync(
+      new URL('../../pi/agents/thoth-explorer.md', import.meta.url),
+      'utf8',
+    );
+    writeDefinition(
+      join(options.packageRoot, 'pi/agents/thoth-explorer.md'),
+      bundled,
+    );
+    const retired = librarianDefinition(
+      'tools: "web_search, mcp__codegraph"\n',
+    );
+    writeDefinition(backup, retired);
+    expect(syncPiSpecialists(options).success).toBe(true);
+    const migrated = readFileSync(explorer, 'utf8');
+    expect(migrated).toContain(markerFor(retired));
+    expect(migrated).toContain('mcp__codegraph');
+    writeDefinition(
+      explorer,
+      migrated.replace(/^tools:.*$/m, `tools: "${preMergeExplorerTools}"`),
+    );
+
+    expect(syncPiSpecialists(options)).toMatchObject({
+      success: true,
+      changed: [],
+      diagnostics: [],
+    });
+    expect(
+      readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
+    ).toEqual(preMergeExplorerTools.split(', '));
+  });
+
+  test('does not add denied bundled tools when advancing an unmarked Explorer', () => {
+    const options = fixture();
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const bundled = readFileSync(
+      new URL('../../pi/agents/thoth-explorer.md', import.meta.url),
+      'utf8',
+    );
+    writeDefinition(
+      join(options.packageRoot, 'pi/agents/thoth-explorer.md'),
+      bundled,
+    );
+    writeDefinition(
+      explorer,
+      bundled.replace(
+        /^tools:.*$/m,
+        `tools: "${preMergeExplorerTools}"\ndisallowed_tools: web_search`,
+      ),
+    );
+
+    const result = syncPiSpecialists(options);
+    expect(result).toMatchObject({
+      success: true,
+      diagnostics: [expect.stringContaining('blocked grants: web_search')],
+    });
+    expect(
+      readPiToolConfig(options.piRoot, ['explorer']).roles[0],
+    ).toMatchObject({
+      tools: [
+        ...preMergeExplorerTools.split(', '),
+        'mcp__context7',
+        'mcp',
+        'fetch_content',
+        'get_search_content',
+        'source_check',
+      ],
+      disallowedTools: ['web_search'],
+    });
   });
 
   test('recommends project tool overlays when project definitions may shadow globals', () => {

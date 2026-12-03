@@ -9,7 +9,7 @@ import {
   type ToolsDocument,
 } from './types.js';
 
-function object(value: unknown): value is Record<string, unknown> {
+export function isJsonObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
@@ -17,7 +17,7 @@ export function parseActionOverrides(value: unknown): ActionOverride[] {
   if (!Array.isArray(value)) throw new Error('Expected an overrides array');
   return value.map((entry) => {
     if (
-      !object(entry) ||
+      !isJsonObject(entry) ||
       typeof entry.action !== 'string' ||
       !entry.action.trim()
     )
@@ -38,15 +38,19 @@ export function validateSpecialistRole(role: string): SpecialistRole {
   return canonical;
 }
 
+export function parseToolsRoles(value: unknown) {
+  if (!isJsonObject(value) || value.version !== 1 || !isJsonObject(value.roles))
+    throw new Error('Expected version 1 and a roles object');
+  return value.roles;
+}
+
 /** Unknown roles warn and are ignored; malformed known roles invalidate the file. */
 export function parseToolsDocument(
   value: unknown,
   warnings: string[] = [],
 ): ToolsDocument {
-  if (!object(value) || value.version !== 1 || !object(value.roles))
-    throw new Error('Expected version 1 and a roles object');
   const roles: ToolsDocument['roles'] = {};
-  for (const [role, entry] of Object.entries(value.roles)) {
+  for (const [role, entry] of Object.entries(parseToolsRoles(value))) {
     const canonical = SPECIALIST_ROLES.find((name) => name === role);
     if (!canonical) {
       warnings.push(
@@ -56,7 +60,7 @@ export function parseToolsDocument(
       );
       continue;
     }
-    if (!object(entry)) throw new Error(`Invalid overrides for ${role}`);
+    if (!isJsonObject(entry)) throw new Error(`Invalid overrides for ${role}`);
     roles[canonical] = { overrides: parseActionOverrides(entry.overrides) };
   }
   return { version: 1, roles };

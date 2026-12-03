@@ -25,6 +25,7 @@ it('evaluates defaults and layered overrides with last matching rule winning', (
   for (const origin of ['global', 'project'] as const) {
     const effective = {
       origin,
+      projectStart: origin === 'global' ? 3 : 0,
       overrides: [
         { action: '*', effect: 'deny' as const },
         { action: 'rea?', effect: 'allow' as const },
@@ -45,7 +46,11 @@ it('evaluates defaults and layered overrides with last matching rule winning', (
     });
   }
   expect(
-    evaluateAction(base, { origin: 'project', overrides: [] }, 'read'),
+    evaluateAction(
+      base,
+      { origin: 'project', projectStart: 0, overrides: [] },
+      'read',
+    ),
   ).toEqual({ effect: 'allow', origin: 'default' });
 });
 
@@ -71,7 +76,11 @@ it('editor appends explicit choices after broad patterns and inherit removes all
     { action: 'read', effect: 'ask' },
   ]);
   expect(
-    evaluateAction(base, { origin: 'project', overrides: edited }, 'read'),
+    evaluateAction(
+      base,
+      { origin: 'project', projectStart: 0, overrides: edited },
+      'read',
+    ),
   ).toEqual({ effect: 'ask', origin: 'project' });
   expect(removeActionOverride(input, 'read')).toEqual([
     { action: '*', effect: 'deny' },

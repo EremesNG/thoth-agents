@@ -16,7 +16,6 @@ import {
   isDirty,
   LOCKED_MESSAGE,
   manualEntries,
-  maskGlobal,
   OVERVIEW_LEGEND,
   openDraft,
   overviewTitle,
@@ -127,13 +126,13 @@ export async function runToolsFlow(ports: ToolsFlowPorts): Promise<void> {
 
   async function resetRole(draft: ToolDraft): Promise<void> {
     const ok = await ui.confirm({
-      title: `Reset ${draft.role} to defaults`,
+      title: `Reset ${draft.role} (${draft.scope}) overrides`,
       message: `Remove all ${draft.scope} overrides for ${draft.role}${
         isDirty(draft) ? ' and discard unsaved edits' : ''
       }?${
         draft.scope === 'project'
-          ? ''
-          : ' A project entry for this role would still replace global.'
+          ? ' Global rules still apply.'
+          : ' Project rules still apply in this project.'
       }`,
       label: { confirm: 'Reset', cancel: 'Cancel' },
     });
@@ -153,7 +152,7 @@ export async function runToolsFlow(ports: ToolsFlowPorts): Promise<void> {
     }
     state = result.value;
     reopen(draft);
-    toast(`Reset ${draft.role} (${draft.scope}) to defaults.`, 'success');
+    toast(`Reset ${draft.role} (${draft.scope}).`, 'success');
   }
 
   // ---- pickers ----------------------------------------------------------
@@ -163,15 +162,11 @@ export async function runToolsFlow(ports: ToolsFlowPorts): Promise<void> {
     const describe = (scope: Scope) => {
       const entries = view[scope].overrides.length;
       return `${entries} override${entries === 1 ? '' : 's'}${
-        view.effectiveScope === scope
-          ? ' · in effect'
-          : scope === 'global' && view.project.present
-            ? ' · inactive (project replaces global)'
-            : ''
+        scope === 'project' && !entries ? ' · inherits global' : ''
       }`;
     };
     return ui.select<Scope>({
-      title: `Edit ${role} — project replaces global for this role`,
+      title: `Edit ${role} — project rules apply after global`,
       current: defaultScope(view),
       options: (['global', 'project'] as const).map((scope) => ({
         title: scope,
@@ -197,7 +192,7 @@ export async function runToolsFlow(ports: ToolsFlowPorts): Promise<void> {
           value: extra,
           description:
             extra === 'inherit'
-              ? 'drop exact entries for this action; the default applies'
+              ? 'drop exact entries for this action in the edited scope'
               : 'delete this override',
         },
         ...EFFECTS.map((effect) => ({
@@ -276,7 +271,7 @@ export async function runToolsFlow(ports: ToolsFlowPorts): Promise<void> {
   type RolePick =
     | { t: 'action'; action: string }
     | { t: 'entry'; index: number }
-    | { t: 'add' | 'mask' | 'save' | 'discard' | 'reset' | 'scope' | 'back' };
+    | { t: 'add' | 'save' | 'discard' | 'reset' | 'scope' | 'back' };
 
   /** Returns 'scope' when the user wants to switch scope, otherwise undefined. */
   async function roleView(draft: ToolDraft): Promise<'scope' | undefined> {
@@ -322,31 +317,8 @@ export async function runToolsFlow(ports: ToolsFlowPorts): Promise<void> {
               },
             ]
           : []),
-        ...(draft.scope === 'project' && !draft.present
-          ? [
-              {
-                title:
-                  'Mask global overrides for this project (save empty list)',
-                value: { t: 'mask' } as RolePick,
-                description: 'a present empty project entry replaces global',
-                category: 'Manage',
-              },
-            ]
-          : []),
-        ...(draft.scope === 'project' &&
-        draft.basePresent &&
-        !draft.overrides.length
-          ? [
-              {
-                title: 'Remove project entry (use global)',
-                value: { t: 'reset' } as RolePick,
-                description: 'global overrides are masked until removed',
-                category: 'Manage',
-              },
-            ]
-          : []),
         {
-          title: 'Reset to defaults',
+          title: `Reset ${draft.scope} overrides`,
           value: { t: 'reset' } as RolePick,
           description: `remove all ${draft.scope} overrides`,
           category: 'Manage',
@@ -387,7 +359,7 @@ export async function runToolsFlow(ports: ToolsFlowPorts): Promise<void> {
         if (!picked) continue;
         if (picked === 'inherit' || picked === 'remove') {
           applyOverrides(draft, removeOverride(draft.overrides, row.action));
-          if (!exact && row.source === 'pattern')
+          if (!exact && row.source === 'pattern' && row.origin === draft.scope)
             toast(`${row.via} still applies; edit it under Manual entries.`);
         } else
           applyOverrides(
@@ -416,7 +388,6 @@ export async function runToolsFlow(ports: ToolsFlowPorts): Promise<void> {
               }),
         );
       } else if (pick.t === 'add') await addPattern(draft);
-      else if (pick.t === 'mask') maskGlobal(draft);
       else if (pick.t === 'save') await persist(draft);
       else if (pick.t === 'discard') {
         const ok = await ui.confirm({

@@ -29,7 +29,7 @@ export interface OpenCodeDependencies {
   toolState: {
     store: ToolsOverrideStore;
     state: ToolsState;
-    /** Re-read global/project overrides for the next agent transform. */
+    /** Migrate and re-read global/project overrides for the next agent transform. */
     refresh(): void;
   };
   profileState: {
@@ -152,9 +152,9 @@ export function loadOpenCodeDependencies(
   });
   const toolState: OpenCodeDependencies['toolState'] = {
     store: toolStore,
-    state: toolStore.resolve(),
+    state: toolStore.refresh(),
     refresh() {
-      this.state = toolStore.resolve();
+      this.state = toolStore.refresh();
     },
   };
 

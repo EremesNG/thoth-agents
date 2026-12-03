@@ -42,7 +42,12 @@ export function evaluateAction(
       if (matchAction(action, rule.action, platform))
         result = {
           effect: rule.effect,
-          origin: index === rules.length - 1 ? 'default' : effective.origin,
+          origin:
+            index === rules.length - 1
+              ? 'default'
+              : index < effective.projectStart
+                ? 'global'
+                : 'project',
         };
     }
   }

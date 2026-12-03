@@ -70,25 +70,31 @@ it('preserves Explorer rules and warns about the retired role in a mixed documen
   );
   const state = store.resolve();
   expect(state.effective).toEqual({
-    explorer: { origin: 'global', overrides },
+    explorer: { origin: 'global', projectStart: 1, overrides },
   });
   expect(state.warnings).toEqual([
     expect.stringMatching(/librarian.*merged into explorer/),
   ]);
 });
 
-it('project replaces a global role, including empty overrides, and reset restores inheritance', () => {
+it('appends project rules to global rules and inherits global for empty or absent project entries', () => {
   expect(store.read('global').warnings).toEqual([]);
   store.save('global', 'worker', allow, store.read('global').revision);
   store.save('global', 'explorer', deny, store.read('global').revision);
   store.save('project', 'worker', [], store.read('project').revision);
-  expect(store.resolve().effective).toEqual({
-    worker: { origin: 'project', overrides: [] },
+  expect(store.resolve().effective).toMatchObject({
+    worker: { origin: 'global', overrides: allow },
     explorer: { origin: 'global', overrides: deny },
+  });
+  store.save('project', 'worker', deny, store.read('project').revision);
+  expect(store.resolve().effective.worker).toMatchObject({
+    origin: 'project',
+    overrides: [...allow, ...deny],
   });
   store.reset('project', 'worker', store.read('project').revision);
   expect(store.resolve().effective.worker).toEqual({
     origin: 'global',
+    projectStart: 1,
     overrides: allow,
   });
   store.reset('global', 'worker', store.read('global').revision);
@@ -152,10 +158,12 @@ describe('invalid file handling', () => {
 it('warns on unreadable paths and falls back from an invalid project file', () => {
   store.save('global', 'worker', allow, store.read('global').revision);
   fs.mkdirSync(store.paths.project, { recursive: true });
-  const state = store.resolve();
+  const state = store.refresh();
+  expect(fs.statSync(store.paths.project).isDirectory()).toBe(true);
   expect(state.project.warnings).toHaveLength(1);
   expect(state.effective.worker).toEqual({
     origin: 'global',
+    projectStart: 1,
     overrides: allow,
   });
   expect(() =>
@@ -253,4 +261,74 @@ it('atomically renames a complete temporary file, cleaning it on success and fai
   expect(fs.readdirSync(path.dirname(store.paths.global))).toEqual([
     'tools.json',
   ]);
+});
+
+it('skips a librarian migration when the file changes after staging', () => {
+  const warn = vi.fn();
+  store = new ToolsOverrideStore({
+    cwd: dir,
+    configDir: path.join(dir, 'config'),
+    warn,
+  });
+  const librarian = { overrides: allow };
+  raw('global', JSON.stringify({ version: 1, roles: { librarian } }));
+  const external = JSON.stringify({
+    version: 1,
+    roles: { librarian, explorer: { overrides: deny } },
+  });
+  const write = fs.writeFileSync.bind(fs);
+  vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data, options) => {
+    write(file, data, options);
+    if (String(file).endsWith('.tmp')) write(store.paths.global, external);
+  });
+  store.refresh();
+  expect(fs.readFileSync(store.paths.global, 'utf8')).toBe(external);
+  expect(fs.readdirSync(path.dirname(store.paths.global))).toEqual([
+    'tools.json',
+  ]);
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining('changed on disk'));
+  expect(warn).not.toHaveBeenCalledWith(
+    expect.stringContaining('Migrated retired role'),
+  );
+});
+
+it('keeps an unmigrated legacy entry when saving another role', () => {
+  const librarian = { overrides: [{ action: 'read', effect: 'invalid' }] };
+  raw('global', JSON.stringify({ version: 1, roles: { librarian } }));
+  const state = store.refresh();
+  store.save('global', 'worker', allow, state.global.revision);
+  expect(JSON.parse(fs.readFileSync(store.paths.global, 'utf8')).roles).toEqual(
+    {
+      librarian,
+      worker: { overrides: allow },
+    },
+  );
+});
+
+it('rechecks the target immediately before replacing after checking the other scope', () => {
+  const librarian = { overrides: allow };
+  raw('global', JSON.stringify({ version: 1, roles: { librarian } }));
+  raw('project', JSON.stringify({ version: 1, roles: {} }));
+  const external = JSON.stringify({
+    version: 1,
+    roles: { librarian, explorer: { overrides: deny } },
+  });
+  const originalRead = fs.readFileSync.bind(fs);
+  const originalWrite = fs.writeFileSync.bind(fs);
+  let staged = false;
+  vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data, options) => {
+    originalWrite(file, data, options);
+    if (String(file).endsWith('.tmp')) staged = true;
+  });
+  vi.spyOn(fs, 'readFileSync').mockImplementation(
+    (...args: Parameters<typeof fs.readFileSync>) => {
+      if (staged && args[0] === store.paths.project) {
+        staged = false;
+        originalWrite(store.paths.global, external);
+      }
+      return originalRead(...args);
+    },
+  );
+  store.refresh();
+  expect(fs.readFileSync(store.paths.global, 'utf8')).toBe(external);
 });

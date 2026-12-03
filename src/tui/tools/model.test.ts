@@ -6,7 +6,6 @@ import {
   defaultScope,
   isDirty,
   manualEntries,
-  maskGlobal,
   matchAction,
   openDraft,
   overviewTitle,
@@ -198,60 +197,66 @@ describe('tool permission model', () => {
       expect(isDirty(draft)).toBe(false);
     });
 
-    it('labels global as inactive when a project entry controls the role', () => {
-      const draft = openDraft(state, 'designer', 'global');
-      const row = rowOf(previewRows(state, draft), 'bash');
-      expect(row).toMatchObject({
-        effect: 'allow',
-        origin: 'project',
-        inactive: true,
-        scopeEffect: 'deny',
-      });
-      expect(rowDescription(row as never)).toContain('global alone would deny');
-      expect(scopeStatus(state, draft)).toContain('INACTIVE');
-    });
+    it('uses the edited scope instead of its saved rules, plus the other scope', () => {
+      const mixed = makeToolState();
+      const explorer = roleOf(mixed, 'explorer');
+      explorer.project = {
+        present: true,
+        revision: 'p9',
+        overrides: [{ action: 'bash', effect: 'deny', matchCount: 1 }],
+      };
+      explorer.effectiveScope = 'project';
+      expect(roleSummary(explorer)).toBe('3 denied, 1 ask');
+      expect(overviewTitle(explorer)).toContain('4 overrides');
 
-    it('keeps absent and explicit-empty project distinct and maskable', () => {
-      const draft = openDraft(state, 'explorer', 'project');
-      applyOverrides(draft, removeOverride(draft.overrides, 'webfetch'));
-      expect(draft.present).toBe(false);
-      maskGlobal(draft);
-      expect(isDirty(draft)).toBe(true);
-      const row = rowOf(previewRows(state, draft), 'webfetch');
-      expect(row).toMatchObject({
+      const global = openDraft(mixed, 'explorer', 'global');
+      applyOverrides(global, [{ action: 'github*', effect: 'allow' }]);
+      const globalRows = previewRows(mixed, global);
+      expect(rowOf(globalRows, 'webfetch')).toMatchObject({
         effect: 'allow',
         origin: 'default',
-        changed: true,
       });
-      expect(scopeStatus(state, draft)).toContain('masks global');
+      expect(rowOf(globalRows, 'bash')).toMatchObject({
+        effect: 'deny',
+        origin: 'project',
+      });
+      expect(rowOf(globalRows, 'github')).toMatchObject({
+        effect: 'allow',
+        origin: 'global',
+      });
+
+      const project = openDraft(mixed, 'explorer', 'project');
+      applyOverrides(project, [{ action: 'webfetch', effect: 'ask' }]);
+      const projectRows = previewRows(mixed, project);
+      expect(rowOf(projectRows, 'webfetch')).toMatchObject({
+        effect: 'ask',
+        origin: 'project',
+      });
+      expect(rowOf(projectRows, 'bash')).toMatchObject({
+        effect: 'allow',
+        origin: 'default',
+      });
+      expect(rowOf(projectRows, 'github')).toMatchObject({
+        effect: 'ask',
+        origin: 'global',
+      });
     });
 
-    it('makes the project entry present when its list changes', () => {
-      const draft = openDraft(state, 'explorer', 'project');
-      applyOverrides(
-        draft,
-        setOverride(draft.overrides, { action: 'bash', effect: 'ask' }),
-      );
-      expect(draft.present).toBe(true);
-      expect(rowOf(previewRows(state, draft), 'webfetch')).toMatchObject({
-        effect: 'allow',
+    it('inherits global even with a saved empty project list', () => {
+      const mixed = makeToolState();
+      roleOf(mixed, 'explorer').project = {
+        present: true,
+        revision: 'p9',
+        overrides: [],
+      };
+      const draft = openDraft(mixed, 'explorer', 'project');
+      expect(scopeStatus(mixed, draft)).toContain('inherits global');
+      expect(rowOf(previewRows(mixed, draft), 'webfetch')).toMatchObject({
+        effect: 'deny',
+        origin: 'global',
+        changed: false,
       });
-    });
-
-    it('displays a present empty project entry as masking global', () => {
-      const s = makeToolState();
-      const explorer = roleOf(s, 'explorer');
-      explorer.project = { present: true, revision: 'p9', overrides: [] };
-      explorer.effectiveScope = 'project';
-      const draft = openDraft(s, 'explorer', 'project');
-      expect(draft.present).toBe(true);
-      expect(scopeStatus(s, draft)).toContain('masks global');
-      const global = openDraft(s, 'explorer', 'global');
-      expect(rowOf(previewRows(s, global), 'webfetch')).toMatchObject({
-        effect: 'allow',
-        inactive: true,
-        scopeEffect: 'deny',
-      });
+      expect(isDirty(draft)).toBe(false);
     });
   });
 });

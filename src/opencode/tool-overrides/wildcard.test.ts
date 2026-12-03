@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { countActionMatches, matchAction } from './wildcard.js';
+import {
+  actionPatternsOverlap,
+  countActionMatches,
+  matchAction,
+} from './wildcard.js';
 
 describe('OpenCode wildcard semantics', () => {
   it.each([
@@ -23,4 +27,23 @@ describe('OpenCode wildcard semantics', () => {
     expect(countActionMatches('mcp_*', ['read', 'mcp_a', 'mcp_b'])).toBe(2);
     expect(countActionMatches('offline_*', ['read'])).toBe(0);
   });
+});
+
+it.each([
+  ['mcp__*search', 'mcp__private*', 'linux', true],
+  ['mcp__codegraph*', 'mcp__private', 'linux', false],
+  ['git *', 'git', 'linux', true],
+  ['git *', 'gitx*', 'linux', false],
+  ['a*?b', 'ab', 'linux', false],
+  ['a*?b', 'a\nb', 'linux', true],
+  ['a??', 'a😀', 'linux', true],
+  ['a?', 'a😀', 'linux', false],
+  ['path/READ*', 'path/read?', 'linux', false],
+  ['path/READ*', 'path\\read?', 'win32', true],
+  ['K?', 'k*', 'win32', false],
+  ['μ?', 'Μ*', 'win32', true],
+  ['a.+*', 'a-x?', 'linux', false],
+] as const)('intersects %s and %s on %s: %s', (left, right, platform, expected) => {
+  expect(actionPatternsOverlap(left, right, platform)).toBe(expected);
+  expect(actionPatternsOverlap(right, left, platform)).toBe(expected);
 });

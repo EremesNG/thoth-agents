@@ -122,7 +122,7 @@ it('groups inventory by permission action, evaluates shipped defaults, and expos
   });
 });
 
-it('saves ordered rules, shows zero-match patterns, replaces global per role, and resets to inheritance', async () => {
+it('saves ordered rules, shows zero-match patterns, layers scopes per role, and resets to inheritance', async () => {
   const { call, ctx, deps } = await host();
   const global = await call('save', {
     scope: 'global',
@@ -171,28 +171,54 @@ it('saves ordered rules, shows zero-match patterns, replaces global per role, an
   if (!project.ok) return;
   const local = project.value.roles.find(({ role }) => role === 'explorer');
   expect(local).toMatchObject({
-    effectiveScope: 'project',
+    effectiveScope: 'global',
     project: { present: true, overrides: [] },
     actions: expect.arrayContaining([
       expect.objectContaining({
         action: 'edit',
+        effect: 'allow',
+        origin: 'global',
+      }),
+    ]),
+  });
+  const layered = await call('save', {
+    scope: 'project',
+    role: 'explorer',
+    baseRevision: local?.project.revision ?? '',
+    overrides: [{ action: 'read', effect: 'deny' }],
+  });
+  if (!layered.ok) throw new Error(layered.error.message);
+  const layeredRole = layered.value.roles.find(
+    ({ role }) => role === 'explorer',
+  );
+  expect(layeredRole).toMatchObject({
+    effectiveScope: 'project',
+    project: { overrides: [{ action: 'read', effect: 'deny', matchCount: 1 }] },
+    actions: expect.arrayContaining([
+      expect.objectContaining({
+        action: 'edit',
+        effect: 'allow',
+        origin: 'global',
+      }),
+      expect.objectContaining({
+        action: 'read',
         effect: 'deny',
-        origin: 'default',
+        origin: 'project',
       }),
     ]),
   });
   const reset = await call('reset', {
     scope: 'project',
     role: 'explorer',
-    baseRevision: local?.project.revision ?? '',
+    baseRevision: layeredRole?.project.revision ?? '',
   });
   expect(reset.ok).toBe(true);
   if (reset.ok)
     expect(
       reset.value.roles.find(({ role }) => role === 'explorer'),
     ).toMatchObject({ effectiveScope: 'global', project: { present: false } });
-  expect(deps.toolState.refresh).toHaveBeenCalledTimes(3);
-  expect(ctx.agent.reload).toHaveBeenCalledTimes(3);
+  expect(deps.toolState.refresh).toHaveBeenCalledTimes(4);
+  expect(ctx.agent.reload).toHaveBeenCalledTimes(4);
 });
 
 it('returns typed conflicts and invalid requests without reloading or changing files', async () => {

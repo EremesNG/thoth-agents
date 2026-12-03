@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Plugin } from '@opencode/plugin';
@@ -140,39 +146,56 @@ describe('OpenCode agent registration', () => {
     );
   });
 
-  test('project empty overrides replace global rules and preserve shipped arrays', async () => {
+  test('registers global then project overrides, with project winning last-match', async () => {
     mkdirSync(join(root, 'thoth'));
     mkdirSync(join(root, '.opencode/thoth'), { recursive: true });
+    const allow = { action: '*', effect: 'allow' };
+    const deny = { action: 'webfetch', effect: 'deny' };
     writeFileSync(
       join(root, 'thoth/tools.json'),
       JSON.stringify({
         version: 1,
-        roles: Object.fromEntries(
-          SPECIALIST_ROLES.map((role) => [
-            role,
-            {
-              overrides: [{ action: '*', effect: 'deny' }],
-            },
-          ]),
-        ),
+        roles: {
+          explorer: { overrides: [allow] },
+          worker: { overrides: [allow] },
+        },
       }),
     );
     writeFileSync(
       join(root, '.opencode/thoth/tools.json'),
       JSON.stringify({
         version: 1,
-        roles: Object.fromEntries(
-          SPECIALIST_ROLES.map((role) => [role, { overrides: [] }]),
-        ),
+        roles: {
+          explorer: { overrides: [deny] },
+          worker: { overrides: [] },
+          oracle: { overrides: [] },
+        },
       }),
     );
     const { ctx, deps, registered } = fixture(root);
     await registerAgents(ctx, deps);
-    for (const { name } of deps.agentDefs) {
-      expect(registered[name].permissions).toEqual(
-        translatePermissionRules(deps.agents[name].permission),
-      );
-    }
+    const lock = { action: 'subagent', resource: '*', effect: 'deny' };
+    expect(registered.explorer.permissions).toEqual([
+      ...translatePermissionRules(deps.agents.explorer.permission),
+      { ...allow, resource: '*' },
+      { ...deny, resource: '*' },
+      lock,
+    ]);
+    expect(
+      evaluateAction(
+        registered.explorer.permissions as PermissionRule[],
+        undefined,
+        'webfetch',
+      ).effect,
+    ).toBe('deny');
+    expect(registered.worker.permissions).toEqual([
+      ...translatePermissionRules(deps.agents.worker.permission),
+      { ...allow, resource: '*' },
+      lock,
+    ]);
+    expect(registered.oracle.permissions).toEqual(
+      translatePermissionRules(deps.agents.oracle.permission),
+    );
   });
 
   test.each([
@@ -497,5 +520,181 @@ describe('OpenCode agent registration', () => {
       variant: 'high',
     });
     expect(registered.worker.steps).toBe(12);
+  });
+});
+
+describe('OpenCode retired tool migration', () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'thoth-migrate-tools-'));
+    vi.stubEnv('OPENCODE_CONFIG_DIR', root);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    rmSync(root, { recursive: true, force: true });
+  });
+  function write(scope: 'global' | 'project', roles: Record<string, unknown>) {
+    const directory = join(
+      root,
+      scope === 'global' ? 'thoth' : '.opencode/thoth',
+    );
+    mkdirSync(directory, { recursive: true });
+    const file = join(directory, 'tools.json');
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 1, metadata: { keep: 42 }, roles }),
+    );
+    return file;
+  }
+
+  test('migrates both scopes on init, preserving raw Explorer, rule and unrelated fields', () => {
+    const allow = { action: ' global_only ', effect: 'allow', extra: 'grant' };
+    const ownAllow = { action: 'same', effect: 'allow', extra: true };
+    const ownDeny = { action: 'mcp__private', effect: 'deny' };
+    const unknown = { future: { keep: 'me' } };
+    const worker = {
+      overrides: [{ action: 'worker-only', effect: 'ask', extra: 1 }],
+      keep: null,
+    };
+    const global = write('global', {
+      explorer: { overrides: [ownAllow, ownDeny], metadata: ['keep'] },
+      librarian: {
+        overrides: [
+          allow,
+          { action: 'same', effect: 'allow' },
+          { action: 'mcp__*', effect: 'allow' },
+        ],
+      },
+      worker,
+      unknown,
+    });
+    const grant = { action: 'local_only', effect: 'allow' };
+    const projectOwn = { action: 'other', effect: 'ask' };
+    const project = write('project', {
+      explorer: { overrides: [projectOwn] },
+      librarian: { overrides: [grant, { action: 'review', effect: 'ask' }] },
+    });
+    fixture(root);
+    expect(JSON.parse(readFileSync(global, 'utf8'))).toEqual({
+      version: 1,
+      metadata: { keep: 42 },
+      roles: {
+        explorer: { overrides: [allow, ownAllow, ownDeny], metadata: ['keep'] },
+        worker,
+        unknown,
+      },
+    });
+    expect(JSON.parse(readFileSync(project, 'utf8'))).toEqual({
+      version: 1,
+      metadata: { keep: 42 },
+      roles: { explorer: { overrides: [grant, projectOwn] } },
+    });
+    expect(
+      vi
+        .mocked(console.warn)
+        .mock.calls.flat()
+        .filter((w) => w.includes('Migrated retired role')),
+    ).toEqual([
+      expect.stringContaining(
+        `(${global}): added tools: global_only; blocked grants: mcp__*; unmigrated restrictions: none`,
+      ),
+      expect.stringContaining(
+        `(${project}): added tools: local_only; blocked grants: none; unmigrated restrictions: ask review`,
+      ),
+    ]);
+    const before = [readFileSync(global), readFileSync(project)];
+    vi.mocked(console.warn).mockClear();
+    fixture(root);
+    expect([readFileSync(global), readFileSync(project)]).toEqual(before);
+    expect(console.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('Migrated retired role'),
+    );
+  });
+
+  test('retains global Explorer denials and shipped bash in the migration scenario', async () => {
+    write('global', {
+      explorer: {
+        overrides: [
+          { action: 'webfetch', effect: 'deny' },
+          { action: 'mcp__private', effect: 'deny' },
+        ],
+      },
+    });
+    const project = write('project', {
+      librarian: {
+        overrides: [
+          { action: 'mcp__codegraph*', effect: 'allow' },
+          { action: 'mcp__*', effect: 'allow' },
+          { action: 'bash', effect: 'deny' },
+        ],
+      },
+    });
+    const { ctx, deps, registered } = fixture(root);
+    await registerAgents(ctx, deps);
+    expect(JSON.parse(readFileSync(project, 'utf8')).roles).toEqual({
+      explorer: { overrides: [{ action: 'mcp__codegraph*', effect: 'allow' }] },
+    });
+    const rules = registered.explorer.permissions as PermissionRule[];
+    for (const [action, effect] of [
+      ['mcp__codegraph_query', 'allow'],
+      ['webfetch', 'deny'],
+      ['mcp__private', 'deny'],
+      ['shell', 'allow'],
+    ])
+      expect(evaluateAction(rules, undefined, action).effect).toBe(effect);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `(${project}): added tools: mcp__codegraph*; blocked grants: mcp__*; unmigrated restrictions: deny bash`,
+      ),
+    );
+  });
+
+  test('blocks intersecting glob grants using restrictions from both scopes on refresh', () => {
+    const { deps } = fixture(root);
+    const global = write('global', {
+      explorer: { overrides: [{ action: 'mcp__private*', effect: 'deny' }] },
+      librarian: { overrides: [{ action: 'other*', effect: 'allow' }] },
+    });
+    const project = write('project', {
+      explorer: { overrides: [{ action: 'other?secret', effect: 'ask' }] },
+      librarian: { overrides: [{ action: 'mcp__*search', effect: 'allow' }] },
+    });
+    deps.toolState.refresh();
+    expect(JSON.parse(readFileSync(global, 'utf8')).roles).toEqual({
+      explorer: { overrides: [{ action: 'mcp__private*', effect: 'deny' }] },
+    });
+    expect(JSON.parse(readFileSync(project, 'utf8')).roles).toEqual({
+      explorer: { overrides: [{ action: 'other?secret', effect: 'ask' }] },
+    });
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `(${global}): added tools: none; blocked grants: other*`,
+      ),
+    );
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `(${project}): added tools: none; blocked grants: mcp__*search`,
+      ),
+    );
+  });
+
+  test('diagnoses malformed input and preserves its exact bytes without preventing loading', () => {
+    const file = write('global', {
+      explorer: { overrides: [{ action: 'read', effect: 'allow' }] },
+      librarian: { overrides: [{ action: 'bash', effect: 'invalid' }] },
+    });
+    const before = readFileSync(file);
+    const { deps } = fixture(root);
+    expect(readFileSync(file)).toEqual(before);
+    expect(deps.toolState.state.effective.explorer?.overrides).toEqual([
+      { action: 'read', effect: 'allow' },
+    ]);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `Cannot migrate retired role librarian (${file})`,
+      ),
+    );
   });
 });

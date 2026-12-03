@@ -57,6 +57,7 @@ export async function registerToolRpc(
         const base = translatePermissionRules(deps.agents[role].permission);
         return {
           role,
+          // The highest nonempty layer; each action reports its own winning scope.
           effectiveScope: snapshot.effective[role]?.origin ?? 'default',
           global: scopeState('global'),
           project: scopeState('project'),

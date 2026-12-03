@@ -146,7 +146,7 @@ describe('tool permissions flow', () => {
     });
   });
 
-  it('preselects project scope for a role whose project replaces global', async () => {
+  it('preselects project scope for a role with project rules', async () => {
     const seen: unknown[] = [];
     const h = harness([
       choose('designer'),
@@ -159,7 +159,7 @@ describe('tool permissions flow', () => {
     ]);
     await h.run();
     expect(seen[0]).toBe('project');
-    expect(seen[1]).toContain('project replaces global');
+    expect(seen[1]).toContain('project rules apply after global');
   });
 
   it('shows a toast for the locked subagent row', async () => {
@@ -268,12 +268,12 @@ describe('tool permissions flow', () => {
     expect(h.rpc.save).not.toHaveBeenCalled();
   });
 
-  it('resets to defaults after confirmation', async () => {
+  it('resets scoped overrides after confirmation', async () => {
     const h = harness(
       [
         choose('explorer'),
         choose('global'),
-        choose('Reset to defaults'),
+        choose('Reset global overrides'),
         choose('Back'),
         esc,
       ],
@@ -292,7 +292,7 @@ describe('tool permissions flow', () => {
       [
         choose('explorer'),
         choose('global'),
-        choose('Reset to defaults'),
+        choose('Reset global overrides'),
         choose('Back'),
         esc,
       ],
@@ -384,20 +384,39 @@ describe('tool permissions flow', () => {
     expect(h.toasts).toEqual(['OPERATION_FAILED: boom']);
   });
 
-  it('saves an empty project list to mask global overrides', async () => {
+  it('shows that an empty project list inherits global without offering a mask', async () => {
     const h = harness([
       choose('explorer'),
       choose('project'),
       (options, title) => {
-        expect(title).toContain('project entry absent');
+        expect(title).toContain('inherits global');
         expect(
           options.find((o) => o.title.includes('webfetch'))?.description,
         ).toContain('global override');
-        expect(options.find((o) => o.title.includes('Save'))).toBeUndefined();
-        return choose('Mask global overrides')(options, title);
+        expect(options.some((o) => /mask|save empty/i.test(o.title))).toBe(
+          false,
+        );
+        return choose('Back')(options, title);
       },
+      esc,
+    ]);
+    await h.run();
+    expect(h.rpc.save).not.toHaveBeenCalled();
+  });
+
+  it('saves only the project draft rules while previewing inherited global rules', async () => {
+    const h = harness([
+      choose('explorer'),
+      choose('project'),
+      choose('bash'),
+      choose('ask'),
       (options, title) => {
-        expect(title).toContain('masks global');
+        expect(
+          options.find((o) => o.title.includes('ask   bash')),
+        ).toBeTruthy();
+        expect(
+          options.find((o) => o.title.includes('deny  webfetch'))?.description,
+        ).toContain('global override');
         return choose('Save changes')(options, title);
       },
       choose('Back'),
@@ -408,22 +427,7 @@ describe('tool permissions flow', () => {
       scope: 'project',
       role: 'explorer',
       baseRevision: 'r0',
-      overrides: [],
+      overrides: [{ action: 'bash', effect: 'ask' }],
     });
-  });
-
-  it('labels global as an inactive preview when project controls', async () => {
-    const h = harness([
-      choose('designer'),
-      choose('global'),
-      (options, title) => {
-        expect(title).toContain('INACTIVE PREVIEW');
-        const bash = options.find((o) => o.title.includes('bash'));
-        expect(bash?.description).toContain('global alone would deny');
-        return undefined;
-      },
-      esc,
-    ]);
-    await h.run();
   });
 });

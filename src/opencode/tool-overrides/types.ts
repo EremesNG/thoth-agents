@@ -12,7 +12,12 @@ export type ToolsDocument = {
   version: 1;
   roles: Partial<Record<SpecialistRole, RoleToolOverrides>>;
 };
-export type EffectiveToolOverrides = RoleToolOverrides & { origin: ToolScope };
+export type EffectiveToolOverrides = RoleToolOverrides & {
+  /** Highest scope with nonempty overrides. Each action may have a different origin. */
+  origin: ToolScope;
+  /** Rules before this index are global; rules at or after it are project. */
+  projectStart: number;
+};
 /** Opaque token for the entire on-disk file, including invalid content. */
 export type ToolsRevision = string;
 export type ToolsSnapshot = {

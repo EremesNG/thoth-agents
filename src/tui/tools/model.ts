@@ -1,5 +1,8 @@
 /** Pure view-model for the `/subagents-tools` panel: no dialogs, no RPC. */
+import { matchAction } from '../../opencode/tool-overrides/wildcard';
 import type { ToolState } from '../../opencode/tool-rpc';
+
+export { matchAction };
 
 export type ToolRole = ToolState['specialists'][number];
 export type RoleState = ToolState['roles'][number];
@@ -13,24 +16,6 @@ export interface Override {
 export const LOCKED_ACTION = 'subagent';
 export const LOCKED_MESSAGE =
   'subagent is locked: specialists can never delegate, so it cannot be changed.';
-
-/** Mirrors OpenCode wildcard semantics (`src/opencode/tool-overrides/wildcard.ts`) without pulling in fs code. */
-export function matchAction(
-  input: string,
-  pattern: string,
-  platform: string = typeof process === 'undefined' ? '' : process.platform,
-): boolean {
-  const normalized = input.replaceAll('\\', '/');
-  let escaped = pattern
-    .replaceAll('\\', '/')
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*/g, '.*')
-    .replace(/\?/g, '.');
-  if (escaped.endsWith(' .*')) escaped = `${escaped.slice(0, -3)}( .*)?`;
-  return new RegExp(`^${escaped}$`, platform === 'win32' ? 'si' : 's').test(
-    normalized,
-  );
-}
 
 /** Inherit removes every exact entry, leaving broader patterns intact. */
 export const removeOverride = (
@@ -63,9 +48,6 @@ export interface ToolDraft {
   /** Overrides as last saved/loaded, for dirty detection. */
   base: Override[];
   overrides: Override[];
-  /** Whether the scope has an entry for the role (absent differs from an explicit empty list). */
-  present: boolean;
-  basePresent: boolean;
   revision: string;
 }
 
@@ -82,74 +64,26 @@ export function openDraft(
     scope,
     base: structuredClone(overrides),
     overrides: structuredClone(overrides),
-    present: view.present,
-    basePresent: view.present,
     revision: view.revision,
   };
 }
 
 export const isDirty = (draft: ToolDraft): boolean =>
-  draft.present !== draft.basePresent ||
   JSON.stringify(draft.base) !== JSON.stringify(draft.overrides);
 
-/** Replaces the draft overrides; a changed project list makes the project entry present. */
 export function applyOverrides(draft: ToolDraft, next: Override[]): void {
-  if (JSON.stringify(next) !== JSON.stringify(draft.overrides)) {
-    draft.overrides = next;
-    if (draft.scope === 'project') draft.present = true;
-  }
+  draft.overrides = next;
 }
-
-/** Makes an absent project entry an explicit empty list that masks global overrides. */
-export function maskGlobal(draft: ToolDraft): void {
-  if (draft.scope === 'project') draft.present = true;
-}
-
-export interface EffectiveLayer {
-  /** Scope whose overrides apply after saving the draft. */
-  scope: 'default' | Scope;
-  overrides: Override[];
-  /** False when the edited scope would be shadowed by a project entry. */
-  controls: boolean;
-}
-
-/** Layering: a present project entry (even empty) replaces global entirely. */
-export function effectiveLayer(
-  state: ToolState,
-  draft: ToolDraft,
-): EffectiveLayer {
-  const role = roleOf(state, draft.role);
-  if (draft.scope === 'project') {
-    if (draft.present)
-      return { scope: 'project', overrides: draft.overrides, controls: true };
-    return {
-      scope: role.global.present ? 'global' : 'default',
-      overrides: stripCounts(role.global.overrides),
-      controls: false,
-    };
-  }
-  if (role.project.present)
-    return {
-      scope: 'project',
-      overrides: stripCounts(role.project.overrides),
-      controls: false,
-    };
-  return { scope: 'global', overrides: draft.overrides, controls: true };
-}
-
-/** True when the edited scope is shadowed by a present project entry. */
-export const isInactiveScope = (state: ToolState, draft: ToolDraft): boolean =>
-  draft.scope === 'global' && roleOf(state, draft.role).project.present;
 
 /** Status line for the role view title. */
 export function scopeStatus(state: ToolState, draft: ToolDraft): string {
-  if (isInactiveScope(state, draft))
-    return 'INACTIVE PREVIEW: project controls this role, global edits do not apply here';
-  if (draft.scope === 'project' && !draft.present)
-    return 'project entry absent: global applies';
-  if (draft.scope === 'project' && !draft.overrides.length)
-    return 'project masks global overrides';
-  return 'effective after save';
+  if (draft.scope === 'project')
+    return draft.overrides.length
+      ? 'project rules apply after global'
+      : 'empty project list inherits global';
+  return roleOf(state, draft.role).project.overrides.length
+    ? 'effective after save · matching project rules apply last'
+    : 'effective after save';
 }
 
 /** Scope to preselect: the role's effective scope, else global. */
@@ -161,9 +95,8 @@ const plural = (count: number, word: string) =>
 
 /** `2 denied, 1 ask` over the overrides in force for a role. */
 export function roleSummary(role: RoleState): string {
-  if (role.effectiveScope === 'default') return 'defaults';
-  const entries = role[role.effectiveScope].overrides;
-  if (!entries.length) return 'no overrides';
+  const entries = [...role.global.overrides, ...role.project.overrides];
+  if (!entries.length) return 'defaults';
   const parts: string[] = [];
   const count = (effect: Effect) =>
     entries.filter((entry) => entry.effect === effect).length;
@@ -173,22 +106,23 @@ export function roleSummary(role: RoleState): string {
   return parts.join(', ');
 }
 
-export const scopeMarker = (role: RoleState): string =>
-  role.effectiveScope === 'global'
-    ? 'G'
-    : role.effectiveScope === 'project'
-      ? 'P'
-      : ' ';
-
-export function overviewTitle(role: RoleState): string {
-  const count =
-    role.effectiveScope === 'default'
-      ? 0
-      : role[role.effectiveScope].overrides.length;
-  return `${scopeMarker(role).padEnd(1)} ${role.role.padEnd(10)} ${plural(count, 'override')}`;
+function scopeMarker(role: RoleState): string {
+  if (role.global.overrides.length && role.project.overrides.length)
+    return 'G+P';
+  return role.effectiveScope === 'default'
+    ? ' '
+    : role.effectiveScope === 'global'
+      ? 'G'
+      : 'P';
 }
 
-export const OVERVIEW_LEGEND = 'G global · P project · project replaces global';
+export function overviewTitle(role: RoleState): string {
+  const count = role.global.overrides.length + role.project.overrides.length;
+  return `${scopeMarker(role)} ${role.role.padEnd(10)} ${plural(count, 'override')}`;
+}
+
+export const OVERVIEW_LEGEND =
+  'G global · P project · project rules apply after global';
 
 export interface ActionRow {
   action: string;
@@ -202,31 +136,17 @@ export interface ActionRow {
   origin: 'default' | Scope;
   /** Scope being edited. */
   editScope: Scope;
-  /** True when a project entry shadows the edited global scope. */
-  inactive: boolean;
-  /** Effect the edited scope would give on its own while it is inactive. */
-  scopeEffect?: Effect;
   /** True when the value differs from what state reports as saved. */
   changed: boolean;
 }
 
-/** Last matching entry, or undefined. */
-const lastMatch = (
-  overrides: readonly Override[],
-  action: string,
-  platform: string,
-): Override | undefined => {
-  let match: Override | undefined;
-  for (const entry of overrides)
-    if (matchAction(action, entry.action, platform)) match = entry;
-  return match;
-};
-
 /** Preview the effective layer after save, over shipped effects, last-match-wins. */
 export function previewRows(state: ToolState, draft: ToolDraft): ActionRow[] {
   const role = roleOf(state, draft.role);
-  const platform = typeof process === 'undefined' ? '' : process.platform;
-  const layer = effectiveLayer(state, draft);
+  const project =
+    draft.scope === 'project' ? draft.overrides : role.project.overrides;
+  const global =
+    draft.scope === 'global' ? draft.overrides : role.global.overrides;
   const dirty = isDirty(draft);
   return state.inventory.map((item) => {
     const current = role.actions.find((a) => a.action === item.action);
@@ -240,10 +160,14 @@ export function previewRows(state: ToolState, draft: ToolDraft): ActionRow[] {
         source: 'default',
         origin: 'default',
         editScope: draft.scope,
-        inactive: false,
         changed: false,
       };
-    const match = lastMatch(layer.overrides, item.action, platform);
+    const projectMatch = project.findLast(({ action }) =>
+      matchAction(item.action, action),
+    );
+    const match =
+      projectMatch ??
+      global.findLast(({ action }) => matchAction(item.action, action));
     const base = current?.baseEffect ?? 'ask';
     const effect = match?.effect ?? base;
     const source: ActionRow['source'] = !match
@@ -251,9 +175,6 @@ export function previewRows(state: ToolState, draft: ToolDraft): ActionRow[] {
       : match.action === item.action
         ? 'entry'
         : 'pattern';
-    const own = layer.controls
-      ? undefined
-      : (lastMatch(draft.overrides, item.action, platform)?.effect ?? base);
     return {
       action: item.action,
       tools: item.tools,
@@ -261,14 +182,8 @@ export function previewRows(state: ToolState, draft: ToolDraft): ActionRow[] {
       effect,
       source,
       via: source === 'pattern' ? match?.action : undefined,
-      origin: match
-        ? layer.scope === 'default'
-          ? 'default'
-          : layer.scope
-        : 'default',
+      origin: projectMatch ? 'project' : match ? 'global' : 'default',
       editScope: draft.scope,
-      inactive: draft.scope === 'global' && !layer.controls,
-      scopeEffect: draft.scope === 'global' ? own : undefined,
       changed: dirty && effect !== current?.effect,
     };
   });
@@ -298,8 +213,7 @@ export function rowDescription(row: ActionRow): string {
     row.origin !== 'default' && row.origin !== row.editScope
       ? `${row.origin} `
       : '';
-  const alone = row.inactive ? ` · global alone would ${row.scopeEffect}` : '';
-  return `${from}${origin}${alone} · ${tools}`;
+  return `${from}${origin} · ${tools}`;
 }
 
 export const ROLE_LEGEND = '● override · ○ via pattern · · default · 🔒 locked';

@@ -18,7 +18,7 @@ returns evidence rather than recommendations.
 
 Librarian was merged into Explorer. Pi merges every missing global Librarian
 tool, shipped or custom, including from unedited Thoth-owned definitions.
-Retirement waits if another Explorer shadows the canonical owned definition.
+Retirement waits if another global Explorer shadows the canonical owned definition; a project-local Explorer does not defer it.
 OpenCode also migrates eligible Librarian grants. Neither transfers Librarian
 restrictions, models, effort or prompts. Migration warnings list the affected
 file, added grants, grants blocked by Explorer's restrictions and unmigrated

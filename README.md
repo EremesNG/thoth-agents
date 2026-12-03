@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="img/thoth-agents-header.webp" alt="Cyber-Egyptian agents led by Thoth, the Orchestrator" width="100%">
+  <img src="img/thoth-agents-header.webp" alt="Cyber-Egyptian illustration with Thoth at the center" width="100%">
   <h1>Thoth-Agents</h1>
   <p><b>One conversation. The right specialists. A workflow that fits the task.</b></p>
   <p>Adaptive agent orchestration for OpenCode, Codex, Claude Code, and Pi.</p>
@@ -39,8 +39,9 @@ verification you can follow—without manually coordinating every agent.
   their work and brings the results back to you.
 - **Proportional process.** Small, clear, low-risk work stays artifact-free;
   substantial work uses one ID-named record and proportionate verification.
-- **Specialists execute by default.** Repository and external research, UI/UX,
-  bounded implementation, and independent review have distinct roles.
+- **Specialists execute by default.** Explorer handles repository and external
+  research, Designer handles presentation and creative work, Worker handles
+  engineering, and Oracle reviews independently.
 - **Models you can tune.** Configure models per role to suit your workflow and
   the providers available in your harness.
 - **Continuity between sessions.** Published installs include setup of
@@ -268,27 +269,42 @@ the change and select the fitting specialist.
 <table>
   <tr>
     <td width="25%" align="center"><img src="img/agents/orchestrator.webp" width="160" alt="Thoth as the Orchestrator"></td>
-    <td><b>Orchestrator · Keeps the work moving</b><br><br>Your main point of contact. Retains goals, constraints, decisions and acceptance while directing specialists, with a bounded exception for known-source consultation or minimal low-risk edits.</td>
+    <td><b>Orchestrator · Keeps the work moving</b><br><br>Your main point of contact. Retains goals, constraints, decisions and acceptance while directing specialists. Direct consultation is limited to known sources and bounded questions.</td>
   </tr>
 </table>
+
+The Orchestrator can handle a minimal authorized edit directly when the source,
+scope, and verification are known and no discovery or independent judgment is
+needed. For an unlocated edit, there is one exception per request: if you supply
+exact old and new text, it may run one literal search. Exactly one occurrence
+allows one replacement without changing logic or behavior, followed by focused
+verification without further discovery. Otherwise it delegates.
 
 ### Research and review
 
 | Explorer | Oracle |
 | :---: | :---: |
 | <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
-| **Finds the relevant evidence.** Maps unfamiliar repository behavior and checks authoritative sources for current external facts. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it. |
+| **Finds the relevant evidence.** Uses the repository for project-owned facts and external sources for third-party or current API facts, distinguishing official guidance from community examples. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it. |
 
 ### Design and implementation
 
 | Designer | Worker |
 | :---: | :---: |
 | <img src="img/agents/designer.webp" width="150" alt="Hathor as the Designer"> | <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> |
-| **Makes interfaces work well.** Owns material UI/UX, accessibility, interaction, and visual quality. | **Implements changes.** Owns delegated implementation, including coupled behavior, edge cases, migrations, and correctness-critical work. |
+| **Owns presentation and creative work in any medium.** Implements UI/UX, TUI/CLI presentation, interaction and game feel, 3D, audio, and interface copy. | **Owns engineering of any size.** Implements authoritative rules even in UI code, including validation, allowed ranges, data and state, persistence, networking, and builds. |
 
-Research and review specialists are read-only. Implementation work has one
-writer per area; independent areas can proceed in parallel when the harness
-supports it. You do not need to summon every role for every task.
+Route by what owns the behavior, not by the symptom or file: on-screen drag
+clamping goes to Designer; the authoritative allowed range goes to Worker. Split
+mixed work at an agreed interface. If the cause or owner is unknown, Explorer
+locates it first, then the Orchestrator routes the work.
+
+Explorer and Oracle are read-only. Implementation work has one writer per area;
+independent areas can proceed in parallel when the harness supports it.
+The Orchestrator shares only the relevant, non-sensitive parts of your request
+with each specialist. Specialists report what is visible in images without
+filling in unclear details. Designer and Worker check targets before destructive
+commands and report what changed, how they verified it, and what they skipped.
 
 ## Proportional SDD
 
@@ -343,20 +359,15 @@ model/variant profiles for all five roles, including orchestrator. Selection is
 session → project pin → global active → read-only `default`. Profiles live in
 `<opencode-config-dir>/thoth/profiles.json` and
 `<project>/.opencode/thoth/profiles.json`; the CLI manages global profiles only.
-Other harnesses use their own model configuration and capability rules.
+Other harnesses use their own model configuration and capability rules. In
+Claude Code, Explorer defaults to `sonnet` with `medium` effort.
 
 In OpenCode, `/subagents-tools` edits global/project allow/ask/deny overrides for
-the four specialists, independently of model profiles. Project rules now run
-after global rules instead of replacing them. An empty project list inherits
-global rules, so existing projects may see permission changes. `subagent`
-stays locked. See the
-[tool-permission guide and limits](docs/provider-configurations.md#manage-tool-permissions-inside-opencode).
-[Pi](docs/installation.md#retired-librarian-tool-grants) merges all missing
-Librarian tools, shipped or custom, unless Explorer denies them. This includes
-unedited Thoth-owned Librarian files, which stay live while another Explorer
-shadows the managed global definition. Eligible Librarian grants also migrate in
-[OpenCode](docs/provider-configurations.md#retired-librarian-tool-grants).
-Librarian denials and models do not migrate.
+the four specialists, independently of model profiles. Project rules layer on
+top of global rules: the last matching rule wins, and an absent or empty project
+list inherits global rules. If a project relied on replacing the global list,
+review its effective permissions after upgrading. `subagent` stays locked. See
+the [tool-permission guide and limits](docs/provider-configurations.md#manage-tool-permissions-inside-opencode).
 
 See [Provider Configuration](docs/provider-configurations.md) and
 [Codex Model Customization](docs/codex-model-customization.md).
@@ -377,6 +388,31 @@ An applied update refreshes the complete CLI-managed setup, including required
 skills and provider setup—not just the plugin. Native marketplace updates alone
 do not prove those other pieces are current. Use `status` to inspect the last
 complete CLI-managed installation and follow any reported recovery actions.
+
+#### Upgrading from a release with Librarian
+
+Explorer now handles both repository investigation and external research.
+Librarian is no longer a shipped role. Its models, effort and tool restrictions
+are not migrated.
+
+- **[Pi](docs/installation.md#retired-librarian-tool-grants):** The global Explorer
+  merges all missing allowed tools, shipped or custom, from Thoth-owned Librarian
+  files (including unedited files and retirement backups). A marker prevents
+  reapplying the merge. Pi removes an unedited definition or renames an edited
+  one to `.md.bak` without overwriting backups. A competing global Explorer
+  defers the merge and retirement; a project-local Explorer definition stays
+  unchanged and is noted in the warning. On startup, Pi also moves eligible
+  `tools.add` entries from the current project's `.pi/subagents.json` overlay to
+  Explorer and removes the retired overlay entry.
+- **[OpenCode](docs/provider-configurations.md#retired-librarian-tool-grants):**
+  On initialization or refresh, eligible `allow` rules move to Explorer in the
+  same global or project file, and the retired entry is removed. Rules that
+  overlap Explorer `deny` or `ask` restrictions do not migrate.
+- **Codex and Claude Code:** No tool migration. Codex removes only an unedited
+  Thoth-owned Librarian TOML and reports edited or unowned copies it preserves.
+  Claude Code replaces its agent set through the native plugin manager.
+
+#### Harness-specific maintenance
 
 For Codex, `npx thoth-agents@latest doctor --agent=codex` provides read-only
 diagnostics. To remove attributable Codex surfaces, preview with

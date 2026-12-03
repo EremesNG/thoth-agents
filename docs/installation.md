@@ -785,10 +785,12 @@ and custom grants. This also applies when Explorer is customized or Librarian
 is unedited. Pi records each source in Explorer's `thoth-librarian-tool-migrations`
 marker in the same write, even if no tools were added, so the same source cannot
 restore tools you later remove. Pi then removes the unedited Librarian file or
-backs up an edited one; existing backups are preserved. If Pi selects another
-Explorer definition instead of the managed global one, the migration warns and
-leaves Librarian live until the shadow is removed. Install, Update and Sync show
-planned global migrations in their previews without writing.
+backs up an edited one; existing backups are preserved. If another global
+Explorer definition shadows the managed one, Pi warns and leaves Librarian live
+until the shadow is removed. A project-local Explorer does not defer the global
+merge: it stays unchanged, and the warning notes that the added tools apply only
+to the global definition. Install, Update and Sync show planned global migrations
+in their previews without writing.
 
 At startup, Pi also merges the current project's Librarian `tools.add` entries
 into Explorer in `.pi/subagents.json` and removes the retired entries. Install,

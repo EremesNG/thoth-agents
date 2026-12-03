@@ -62,7 +62,7 @@ Make Pi global librarian retirement a full merge of the librarian's tool list in
 
 Approach: test first; one Worker for code, tests and docs; root commits the unit.
 
-- [ ] S-1: Full union of librarian tools into Explorer
+- [x] S-1: Full union of librarian tools into Explorer
   - Outcome: Pi global migration no longer filters shipped librarian entries
   - Known entrypoints: src/cli/pi-resources.ts (planExplorerMigration, retirement); src/cli/pi-retired-tools.ts (mergePiRetiredToolGrants); src/cli/fixtures/pi-v0.18-retired-librarian.md; tests src/cli/pi-resources.test.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
@@ -75,8 +75,8 @@ Approach: test first; one Worker for code, tests and docs; root commits the unit
   - Focused check and PASS evidence: pnpm vitest run src/cli src/pi.test.ts; typecheck
   - Return milestone: tests green with diff summary
   - Stop / reassessment: unedited merge conflicts with preflight ownership rules
-  - Commit: PENDING
-- [ ] S-2: Merge unedited librarian before removal
+  - Commit: 71736d61
+- [x] S-2: Merge unedited librarian before removal
   - Outcome: unedited owned live librarian merged with marker before removal, including shadow deferral
   - Known entrypoints: as S-1
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
@@ -89,8 +89,8 @@ Approach: test first; one Worker for code, tests and docs; root commits the unit
   - Focused check and PASS evidence: as S-1
   - Return milestone: with S-1
   - Stop / reassessment: none
-  - Commit: PENDING
-- [ ] S-4: Marked Explorer keeps its explicit tools on regeneration
+  - Commit: 71736d61
+- [x] S-4: Marked Explorer keeps its explicit tools on regeneration
   - Outcome: legacy pre-merge-default advancement skipped when the migration marker is present
   - Known entrypoints: src/cli/pi-resources.ts (preserveOverrides / PRE_MERGE_EXPLORER_TOOLS advancement); tests src/cli/pi-resources.test.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
@@ -103,8 +103,8 @@ Approach: test first; one Worker for code, tests and docs; root commits the unit
   - Focused check and PASS evidence: as S-1
   - Return milestone: with S-1
   - Stop / reassessment: none
-  - Commit: PENDING
-- [ ] S-3: Docs and checks
+  - Commit: 71736d61
+- [x] S-3: Docs and checks
   - Outcome: docs say full merge; full checks green
   - Known entrypoints: docs mentioning librarian migration (docs/agent/harness-packaging.md, docs/installation.md, README.md)
   - SKILLS: none
@@ -117,7 +117,7 @@ Approach: test first; one Worker for code, tests and docs; root commits the unit
   - Focused check and PASS evidence: pnpm vitest run src --maxWorkers=2; pnpm run check:ci; pnpm run build
   - Return milestone: with S-1
   - Stop / reassessment: unrelated failures
-  - Commit: PENDING
+  - Commit: 71736d61
 
 ## Authorization
 

@@ -11,7 +11,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { createRequire, registerHooks } from 'node:module';
+import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import test from 'node:test';
@@ -123,6 +123,36 @@ function copyPackedPackage(name, install) {
   return destination;
 }
 
+function assertNoStandaloneHostSdk(packageRoot) {
+  // Node initializes CommonJS lookup paths at startup. Strip NODE_PATH for
+  // this probe without changing the environment or hooks used to load Pi.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => key.toUpperCase() !== 'NODE_PATH',
+    ),
+  );
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=commonjs',
+      '--eval',
+      `
+        const assert = require('node:assert/strict');
+        const { createRequire } = require('node:module');
+        const [entry, ...hosts] = process.argv.slice(1);
+        const resolve = createRequire(entry).resolve;
+        for (const host of hosts) {
+          const specifier = '@earendil-works/' + host;
+          assert.throws(() => resolve(specifier), { code: 'MODULE_NOT_FOUND' }, specifier);
+        }
+      `,
+      join(packageRoot, 'dist/index.ts'),
+      ...hostPackages,
+    ],
+    { env, timeout: 10_000, stdio: 'pipe' },
+  );
+}
+
 async function loadPackage(
   packageRoot,
   cwd,
@@ -224,15 +254,7 @@ test(
             assert.ok(
               !existsSync(join(install, 'node_modules/@earendil-works')),
             );
-            for (const host of hostPackages) {
-              assert.throws(
-                () =>
-                  createRequire(join(installed, 'dist/index.ts')).resolve(
-                    `@earendil-works/${host}`,
-                  ),
-                { code: 'MODULE_NOT_FOUND' },
-              );
-            }
+            assertNoStandaloneHostSdk(installed);
             observedHostModules.clear();
             const result = await loadPackage(
               installed,

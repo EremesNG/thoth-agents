@@ -59,8 +59,8 @@ async function holdReply() {
     JSON.stringify({ cli: process.pid, descendant: child.pid }),
   );
   renameSync(`${ready}.tmp`, ready);
-  // Do not resolve the request; the harness timeout must kill both processes.
-  await once(child, 'exit');
+  // Keep the request held even when Linux terminates and reaps the child first.
+  await new Promise(() => {});
 }
 
 export default {

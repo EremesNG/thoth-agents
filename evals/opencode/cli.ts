@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const expectedVersion = '2.4.4';
 const installed = resolve(
@@ -23,7 +24,49 @@ export function resolveCli(parent: NodeJS.ProcessEnv) {
   return bin;
 }
 
-function killTree(pid: number) {
+function kill(pid: number) {
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  }
+}
+
+async function reapLinuxDescendants(root: number) {
+  // OpenCode's `serve --stdio` starts a new group, so killing the launcher's
+  // group alone can orphan the fixture child. Kill bottom-up while its own
+  // parent can still reap it (including on WSL, where /init may inherit it).
+  const table = spawnSync('ps', ['-e', '-o', 'pid=,ppid=,pgid='], {
+    encoding: 'utf8',
+    timeout: 2_000,
+  });
+  if (table.status !== 0) {
+    throw new Error(
+      `Cannot list OpenCode descendants: ${table.error ?? table.stderr}`,
+    );
+  }
+  const children = new Map<number, { pid: number; group: number }[]>();
+  for (const line of table.stdout.trim().split('\n')) {
+    const [pid, parent, group] = line.trim().split(/\s+/).map(Number);
+    if (!pid || !parent || !group) continue;
+    const siblings = children.get(parent) ?? [];
+    siblings.push({ pid, group });
+    children.set(parent, siblings);
+  }
+  const deadline = performance.now() + 2_000;
+  async function reapChildren(parent: number): Promise<void> {
+    await Promise.all(
+      (children.get(parent) ?? []).map(async ({ pid, group }) => {
+        await reapChildren(pid);
+        kill(pid === group ? -group : pid);
+        while (pidAlive(pid) && performance.now() < deadline) await delay(20);
+      }),
+    );
+  }
+  await reapChildren(root);
+}
+
+async function killTree(pid: number) {
   if (process.platform === 'win32') {
     const result = spawnSync(
       'taskkill.exe',
@@ -41,11 +84,11 @@ function killTree(pid: number) {
     }
     return;
   }
-  // Detached POSIX launches are group leaders. Kill the group, not just the CLI.
   try {
-    process.kill(-pid, 'SIGKILL');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    if (process.platform === 'linux') await reapLinuxDescendants(pid);
+  } finally {
+    // Detached POSIX launches are group leaders; kill any remaining members.
+    kill(-pid);
   }
 }
 
@@ -94,7 +137,7 @@ export async function runCli(
   });
   try {
     const normal = await Promise.race([closed, timeout]);
-    if (!normal && child.pid) killTree(child.pid);
+    if (!normal && child.pid) await killTree(child.pid);
     const result =
       normal ??
       (await Promise.race([

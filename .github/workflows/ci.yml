@@ -99,8 +99,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - name: Build Pi extension bundles
-        run: pnpm run build:pi-extensions
+      - name: Build OpenCode plugin and Pi extension bundles
+        run: pnpm run build
+      - name: Install pinned OpenCode CLI
+        working-directory: evals/opencode/cli
+        run: pnpm install --frozen-lockfile
+      - name: Run OpenCode E2E tests
+        run: pnpm run test:opencode-e2e
       - name: Load Pi bundles and verify packed contents
         timeout-minutes: 2
         run: pnpm run test:pi-extensions

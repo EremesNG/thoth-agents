@@ -139,4 +139,55 @@ describe('parallel CI workflow', () => {
       'timeout-minutes': 2,
     });
   });
+
+  test('requires the OpenCode build, frozen bootstrap, and E2E on both bundle OSes', () => {
+    const bundles = workflow.jobs.bundles;
+    expect(bundles['runs-on']).toBe('${{ matrix.os }}');
+    expect(bundles.strategy?.matrix.os).toEqual([
+      'ubuntu-latest',
+      'windows-latest',
+    ]);
+    expect(bundles).not.toHaveProperty('continue-on-error');
+    expect(bundles).not.toHaveProperty('if');
+
+    const requiredSteps = [
+      { run: 'pnpm run build' },
+      {
+        run: 'pnpm install --frozen-lockfile',
+        'working-directory': 'evals/opencode/cli',
+      },
+      { run: 'pnpm run test:opencode-e2e' },
+    ];
+    let previous = 1; // All three run after the shared workspace setup.
+    for (const expected of requiredSteps) {
+      const index = bundles.steps.findIndex(
+        (step) => step.run === expected.run,
+      );
+      expect(index, expected.run).toBeGreaterThan(previous);
+      const step = bundles.steps[index];
+      expect(step).toMatchObject(expected);
+      if (!('working-directory' in expected))
+        expect(step).not.toHaveProperty('working-directory');
+      expect(step).not.toHaveProperty('if');
+      expect(step).not.toHaveProperty('continue-on-error');
+      previous = index;
+    }
+  });
+
+  test('pins the isolated OpenCode CLI install and allows only its build script', () => {
+    const cli = '@opencode/cli';
+    const dir = 'evals/opencode/cli';
+    const manifest = JSON.parse(readFileSync(`${dir}/package.json`, 'utf8'));
+    const lock = parse(readFileSync(`${dir}/pnpm-lock.yaml`, 'utf8'));
+    const workspace = parse(readFileSync(`${dir}/pnpm-workspace.yaml`, 'utf8'));
+    expect(manifest.dependencies?.[cli]).toBe('2.4.4');
+    expect(lock.importers?.['.']?.dependencies?.[cli]).toEqual({
+      specifier: '2.4.4',
+      version: '2.4.4',
+    });
+    expect(lock.packages?.[`${cli}@2.4.4`]?.resolution?.integrity).toMatch(
+      /^sha512-\S+$/,
+    );
+    expect(workspace.allowBuilds).toEqual({ [cli]: true });
+  });
 });

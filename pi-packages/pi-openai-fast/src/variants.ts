@@ -4,8 +4,18 @@ import {
   type Model,
   type ModelThinkingLevel,
 } from '@earendil-works/pi-ai';
+import { supportsUltrafast } from './pricing.ts';
 
 export const FAST_SUFFIX = '-fast';
+const VARIANTS = [
+  { suffix: FAST_SUFFIX, serviceTier: 'priority', eligible: () => true },
+  {
+    suffix: '-ultrafast',
+    serviceTier: 'ultrafast',
+    eligible: supportsUltrafast,
+  },
+] as const;
+export type RequestedTier = (typeof VARIANTS)[number]['serviceTier'];
 const TARGET_APIS: ReadonlySet<string> = new Set([
   'openai-responses',
   'openai-codex-responses',
@@ -15,6 +25,7 @@ export interface VariantSpec {
   provider: string;
   id: string;
   baseId: string;
+  serviceTier: RequestedTier;
   name: string;
   thinkingLevels: ModelThinkingLevel[];
   contextWindow: number;
@@ -44,18 +55,22 @@ export function planVariantSync(
   const register: VariantSpec[] = [];
   for (const base of models) {
     if (!isEligibleBase(base)) continue;
-    const id = `${base.id}${FAST_SUFFIX}`;
-    if (physical.has(variantKey(base.provider, id))) continue;
-    register.push({
-      provider: base.provider,
-      id,
-      baseId: base.id,
-      name: `${base.name} (fast)`,
-      thinkingLevels: getSupportedThinkingLevels(base),
-      contextWindow: base.contextWindow,
-      maxTokens: base.maxTokens,
-      input: [...base.input],
-    });
+    for (const { suffix, serviceTier, eligible } of VARIANTS) {
+      const id = `${base.id}${suffix}`;
+      if (!eligible(base.id) || physical.has(variantKey(base.provider, id)))
+        continue;
+      register.push({
+        provider: base.provider,
+        id,
+        baseId: base.id,
+        serviceTier,
+        name: `${base.name} (${suffix.slice(1)})`,
+        thinkingLevels: getSupportedThinkingLevels(base),
+        contextWindow: base.contextWindow,
+        maxTokens: base.maxTokens,
+        input: [...base.input],
+      });
+    }
   }
   const desired = new Set(register.map((v) => variantKey(v.provider, v.id)));
   const unregister = [...tracked]

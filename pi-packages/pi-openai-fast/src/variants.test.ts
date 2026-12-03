@@ -63,6 +63,35 @@ describe('planVariantSync', () => {
     expect(variant?.thinkingLevels.length).toBeGreaterThan(1);
   });
 
+  it.each([
+    ['openai', 'openai-responses'],
+    ['openai-codex-2', 'openai-codex-responses'],
+  ])('registers Ultrafast only for eligible physical %s models', (provider, api) => {
+    const plan = planVariantSync(
+      [
+        'gpt-6.2-astra',
+        'gpt-6.2-sol',
+        'gpt-6-astra',
+        'gpt-6.1-sol',
+        'gpt-5.6-sol',
+        'gpt-5.6-sol-ultrafast',
+      ].map((id) => model(provider, id, api)),
+      new Set(),
+    );
+    expect(plan.register.map((variant) => variant.id)).toEqual([
+      'gpt-6.2-astra-fast',
+      'gpt-6.2-astra-ultrafast',
+      'gpt-6.2-sol-fast',
+      'gpt-6.2-sol-ultrafast',
+      'gpt-6-astra-fast',
+      'gpt-6-astra-ultrafast',
+      'gpt-6.1-sol-fast',
+      'gpt-6.1-sol-ultrafast',
+      'gpt-5.6-sol-fast',
+      'gpt-5.6-sol-ultrafast-fast',
+    ]);
+  });
+
   it('offers only off for non-reasoning models', () => {
     const [variant] = planVariantSync(
       [model('openai', 'gpt-4o', 'openai-responses', { reasoning: false })],

@@ -62,13 +62,19 @@ function setup(initial: Model<Api>[]) {
         { type: 'session_start', reason: 'startup' },
         ctx,
       ),
-    route: async (key: string, reason: string, thinkingLevel = 'high') =>
+    route: async (
+      key: string,
+      reason: string,
+      thinkingLevel = 'high',
+      signal?: AbortSignal,
+    ) =>
       virtuals.get(key)?.route(
         {
           reason,
           thinkingLevel,
           model: {} as Model<Api>,
           messages: [],
+          signal,
         } as never,
         ctx,
       ) as Promise<{
@@ -80,10 +86,23 @@ function setup(initial: Model<Api>[]) {
         { type: 'before_provider_request', payload },
         ctx,
       ),
+    response: (base: Model<Api>, data: unknown) =>
+      handlers.get('provider_stream_event')?.(
+        {
+          type: 'provider_stream_event',
+          provider: base.provider,
+          api: base.api,
+          model: base.id,
+          data,
+        },
+        ctx,
+      ),
     end: (message: MessageEndEvent['message']) =>
       handlers.get('message_end')?.({ type: 'message_end', message }, ctx) as
         | MessageEndEventResult
         | undefined,
+    agentEnd: () =>
+      handlers.get('agent_end')?.({ type: 'agent_end', messages: [] }, ctx),
   };
 }
 
@@ -94,12 +113,16 @@ function pricedModel(provider: string, id: string, api: string): Model<Api> {
   };
 }
 
-function assistantMessage(base: Model<Api>): AssistantMessage {
+function assistantMessage(
+  base: Model<Api>,
+  responseId = 'resp_foreground',
+): AssistantMessage {
   return {
     role: 'assistant',
     provider: base.provider,
     model: base.id,
     api: base.api,
+    responseId,
     content: [{ type: 'text', text: 'Done' }],
     stopReason: 'stop',
     timestamp: 0,
@@ -132,6 +155,64 @@ const catalog = () => [
 ];
 
 describe('openai fast extension', () => {
+  it.each([
+    'user',
+    'continuation',
+    'retry',
+  ])('routes %s on Ultrafast without changing thinking effort', async (reason) => {
+    const base = model('openai', 'gpt-6.2-sol', 'openai-responses');
+    const h = setup([base]);
+    await h.start();
+    expect(await h.route('openai/gpt-6.2-sol-ultrafast', reason)).toEqual({
+      model: base,
+      thinkingLevel: 'high',
+    });
+    expect(h.request({ model: base.id })).toEqual({
+      model: base.id,
+      service_tier: 'ultrafast',
+    });
+    expect(h.request({ model: base.id })).toBeUndefined();
+  });
+
+  it.each([
+    'abort',
+    'error',
+    'agent end',
+  ])('leaves a same-model foreign request unpatched and unsurcharged after route %s', async (failure) => {
+    const base = pricedModel(
+      'openai-codex',
+      'gpt-6.2-sol',
+      'openai-codex-responses',
+    );
+    const h = setup([base]);
+    const controller = new AbortController();
+    await h.start();
+    await h.route(
+      'openai-codex/gpt-6.2-sol-fast',
+      'user',
+      'high',
+      controller.signal,
+    );
+    if (failure === 'abort') controller.abort();
+    else if (failure === 'error')
+      h.end({ ...assistantMessage(base), stopReason: 'error' });
+    else h.agentEnd();
+    expect(h.request({ model: base.id })).toBeUndefined();
+    expect(h.end(assistantMessage(base))).toBeUndefined();
+  });
+
+  it('keeps an Ultrafast direct compaction route and foreign-model payloads unpatched', async () => {
+    const base = model('openai', 'gpt-6.2-sol', 'openai-responses');
+    const h = setup([base]);
+    await h.start();
+    await h.route('openai/gpt-6.2-sol-ultrafast', 'user');
+    expect(h.request({ model: 'other-package-model' })).toBeUndefined();
+    expect(h.request({ model: base.id })).toBeUndefined();
+    expect(
+      (await h.route('openai/gpt-6.2-sol-ultrafast', 'direct')).model,
+    ).toBe(base);
+    expect(h.request({ model: base.id })).toBeUndefined();
+  });
   it.each([
     'gpt-5-codex',
     'gpt-5.5-codex',
@@ -239,7 +320,7 @@ describe('openai fast extension', () => {
     expect(h.end(assistantMessage(base))).toBeUndefined();
   });
 
-  it('leaves OpenAI API pricing to the server-reported tier', async () => {
+  it('uses the bound Fast tier when OpenAI API reports no tier', async () => {
     const base = pricedModel('openai', 'gpt-5', 'openai-responses');
     const h = setup([base]);
     await h.start();
@@ -249,8 +330,173 @@ describe('openai fast extension', () => {
     });
     const message = assistantMessage(base);
     const original = structuredClone(message);
+    expect(h.end(message)?.message).toMatchObject({
+      usage: { cost: { total: 20 } },
+    });
+    expect(message).toEqual(original);
+  });
+
+  it.each([
+    ['openai', 'openai-responses', 'response.completed'],
+    ['openai-codex', 'openai-codex-responses', 'response.done'],
+  ])('uses actual Ultrafast for a Fast request via %s', async (provider, api, type) => {
+    const base = pricedModel(provider, 'gpt-6-astra', api);
+    const h = await prioritizedRequest(base);
+    h.response(base, {
+      type,
+      response: { id: 'resp_foreground', service_tier: 'ultrafast' },
+    });
+    expect(h.end(assistantMessage(base))?.message).toMatchObject({
+      usage: { cost: { total: 60 } },
+    });
+    expect(h.end(assistantMessage(base))).toBeUndefined();
+  });
+
+  it.each([
+    ['default', undefined],
+    ['unrecognized', undefined],
+    [undefined, 20],
+  ])('prices Codex -fast with reported tier %s (explicit Standard vs absent Fast)', async (serviceTier, total) => {
+    const base = pricedModel(
+      'openai-codex',
+      'gpt-6-astra',
+      'openai-codex-responses',
+    );
+    const h = await prioritizedRequest(base);
+    h.response(base, {
+      type: 'response.done',
+      response: { id: 'resp_foreground', service_tier: serviceTier },
+    });
+    const result = h.end(assistantMessage(base));
+    if (total === undefined) expect(result).toBeUndefined();
+    else expect(result?.message).toMatchObject({ usage: { cost: { total } } });
+  });
+
+  it.each([
+    'priority',
+    'fast',
+  ])('prices an Ultrafast request as Fast when actual tier is %s', async (serviceTier) => {
+    const base = pricedModel(
+      'openai-codex',
+      'gpt-6-astra',
+      'openai-codex-responses',
+    );
+    const h = setup([base]);
+    await h.start();
+    await h.route('openai-codex/gpt-6-astra-ultrafast', 'user');
+    h.request({ model: base.id });
+    h.response(base, {
+      type: 'response.incomplete',
+      response: { id: 'resp_foreground', service_tier: serviceTier },
+    });
+    expect(h.end(assistantMessage(base))?.message).toMatchObject({
+      usage: { cost: { total: 20 } },
+    });
+  });
+
+  it('displays Standard for an explicit flex report even when Pi applied its native flex discount', async () => {
+    const base = pricedModel('openai', 'gpt-6-astra', 'openai-responses');
+    const h = await prioritizedRequest(base);
+    h.response(base, {
+      type: 'response.completed',
+      response: { id: 'resp_foreground', service_tier: 'flex' },
+    });
+    const message = assistantMessage(base);
+    message.usage.cost = {
+      input: 0.5,
+      output: 1,
+      cacheRead: 1.5,
+      cacheWrite: 2,
+      total: 5,
+    };
+    expect(h.end(message)?.message).toMatchObject({
+      usage: { cost: { total: 10 } },
+    });
+  });
+
+  it('uses each bound tier for sequential same-model requests with no reported tier', async () => {
+    const base = pricedModel(
+      'openai-codex',
+      'gpt-6-astra',
+      'openai-codex-responses',
+    );
+    const h = await prioritizedRequest(base);
+    h.response(base, { type: 'response.done', response: { id: 'resp_fast' } });
+    expect(h.end(assistantMessage(base, 'resp_fast'))?.message).toMatchObject({
+      usage: { cost: { total: 20 } },
+    });
+    await h.route('openai-codex/gpt-6-astra-ultrafast', 'continuation');
+    expect(h.request({ model: base.id })).toMatchObject({
+      service_tier: 'ultrafast',
+    });
+    h.response(base, {
+      type: 'response.done',
+      response: { id: 'resp_ultrafast' },
+    });
+    expect(
+      h.end(assistantMessage(base, 'resp_ultrafast'))?.message,
+    ).toMatchObject({ usage: { cost: { total: 60 } } });
+  });
+
+  it('does not consume the request binding on an intervening same-model cache-warm terminal response', async () => {
+    const base = pricedModel(
+      'openai-codex',
+      'gpt-6-astra',
+      'openai-codex-responses',
+    );
+    const h = await prioritizedRequest(base);
+    h.response(base, {
+      type: 'response.done',
+      response: { id: 'resp_cache_warm', service_tier: 'ultrafast' },
+    });
+    h.response(base, {
+      type: 'response.done',
+      response: { id: 'resp_foreground' },
+    });
+    expect(h.end(assistantMessage(base))?.message).toMatchObject({
+      usage: { cost: { total: 20 } },
+    });
+  });
+
+  it('leaves a provider-reported total unchanged even with an Ultrafast report', async () => {
+    const base = pricedModel(
+      'openai-codex',
+      'gpt-6-astra',
+      'openai-codex-responses',
+    );
+    const h = await prioritizedRequest(base);
+    h.response(base, {
+      type: 'response.done',
+      response: { id: 'resp_foreground', service_tier: 'ultrafast' },
+    });
+    const message = assistantMessage(base);
+    message.usage.cost.totalFromProvider = true;
+    const original = structuredClone(message);
     expect(h.end(message)).toBeUndefined();
     expect(message).toEqual(original);
+  });
+
+  it.each([
+    'message end',
+    'agent end',
+  ])('prunes a reported tier at %s', async (lifecycleEvent) => {
+    const base = pricedModel(
+      'openai-codex',
+      'gpt-6-astra',
+      'openai-codex-responses',
+    );
+    const h = await prioritizedRequest(base);
+    h.response(base, {
+      type: 'response.done',
+      response: { id: 'resp_foreground', service_tier: 'ultrafast' },
+    });
+    if (lifecycleEvent === 'message end') h.end(assistantMessage(base));
+    else h.agentEnd();
+    await h.route('openai-codex/gpt-6-astra-fast', 'user');
+    h.request({ model: base.id });
+    expect(h.end(assistantMessage(base))?.message).toMatchObject({
+      usage: { cost: { total: 20 } },
+    });
   });
 
   it('does not price physical selections or a fast route before priority is applied', async () => {
@@ -310,7 +556,7 @@ describe('openai fast extension', () => {
     { model: 'another-model' },
     { api: 'openai-responses' },
     { api: 'anthropic-messages' },
-  ])('consumes pricing without changing a mismatched assistant message: %j', async (mismatch) => {
+  ])('does not consume pricing on a mismatched assistant message: %j', async (mismatch) => {
     const base = pricedModel(
       'openai-codex',
       'gpt-5-codex',
@@ -321,7 +567,11 @@ describe('openai fast extension', () => {
     const original = structuredClone(message);
     expect(h.end(message)).toBeUndefined();
     expect(message).toEqual(original);
-    expect(h.end(assistantMessage(base))).toBeUndefined();
+    expect(
+      h.end(assistantMessage(base, 'resp_matching'))?.message,
+    ).toMatchObject({
+      usage: { cost: { total: 20 } },
+    });
   });
 
   it('ignores non-assistant messages without consuming pending pricing', async () => {

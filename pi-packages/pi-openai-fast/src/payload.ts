@@ -1,14 +1,11 @@
-export interface PriorityToken {
+import type { RequestedTier } from './variants.ts';
+
+export interface RouteToken {
   provider: string;
   baseId: string;
-}
-
-export interface PriorityGuard {
-  /** Arm a one-shot token for the next request; replaces any previous token. */
-  arm(token: PriorityToken): void;
-  disarm(): void;
-  /** Patched payload (shallow copy) when it belongs to the armed token, otherwise undefined. */
-  apply(payload: unknown): Record<string, unknown> | undefined;
+  api: string;
+  serviceTier: RequestedTier;
+  signal?: AbortSignal;
 }
 
 /**
@@ -19,23 +16,31 @@ export interface PriorityGuard {
  * never grant priority to a later request for the same base model, for example one
  * chosen by a compaction-model package.
  */
-export function createPriorityGuard(): PriorityGuard {
-  let token: PriorityToken | undefined;
+export function createTierGuard() {
+  let token: RouteToken | undefined;
+  function disarm() {
+    token?.signal?.removeEventListener('abort', disarm);
+    token = undefined;
+  }
   return {
-    arm(next) {
+    arm(next: RouteToken) {
+      disarm();
+      if (next.signal?.aborted) return;
       token = next;
+      next.signal?.addEventListener('abort', disarm, { once: true });
     },
-    disarm() {
-      token = undefined;
-    },
-    apply(payload) {
+    disarm,
+    apply(payload: unknown) {
       const armed = token;
-      token = undefined;
+      disarm();
       if (!armed || typeof payload !== 'object' || payload === null)
         return undefined;
       const record = payload as Record<string, unknown>;
       if (record.model !== armed.baseId) return undefined;
-      return { ...record, service_tier: 'priority' };
+      return {
+        token: armed,
+        payload: { ...record, service_tier: armed.serviceTier },
+      };
     },
   };
 }

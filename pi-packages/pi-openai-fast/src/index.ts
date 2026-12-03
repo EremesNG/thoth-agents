@@ -3,20 +3,14 @@ import type {
   ExtensionAPI,
   ExtensionContext,
 } from '@earendil-works/pi-coding-agent';
-import { createPriorityGuard } from './payload.ts';
-import { withCodexPriorityPricing } from './pricing.ts';
+import { createTierGuard, type RouteToken } from './payload.ts';
+import { withTierPricing } from './pricing.ts';
 import { planVariantSync, type VariantSpec, variantKey } from './variants.ts';
 
-interface PricingMarker {
-  provider: string;
-  modelId: string;
-  api: string;
-}
-
 export default function openAiFast(pi: ExtensionAPI) {
-  const guard = createPriorityGuard();
-  let routedRequest: PricingMarker | undefined;
-  let pricingMarker: PricingMarker | undefined;
+  const guard = createTierGuard();
+  let boundRequest: RouteToken | undefined;
+  const reportedTiers = new Map<string, unknown>();
   // Variants this extension registered; only these are ever unregistered.
   const tracked = new Set<string>();
 
@@ -31,22 +25,22 @@ export default function openAiFast(pi: ExtensionAPI) {
       input: spec.input,
       route(request, ctx: ExtensionContext) {
         guard.disarm();
-        routedRequest = undefined;
-        pricingMarker = undefined;
+        boundRequest = undefined;
         const base = ctx.modelRegistry.find(spec.provider, spec.baseId);
         if (!base) {
           throw new Error(
-            `Fast variant ${spec.provider}/${spec.id} cannot run: base model ${spec.provider}/${spec.baseId} is no longer available.`,
+            `Variant ${spec.provider}/${spec.id} cannot run: base model ${spec.provider}/${spec.baseId} is no longer available.`,
           );
         }
         // Direct requests (compaction summaries, extension calls) keep the standard tier.
         if (request.reason !== 'direct') {
-          guard.arm({ provider: spec.provider, baseId: spec.baseId });
-          routedRequest = {
+          guard.arm({
             provider: spec.provider,
-            modelId: spec.baseId,
+            baseId: spec.baseId,
             api: base.api,
-          };
+            serviceTier: spec.serviceTier,
+            signal: request.signal,
+          });
         }
         return {
           model: base,
@@ -67,28 +61,76 @@ export default function openAiFast(pi: ExtensionAPI) {
   });
 
   pi.on('before_provider_request', (event) => {
-    const payload = guard.apply(event.payload);
-    if (payload) pricingMarker = routedRequest;
-    routedRequest = undefined;
-    return payload;
+    const patched = guard.apply(event.payload);
+    if (!patched) return;
+    boundRequest = patched.token;
+    return patched.payload;
+  });
+
+  pi.on('agent_end', () => {
+    guard.disarm();
+    boundRequest = undefined;
+    reportedTiers.clear();
+  });
+
+  pi.on('provider_stream_event', (event) => {
+    const marker = boundRequest;
+    if (
+      !marker ||
+      event.provider !== marker.provider ||
+      event.api !== marker.api ||
+      event.model !== marker.baseId
+    )
+      return;
+    const { data } = event;
+    if (typeof data !== 'object' || !data || !('type' in data)) return;
+    if (
+      data.type !== 'response.completed' &&
+      data.type !== 'response.incomplete' &&
+      data.type !== 'response.done' &&
+      data.type !== 'response.failed'
+    )
+      return;
+    if (!('response' in data)) return;
+    const { response } = data;
+    if (
+      typeof response === 'object' &&
+      response &&
+      'id' in response &&
+      typeof response.id === 'string' &&
+      'service_tier' in response
+    ) {
+      // Cache warming can finish during a foreground request. Only the
+      // foreground message_end consumes its binding and looks up its tier.
+      reportedTiers.set(response.id, response.service_tier);
+    }
   });
 
   pi.on('message_end', (event, ctx) => {
     const { message } = event;
     if (message.role !== 'assistant') return;
-    const marker = pricingMarker;
-    pricingMarker = undefined;
+    const reportedTier = message.responseId
+      ? reportedTiers.get(message.responseId)
+      : undefined;
+    if (message.responseId) reportedTiers.delete(message.responseId);
+    if (message.stopReason === 'error' || message.stopReason === 'aborted')
+      guard.disarm();
+    const marker = boundRequest;
     if (
       !marker ||
-      message.api !== 'openai-codex-responses' ||
       message.api !== marker.api ||
       message.provider !== marker.provider ||
-      message.model !== marker.modelId
+      message.model !== marker.baseId
     )
       return;
-    const base = ctx.modelRegistry.find(marker.provider, marker.modelId);
+    boundRequest = undefined;
+    const base = ctx.modelRegistry.find(marker.provider, marker.baseId);
     if (!base) return;
-    const replacement = withCodexPriorityPricing(message, base);
+    const replacement = withTierPricing(
+      message,
+      base,
+      reportedTier === undefined ? marker.serviceTier : reportedTier,
+    );
     if (replacement) return { message: replacement };
   });
 }

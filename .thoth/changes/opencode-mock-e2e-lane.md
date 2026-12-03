@@ -26,6 +26,10 @@ Exploration (accepted):
 
 Progress:
 - S-1/S-5 Worker found root `.gitignore:45` bare `opencode` rule hides `evals/opencode/`; root approved one scoped `!evals/opencode/` exception line (S-1 owned write), keeping `evals/opencode/cli/node_modules/` and temp/log outputs ignored.
+- S-1/S-5 accepted (commit e2b5b59e): Windows `pnpm run test:opencode-e2e` 6/6 (root rerun 15.35s); missing/wrong CLI fail explicitly; evals project excludes lane; frozen installs clean; typecheck + check:ci pass. Worker noted full `pnpm test` timed out at 150s locally with failure markers (unattributed; CI is the full-suite net). WSL2 Ubuntu with Node 22.22.1/pnpm 11.2.2 available for Linux evidence in S-6.
+- S-2/S-3/S-4 accepted (commit 7cec0405): Windows lane 9/9 (root rerun 22.62s); shared zero-trap assertion in all mocked runs; mutation checks failed as expected for S-1..S-4 and were reverted; plan-review verdict valid:true mode record record:null without a `.thoth` fixture; no-mock control hit the trap and exited 1; typecheck + check:ci pass.
+- S-6 accepted (commit 700dd938): `bundles` legs run `pnpm run build`, frozen CLI bootstrap in `evals/opencode/cli`, required `test:opencode-e2e`; 19 job instances, `ci-ok` needs unchanged. `ci-workflow.test.ts` 19/19; five mutations (build, pin, frozen flag, lane removal, continue-on-error) each failed then restored. Lane 9/9 on WSL2 Ubuntu (Node 22.22.1, pnpm 11.2.2; 18.67s, temp clone removed) and Windows (root rerun 22.07s). Linux fix: descendant-first teardown because OpenCode's `serve --stdio` runs in a separate process group. Worker noted local Windows `test:pi-extensions` needed cleared `NODE_PATH` (environmental). Hosted Actions not run.
+- S-7 accepted (commit 1d587c81): testing.md, runtime-integrations.md, index.md document the lane; `pnpm run check:ci` and `git diff --check` pass.
 
 ## Specs
 
@@ -80,7 +84,7 @@ Add a deterministic, tokenless, required CI lane that runs the real OpenCode 2.4
 
 Approach: port the spike into `evals/opencode/` as TypeScript Vitest e2e tests driving a reusable runner (isolated env builder, CLI resolver/version check, process spawn with timeout and tree kill, loopback trap server, JSONL reader) and a `.mjs` fixture plugin whose scripted replies are selected per scenario through an env-provided script file. A dedicated `vitest.opencode-e2e.config.ts` and `test:opencode-e2e` script keep it out of `pnpm test`. CI adds an install-and-run step to the `bundles` matrix. Verification seams: the lane itself locally on Windows; Linux via WSL if available, otherwise a CI run on a pushed branch (push requires user approval); `src/harness/ci-workflow.test.ts`; `pnpm run check:ci`; `pnpm run typecheck`.
 
-- [ ] S-1: Lane infrastructure and final-verification PASS scenario
+- [x] S-1: Lane infrastructure and final-verification PASS scenario
   - Outcome: runner, fixture plugin, dedicated config/script, and a passing final-verification scenario with isolation and no-network assertions
   - Known entrypoints: `%TEMP%/thoth-opencode-mock-spike/` (run.ps1, fixture .mjs, configs — reference only), `src/hooks/oracle-gate-verdict/hook.ts`, `skills/thoth-sdd/scripts/validate-result.mjs`, `vitest.config.ts`, `vitest.evals.live.config.ts`, `package.json`, `evals/pi/`
   - SKILLS: tdd `C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md`; vitest `C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md`
@@ -93,8 +97,8 @@ Approach: port the spike into `evals/opencode/` as TypeScript Vitest e2e tests d
   - Focused check and PASS evidence: `pnpm run build && pnpm run test:opencode-e2e` passes on Windows; missing-CLI/wrong-version check fails explicitly; `pnpm test --project evals` does not list the e2e file; isolation check shows no writes to real user dirs; `pnpm run typecheck` and `pnpm run check:ci` pass
   - Return milestone: final-verification scenario green with evidence
   - Stop / reassessment: OpenCode behavior differs from spike, isolation cannot be proven, or production code change appears necessary
-  - Commit: PENDING
-- [ ] S-5: Isolation, cleanup, CLI guard and collection boundary
+  - Commit: e2b5b59e
+- [x] S-5: Isolation, cleanup, CLI guard and collection boundary
   - Outcome: proven isolated fresh env per run with cleanup, explicit failure on missing/wrong-version CLI, bounded timeout with process-tree kill, and exclusion from `pnpm test`
   - Known entrypoints: `evals/opencode/**` runner from S-1, `vitest.config.ts`, `vitest.opencode-e2e.config.ts`
   - SKILLS: tdd `C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md`; vitest `C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md`
@@ -107,8 +111,8 @@ Approach: port the spike into `evals/opencode/` as TypeScript Vitest e2e tests d
   - Focused check and PASS evidence: guard checks pass; sentinel check passes (fixture-logged `process.env` path variables and `process.cwd()` all under the temp root; no sentinel path or marker in requests/output; sentinel contents and mtimes unchanged); forced-timeout check passes (readiness observed with CLI and known descendant PIDs both alive before the timeout; timeout reported; both PIDs exited before temp removal; temp root removed); missing/wrong-version CLI fails with explicit message; `pnpm exec vitest list --project evals` excludes `evals/opencode/`; Linux evidence for sentinel and timeout checks is collected under S-6
   - Return milestone: with S-1
   - Stop / reassessment: OpenCode writes outside the isolated roots despite the listed variables
-  - Commit: PENDING
-- [ ] S-2: Invalid-envelope scenario
+  - Commit: e2b5b59e
+- [x] S-2: Invalid-envelope scenario
   - Outcome: scenario asserting exactly one valid:false verdict with issues
   - Known entrypoints: `evals/opencode/**` from S-1, `src/hooks/oracle-gate-verdict/hook.ts`
   - SKILLS: tdd `C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md`; vitest `C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md`
@@ -121,8 +125,8 @@ Approach: port the spike into `evals/opencode/` as TypeScript Vitest e2e tests d
   - Focused check and PASS evidence: `pnpm run test:opencode-e2e` passes with the new scenario on Windows
   - Return milestone: scenario green
   - Stop / reassessment: hook does not emit a verdict for invalid envelopes (product question, not a test fix)
-  - Commit: PENDING
-- [ ] S-3: Plan-review scenario
+  - Commit: 7cec0405
+- [x] S-3: Plan-review scenario
   - Outcome: scenario asserting exactly one valid:true plan-review verdict with mode:record
   - Known entrypoints: `evals/opencode/**`, `skills/thoth-sdd/scripts/validate-result.mjs`, `skills/plan-reviewer/SKILL.md`
   - SKILLS: tdd `C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md`; vitest `C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md`
@@ -135,8 +139,8 @@ Approach: port the spike into `evals/opencode/` as TypeScript Vitest e2e tests d
   - Focused check and PASS evidence: `pnpm run test:opencode-e2e` passes on Windows
   - Return milestone: scenario green
   - Stop / reassessment: plan-review delivery needs a real `.thoth` record path the harness cannot isolate
-  - Commit: PENDING
-- [ ] S-4: No-mock control scenario
+  - Commit: 7cec0405
+- [x] S-4: No-mock control scenario
   - Outcome: control asserting the trap is reached and the run fails when interception is disabled; zero-trap assertion shared by mocked scenarios
   - Known entrypoints: `evals/opencode/**`
   - SKILLS: tdd `C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md`; vitest `C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md`
@@ -149,8 +153,8 @@ Approach: port the spike into `evals/opencode/` as TypeScript Vitest e2e tests d
   - Focused check and PASS evidence: `pnpm run test:opencode-e2e` passes on Windows; control shows ≥1 trap hit
   - Return milestone: control green
   - Stop / reassessment: OpenCode retries/hangs on trap failure beyond a bounded timeout
-  - Commit: PENDING
-- [ ] S-6: CI wiring on Linux and Windows
+  - Commit: 7cec0405
+- [x] S-6: CI wiring on Linux and Windows
   - Outcome: both `bundles` legs build the plugin, bootstrap the pinned CLI from `evals/opencode/cli/` via pnpm `--frozen-lockfile`, and run the lane non-optionally; the CI contract test enforces all three
   - Known entrypoints: `.github/workflows/ci.yml:92-106`, `.github/actions/setup/action.yml`, `src/harness/ci-workflow.test.ts:60-79`
   - SKILLS: none
@@ -163,8 +167,8 @@ Approach: port the spike into `evals/opencode/` as TypeScript Vitest e2e tests d
   - Focused check and PASS evidence: `pnpm exec vitest run src/harness/ci-workflow.test.ts` passes and fails when the build step, the exact 2.4.4 pin, or the lane step is removed or made `continue-on-error` (demonstrated by temporary local mutation, not committed); job-instance count unchanged; the full lane including sentinel and timeout checks passes on Linux (WSL run or CI run on a pushed branch after user approval) and Windows
   - Return milestone: CI config green locally and Linux evidence available
   - Stop / reassessment: Linux behavior differs (paths/process kill), or CLI install needs network policy changes
-  - Commit: PENDING
-- [ ] S-7: Documentation
+  - Commit: 700dd938
+- [x] S-7: Documentation
   - Outcome: routed docs describe the lane
   - Known entrypoints: `docs/agent/testing.md` (:3-25, :30-50, :166-180, :264-292, :506-525), `docs/agent/runtime-integrations.md` (:11-38, :164-168), `docs/agent/index.md` (:25, :37)
   - SKILLS: none
@@ -177,7 +181,7 @@ Approach: port the spike into `evals/opencode/` as TypeScript Vitest e2e tests d
   - Focused check and PASS evidence: `pnpm run check:ci` passes; docs name command, prerequisites, isolation, guarded behavior, CI placement
   - Return milestone: docs updated
   - Stop / reassessment: none
-  - Commit: PENDING
+  - Commit: 1d587c81
 
 ## Authorization
 

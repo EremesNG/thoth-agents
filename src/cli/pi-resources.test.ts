@@ -833,6 +833,40 @@ Keep this exact file on conflict.
     });
   });
 
+  test.each([
+    `tools: "${preMergeExplorerTools}"\n`,
+    '',
+  ])('preserves Explorer and live Librarian when bundled Context7 would bypass a denial (installed tools: %j)', (installedTools) => {
+    const options = fixture();
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
+    const bundled = readFileSync(
+      new URL('../../pi/agents/thoth-explorer.md', import.meta.url),
+      'utf8',
+    );
+    const original = bundled.replace(
+      /^tools:.*$/m,
+      `${installedTools}disallowed_tools: mcp__context7__query_docs`,
+    );
+    const retired = shippedLibrarian();
+    writeDefinition(
+      join(options.packageRoot, 'pi/agents/thoth-explorer.md'),
+      bundled,
+    );
+    writeDefinition(explorer, original);
+    writeDefinition(librarian, retired);
+
+    const result = syncPiSpecialists(options);
+    expect(result.success).toBe(true);
+    expect(result.diagnostics).toContainEqual(
+      expect.stringContaining('mcp__context7__query_docs is explicitly denied'),
+    );
+    expect(result.changed).not.toContain(explorer);
+    expect(result.changed).not.toContain(librarian);
+    expect(readFileSync(explorer, 'utf8')).toBe(original);
+    expect(readFileSync(librarian, 'utf8')).toBe(retired);
+  });
+
   test('recommends project tool overlays when project definitions may shadow globals', () => {
     const options = fixture();
     const projectRoot = join(options.packageRoot, '.pi', 'agents');

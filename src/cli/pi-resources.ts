@@ -32,6 +32,7 @@ import {
   RETIRED_PI_RESEARCH_NAME,
 } from './pi-retired-tools';
 import {
+  type PiSpecialistToolOverrides,
   readPiSpecialistToolOverrides,
   replaceToolsField,
 } from './pi-tool-config';
@@ -211,10 +212,8 @@ function preserveOverrides(
   next: string,
   current: string,
   role: (typeof PI_SPECIALIST_ROLES)[number],
+  toolOverrides: PiSpecialistToolOverrides,
 ): { content: string; blockedAdvancement: string[] } {
-  const toolOverrides = readPiSpecialistToolOverrides(current, {
-    expectedName: role === 'explorer' ? piSpecialistName(role) : undefined,
-  });
   // Tool parsing above also rejects malformed YAML and unsupported aliases.
   const source =
     /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(current)?.[1] ?? '';
@@ -338,16 +337,18 @@ function migrateContext7Grants(content: string): string {
 }
 
 function findIntroducedContext7Denial(
-  current: readonly string[],
-  incoming: readonly string[],
-  denied: readonly string[],
+  installed: PiSpecialistToolOverrides,
+  proposed: PiSpecialistToolOverrides,
 ): string | undefined {
-  const isContext7Grant = (tool: string) =>
-    tool === CONTEXT7_PROXY || RETIRED_CONTEXT7_GRANTS.has(tool);
-  if (current.includes(CONTEXT7_PROXY) || !incoming.some(isContext7Grant))
+  if (
+    installed.tools?.includes(CONTEXT7_PROXY) ||
+    !proposed.tools?.includes(CONTEXT7_PROXY)
+  )
     return undefined;
   // The proxy dispatches both operations, not just the alias being replaced.
-  return denied.find(isContext7Grant);
+  return (installed.disallowedTools ?? proposed.disallowedTools)?.find(
+    (tool) => tool === CONTEXT7_PROXY || RETIRED_CONTEXT7_GRANTS.has(tool),
+  );
 }
 
 function planExplorerMigration(
@@ -379,8 +380,6 @@ function planExplorerMigration(
       item.grants,
       denied,
     );
-    const deniedContext7 = findIntroducedContext7Denial(tools, added, denied);
-    if (deniedContext7) return { deniedContext7 };
     tools.push(...added);
     ids.add(item.digest);
     notices.set(
@@ -505,22 +504,22 @@ export function syncPiSpecialists(
         ? readFileSync(target, 'utf8')
         : undefined;
       try {
+        const installed =
+          current === undefined
+            ? {}
+            : readPiSpecialistToolOverrides(current, {
+                expectedName: role === 'explorer' ? name : undefined,
+              });
         let blockedAdvancement: string[] = [];
         if (current !== undefined)
           ({ content, blockedAdvancement } = preserveOverrides(
             content,
             current,
             role,
+            installed,
           ));
-        const { tools = [], disallowedTools = [] } =
-          readPiSpecialistToolOverrides(content);
-        const deniedContext7 = findIntroducedContext7Denial(
-          tools,
-          tools,
-          disallowedTools,
-        );
         const canMergeLibrarian =
-          role === 'explorer' && librarianSources.length > 0 && !deniedContext7;
+          role === 'explorer' && librarianSources.length > 0;
         const shadow = canMergeLibrarian
           ? globalPiExplorerShadow(options.piRoot, target)
           : undefined;
@@ -532,19 +531,24 @@ export function syncPiSpecialists(
                 projectPiExplorer(options.projectRoots),
               )
             : undefined;
-        const context7Conflict = deniedContext7 ?? migration?.deniedContext7;
+        // Compare the on-disk grants with the final proposal before queuing
+        // any writes or retirements, regardless of which step added the proxy.
+        content = migrateContext7Grants(migration?.content ?? content);
+        const context7Conflict = findIntroducedContext7Denial(
+          installed,
+          readPiSpecialistToolOverrides(content),
+        );
         if (context7Conflict) {
           diagnostics.push(
             `Skipped Context7 tool grant migration (${target}): ${context7Conflict} is explicitly denied; introducing ${CONTEXT7_PROXY} would bypass the restriction. Definition preserved unchanged.`,
           );
           continue;
         }
-        content = migrateContext7Grants(migration?.content ?? content);
         if (shadow)
           diagnostics.push(
             `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${shadow} shadows the managed global Explorer; retired definitions were preserved for retry.`,
           );
-        if (migration?.notices) {
+        if (migration) {
           notices = migration.notices;
           for (const item of librarianSources)
             if (item.live)

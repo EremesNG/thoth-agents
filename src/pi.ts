@@ -2,13 +2,19 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findPackageRoot } from './cli/package-root';
-import { resolvePiPaths } from './cli/pi-paths';
 import {
   RETIRED_PI_BACKUP_WARNING,
   syncPiSpecialists,
 } from './cli/pi-resources';
+import {
+  migratePiProjectLibrarianTools,
+  PI_RETIRED_MIGRATION_SKIPPED,
+} from './cli/pi-retired-tools';
 import { createPiToolsPanelAdapter } from './cli/pi-tool-config';
-import { RETIRED_RESEARCH_ROLE_WARNING } from './config/retired-role';
+import {
+  RETIRED_RESEARCH_MIGRATION_WARNING,
+  RETIRED_RESEARCH_ROLE_WARNING,
+} from './config/retired-role';
 import { renderPiRootInstructions } from './harness/adapters/pi';
 import { PI_ROOT_END, PI_ROOT_START } from './harness/writers/pi-agent';
 import {
@@ -202,22 +208,29 @@ export default function thothAgentsPiExtension(
       const packageRoot =
         options.packageRoot ??
         findPackageRoot(dirname(fileURLToPath(import.meta.url)));
-      if (!packageRoot) return;
-      const sync = syncPiSpecialists({
-        packageRoot,
-        piRoot: globalPiRoot(options),
-        projectRoots: resolvePiPaths({ cwd: ctx?.cwd }).projectAgentRoots,
-      });
+      const piRoot = globalPiRoot(options);
+      const sync = packageRoot
+        ? syncPiSpecialists({ packageRoot, piRoot })
+        : undefined;
+      const projectWarning = ctx?.cwd
+        ? migratePiProjectLibrarianTools({ cwd: ctx.cwd, piRoot })
+        : undefined;
       if (ctx?.ui?.notify) {
-        const warnings = sync.diagnostics.filter(
-          (message) =>
-            message.startsWith(RETIRED_RESEARCH_ROLE_WARNING) ||
-            message.startsWith(RETIRED_PI_BACKUP_WARNING),
-        );
-        if (sync.conflicts.length)
+        const warnings =
+          sync?.diagnostics.filter(
+            (message) =>
+              message.startsWith(RETIRED_RESEARCH_ROLE_WARNING) ||
+              message.startsWith(RETIRED_PI_BACKUP_WARNING) ||
+              message.startsWith(RETIRED_RESEARCH_MIGRATION_WARNING) ||
+              message.startsWith(PI_RETIRED_MIGRATION_SKIPPED),
+          ) ?? [];
+        if (sync?.error)
           warnings.push(
-            `${sync.error} Conflicts: ${sync.conflicts.join(', ')}`,
+            sync.conflicts.length
+              ? `${sync.error} Conflicts: ${sync.conflicts.join(', ')}`
+              : sync.error,
           );
+        if (projectWarning) warnings.push(projectWarning);
         for (const warning of warnings) {
           if (shownSyncWarnings.has(warning)) continue;
           shownSyncWarnings.add(warning);

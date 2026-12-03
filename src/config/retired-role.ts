@@ -2,6 +2,24 @@ export const RETIRED_RESEARCH_ROLE = 'librarian';
 export const RETIRED_RESEARCH_ROLE_WARNING =
   'Ignored retired role librarian: librarian was merged into explorer.';
 
+export const RETIRED_RESEARCH_MIGRATION_WARNING =
+  'Migrated retired role librarian into explorer';
+
+export function formatRetiredResearchMigration({
+  path,
+  added,
+  blocked,
+  restrictions,
+}: {
+  path: string;
+  added: readonly string[];
+  blocked: readonly string[];
+  restrictions: readonly string[];
+}): string {
+  const list = (items: readonly string[]) => items.join(', ') || 'none';
+  return `${RETIRED_RESEARCH_MIGRATION_WARNING} (${path}): added tools: ${list(added)}; blocked grants: ${list(blocked)}; unmigrated restrictions: ${list(restrictions)}. Librarian was merged into explorer; other librarian settings were not migrated.`;
+}
+
 export function hasRetiredResearchRole(
   value: unknown,
 ): value is Record<string, unknown> {

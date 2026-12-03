@@ -174,6 +174,38 @@ function nativeInstallerFixture(paths: ReturnType<typeof fixture>) {
 }
 
 describe('Pi setup', () => {
+  test('migrates global librarian tools on package setup without writing project overlays', () => {
+    const paths = fixture();
+    const native = nativeInstallerFixture(paths);
+    const global = join(
+      paths.homeDir,
+      '.pi',
+      'agent',
+      'agents',
+      'thoth-librarian.md',
+    );
+    const overlay = join(paths.cwd, '.pi', 'subagents.json');
+    const retired =
+      '---\nname: thoth-librarian\nmanaged-by: thoth-agents\ntools: powershell\n---\n';
+    const config =
+      '{"agents":{"librarian":{"tools":{"add":["project_only"]}}}}';
+    for (const [path, content] of [
+      [global, retired],
+      [overlay, config],
+    ] as const) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, content);
+    }
+    const result = applyPiSetup(
+      buildPiSetupPlan({ ...paths, commandExecutor: native.commandExecutor }),
+    );
+    expect(result.success).toBe(true);
+    expect(
+      readFileSync(join(dirname(global), 'thoth-explorer.md'), 'utf8'),
+    ).toMatch(/^tools: .*powershell/m);
+    expect(readFileSync(overlay, 'utf8')).toBe(config);
+  });
+
   test.each([
     'apply',
     'dry-run',

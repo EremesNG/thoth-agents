@@ -230,6 +230,7 @@ export function validatePiSpecialistTools(tools: readonly string[]): void {
 function parseToolsField(
   mapping: YAMLMap,
   source: string,
+  retired = false,
 ): { present: false } | { present: true; tools: string[] } {
   const pair = fieldPair(mapping, 'tools');
   if (!pair) return { present: false };
@@ -246,7 +247,15 @@ function parseToolsField(
   } else {
     throw new Error('The tools field must be a string or a list of strings.');
   }
-  validatePiSpecialistTools(tools);
+  if (retired) {
+    // Native Pi trims and unquotes inline entries before filtering empty ones.
+    if (isScalar(pair.value))
+      tools = tools
+        .map((tool) => tool.replace(/^['"]|['"]$/g, ''))
+        .filter(Boolean);
+    tools = [...new Set(tools)];
+  }
+  if (!retired || tools.length > 0) validatePiSpecialistTools(tools);
   return { present: true, tools };
 }
 
@@ -279,11 +288,62 @@ function parseDisallowedToolsField(
   return [...new Set(tools)];
 }
 
+// Migration must not rewrite YAML that the native definition loader rejects.
+function validateMigrationDefinition(
+  mapping: YAMLMap,
+  expectedName: string,
+): void {
+  for (const field of [
+    'name',
+    'description',
+    'effort',
+    'thinking_level',
+    'thinkingLevel',
+  ])
+    if (mapping.has(field) && typeof mapping.get(field) !== 'string')
+      throw new Error(`${field} must be a YAML string`);
+  const name = mapping.get('name');
+  if (typeof name === 'string' && name.trim().toLowerCase() !== expectedName)
+    throw new Error(`name must match the filename identity ${expectedName}`);
+  const model = mapping.get('model');
+  if (
+    mapping.has('model') &&
+    typeof model !== 'string' &&
+    !(
+      isMap(model) &&
+      typeof model.get('provider') === 'string' &&
+      typeof model.get('id') === 'string'
+    )
+  )
+    throw new Error(
+      'model must be a string or a mapping with string provider and id',
+    );
+  const skills = mapping.get('skills');
+  if (
+    mapping.has('skills') &&
+    !(
+      isSeq(skills) &&
+      skills.items.every(
+        (skill) =>
+          isScalar(skill) &&
+          typeof skill.value === 'string' &&
+          skill.value.trim(),
+      )
+    )
+  )
+    throw new Error('skills must be a list of nonempty names or globs');
+}
+
 export function readPiSpecialistToolOverrides(
   content: string,
+  {
+    retired = false,
+    expectedName,
+  }: { retired?: boolean; expectedName?: string } = {},
 ): PiSpecialistToolOverrides {
   const { mapping, source } = parseFrontmatter(content);
-  const parsedTools = parseToolsField(mapping, source);
+  if (expectedName) validateMigrationDefinition(mapping, expectedName);
+  const parsedTools = parseToolsField(mapping, source, retired);
   const disallowedTools = parseDisallowedToolsField(mapping, source);
   return {
     ...(parsedTools.present ? { tools: parsedTools.tools } : {}),
@@ -319,7 +379,10 @@ export function readPiToolConfig(
   return snapshot;
 }
 
-function replaceToolsField(content: string, tools: readonly string[]): string {
+export function replaceToolsField(
+  content: string,
+  tools: readonly string[],
+): string {
   const parsed = parseFrontmatter(content);
   const pair = fieldPair(parsed.mapping, 'tools');
   const rendered = JSON.stringify(tools.join(', '));

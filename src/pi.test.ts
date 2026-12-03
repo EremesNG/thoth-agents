@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -215,20 +216,42 @@ describe('native Pi extension', () => {
     }
   });
 
-  test('notifies once about a retired overlay while materializing the active specialists', () => {
+  test('migrates both retired startup overlay keys, preserving unrelated settings and reporting blocked grants', () => {
     const root = mkdtempSync(join(tmpdir(), 'thoth-pi-overlay-'));
     try {
       const packageRoot = join(root, 'package');
       const piRoot = join(root, 'home');
       seedPackageSpecialists(packageRoot);
       mkdirSync(join(root, '.pi'));
+      const overlay = join(root, '.pi/subagents.json');
       writeFileSync(
-        join(root, '.pi/subagents.json'),
+        overlay,
         JSON.stringify({
+          default_tools: ['read'],
           agents: {
-            'thoth-librarian': { tools: ['read'] },
+            'thoth-librarian': {
+              model: 'old',
+              tools: {
+                add: ['powershell', 'private*search'],
+                remove: ['bash'],
+              },
+            },
+            librarian: {
+              tools: { add: ['powershell', 'custom_docs', 'globally_denied'] },
+            },
+            'thoth-explorer': {
+              model: 'keep',
+              tools: { add: ['read'], remove: ['private_search'], future: 17 },
+            },
+            'another-agent': { anything: true },
           },
         }),
+      );
+      const explorer = join(piRoot, 'agents/thoth-explorer.md');
+      mkdirSync(dirname(explorer), { recursive: true });
+      writeFileSync(
+        explorer,
+        '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ndisallowed_tools: globally_denied\n---\n',
       );
       const handlers = new Map<string, PiHandler>();
       piExtension(
@@ -236,15 +259,72 @@ describe('native Pi extension', () => {
         { packageRoot, piRoot },
       );
       const notify = vi.fn();
-      for (let i = 0; i < 2; i++)
+      const start = () =>
         handlers.get('session_start')?.({}, { cwd: root, ui: { notify } });
-      expect(
-        notify.mock.calls.filter(([message]) =>
-          /librarian.*merged into explorer/.test(message),
+      start();
+      const migrated = readFileSync(overlay, 'utf8');
+      expect(JSON.parse(migrated)).toEqual({
+        default_tools: ['read'],
+        agents: {
+          'thoth-explorer': {
+            model: 'keep',
+            tools: {
+              add: ['read', 'powershell', 'custom_docs'],
+              remove: ['private_search'],
+              future: 17,
+            },
+          },
+          'another-agent': { anything: true },
+        },
+      });
+      const warnings = () =>
+        notify.mock.calls.filter(
+          ([message, level]) =>
+            level === 'warning' && message.includes(overlay),
+        );
+      expect(warnings()).toEqual([
+        [
+          expect.stringMatching(
+            /added tools: powershell, custom_docs; blocked grants: private\*search, globally_denied; unmigrated restrictions: bash/,
+          ),
+          'warning',
+        ],
+      ]);
+      start();
+      expect(readFileSync(overlay, 'utf8')).toBe(migrated);
+      expect(warnings()).toHaveLength(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test.each([
+    '{broken',
+    '{"agents":{"librarian":{"tools":{"add":42}}}}',
+  ])('startup reports and preserves a malformed project overlay: %s', (content) => {
+    const root = mkdtempSync(join(tmpdir(), 'thoth-pi-invalid-overlay-'));
+    try {
+      const packageRoot = join(root, 'package');
+      seedPackageSpecialists(packageRoot);
+      const overlay = join(root, '.pi/subagents.json');
+      mkdirSync(dirname(overlay));
+      writeFileSync(overlay, content);
+      const handlers = new Map<string, PiHandler>();
+      piExtension(
+        { on: (name, handler) => handlers.set(name, handler) },
+        { packageRoot, piRoot: join(root, 'home') },
+      );
+      const notify = vi.fn();
+      expect(() =>
+        handlers.get('session_start')?.({}, { cwd: root, ui: { notify } }),
+      ).not.toThrow();
+      expect(readFileSync(overlay, 'utf8')).toBe(content);
+      expect(notify).toHaveBeenCalledWith(
+        expect.stringContaining(
+          `Skipped retired Pi librarian tool migration (${overlay})`,
         ),
-      ).toHaveLength(1);
-      expect(existsSync(join(piRoot, 'agents/thoth-explorer.md'))).toBe(true);
-      expect(existsSync(join(piRoot, 'agents/thoth-librarian.md'))).toBe(false);
+        'warning',
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

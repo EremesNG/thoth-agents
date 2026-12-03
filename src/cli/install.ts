@@ -518,7 +518,8 @@ async function runPiInstall(
     return 1;
   }
   const applied = applyPlan(plan);
-  for (const diagnostic of applied.diagnostics) printInfo(diagnostic);
+  for (const diagnostic of applied.diagnostics)
+    if (!plan.diagnostics.includes(diagnostic)) printInfo(diagnostic);
   if (!applied.success) {
     printError(
       `Pi install failed after ${applied.installedPackages.length} package step(s): ${applied.error ?? 'unknown error'}`,

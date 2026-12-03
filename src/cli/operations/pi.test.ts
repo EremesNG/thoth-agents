@@ -1835,7 +1835,68 @@ describe('Pi operations', () => {
     expect(existsSync(join(dirname(target), 'thoth-explorer.md'))).toBe(false);
   });
 
-  test('reports the edited librarian backup in the public Sync result', () => {
+  test('lists planned librarian grants in Install, Update and Sync without mutating global or project state', () => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-librarian-preview-'));
+    roots.push(homeDir);
+    const packageRoot = join(homeDir, 'thoth-agents');
+    seedPiPackage(packageRoot);
+    const source = writeLocalPiReceipt(homeDir, packageRoot);
+    const cwd = join(homeDir, 'project');
+    const target = join(
+      homeDir,
+      '.pi',
+      'agent',
+      'subagents',
+      'thoth-librarian.md.bak.2',
+    );
+    const overlay = join(cwd, '.pi', 'subagents.json');
+    const definition =
+      '---\nname: thoth-librarian\nmanaged-by: thoth-agents\ntools: powershell\n---\n';
+    const overlayContent =
+      '{"agents":{"librarian":{"tools":{"add":["project_only"]}}}}';
+    for (const [path, text] of [
+      [target, definition],
+      [overlay, overlayContent],
+    ] as const) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+    }
+    const context = {
+      cwd,
+      homeDir,
+      packageRoot,
+      env: {},
+      piCommandExecutor: installedRuntime(homeDir, { source, packageRoot }),
+    };
+    for (const buildPlan of [
+      buildPiInstallPlan,
+      buildPiUpdatePlan,
+      buildPiSyncPlan,
+    ]) {
+      const preview = buildPlan(context);
+      expect(preview.warnings).toContainEqual(
+        expect.objectContaining({
+          message: expect.stringContaining(
+            `(${target}): added tools: powershell;`,
+          ),
+        }),
+      );
+      expect(
+        preview.warnings.some(({ message }) =>
+          message.includes('project_only'),
+        ),
+      ).toBe(false);
+      expect(readFileSync(target, 'utf8')).toBe(definition);
+      expect(readFileSync(overlay, 'utf8')).toBe(overlayContent);
+      expect(
+        existsSync(
+          join(homeDir, '.pi', 'agent', 'agents', 'thoth-explorer.md'),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  test('reports the edited librarian backup in the public Sync result without writing the project overlay', () => {
     const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-librarian-backup-'));
     roots.push(homeDir);
     const packageRoot = join(homeDir, 'thoth-agents');
@@ -1853,6 +1914,10 @@ describe('Pi operations', () => {
       target,
       '---\nname: thoth-librarian\nmanaged-by: thoth-agents\n---\nEdit\n',
     );
+    const overlay = join(homeDir, '.pi', 'subagents.json');
+    const overlayContent =
+      '{"agents":{"librarian":{"tools":{"add":["project_only"]}}}}';
+    writeFileSync(overlay, overlayContent);
     const plan = buildPiSyncPlan({
       cwd: homeDir,
       homeDir,
@@ -1863,6 +1928,7 @@ describe('Pi operations', () => {
 
     const result = applyPiPlan(plan);
     expect(result.applied).toBe(true);
+    expect(readFileSync(overlay, 'utf8')).toBe(overlayContent);
     expect(result.warnings).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

@@ -48,9 +48,11 @@ import { type PiPathOptions, type PiPaths, resolvePiPaths } from './pi-paths';
 import {
   hasPiSpecialistOwnership,
   isRetiredPiSpecialistFilename,
+  PI_RETIRED_MIGRATION_PLANNED,
   RETIRED_PI_RESEARCH_NAME,
   syncPiSpecialists,
 } from './pi-resources';
+import { PI_RETIRED_MIGRATION_SKIPPED } from './pi-retired-tools';
 
 export const PI_MINIMUM_VERSION = '1.5.0';
 export const PI_NODE_MINIMUM = '22.19.0';
@@ -1065,7 +1067,27 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
       `PI_CODING_AGENT_DIR resolves to ${paths.piRoot}, but the required skills CLI targets ${paths.defaultPiRoot}. Remove the override or install the four external skills manually into ${paths.ownedSkillsRoot}.`,
     );
   }
-  blockers.push(...findAgentConflicts(paths));
+  try {
+    blockers.push(...findAgentConflicts(paths));
+  } catch (error) {
+    blockers.push(
+      `Could not inspect global Pi definitions: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (options.dryRun && packageRoot) {
+    const preview = syncPiSpecialists({
+      packageRoot,
+      piRoot: paths.piRoot,
+      dryRun: true,
+    });
+    diagnostics.push(
+      ...preview.diagnostics.filter(
+        (message) =>
+          message.startsWith(PI_RETIRED_MIGRATION_PLANNED) ||
+          message.startsWith(PI_RETIRED_MIGRATION_SKIPPED),
+      ),
+    );
+  }
   if (options.runtimePackageRoot) {
     const runtimeRoot = options.runtimePackageRoot;
     const spec = getPiExternalPackageSpecs(options)[0];

@@ -64,7 +64,11 @@ import {
   piPackagePathsEqual,
   readPiPackageReceipt,
 } from '../pi-package-receipt';
-import { syncPiSpecialists } from '../pi-resources';
+import {
+  PI_RETIRED_MIGRATION_PLANNED,
+  syncPiSpecialists,
+} from '../pi-resources';
+import { PI_RETIRED_MIGRATION_SKIPPED } from '../pi-retired-tools';
 import {
   getRequiredSkillInstallCommand,
   installRequiredSkill,
@@ -733,7 +737,13 @@ function statusFromPlan(
         ),
       ),
     ...plan.diagnostics.map((message) =>
-      warning(message, 'pi-resource-shadowing'),
+      warning(
+        message,
+        message.startsWith(PI_RETIRED_MIGRATION_PLANNED) ||
+          message.startsWith(PI_RETIRED_MIGRATION_SKIPPED)
+          ? 'pi-librarian-migration-preview'
+          : 'pi-resource-shadowing',
+      ),
     ),
     ...(ownership.state === 'configured-unowned' ||
     ownership.state === 'conflicting'

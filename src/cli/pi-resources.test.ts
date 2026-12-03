@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -15,6 +16,7 @@ import { piAdapter } from '../harness/adapters/pi';
 import { mergePiSubagentsConfig } from './pi-install';
 import { readPiModelConfig, savePiModelConfig } from './pi-model-config';
 import { PI_SPECIALIST_NAMES, syncPiSpecialists } from './pi-resources';
+import { migratePiProjectLibrarianTools } from './pi-retired-tools';
 import { readPiToolConfig, savePiToolConfig } from './pi-tool-config';
 
 const roots: string[] = [];
@@ -37,7 +39,225 @@ function fixture() {
   return { packageRoot, piRoot };
 }
 
+function librarianDefinition(fields = ''): string {
+  return `---
+name: thoth-librarian
+managed-by: thoth-agents
+${fields}---
+Operator edit
+`;
+}
+
+function writeDefinition(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+}
+
 describe('Pi specialist synchronization', () => {
+  test('records live, backup and numbered sources once before retirement', () => {
+    const options = fixture();
+    vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
+    const target = join(options.piRoot, 'agents/thoth-librarian.md');
+    const backup = join(options.piRoot, 'subagents/thoth-librarian.md.bak');
+    const numbered = `${backup}.2`;
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const live = librarianDefinition('tools: "read, powershell, powershell"\n');
+    const saved = librarianDefinition('tools: "powershell, extra_tool"\n');
+    writeDefinition(target, live);
+    writeDefinition(backup, saved);
+    writeDefinition(numbered, librarianDefinition('tools: "third_tool"\n'));
+    expect(
+      syncPiSpecialists({
+        ...options,
+        beforeRetireForTest: () => {
+          throw new Error('interrupted');
+        },
+      }),
+    ).toMatchObject({ success: false, error: 'interrupted' });
+    expect(readFileSync(target, 'utf8')).toBe(live);
+    const getTools = () =>
+      loadSubagents(options.packageRoot).find(
+        ({ name }) => name === 'thoth-explorer',
+      )?.tools;
+    expect(getTools()?.slice(-3)).toEqual([
+      'powershell',
+      'extra_tool',
+      'third_tool',
+    ]);
+    writeFileSync(
+      explorer,
+      readFileSync(explorer, 'utf8').replace('powershell, ', ''),
+    );
+    expect(syncPiSpecialists(options).success).toBe(true);
+    expect(getTools()).not.toContain('powershell');
+    expect(readFileSync(`${target}.bak`, 'utf8')).toBe(live);
+    expect(readFileSync(backup, 'utf8')).toBe(saved);
+    writeFileSync(
+      explorer,
+      readFileSync(explorer, 'utf8').replace('extra_tool, ', ''),
+    );
+    expect(syncPiSpecialists(options).changed).toEqual([]);
+    expect(getTools()).not.toContain('extra_tool');
+  });
+
+  test('records a prompt-only source and keeps the marker during the pre-merge default advance', () => {
+    const options = fixture();
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const source = join(options.piRoot, 'agents/thoth-librarian.md.bak');
+    const oldTools =
+      'read, bash, grep, find, ls, mem_recall, mem_get, codemode';
+    const bundled = readFileSync(
+      join(options.packageRoot, 'pi/agents/thoth-explorer.md'),
+      'utf8',
+    );
+    writeDefinition(
+      explorer,
+      bundled.replace(
+        '---\nthoth-explorer',
+        `tools: "${oldTools}"
+---
+thoth-explorer`,
+      ),
+    );
+    const asset = join(options.packageRoot, 'pi/agents/thoth-explorer.md');
+    const rendered = (tools: string) =>
+      bundled.replace(
+        '---\nthoth-explorer',
+        `tools: "${tools}"\n---\nthoth-explorer`,
+      );
+    writeDefinition(asset, rendered(oldTools));
+    const shipped = readFileSync(
+      new URL('./fixtures/pi-v0.18-retired-librarian.md', import.meta.url),
+      'utf8',
+    );
+    const promptEdit = `${shipped}\nOperator prompt edit\n`;
+    writeDefinition(source, promptEdit);
+    const first = syncPiSpecialists(options);
+    expect(first.diagnostics).toEqual([
+      expect.stringContaining('added tools: none'),
+    ]);
+    const digest = createHash('sha256').update(promptEdit).digest('hex');
+    const marker = `thoth-librarian-tool-migrations: ["${digest}"]`;
+    expect(readFileSync(explorer, 'utf8')).toContain(marker);
+    writeDefinition(asset, rendered(`${oldTools}, web_search`));
+    expect(syncPiSpecialists(options)).toMatchObject({
+      changed: [explorer],
+      diagnostics: [],
+    });
+    expect(readFileSync(explorer, 'utf8')).toContain('web_search');
+    expect(readFileSync(explorer, 'utf8')).toContain(marker);
+    expect(syncPiSpecialists(options)).toMatchObject({
+      changed: [],
+      diagnostics: [],
+    });
+  });
+
+  test('records an owned backup even when its bytes match the shipped Librarian', () => {
+    const options = fixture();
+    const backup = join(options.piRoot, 'agents/thoth-librarian.md.bak');
+    const shipped = readFileSync(
+      new URL('./fixtures/pi-v0.18-retired-librarian.md', import.meta.url),
+      'utf8',
+    );
+    writeDefinition(backup, shipped);
+    expect(syncPiSpecialists(options).diagnostics).toEqual([
+      expect.stringContaining(`(${backup}): added tools: none;`),
+    ]);
+    expect(readFileSync(backup, 'utf8')).toBe(shipped);
+    expect(syncPiSpecialists(options)).toMatchObject({
+      changed: [],
+      diagnostics: [],
+    });
+  });
+
+  test('reports Explorer disallowed tools rather than applying the retired grant', () => {
+    const options = fixture();
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const source = join(options.piRoot, 'agents/thoth-librarian.md.bak');
+    writeDefinition(
+      explorer,
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\ndisallowed_tools: blocked_tool\n---\n',
+    );
+    writeDefinition(
+      source,
+      librarianDefinition(
+        'tools: "blocked_tool, new_tool"\ndisallowed_tools: bash\n',
+      ),
+    );
+    expect(syncPiSpecialists(options).diagnostics).toEqual([
+      expect.stringMatching(
+        /added tools: new_tool; blocked grants: blocked_tool; unmigrated restrictions: bash/,
+      ),
+    ]);
+    expect(
+      readPiToolConfig(options.piRoot, ['explorer']).roles[0],
+    ).toMatchObject({
+      tools: ['read', 'new_tool'],
+      disallowedTools: ['blocked_tool'],
+    });
+  });
+
+  test.each([
+    ['unowned', '---\nname: thoth-explorer\n---\n'],
+    [
+      'malformed YAML',
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: [\n---\n',
+    ],
+    [
+      'malformed native definition',
+      '---\nname: false\nmanaged-by: thoth-agents\ntools: read\n---\n',
+    ],
+  ])('keeps a live source and does not touch the %s Explorer target', (_kind, current) => {
+    const options = fixture();
+    const target = join(options.piRoot, 'subagents/thoth-librarian.md');
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const live = librarianDefinition('tools: new_tool\n');
+    writeDefinition(target, live);
+    writeDefinition(explorer, current);
+    const result = syncPiSpecialists(options);
+    expect([...result.diagnostics, result.error].join(' ')).toMatch(
+      /unowned|malformed/i,
+    );
+    expect(readFileSync(target, 'utf8')).toBe(live);
+    expect(readFileSync(explorer, 'utf8')).toBe(current);
+  });
+
+  test('keeps native-invalid retired definitions unchanged and diagnoses unsafe backups', () => {
+    const options = fixture();
+    const live = join(options.piRoot, 'subagents/thoth-librarian.md');
+    const backup = `${live}.bak`;
+    const retired = librarianDefinition('tools: powershell\n').replace(
+      'name: thoth-librarian',
+      'name: false',
+    );
+    writeDefinition(live, retired);
+    writeDefinition(backup, 'not owned');
+    const result = syncPiSpecialists(options);
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(`(${live})`),
+        expect.stringContaining(`(${backup}): backup is unowned`),
+      ]),
+    );
+    expect(readFileSync(live, 'utf8')).toBe(retired);
+    expect(readFileSync(backup, 'utf8')).toBe('not owned');
+  });
+
+  test('does not overwrite a concurrent project overlay edit during migration', () => {
+    const { piRoot, packageRoot: cwd } = fixture();
+    const overlay = join(cwd, '.pi', 'subagents.json');
+    const retired = '{"agents":{"librarian":{"tools":{"add":["powershell"]}}}}';
+    const concurrent = retired.replace('"agents"', '"timeout_ms":42,"agents"');
+    writeDefinition(overlay, retired);
+    const diagnostic = migratePiProjectLibrarianTools({
+      cwd,
+      piRoot,
+      beforeReplaceForTest: () => writeFileSync(overlay, concurrent),
+    });
+    expect(diagnostic).toMatch(/changed since preflight/);
+    expect(readFileSync(overlay, 'utf8')).toBe(concurrent);
+  });
+
   test('reports the ignored retired project overlay without rewriting it', () => {
     const options = fixture();
     const projectRoot = join(options.packageRoot, '.pi');
@@ -125,7 +345,9 @@ describe('Pi specialist synchronization', () => {
     expect(discover()).toEqual([...PI_SPECIALIST_NAMES].sort());
     expect(existsSync(target)).toBe(false);
     expect(readFileSync(savedPath)).toEqual(content);
-    expect(result.diagnostics).toEqual([expect.stringContaining(savedPath)]);
+    expect(result.diagnostics).toContainEqual(
+      expect.stringContaining(savedPath),
+    );
     if (collision) expect(readFileSync(backup, 'utf8')).toBe('earlier backup');
   });
 

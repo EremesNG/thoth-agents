@@ -316,6 +316,51 @@ describe('install', () => {
     rmSync(homeDir, { recursive: true, force: true });
   });
 
+  test('Pi dry-run lists a planned global librarian tool migration without writing it', async () => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-migration-dry-'));
+    const agents = join(homeDir, '.pi', 'agent', 'agents');
+    const retired = join(agents, 'thoth-librarian.md.bak');
+    const content =
+      '---\nname: thoth-librarian\nmanaged-by: thoth-agents\ntools: "read, powershell"\n---\n';
+    mkdirSync(agents, { recursive: true });
+    writeFileSync(retired, content);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      expect(
+        await install(
+          { tui: false, agent: 'pi', dryRun: true },
+          {
+            homeDir,
+            resolveExecutingPackageVersion: () => ({
+              ok: true,
+              version: '0.6.0',
+              packageRoot: process.cwd(),
+            }),
+            runThothMemSetup: ({ harness }) =>
+              providerResult(harness, 'planned'),
+            installLedgerOptions: { configRoot: join(homeDir, '.config') },
+          },
+        ),
+      ).toBe(0);
+      expect(
+        log.mock.calls
+          .flat()
+          .filter(
+            (line) =>
+              typeof line === 'string' &&
+              line.includes(
+                `Planned migration for retired role librarian into explorer (${retired}): added tools: powershell;`,
+              ),
+          ),
+      ).toHaveLength(1);
+      expect(existsSync(join(agents, 'thoth-explorer.md'))).toBe(false);
+      expect(readFileSync(retired, 'utf8')).toBe(content);
+    } finally {
+      log.mockRestore();
+      rmSync(homeDir, { recursive: true, force: true });
+    }
+  });
+
   test.each([
     false,
     true,

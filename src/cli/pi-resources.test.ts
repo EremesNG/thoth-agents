@@ -149,16 +149,29 @@ tools: [mcp__context7__resolve_library_id, mcp__context7__query_docs]
       conflict: true,
     },
     {
-      label: 'migrates when the proxy was already granted',
-      tools: ['mcp__context7', 'read', 'mcp__context7__query_docs'],
+      label: 'preserves the resolve alias when the query alias is denied',
+      tools: ['read', 'mcp__context7__resolve_library_id'],
       deny: 'mcp__context7__query_docs',
+      conflict: true,
+    },
+    {
+      label: 'preserves the query alias when the resolve alias is denied',
+      tools: ['read', 'mcp__context7__query_docs'],
+      deny: 'mcp__context7__resolve_library_id',
+      conflict: true,
+    },
+    {
+      label:
+        'migrates when the proxy was already granted despite a sibling alias denial',
+      tools: ['mcp__context7', 'read', 'mcp__context7__query_docs'],
+      deny: 'mcp__context7__resolve_library_id',
       expected: ['mcp__context7', 'read'],
     },
     {
-      label: 'migrates when the proxy is explicitly denied',
+      label: 'preserves the definition when a newly introduced proxy is denied',
       tools: ['read', 'mcp__context7__query_docs'],
-      deny: 'mcp__context7__query_docs, mcp__context7',
-      expected: ['read', 'mcp__context7'],
+      deny: 'mcp__context7',
+      conflict: true,
     },
   ])('$label', ({ tools, deny, conflict, expected }) => {
     const options = fixture();
@@ -181,8 +194,8 @@ Keep this exact file on conflict.
       expect(result.changed).not.toContain(explorer);
       expect(readFileSync(explorer, 'utf8')).toBe(original);
       expect(readFileSync(librarian, 'utf8')).toBe(retired);
-      expect(result.diagnostics.join('\n')).toMatch(
-        /Context7.*mcp__context7__query_docs/,
+      expect(result.diagnostics).toContainEqual(
+        expect.stringContaining(`${deny} is explicitly denied`),
       );
     } else {
       expect(result.diagnostics).toEqual([]);
@@ -196,38 +209,73 @@ Keep this exact file on conflict.
   });
 
   test.each([
-    { deny: '', expected: ['read', 'mcp__context7', 'custom_tool'] },
+    {
+      deny: '',
+      grants:
+        'mcp__context7__query_docs, custom_tool, mcp__context7__resolve_library_id',
+      expected: ['read', 'mcp__context7', 'custom_tool'],
+    },
     {
       deny: 'mcp__context7__query_docs',
-      expected: ['read', 'custom_tool', 'mcp__context7'],
+      grants: 'mcp__context7__query_docs, custom_tool',
+      expected: ['read', 'custom_tool'],
     },
-    { deny: 'mcp__context7', expected: ['read', 'custom_tool'] },
-  ])('migrates retired Context7 grants subject to Explorer denials ($deny)', ({
+    {
+      deny: 'mcp__context7__query_docs',
+      grants: 'mcp__context7__resolve_library_id, custom_tool',
+    },
+    { deny: 'mcp__context7', grants: 'mcp__context7__query_docs, custom_tool' },
+    {
+      deny: 'mcp__context7__resolve_library_id',
+      grants: 'mcp__context7, custom_tool',
+    },
+  ])('migrates retired Context7 grants $grants subject to Explorer denial $deny', ({
     deny,
+    grants,
     expected,
   }) => {
     const options = fixture();
-    writeDefinition(
-      join(options.piRoot, 'agents/thoth-explorer.md'),
-      `---
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
+    const original = `---
 name: thoth-explorer
 managed-by: thoth-agents
 tools: "read"
 disallowed_tools: "${deny}"
 ---
-`,
-    );
-    writeDefinition(
-      join(options.piRoot, 'agents/thoth-librarian.md.bak'),
-      librarianDefinition(
-        'tools: "mcp__context7__query_docs, custom_tool, mcp__context7__resolve_library_id"\n',
-      ),
-    );
-    expect(syncPiSpecialists(options).success).toBe(true);
-    expect(
-      readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
-    ).toEqual(expected);
+Keep this exact file on conflict.
+`;
+    const retired = librarianDefinition(`tools: "${grants}"\n`);
+    writeDefinition(explorer, original);
+    writeDefinition(librarian, retired);
+
+    const result = syncPiSpecialists(options);
+    expect(result.success).toBe(true);
+    if (expected) {
+      expect(
+        readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
+      ).toEqual(expected);
+      if (deny)
+        expect(result.diagnostics.join('\n')).toContain(
+          `blocked grants: ${deny};`,
+        );
+    } else {
+      expect(result.changed).not.toContain(explorer);
+      expect(readFileSync(explorer, 'utf8')).toBe(original);
+      expect(readFileSync(librarian, 'utf8')).toBe(retired);
+      expect(result.diagnostics).toContainEqual(
+        expect.stringContaining(`${deny} is explicitly denied`),
+      );
+    }
     expect(syncPiSpecialists(options).changed).toEqual([]);
+    if (!expected) {
+      writeDefinition(explorer, original.replace(`"${deny}"`, '""'));
+      expect(syncPiSpecialists(options).success).toBe(true);
+      expect(
+        readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
+      ).toEqual(['read', 'mcp__context7', 'custom_tool']);
+      expect(existsSync(librarian)).toBe(false);
+    }
   });
 
   test('records live, backup and numbered sources once before retirement', () => {

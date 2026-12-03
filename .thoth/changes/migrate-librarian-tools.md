@@ -142,7 +142,7 @@ Approach: test first. Pi unit (global plus project), then OpenCode unit (layerin
   - Return milestone: with each unit
   - Stop / reassessment: none
   - Commit: 6a61612a, bb20e250
-- [ ] S-6: Docs and closeout
+- [x] S-6: Docs and closeout
   - Outcome: routed docs describe layering, migration and blocked/unmigrated reporting; full checks green
   - Known entrypoints: docs/agent/harness-packaging.md; docs/agent/agents-and-delegation.md
   - SKILLS: none
@@ -155,7 +155,7 @@ Approach: test first. Pi unit (global plus project), then OpenCode unit (layerin
   - Focused check and PASS evidence: pnpm vitest run src --maxWorkers=2; pnpm vitest run evals; pnpm run typecheck; pnpm run check:ci; pnpm run build; second integration:sync no diff
   - Return milestone: checks green
   - Stop / reassessment: unrelated failures
-  - Commit: PENDING
+  - Commit: 0287a455
 
 ## Authorization
 

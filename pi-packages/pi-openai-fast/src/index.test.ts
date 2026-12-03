@@ -600,10 +600,7 @@ describe('openai fast extension', () => {
     });
   });
 
-  it.each([
-    false,
-    true,
-  ])('keeps direct/compaction requests unpriced (prior fast request: %s)', async (priorFast) => {
+  it('keeps direct/compaction requests unpatched and unpriced', async () => {
     const base = pricedModel(
       'openai-codex',
       'gpt-5-codex',
@@ -611,13 +608,33 @@ describe('openai fast extension', () => {
     );
     const h = setup([base]);
     await h.start();
-    if (priorFast) {
-      await h.route('openai-codex/gpt-5-codex-fast', 'user');
-      h.request({ model: base.id });
-    }
     await h.route('openai-codex/gpt-5-codex-fast', 'direct');
     expect(h.request({ model: base.id })).toBeUndefined();
     expect(h.end(assistantMessage(base))).toBeUndefined();
+  });
+
+  it('preserves the bound Ultrafast tier when a direct route runs after the foreground payload', async () => {
+    const base = pricedModel(
+      'openai-codex',
+      'gpt-6.2-sol',
+      'openai-codex-responses',
+    );
+    const h = setup([base]);
+    await h.start();
+    const variant = 'openai-codex/gpt-6.2-sol-ultrafast';
+    await h.route(variant, 'user');
+    expect(h.request({ model: base.id })).toMatchObject({
+      service_tier: 'ultrafast',
+    });
+    expect((await h.route(variant, 'direct')).model).toBe(base);
+    expect(h.request({ model: base.id })).toBeUndefined();
+    h.response(base, {
+      type: 'response.done',
+      response: { id: 'resp_foreground' },
+    });
+    expect(h.end(assistantMessage(base))?.message).toMatchObject({
+      usage: { cost: { total: 30 } },
+    });
   });
 
   it('disarms the previous pricing marker on a new fast route until its payload is prioritized', async () => {

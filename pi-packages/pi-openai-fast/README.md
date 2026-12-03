@@ -56,6 +56,12 @@ Requires Pi `>=1.5.0` and Node `>=22.19.0`.
 - Models whose ID already ends in `-fast` are skipped. Variant IDs never replace
   existing physical model IDs.
 
+**Known limitation (Pi 1.7.0):** The pre-request hook exposes only the payload.
+If another package sends a request for the same model ID while a foreground
+`-fast` or `-ultrafast` route is armed, that request can receive the tier and
+leave the foreground request at Standard. This predates Ultrafast for `-fast`.
+A fix requires an upstream request-scoped hook.
+
 ## Pricing
 
 For variant requests, the displayed cost uses the response's reported tier:

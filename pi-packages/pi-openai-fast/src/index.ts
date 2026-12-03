@@ -25,7 +25,8 @@ export default function openAiFast(pi: ExtensionAPI) {
       input: spec.input,
       route(request, ctx: ExtensionContext) {
         guard.disarm();
-        boundRequest = undefined;
+        // A direct request must not discard an already-patched foreground request.
+        if (request.reason !== 'direct') boundRequest = undefined;
         const base = ctx.modelRegistry.find(spec.provider, spec.baseId);
         if (!base) {
           throw new Error(

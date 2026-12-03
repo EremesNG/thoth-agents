@@ -100,7 +100,7 @@ Approach: test first. Pi unit (global plus project), then OpenCode unit (layerin
   - Return milestone: with S-1
   - Stop / reassessment: startup cannot write without changing pi-subagents
   - Commit: 6a61612a
-- [ ] S-3: OpenCode project rules layer on global rules
+- [x] S-3: OpenCode project rules layer on global rules
   - Outcome: effective = global then project per role; empty/absent project inherits
   - Known entrypoints: src/opencode/tool-overrides/store.ts:77–109; src/opencode/tool-overrides/evaluator.ts:31–49; src/opencode/agents.ts; src/tui/tools/model.ts:103–153,191; src/tui/tools/flow.ts:324–333; src/opencode/tool-rpc-handlers.ts:45–68; tests src/opencode/tool-overrides/store.test.ts, src/opencode/agents.test.ts, src/tui/tools/{model,flow}.test.ts, and RPC preview coverage (add a test file if none exists)
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md
@@ -113,8 +113,8 @@ Approach: test first. Pi unit (global plus project), then OpenCode unit (layerin
   - Focused check and PASS evidence: pnpm vitest run src/opencode src/tui/tools; pnpm run typecheck
   - Return milestone: tests green with diff summary (together with S-4)
   - Stop / reassessment: TUI scope editing needs redesign
-  - Commit: PENDING
-- [ ] S-4: OpenCode librarian allow rules migrate into Explorer
+  - Commit: bb20e250
+- [x] S-4: OpenCode librarian allow rules migrate into Explorer
   - Outcome: per-scope raw-JSON patch inserting non-conflicting allows at the start of explorer and deleting librarian, compare-before-replace
   - Known entrypoints: src/opencode/tool-overrides/{store,validation,evaluator}.ts; src/opencode/context.ts:48–49,149–158
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
@@ -127,8 +127,8 @@ Approach: test first. Pi unit (global plus project), then OpenCode unit (layerin
   - Focused check and PASS evidence: as S-3
   - Return milestone: with S-3
   - Stop / reassessment: none
-  - Commit: PENDING
-- [ ] S-5: Additive-only reporting
+  - Commit: bb20e250
+- [x] S-5: Additive-only reporting
   - Outcome: shared warning helper used by Pi and OpenCode
   - Known entrypoints: src/config/retired-role.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
@@ -141,7 +141,7 @@ Approach: test first. Pi unit (global plus project), then OpenCode unit (layerin
   - Focused check and PASS evidence: warning assertions
   - Return milestone: with each unit
   - Stop / reassessment: none
-  - Commit: PENDING
+  - Commit: 6a61612a, bb20e250
 - [ ] S-6: Docs and closeout
   - Outcome: routed docs describe layering, migration and blocked/unmigrated reporting; full checks green
   - Known entrypoints: docs/agent/harness-packaging.md; docs/agent/agents-and-delegation.md

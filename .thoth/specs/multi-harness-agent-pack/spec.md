@@ -450,13 +450,13 @@ The OpenCode plugin MUST expose `/subagents-model` from its `./tui` entry using 
 
 ### Requirement: Manage OpenCode subagent tool permissions
 
-The OpenCode plugin MUST expose `/subagents-tools` from its `./tui` entry using native dialogs to manage, for each of the four specialists, ordered overrides mapping an action name or OpenCode wildcard pattern to allow, ask or deny, stored in `<opencode-config-dir>/thoth/tools.json` and `<project>/.opencode/thoth/tools.json` where a project entry for a role replaces the global entry. When a role has effective overrides they MUST be applied as `resource:"*"` permission rules after the role's shipped rules and before a final non-editable `subagent` deny; without overrides the registered permissions MUST equal the shipped ones exactly; saving MUST reload agents; the orchestrator MUST NOT be affected. A retired `librarian` entry MUST be ignored with a warning while other roles' entries stay effective.
+The OpenCode plugin MUST expose `/subagents-tools` from its `./tui` entry using native dialogs to manage, for each of the four specialists, ordered overrides mapping an action name or OpenCode wildcard pattern to allow, ask or deny, stored in `<opencode-config-dir>/thoth/tools.json` and `<project>/.opencode/thoth/tools.json`. A role's effective overrides MUST be its global rules followed by its project rules, so project rules add to or restrict the global ones and an absent or empty project entry inherits the global rules. When a role has effective overrides they MUST be applied as `resource:"*"` permission rules after the role's shipped rules and before a final non-editable `subagent` deny; without overrides the registered permissions MUST equal the shipped ones exactly; saving MUST reload agents; the orchestrator MUST NOT be affected. A retired `librarian` entry MUST have its non-conflicting `allow` rules migrated once to the start of the same scope's explorer list and MUST then be removed from the file with a warning, and other roles' entries stay effective.
 
 #### Scenario: Manage OpenCode subagent tool permissions
 
-- **GIVEN** a global override denying `webfetch` for explorer and a stale `librarian` entry in the same file
-- **WHEN** the orchestrator spawns explorer
-- **THEN** the explorer session is not offered `webfetch`, a warning names the librarian merge, and other roles keep their shipped or overridden access
+- **GIVEN** a global override denying `webfetch` and `mcp__private` for explorer and a project `tools.json` whose only entry is `librarian` allowing `mcp__codegraph*` and `mcp__*` and denying `bash`
+- **WHEN** OpenCode initializes in that project
+- **THEN** explorer is offered `mcp__codegraph*`, is still not offered `webfetch` or `mcp__private`, keeps `bash`, `mcp__*` is reported as blocked, the librarian entry is removed from the project file, and a warning lists the migrated allow, the blocked grant and the unmigrated deny
 
 ### Requirement: Split creative and engineering ownership
 
@@ -498,15 +498,15 @@ Default root and specialist instructions for every supported harness MUST state 
 - **WHEN** it is inspected
 - **THEN** it contains the same-message tool-call dependency guidance
 
-### Requirement: Ignore retired librarian configuration
+### Requirement: Migrate retired librarian tool customizations
 
-Configuration, profiles and tool overrides that still name `librarian` MUST NOT fail installation, loading or rendering; the entry MUST be ignored with a clear warning stating that librarian was merged into explorer, and MUST NOT be migrated automatically.
+Configuration, profiles and tool overrides that still name `librarian` MUST NOT fail installation, loading or rendering. Librarian allowed-tool customizations MUST be added to Explorer once and additively in Pi (global definition `tools` beyond the shipped Librarian list, from a thoth-owned edited live file or retirement backup, recorded by source digest in the Explorer definition in the same write; and, at Pi startup, the startup project's `.pi/subagents.json` `tools.add`) and OpenCode (global and current project `tools.json` `allow` rules, placed before Explorer's own rules). Grants that Explorer's own restrictions deny MUST NOT be migrated or reported as effective; librarian restrictions MUST NOT be migrated; the retired overlay and `tools.json` entries MUST be removed in the same write that migrates them; every migration MUST warn with the file, added tools, blocked grants and unmigrated restrictions; a recorded migration MUST NOT reapply; malformed or unowned files MUST be left untouched with a diagnostic; other librarian fields such as models MUST be ignored with a warning stating that librarian was merged into explorer.
 
-#### Scenario: Ignore retired librarian configuration
+#### Scenario: Migrate retired librarian tool customizations
 
-- **GIVEN** an OpenCode profile and a Pi project overlay that set a `librarian` model and tools
-- **WHEN** thoth-agents loads them
-- **THEN** loading succeeds, a warning names the merge into explorer, and explorer keeps its own configured or default values
+- **GIVEN** a Pi project whose `.pi/subagents.json` adds `powershell` to `thoth-librarian` and removes `bash`, and a retired global `thoth-librarian.md.bak` listing `mcp__codegraph`
+- **WHEN** Pi starts in that project, the user removes `mcp__codegraph` from Explorer, and Pi starts again
+- **THEN** after the first start Explorer has `powershell` in the project overlay and `mcp__codegraph` in its global tools, keeps `bash`, the librarian overlay entry is gone and one warning lists the moves and the unmigrated `bash` removal; the second start changes nothing and does not re-add `mcp__codegraph`
 
 ### Requirement: Carry the user request to specialists
 

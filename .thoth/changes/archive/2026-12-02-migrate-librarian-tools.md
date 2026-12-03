@@ -176,23 +176,96 @@ Verdict: `PASS`; Reviewed record SHA-256: 64 lowercase hex characters hashing
 exact UTF-8 bytes before the case-sensitive `## Authorization` heading. Use
 exactly one SHA field line; put notes on separate lines below the fields.
 
-**Reviewer**: PENDING
-**Independent from implementer**: PENDING
-**Verdict**: PENDING
-**Reviewed record SHA-256**: PENDING
+**Reviewer**: oracle
+**Independent from implementer**: Yes
+**Verdict**: PASS
+**Reviewed record SHA-256**: e5c8aad17f71c082d01b7b96a5b3cb61073cef1ffac033e0f79e6bd7dff078c4
+Oracle task subtask_thoth-oracle_1796259412555_a9117827; round 1 FAIL (repaired by Workers: 7bc6d682 OpenCode, 84745035 Pi), round 2 PASS; delivered verdict valid, recordDigest match.
 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS: all three prior blockers and the numeric-preservation caution are resolved. No blocking regression found in the repair diff.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "reproduction",
+      "locator": "src/opencode/context.ts:149–160; src/opencode/tool-overrides/store.ts:220–224",
+      "claim": "OpenCode kept Explorer's shipped edit denial, reported the migrated edit grant as blocked, and still allowed custom_search despite the implicit fallback ask.",
+      "basis": "observed",
+      "uncertainty": "Verified through plugin context and the repository evaluator, not a live OpenCode session."
+    },
+    {
+      "id": "E2",
+      "kind": "reproduction",
+      "locator": "src/cli/pi-resources.ts:449–465; src/cli/pi-retired-tools.ts:124–141",
+      "claim": "With a native global Explorer shadow, Pi kept Librarian and wrote neither the grant nor the marker. The overlay honored the shadow's denial. Removing the shadow let migration complete and preserve the Librarian backup.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E3",
+      "kind": "reproduction",
+      "locator": "src/opencode/tool-overrides/store.ts:113–124,289–301",
+      "claim": "A Windows project junction was diagnosed and left the external file and directory unchanged. Focused tests also passed for a junction introduced after staging.",
+      "basis": "observed",
+      "uncertainty": "POSIX links were not exercised independently."
+    },
+    {
+      "id": "E4",
+      "kind": "reproduction",
+      "locator": "src/opencode/tool-overrides/store.ts:85–101; src/cli/pi-retired-tools.ts:177–205",
+      "claim": "Both JSON migrations diagnosed 9007199254740993 and 1e400 and left the original bytes and legacy entries unchanged. Focused tests confirmed equivalent numeric spellings still migrate.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E5",
+      "kind": "command",
+      "locator": "HEAD afd2585e; six focused Vitest files; thoth-sdd verify validator",
+      "claim": "190 tests passed, verify-stage validation passed, and the worktree was clean with an unchanged record-prefix digest.",
+      "basis": "observed",
+      "uncertainty": "Root's full suite, typecheck, CI check, and build were not rerun independently."
+    }
+  ],
+  "verification": [
+    {
+      "check": "Prior findings and repair-diff regressions",
+      "method": "Reproduced prior cases on HEAD with isolated fixtures and ran focused Vitest suites without cache.",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2", "E3", "E4", "E5"],
+      "reason": "All prior reproductions now satisfy the assigned requirements; focused coverage passed."
+    },
+    {
+      "check": "Record binding",
+      "method": "Ran verify-stage validation and hashed the exact bytes before the Authorization heading.",
+      "outcome": "pass",
+      "evidenceIds": ["E5"],
+      "reason": "The current record validated and its prefix digest was stable."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root → validate gate result and run archive-stage validation.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/migrate-librarian-tools.md",
+    "reviewedRecordSha256": "e5c8aad17f71c082d01b7b96a5b3cb61073cef1ffac033e0f79e6bd7dff078c4"
+  }
+}
 ```
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
-- S-4: PENDING | check | evidence
-- S-5: PENDING | check | evidence
-- S-6: PENDING | check | evidence
+- S-1: PASS | Pi global migration tests (live/.bak/.bak.N, interruption, user removal, regeneration, shadow deferral) in pnpm vitest run src (3,005 passed at 84745035) | commits 6a61612a, 84745035; Oracle R-2 pass
+- S-2: PASS | Pi startup overlay migration tests (union, legacy key, preserved keys, concurrent change, malformed, Install/Update/Sync untouched) | commits 6a61612a, 84745035; Oracle R-3 pass
+- S-3: PASS | OpenCode layering store/agents/TUI/RPC tests in pnpm vitest run src/opencode src/tui/tools (252 passed) | commit bb20e250
+- S-4: PASS | OpenCode migration tests (both scopes, overlap blocking incl. shipped deny and cross-scope wildcard, junction rejection) | commits bb20e250, 7bc6d682; Oracle R-1/R-3 pass
+- S-5: PASS | shared warning assertions in Pi and OpenCode suites | commits 6a61612a, bb20e250
+- S-6: PASS | typecheck, check:ci, build pass; evals 201 passed; integration:sync twice no drift; docs updated | commits 0287a455, 7bc6d682, 84745035
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:3d58ff9a88275c2ac895d44bd17900b9034b7a85b37b09dadaedf98d8a422958
 
-**Archive**: PENDING
+**Archive**: READY

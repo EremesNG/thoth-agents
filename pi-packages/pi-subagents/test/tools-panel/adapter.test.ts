@@ -21,6 +21,13 @@ const adapterModule = new URL(
   import.meta.url,
 ).href;
 const extensionModule = new URL('../../../../src/pi.ts', import.meta.url).href;
+const specialistsModule = new URL(
+  '../../../../src/harness/pi-specialists.ts',
+  import.meta.url,
+).href;
+const { PI_SPECIALIST_ROLES } = (await import(specialistsModule)) as {
+  PI_SPECIALIST_ROLES: readonly string[];
+};
 const { createPiToolsPanelAdapter } = (await import(adapterModule)) as {
   createPiToolsPanelAdapter(piRoot: string): ToolsPanelAdapter;
 };
@@ -46,7 +53,7 @@ function fixture() {
   const global = path.join(root, 'global');
   vi.stubEnv('PI_CODING_AGENT_DIR', global);
   fs.mkdirSync(path.join(global, 'agents'), { recursive: true });
-  for (const role of ['explorer', 'librarian', 'oracle', 'designer', 'worker'])
+  for (const role of PI_SPECIALIST_ROLES)
     fs.writeFileSync(
       path.join(global, 'agents', `thoth-${role}.md`),
       `---\nname: thoth-${role}\nmanaged-by: thoth-agents\ntools: "*, read, agent_browser_*, mystery_tool"\n---\nBody.\n`,
@@ -74,7 +81,7 @@ test.each([
 test.each([
   'overview',
   'tools',
-])('reset and save materializes only adapter defaults for all five roles from %s', (screen) => {
+])('reset and save materializes only adapter defaults for all managed roles from %s', (screen) => {
   const { root, global } = fixture();
   shared[toolsPanelRegistryKey] = {
     version: 1,

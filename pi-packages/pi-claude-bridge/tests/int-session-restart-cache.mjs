@@ -45,7 +45,7 @@ async function startProcess(name, sessionFile) {
 		sessionDir: SESSION_DIR,
 		sessionFile,
 		args: ["--model", MODEL, "--thinking", "off", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "-e", FIXTURE],
-		env: { PI_CODING_AGENT_DIR: AGENT_DIR, PI_OFFLINE: "1", PI_TELEMETRY: "0" },
+		env: { PI_CODING_AGENT_DIR: AGENT_DIR, PI_OFFLINE: "1" },
 		defaultTimeout: TIMEOUT,
 	});
 	harness.start();

@@ -904,4 +904,14 @@ Thoth-owned Pi tool definitions with side effects (subagent lifecycle, messaging
 
 - **GIVEN** a qualified configuration where Claude Code retried an overloaded streaming request and answered with a non-streaming reply containing three tool calls
 - **WHEN** the bridge receives the reply as separate same-id assistant frames and Claude Code dispatches the first call
-- **THEN** Pi executes all three calls in one turn, whereas an error result or Claude Code rejection observed before publishing ends the turn with one explicit error carrying an observed actionable cause and no tool runs, and a missing fence within the bound or an unqualified configuration ends the turn with an explicit error instead of hanging or publishing success 
+- **THEN** Pi executes all three calls in one turn, whereas an error result or Claude Code rejection observed before publishing ends the turn with one explicit error carrying an observed actionable cause and no tool runs, and a missing fence within the bound or an unqualified configuration ends the turn with an explicit error instead of hanging or publishing success
+
+### Requirement: Native subagent usage accounting
+
+On Pi versions exposing `pi.appendUsage`, `@thoth-agents/pi-subagents` MUST append exactly one native usage record of kind `subagent` per child assistant message with usage to the owning parent session, attributed to the child's provider and response model with its full token and cost breakdown, MUST gate every message by an accounted identity shared by native and custom paths so that restore, reload, resume, continuation replay or republish never appends again, MUST NOT append into any session other than the live captured parent and MUST NOT throw on a stale API, MUST restore that identity from checkpoints and from the note of surviving native records, which names the originating parent session so only the session's own records count as its spend, MUST keep natively recorded spend out of its persisted custom ledger while its published subagent total still covers all owned subagent spend and states the owned native part, and Thoth cost surfaces combining native session cost with that total MUST subtract only that stated native part so each subagent message counts exactly once; without `pi.appendUsage` all subagent spend MUST remain in the custom ledger as before.
+
+#### Scenario: Native subagent usage accounting
+
+- **GIVEN** a Pi 1.8 parent session with a legacy restored subagent total of $0.50 and a running subagent
+- **WHEN** the child completes two assistant messages costing $0.10 and $0.20, a continuation replays them and the session is then reloaded
+- **THEN** the session holds exactly two native `subagent` usage records with the child's provider and model, the persisted custom ledger stays $0.50, the published subagent total is $0.80 with $0.30 native, the status line and sidebar Session Cost include $0.80 of subagent spend once, and the sidebar Cost panel total is at least $0.80

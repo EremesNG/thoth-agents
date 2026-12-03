@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { lstatSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const isolatedPaths = {
@@ -7,7 +7,8 @@ export const isolatedPaths = {
   OPENCODE_TEST_HOME: 'home',
   APPDATA: 'appdata',
   LOCALAPPDATA: 'localappdata',
-  PROGRAMDATA: 'programdata',
+  // OpenCode 2.4.4 reads process.env.ProgramData for Windows system config.
+  ProgramData: 'programdata',
   TEMP: 'tmp',
   TMP: 'tmp',
   TMPDIR: 'tmp',
@@ -29,7 +30,38 @@ const platformKeys = new Set([
   'PATHEXT',
 ]);
 
-export function buildIsolatedEnv(root: string, parent: NodeJS.ProcessEnv) {
+function hostManagedPaths() {
+  // The 2.4.4 Linux CLI's ConfigDiscovery always consults this path; its
+  // internal system override is not exposed by `run --standalone`.
+  if (process.platform === 'linux') return ['/etc/opencode'];
+  if (process.platform === 'win32') return []; // Redirected via ProgramData.
+  throw new Error(
+    'OpenCode E2E isolation is supported on Linux and Windows only.',
+  );
+}
+
+export function buildIsolatedEnv(
+  root: string,
+  parent: NodeJS.ProcessEnv,
+  managedPaths: readonly string[] = hostManagedPaths(),
+) {
+  for (const path of managedPaths) {
+    // lstat also rejects a symlink, even if its target is currently absent.
+    let present: boolean;
+    try {
+      present = lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+    } catch (cause) {
+      throw new Error(
+        `Cannot isolate OpenCode E2E: cannot inspect host managed config path: ${path}`,
+        { cause },
+      );
+    }
+    if (present) {
+      throw new Error(
+        `Cannot isolate OpenCode E2E: host managed config path exists: ${path}`,
+      );
+    }
+  }
   const platform = Object.fromEntries(
     Object.entries(parent).filter(([key, value]) => {
       // Windows environments are case-insensitive (notably Path).

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -46,6 +46,26 @@ test('constructs isolated path directories and inherits only platform essentials
     }
     expect(existsSync(cwd)).toBe(true);
     expect(existsSync(env.XDG_DATA_HOME)).toBe(true);
+  });
+});
+
+test('refuses to prepare a CLI launch when a managed config path exists', () => {
+  withScratch((root) => {
+    const managed = join(root, 'managed', 'opencode');
+    const isolated = join(root, 'isolated');
+    mkdirSync(managed, { recursive: true });
+    expect(() => buildIsolatedEnv(isolated, {}, [managed])).toThrow(
+      `Cannot isolate OpenCode E2E: host managed config path exists: ${managed}`,
+    );
+    expect(existsSync(isolated)).toBe(false);
+  });
+});
+
+test('rejects a missing native platform package rather than using a wrapper or downloading', () => {
+  withScratch((root) => {
+    expect(() => resolveCli({}, root)).toThrow(
+      /OpenCode CLI 2\.4\.4 native platform package @opencode\/cli-.* not found.*--frozen-lockfile/,
+    );
   });
 });
 

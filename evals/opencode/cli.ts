@@ -4,21 +4,36 @@ import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const expectedVersion = '2.4.4';
-const installed = resolve(
-  import.meta.dirname,
-  // The pinned package installs its native binary at this bin target on all OSes.
-  'cli/node_modules/@opencode/cli/bin/opencode.exe',
-);
+const cliStore = resolve(import.meta.dirname, 'cli/node_modules/.pnpm');
 
 type SpawnOptions = { cwd: string; env: NodeJS.ProcessEnv };
 
-export function resolveCli(parent: NodeJS.ProcessEnv) {
-  const bin = parent.OPENCODE_E2E_BIN
-    ? resolve(parent.OPENCODE_E2E_BIN)
-    : installed;
+export function resolveCli(parent: NodeJS.ProcessEnv, store = cliStore) {
+  if (parent.OPENCODE_E2E_BIN) {
+    const bin = resolve(parent.OPENCODE_E2E_BIN);
+    if (!existsSync(bin)) {
+      throw new Error(
+        `OpenCode CLI ${expectedVersion} not found at ${bin} (OPENCODE_E2E_BIN).`,
+      );
+    }
+    return bin;
+  }
+
+  const platform = process.platform === 'win32' ? 'windows' : process.platform;
+  const packageName = `@opencode/cli-${platform}-${process.arch}`;
+  // Use the pinned wrapper's pnpm dependency link, never the wrapper's bin
+  // (which is populated by postinstall) or Node's ambient module resolution.
+  const bin = resolve(
+    store,
+    `@opencode+cli@${expectedVersion}`,
+    'node_modules',
+    packageName,
+    'bin',
+    platform === 'windows' ? 'opencode.exe' : 'opencode',
+  );
   if (!existsSync(bin)) {
     throw new Error(
-      `OpenCode CLI ${expectedVersion} not found at ${bin}. Run pnpm --dir evals/opencode/cli install --frozen-lockfile or set OPENCODE_E2E_BIN to the native executable.`,
+      `OpenCode CLI ${expectedVersion} native platform package ${packageName} not found at ${bin}. Run pnpm --dir evals/opencode/cli install --frozen-lockfile or set OPENCODE_E2E_BIN to the native executable.`,
     );
   }
   return bin;

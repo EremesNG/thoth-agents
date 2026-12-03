@@ -12,7 +12,7 @@ const pathKeys = [
   'USERPROFILE',
   'APPDATA',
   'LOCALAPPDATA',
-  'PROGRAMDATA',
+  'ProgramData',
   'TEMP',
   'TMP',
   'TMPDIR',

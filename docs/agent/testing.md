@@ -33,9 +33,11 @@ Replace `path/to/test` with a real test; do not literally run the placeholder.
 
 From the root, run `pnpm run build`, then
 `pnpm --dir evals/opencode/cli install --frozen-lockfile`, then
-`pnpm run test:opencode-e2e`. The CLI is installed outside root dependencies.
-Set `OPENCODE_E2E_BIN` to a native executable to bypass the CLI install. Either
-way, `--version` must report exactly `2.4.4`; a missing or mismatched CLI fails
+`pnpm run test:opencode-e2e`. The isolated install disables lifecycle scripts.
+The lane runs the native platform binary directly from the frozen lockfile's
+package, without invoking the CLI wrapper or downloading a fallback. Set
+`OPENCODE_E2E_BIN` to a native executable to bypass the install. Either way,
+`--version` must report exactly `2.4.4`; a missing or mismatched CLI fails
 rather than skips.
 
 [`evals/opencode/`](../../evals/opencode/) runs the real CLI via
@@ -54,8 +56,11 @@ not CLI final text:
 
 Verdicts are checked on the first parent request carrying `<background-result>`.
 Each run uses a fresh temp root for `HOME`, `USERPROFILE`, `OPENCODE_TEST_HOME`,
-`APPDATA`, `LOCALAPPDATA`, `PROGRAMDATA`, `TEMP`/`TMP`/`TMPDIR`, and
-`XDG_{CONFIG,DATA,CACHE,STATE}_HOME`. The cwd is `OPENCODE_CONFIG_DIR`;
+`APPDATA`, `LOCALAPPDATA`, `ProgramData`, `TEMP`/`TMP`/`TMPDIR`, and
+`XDG_{CONFIG,DATA,CACHE,STATE}_HOME`. Windows managed config is redirected via
+`ProgramData`; Linux runs fail before launch if `/etc/opencode` exists or cannot
+be checked, because OpenCode 2.4.4 does not expose an override for that path.
+The cwd is `OPENCODE_CONFIG_DIR`;
 `OPENCODE_DISABLE_PROJECT_CONFIG`, `OPENCODE_DISABLE_CLAUDE_CODE`, and
 `OPENCODE_DISABLE_MODELS_FETCH` are set to `1`. Host credentials and proxy
 settings are not inherited, and Thoth MCPs are disabled. The isolation check

@@ -174,7 +174,7 @@ describe('parallel CI workflow', () => {
     }
   });
 
-  test('pins the isolated OpenCode CLI install and allows only its build script', () => {
+  test('pins the isolated OpenCode CLI and platform binaries without lifecycle scripts', () => {
     const cli = '@opencode/cli';
     const dir = 'evals/opencode/cli';
     const manifest = JSON.parse(readFileSync(`${dir}/package.json`, 'utf8'));
@@ -188,6 +188,16 @@ describe('parallel CI workflow', () => {
     expect(lock.packages?.[`${cli}@2.4.4`]?.resolution?.integrity).toMatch(
       /^sha512-\S+$/,
     );
-    expect(workspace.allowBuilds).toEqual({ [cli]: true });
+    for (const platform of ['linux-x64', 'windows-x64']) {
+      const native = `${cli}-${platform}`;
+      expect(
+        lock.snapshots?.[`${cli}@2.4.4`]?.optionalDependencies?.[native],
+      ).toBe('2.4.4');
+      expect(lock.packages?.[`${native}@2.4.4`]?.resolution?.integrity).toMatch(
+        /^sha512-\S+$/,
+      );
+    }
+    expect(workspace).not.toHaveProperty('allowBuilds');
+    expect(workspace.ignoreScripts).toBe(true);
   });
 });

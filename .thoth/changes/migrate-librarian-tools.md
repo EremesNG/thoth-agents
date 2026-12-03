@@ -72,7 +72,7 @@ Make OpenCode project tool overrides layer on global ones like Pi, then, when th
 
 Approach: test first. Pi unit (global plus project), then OpenCode unit (layering, then migration), then docs/closeout. One Worker per unit, sequential; shared warning helper in `src/config/retired-role.ts`. Root commits each accepted unit.
 
-- [ ] S-1: Pi global librarian tools migrate into Explorer once
+- [x] S-1: Pi global librarian tools migrate into Explorer once
   - Outcome: digest-recorded union into the global Explorer definition from a live edited file or any backup form, written before retirement; survives regeneration
   - Known entrypoints: src/cli/pi-resources.ts:27–45,107–113,165–199,230–327; src/cli/pi-tool-config.ts:230–291; src/harness/writers/pi-agent.ts:17–53; src/cli/fixtures/pi-v0.18-retired-librarian.md; src/pi.ts:187–228; src/cli/operations/pi.ts:777–791,984–1014,1292–1301; src/config/retired-role.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md
@@ -85,8 +85,8 @@ Approach: test first. Pi unit (global plus project), then OpenCode unit (layerin
   - Focused check and PASS evidence: pnpm vitest run src/cli src/pi.test.ts; pnpm run typecheck
   - Return milestone: tests green with diff summary (together with S-2)
   - Stop / reassessment: marker field rejected by pi-subagents frontmatter parsing
-  - Commit: PENDING
-- [ ] S-2: Pi project overlay librarian tools migrate into Explorer at startup
+  - Commit: 6a61612a
+- [x] S-2: Pi project overlay librarian tools migrate into Explorer at startup
   - Outcome: raw-JSON patch of the startup project's `.pi/subagents.json`, compare-before-replace, startup only
   - Known entrypoints: src/cli/pi-resources.ts:47–59,208–220; src/pi.ts:187–228; pi-packages/pi-subagents/src/config.ts:735–805 (format reference only)
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
@@ -99,7 +99,7 @@ Approach: test first. Pi unit (global plus project), then OpenCode unit (layerin
   - Focused check and PASS evidence: as S-1
   - Return milestone: with S-1
   - Stop / reassessment: startup cannot write without changing pi-subagents
-  - Commit: PENDING
+  - Commit: 6a61612a
 - [ ] S-3: OpenCode project rules layer on global rules
   - Outcome: effective = global then project per role; empty/absent project inherits
   - Known entrypoints: src/opencode/tool-overrides/store.ts:77–109; src/opencode/tool-overrides/evaluator.ts:31–49; src/opencode/agents.ts; src/tui/tools/model.ts:103–153,191; src/tui/tools/flow.ts:324–333; src/opencode/tool-rpc-handlers.ts:45–68; tests src/opencode/tool-overrides/store.test.ts, src/opencode/agents.test.ts, src/tui/tools/{model,flow}.test.ts, and RPC preview coverage (add a test file if none exists)

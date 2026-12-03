@@ -4,6 +4,10 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Run background tasks and command watches with Git Bash on Windows under Pi 1.8.
+
 ## [0.8.3] - 2026-11-27
 
 ### Changed

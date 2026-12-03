@@ -45,6 +45,73 @@ function setup(launch = vi.fn()) {
 
 describe('job operations', () => {
   it.each([
+    {
+      transport: 'env',
+      args: ['-c', 'eval "$PI_BASH_COMMAND"'],
+      expectedArgs: ['-c', 'eval "$PI_BASH_COMMAND"'],
+      expectedCommandEnv: 'set -e\nprintf "café\\n"',
+      expectedInput: '',
+    },
+    {
+      transport: 'stdin',
+      args: ['-s'],
+      expectedArgs: ['-s'],
+      expectedCommandEnv: 'stale',
+      expectedInput: 'set -e\nprintf "café\\n"',
+    },
+    {
+      transport: 'argv',
+      args: ['-c'],
+      expectedArgs: ['-c', 'set -e\nprintf "café\\n"'],
+      expectedCommandEnv: 'stale',
+      expectedInput: '',
+    },
+    {
+      transport: undefined,
+      args: ['-c'],
+      expectedArgs: ['-c', 'set -e\nprintf "café\\n"'],
+      expectedCommandEnv: 'stale',
+      expectedInput: '',
+    },
+  ] as const)('passes the prefixed command using $transport transport', async ({
+    transport,
+    args,
+    expectedArgs,
+    expectedCommandEnv,
+    expectedInput,
+  }) => {
+    const { job, exit } = fakeJob();
+    const input: Buffer[] = [];
+    job.stdin.on('data', (chunk) => input.push(chunk));
+    exit.resolve({ code: 0 });
+    job.stdout.push(null);
+    job.stderr.push(null);
+    const launch = vi.fn(async () => job);
+    const operations = createJobOperations({
+      launch,
+      fallback: { exec: vi.fn() },
+      warn: vi.fn(),
+      prefix: 'set -e\n',
+      resolveShell: () => ({
+        shell: 'C:/bash.exe',
+        args: [...args],
+        commandTransport: transport,
+      }),
+    });
+    const cwd = process.cwd();
+    const env = { HELLO: 'world', PI_BASH_COMMAND: 'stale' };
+    await operations.exec('printf "café\\n"', cwd, { onData: vi.fn(), env });
+    expect(launch).toHaveBeenCalledExactlyOnceWith({
+      file: 'C:/bash.exe',
+      args: expectedArgs,
+      cwd,
+      env: { HELLO: 'world', PI_BASH_COMMAND: expectedCommandEnv },
+    });
+    expect(Buffer.concat(input).toString()).toBe(expectedInput);
+    expect(env.PI_BASH_COMMAND).toBe('stale');
+  });
+
+  it.each([
     false,
     true,
   ])('never feeds stdin after launch cancellation (launch already resolved: %s)', async (resolvedFirst) => {

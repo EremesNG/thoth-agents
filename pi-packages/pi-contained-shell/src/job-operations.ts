@@ -1,15 +1,16 @@
 import { finished } from 'node:stream/promises';
-import type {
-  BashOperations,
-  getShellConfig,
-} from '@earendil-works/pi-coding-agent';
+import type { BashOperations } from '@earendil-works/pi-coding-agent';
+import * as piSdk from '@earendil-works/pi-coding-agent';
 import {
   JobLauncherUnavailable,
   type LaunchedJob,
   launchInJob,
 } from '@thoth-agents/pi-core/windows-job';
 
-type ShellConfig = ReturnType<typeof getShellConfig>;
+// Pi versions before 1.8 do not export this name.
+const commandEnvVar = piSdk.SHELL_COMMAND_ENV_VAR ?? 'PI_BASH_COMMAND';
+
+type ShellConfig = ReturnType<typeof piSdk.getShellConfig>;
 export interface JobOperationsOptions {
   resolveShell: () => ShellConfig;
   fallback: BashOperations;
@@ -112,15 +113,17 @@ export function createJobOperations(
             );
       try {
         const shell = options.resolveShell();
+        const transport = shell.commandTransport ?? 'argv';
         const text = (options.prefix ?? '') + command;
+        const shellEnv = env ?? process.env;
         const launch = (options.launch ?? launchInJob)({
           file: shell.shell,
-          args:
-            shell.commandTransport === 'stdin'
-              ? shell.args
-              : [...shell.args, text],
+          args: transport === 'argv' ? [...shell.args, text] : shell.args,
           cwd,
-          env: env ?? process.env,
+          env:
+            transport === 'env'
+              ? { ...shellEnv, [commandEnvVar]: text }
+              : shellEnv,
         });
         let job: LaunchedJob;
         try {
@@ -158,10 +161,7 @@ export function createJobOperations(
             started,
           );
         }
-        const input =
-          !cancellation && shell.commandTransport === 'stdin'
-            ? text
-            : undefined;
+        const input = !cancellation && transport === 'stdin' ? text : undefined;
         const result = await runJob(
           job,
           input,

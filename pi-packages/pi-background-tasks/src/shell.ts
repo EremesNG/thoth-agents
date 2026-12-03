@@ -6,6 +6,7 @@ export interface ResolvedShell {
   kind: ShellKind;
   executable: string;
   args: string[];
+  commandTransport?: 'argv' | 'env';
   label: string;
   edition?: string;
   version?: string;
@@ -27,7 +28,7 @@ function discoverShell(kind: Exclude<ShellKind, 'none'>, cwd: string): ResolvedS
   if (!/(?:^|\/)bash(?:\.exe)?$/i.test(path) || /\/(?:system32|sysnative)\/bash\.exe$/i.test(path) || config.commandTransport === 'stdin') {
     throw new Error(`Pi resolved ${config.shell}, which is not a supported local bash (sh and WSL are unsupported)`);
   }
-  return { kind, executable: config.shell, args: [...config.args], label: `bash (${config.shell})` };
+  return { kind, executable: config.shell, args: [...config.args], commandTransport: config.commandTransport, label: `bash (${config.shell})` };
 }
 
 export function detectShells(cwd?: string, options?: { registration?: false }): ShellDetection;

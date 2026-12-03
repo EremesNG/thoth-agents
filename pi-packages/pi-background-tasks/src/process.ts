@@ -303,16 +303,33 @@ export function processExists(pid: number): boolean {
   }
 }
 
-/** Run a command in its own process group, including any descendants holding output pipes. */
-export function commandExecution(spec: CommandSpec): { execPath: string; execArgs: string[]; shell: ShellUsed } {
+// Pi 1.8 exports this name; the literal also allows loading on older Pi,
+// which never selects env transport and does not export the constant.
+const SHELL_COMMAND_ENV_VAR = 'PI_BASH_COMMAND';
+
+/** Resolve the executable, arguments and environment for either spawn path. */
+export function commandExecution(spec: CommandSpec): { execPath: string; execArgs: string[]; env: NodeJS.ProcessEnv; shell: ShellUsed } {
   validateCommandSpec(spec);
+  const env = { ...process.env, ...spec.env };
   if (spec.shell === 'none') {
     const [command, ...args] = spec.argv!;
-    return { execPath: command!, execArgs: args, shell: { kind: 'none', executable: command!, label: `none (direct argv: ${command})` } };
+    return { execPath: command!, execArgs: args, env, shell: { kind: 'none', executable: command!, label: `none (direct argv: ${command})` } };
   }
-  const shell = resolveShell(spec.shell ?? 'bash', spec.cwd);
-  const { args, ...shellUsed } = shell;
-  return { execPath: shell.executable, execArgs: shell.kind === 'powershell' ? powerShellArguments(spec.command!) : [...args, spec.command!], shell: shellUsed };
+  const { args, commandTransport, ...shell } = resolveShell(spec.shell ?? 'bash', spec.cwd);
+  const command = spec.command!;
+  let execArgs = args;
+  if (commandTransport === 'env') {
+    // Windows environment names are case-insensitive. Pass exactly one spelling to the Job helper.
+    if (process.platform === 'win32') {
+      for (const name of Object.keys(env)) {
+        if (name.toUpperCase() === SHELL_COMMAND_ENV_VAR) delete env[name];
+      }
+    }
+    env[SHELL_COMMAND_ENV_VAR] = command;
+  } else {
+    execArgs = shell.kind === 'powershell' ? powerShellArguments(command) : [...args, command];
+  }
+  return { execPath: shell.executable, execArgs, env, shell };
 }
 
 /** Stdio for a spawned task: stdin is always ignored; stdout/stderr are piped (collected) or ignored (redirected into the log by the child itself). */
@@ -324,8 +341,7 @@ function spawnArgs(
   stdio: SpawnStdio,
   execution: ReturnType<typeof commandExecution>,
 ): ChildProcess {
-  const env = { ...process.env, ...spec.env };
-  const { execPath, execArgs } = execution;
+  const { execPath, execArgs, env } = execution;
   return spawn(execPath, execArgs, {
     cwd: spec.cwd,
     env,

@@ -141,9 +141,11 @@ describe.skipIf(!windows)('Windows shell containment', () => {
   ] as const)('contains %s abort descendants', async (kind) => {
     const marker = String(randomInt(100_000_000, 999_999_999));
     const bash = getShellConfig().shell.replaceAll("'", "''");
+    // Pi 1.8 passes Bash commands in the environment; only descendants show
+    // the marker in their command lines, so start two marked children.
     const command =
       kind === 'bash'
-        ? `sleep ${marker} | head -1`
+        ? `sleep ${marker} & sleep ${marker} & wait`
         : `& '${bash}' -c 'sleep ${marker} | head -1'`;
     const controller = new AbortController();
     const running = operations(kind).exec(command, process.cwd(), {

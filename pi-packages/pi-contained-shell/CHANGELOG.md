@@ -4,6 +4,10 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Restore contained Windows Bash execution with Pi 1.8 by passing commands through the environment instead of shell arguments.
+
 ## [0.1.2] - 2026-11-27
 
 ### Changed

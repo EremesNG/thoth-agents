@@ -20,7 +20,7 @@ export function spawnWindowsCommand(spec:CommandSpec,log:string,stderrLog?:strin
   const child=Object.assign(new EventEmitter(),{pid:undefined as number|undefined,unref(){}});
   let owned:PendingWindowsJob|undefined;
   const prepared=Promise.resolve().then(()=>{
-    owned=getWindowsJobClient().createJob({executable:execution.execPath,argv:execution.execArgs,cwd:spec.cwd || process.cwd(),env:{...process.env,...spec.env},log,stderrLog});
+    owned=getWindowsJobClient().createJob({executable:execution.execPath,argv:execution.execArgs,cwd:spec.cwd || process.cwd(),env:execution.env,log,stderrLog});
     return owned;
   });
   const ready=prepared.then(job=>job.ready);

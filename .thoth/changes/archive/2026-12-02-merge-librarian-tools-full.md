@@ -138,22 +138,64 @@ Verdict: `PASS`; Reviewed record SHA-256: 64 lowercase hex characters hashing
 exact UTF-8 bytes before the case-sensitive `## Authorization` heading. Use
 exactly one SHA field line; put notes on separate lines below the fields.
 
-**Reviewer**: PENDING
-**Independent from implementer**: PENDING
-**Verdict**: PENDING
-**Reviewed record SHA-256**: PENDING
+**Reviewer**: oracle
+**Independent from implementer**: Yes
+**Verdict**: PASS
+**Reviewed record SHA-256**: 22f121d47720caefea743d15da0714ff97035c7996ebe0f3ecb2913c1895b08a
+Oracle task subtask_thoth-oracle_1796262588608_e9e7bad1; round 1 FAIL (project-local shadow; user decision amended S-2; repaired by Worker 697d7b4b), round 2 PASS; delivered verdict valid, recordDigest match.
 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. The prior finding is closed under amended S-2: a project-local Explorer does not defer the global merge, remains unchanged, and is identified in the migration warning. A competing global Explorer still defers retirement.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "isolated fixture",
+      "locator": "697d7b4b: src/cli/pi-install.ts, src/pi.ts, src/cli/pi-resources.ts",
+      "claim": "With the project Explorer active and denying web_search, preview and startup both reported that the project file was not modified and additions applied only to global Explorer. Startup added web_search globally, blocked globally denied fetch_content, recorded the shipped Librarian digest, and removed Librarian. The project file remained byte-identical.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "fixture controls",
+      "locator": "697d7b4b: src/cli/pi-retired-tools.ts, src/cli/pi-resources.ts",
+      "claim": "With both project and global shadows present, startup preserved Librarian without marking Explorer. Removing only the global shadow enabled migration. A subsequent startup emitted no repeat migration warning.",
+      "basis": "observed",
+      "uncertainty": ""
+    }
+  ],
+  "verification": [
+    {
+      "check": "Amended S-2 and R-1 shadow behavior",
+      "method": "Reproduced the prior fixture using native Explorer lookup, setup preview, and the session_start handler.",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2"],
+      "reason": "The active project definition and the global migration destination were distinguished correctly in both behavior and reporting."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "root / archive validation",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/merge-librarian-tools-full.md",
+    "reviewedRecordSha256": "22f121d47720caefea743d15da0714ff97035c7996ebe0f3ecb2913c1895b08a"
+  }
+}
 ```
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
-- S-4: PENDING | check | evidence
+- S-1: PASS | full-union and denial-filtered advancement tests in pnpm vitest run src (3,013 passed at 71736d61); Pi suites 449 passed at 697d7b4b | commits 71736d61, 697d7b4b; Oracle R-1 pass
+- S-2: PASS | unedited merge, global shadow deferral and project-local note tests | commits 71736d61, 697d7b4b; Oracle R-1 pass
+- S-3: PASS | docs updated; typecheck, check:ci, build pass | commits 71736d61, 697d7b4b
+- S-4: PASS | marked Explorer exact-list restart test | commit 71736d61
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:f6cbdd7559790a561d5d24b17eedbd1ad1a01049efecf9e7e658a38aad5d88ab
 - Source: .thoth/specs/external-required-skills/spec.md | sha256:d91b28a01d054be44a0b5fcbd10239f6dba9c6549656f78bd7973eb3a8dc3eab
 
-**Archive**: PENDING
+**Archive**: READY

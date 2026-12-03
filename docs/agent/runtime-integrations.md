@@ -81,9 +81,14 @@ validator fields.
   effects are `allow|ask|deny`. Only explorer/oracle/designer/worker
   are editable. Ordered entries survive writes; invalid input loads with warnings,
   writes are atomic and whole-file revision conflicts return `TOOLS_CONFLICT`.
-- Project presence replaces global per role, including an empty list. Reset
-  deletes that scope's role entry, so project reset resumes global inheritance.
-  To mask global overrides with shipped defaults, save an empty project list.
+- Per role, global rules precede project rules. An absent or empty project list
+  inherits global rules; reset deletes only the selected scope's role entry.
+  TUI and RPC previews evaluate the combined list while saves persist only the
+  edited scope. On initialization or refresh, non-conflicting retired Librarian
+  allows move to the start of Explorer's rules in the same file. Explorer
+  `deny`/`ask` patterns in either scope block overlapping grants; the migration
+  removes the retired entry and reports grants added or blocked and restrictions
+  not migrated.
 - `context.ts` owns mutable `toolState`; `agents.ts` keeps shipped arrays exactly
   when there are no effective overrides. Otherwise it appends resource-`*`
   overrides, then a final locked `subagent` deny. Orchestrator is unaffected and

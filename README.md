@@ -346,9 +346,15 @@ session → project pin → global active → read-only `default`. Profiles live
 Other harnesses use their own model configuration and capability rules.
 
 In OpenCode, `/subagents-tools` edits global/project allow/ask/deny overrides for
-the four specialists, independently of model profiles. Project entries replace
-global entries per role; `subagent` stays locked. See the
+the four specialists, independently of model profiles. Project rules now run
+after global rules instead of replacing them. An empty project list inherits
+global rules, so existing projects may see permission changes. `subagent`
+stays locked. See the
 [tool-permission guide and limits](docs/provider-configurations.md#manage-tool-permissions-inside-opencode).
+Eligible Librarian grants migrate automatically to Explorer in
+[Pi](docs/installation.md#retired-librarian-tool-grants) and
+[OpenCode](docs/provider-configurations.md#retired-librarian-tool-grants);
+Librarian denials and models do not migrate.
 
 See [Provider Configuration](docs/provider-configurations.md) and
 [Codex Model Customization](docs/codex-model-customization.md).

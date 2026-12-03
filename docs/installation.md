@@ -737,7 +737,7 @@ for example `tools: "read, agent_browser_*"`. Every glob, including `*`, selects
 from all registered root tools (active and inactive), minus native `subagent_*`
 exclusions and the definition's `disallowed_tools`. Tools matched while inactive
 in the root reach the child, where they can be activated. Synchronization retains
-operator selections, including `*` and other globs, without migration.
+operator selections, including `*` and other globs, on active definitions.
 
 Edit `disallowed_tools` manually as a comma-separated string or YAML list of exact
 names to deny injected tools absent from the panel or trim glob results. For
@@ -776,6 +776,24 @@ CLIs such as `codegraph` even without a directly exposed CodeGraph MCP tool.
 This command requires Pi's interactive TUI and tool-discovery APIs; unsupported
 hosts receive a diagnostic without configuration writes. Reload Pi after updating
 the extension to register the command.
+
+### Retired Librarian tool grants
+
+Pi automatically adds eligible Librarian tool customizations to Explorer. For
+Thoth-owned global `thoth-librarian.md` definitions and their retirement backups,
+only tools beyond the old shipped defaults move. Backups are preserved; the
+`thoth-librarian-tool-migrations` marker in Explorer prevents the same source
+from re-adding tools you later remove. Install, Update and Sync show planned
+global migrations in their previews without writing.
+
+At startup, Pi also merges the current project's Librarian `tools.add` entries
+into Explorer in `.pi/subagents.json` and removes the retired entries. Install,
+Update and Sync do not edit project overlays. Project Markdown definitions are
+not migrated. Other projects migrate when next opened.
+
+Explorer's denials and project removals still apply. Migration warnings name the
+file and list added tools, blocked grants and unmigrated restrictions. Librarian
+`disallowed_tools`, `tools.remove`, models, effort and prompts are not copied.
 
 ## OpenCode legacy skill copies
 

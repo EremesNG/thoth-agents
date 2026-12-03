@@ -168,9 +168,12 @@ files use this schema; omitted roles inherit:
 }
 ```
 
-A project entry **replaces the entire global list for that role**, even when
-its `overrides` list is empty. Other roles are unaffected. Within the effective
-list, order matters: **last matching rule wins**. Patterns match the whole
+For each role, global rules run first and project rules run afterward. An
+absent or empty project list inherits the global rules unchanged. **Upgrade
+note:** project entries used to replace the global list. Projects that relied
+on that behavior may now have different effective permissions. The editor and
+its permission preview show the combined rules, but each scope saves only its
+own list. **Last matching rule wins.** Patterns match the whole
 action: `*` includes `/`, `?` matches one character, and matching is
 case-insensitive on Windows.
 
@@ -181,12 +184,21 @@ rules are shipped role permissions → ordered overrides with `resource: "*"`
 A `deny` at resource `*` hides the tool from the model; `ask` prompts for approval.
 These are host permissions, not an OS sandbox.
 
-**Reset to defaults** removes the selected scope's entry for that role and
-persists immediately after confirmation. Resetting project scope resumes global
-inheritance, so it need not restore shipped defaults. To suppress global
-customization for one project, use **Mask global overrides for this project
-(save empty list)** in the project scope; **Remove project entry (use global)**
-undoes it.
+**Reset global overrides** or **Reset project overrides** removes that scope's
+entry for the role after confirmation. After a project reset, global rules
+still apply; to change a global effect in one project, add a matching project
+rule with the intended effect.
+
+### Retired Librarian tool grants
+
+On context initialization or refresh, OpenCode migrates retired `librarian`
+entries in the global and current project's `tools.json`. It prepends eligible
+`allow` rules to Explorer's list in the same file, so Explorer's existing
+rules in that scope still win. Grants that overlap an Explorer `deny` or `ask`
+pattern in either scope are blocked. The migration removes the retired entry
+and warns with the file, added grants, blocked grants and unmigrated
+restrictions. Librarian `deny` and `ask` rules, models and other settings are
+not transferred. Other projects migrate when next opened.
 
 ### Permission caveats and inventory limits
 

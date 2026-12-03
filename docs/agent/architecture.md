@@ -163,9 +163,10 @@ subscription classification. See [controls and compatibility](harness-packaging.
 - OpenCode ships only the `openai` built-in model profile. Profile model/variant
   pairs override root model settings without changing prompts or permissions;
   project profiles shadow same-named global ones. CLI profile writes are global.
-- Tool overrides are independent of profiles: project replaces global per
-  specialist (even an empty list), then ordered resource-`*` overrides follow
-  shipped rules and precede the locked `subagent` deny. No overrides preserves
+- Tool overrides are independent of profiles: global precedes project per
+  specialist (an absent or empty project list inherits global). These ordered
+  resource-`*` overrides follow shipped rules and precede the locked
+  `subagent` deny. No overrides preserves
   shipped permission arrays exactly; orchestrator is unchanged. Session policy
   may supersede displayed role effects; Code Mode removal is version-sensitive.
 - Owned workflow contracts are bundled; external skills come from canonical

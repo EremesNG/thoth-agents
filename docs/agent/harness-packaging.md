@@ -256,6 +256,17 @@
   Manual advanced globs, including `*`, expand against all registered root tools
   (active and inactive), minus native
   `subagent_*` exclusions and the definition's `disallowed_tools`.
+  Retired Librarian tool grants migrate additively to Explorer. Global sync
+  reads owned `thoth-librarian.md` definitions and their `.md.bak` or `.md.bak.N`
+  backups from both global discovery roots. It copies only tools beyond the
+  v0.18.0 shipped Librarian list and records each source digest in Explorer's
+  `thoth-librarian-tool-migrations` frontmatter in the same write, so later
+  removals are not undone. Install, Update and Sync preview global changes
+  without writing. Only Pi startup migrates the current project's
+  `.pi/subagents.json`: it merges `tools.add` from `thoth-librarian` or
+  `librarian` into `thoth-explorer`, then removes the retired entries in the
+  same write. Project Markdown is not migrated. Explorer's `disallowed_tools`
+  and applicable project `tools.remove` entries still win.
   `disallowed_tools` is a comma-separated string or YAML list of exact names,
   subtracted after resolution, including injected tools. Manual frontmatter
   editing covers injected tools absent from the panel and trimming glob results.

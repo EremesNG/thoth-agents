@@ -16,6 +16,14 @@ only for third-party or current API/version facts. It cites links, quotes
 relevant code, distinguishes official sources from community patterns, and
 returns evidence rather than recommendations.
 
+Librarian was merged into Explorer. Pi and OpenCode automatically add eligible
+Librarian tool grants to Explorer; they never transfer Librarian restrictions,
+models, effort or prompts. Migration warnings list the affected file, added
+grants, grants blocked by Explorer's restrictions and unmigrated restrictions.
+Only the current project is processed; other projects migrate when next opened.
+See [Pi migration](../installation.md#retired-librarian-tool-grants) and
+[OpenCode migration](../provider-configurations.md#retired-librarian-tool-grants).
+
 ## Product contract ownership
 
 The product coordinates specialist discovery, implementation, and independent

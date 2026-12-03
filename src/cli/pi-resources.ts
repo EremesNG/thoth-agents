@@ -25,6 +25,7 @@ import {
   writePiManagedText,
 } from './pi-managed-write';
 import {
+  globalPiExplorerShadow,
   mergePiRetiredToolGrants,
   PI_RETIRED_MIGRATION_SKIPPED,
   RETIRED_PI_RESEARCH_NAME,
@@ -445,15 +446,25 @@ export function syncPiSpecialists(
         if (current !== undefined)
           content = preserveOverrides(content, current, role);
         if (role === 'explorer') {
-          if (pending.length > 0)
-            ({ content, notices } = planExplorerMigration(content, pending));
-          for (const item of librarianSources)
-            if (item.live)
-              retired.push({
-                target: item.path,
-                content: item.bytes,
-                edited: item.digest !== RETIRED_PI_RESEARCH_DIGEST,
-              });
+          const shadow =
+            pending.length > 0
+              ? globalPiExplorerShadow(options.piRoot, target)
+              : undefined;
+          if (shadow) {
+            diagnostics.push(
+              `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${shadow} shadows the managed global Explorer; retired definitions were preserved for retry.`,
+            );
+          } else {
+            if (pending.length > 0)
+              ({ content, notices } = planExplorerMigration(content, pending));
+            for (const item of librarianSources)
+              if (item.live)
+                retired.push({
+                  target: item.path,
+                  content: item.bytes,
+                  edited: item.digest !== RETIRED_PI_RESEARCH_DIGEST,
+                });
+          }
         }
       } catch (error) {
         diagnostics.push(

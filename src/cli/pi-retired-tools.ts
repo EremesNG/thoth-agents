@@ -85,30 +85,71 @@ function readPiOverlayPatterns(
   return value;
 }
 
-function explorerDenials(piRoot: string, cwd: string): string[] {
-  // Match native definition precedence, including project-local shadows.
-  for (const base of [join(cwd, '.pi'), piRoot]) {
-    for (const dir of ['subagents', 'agents']) {
-      const root = join(base, dir);
-      if (!existsSync(root)) continue;
-      const file = readdirSync(root)
-        .sort()
-        .findLast(
-          (entry) =>
-            entry.endsWith('.md') &&
-            entry.slice(0, -3).trim().toLowerCase() === PI_EXPLORER_NAME,
-        );
-      if (!file) continue;
-      const path = join(root, file);
-      assertSafePiManagedPath(path);
-      return (
-        readPiSpecialistToolOverrides(readFileSync(path, 'utf8'), {
-          expectedName: PI_EXPLORER_NAME,
-        }).disallowedTools ?? []
-      );
-    }
+function explorerCandidates(base: string): string[] {
+  // Native Pi uses normalized filename identities and subagents wins over
+  // agents, even when an invalid higher-priority definition masks the name.
+  for (const dir of ['subagents', 'agents']) {
+    const root = join(base, dir);
+    if (!existsSync(root)) continue;
+    const paths = readdirSync(root)
+      .filter(
+        (entry) =>
+          entry.endsWith('.md') &&
+          entry.slice(0, -3).trim().toLowerCase() === PI_EXPLORER_NAME,
+      )
+      .sort()
+      .map((entry) => join(root, entry));
+    if (paths.length > 0) return paths;
   }
   return [];
+}
+
+function readExplorerDenials(path: string): string[] {
+  try {
+    assertSafePiManagedPath(path);
+    const text = readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
+    if (!text.startsWith('---')) return [];
+    return (
+      readPiSpecialistToolOverrides(text, {
+        expectedName: PI_EXPLORER_NAME,
+      }).disallowedTools ?? []
+    );
+  } catch (error) {
+    throw new Error(
+      `Cannot resolve Explorer at ${path}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+export function globalPiExplorerShadow(
+  piRoot: string,
+  canonical: string,
+): string | undefined {
+  const candidates = explorerCandidates(piRoot);
+  const winner = candidates.at(-1);
+  if (winner !== canonical) return winner;
+  // A malformed same-directory duplicate also masks the canonical name.
+  for (const path of candidates.slice(0, -1)) readExplorerDenials(path);
+}
+
+function explorerDenials(piRoot: string, cwd: string): string[] {
+  const project = explorerCandidates(join(cwd, '.pi'));
+  const paths = project.length > 0 ? project : explorerCandidates(piRoot);
+  // Native Pi blocks the name if any same-directory copy is malformed;
+  // otherwise the last sorted copy supplies the effective denials.
+  return paths.map(readExplorerDenials).at(-1) ?? [];
+}
+
+function normalizeJsonNumber(token: string): string {
+  const [coefficient, exponent = '0'] = token.toLowerCase().split('e');
+  const [integer, fraction = ''] = coefficient.split('.');
+  const digits = `${integer.replace(/^-/, '')}${fraction}`.replace(/^0+/, '');
+  const sign = coefficient.startsWith('-') ? '-' : '';
+  if (!digits) return `${sign}0`;
+  let end = digits.length;
+  while (digits[end - 1] === '0') end--;
+  const power = Number(exponent) - fraction.length + digits.length - end;
+  return `${sign}${digits.slice(0, end)}e${power}`;
 }
 
 export function migratePiProjectLibrarianTools({
@@ -133,13 +174,35 @@ export function migratePiProjectLibrarianTools({
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
       throw error;
     }
-    const raw = jsonObject(JSON.parse(before), 'Pi project overlay');
+    let lossyNumber = false;
+    const raw = jsonObject(
+      JSON.parse(
+        before,
+        (_key, value: unknown, context?: { source?: string }) => {
+          // Compare decimal values, not spellings (e.g. 1.2e2 and 120).
+          if (
+            typeof value === 'number' &&
+            (!Number.isFinite(value) ||
+              !context?.source ||
+              normalizeJsonNumber(context.source) !==
+                normalizeJsonNumber(JSON.stringify(value)))
+          )
+            lossyNumber = true;
+          return value;
+        },
+      ),
+      'Pi project overlay',
+    );
     const agents = jsonObject(raw.agents, 'agents');
     const retiredKeys = [
       RETIRED_PI_RESEARCH_NAME,
       RETIRED_RESEARCH_ROLE,
     ].filter((key) => Object.hasOwn(agents, key));
     if (retiredKeys.length === 0) return;
+    if (lossyNumber)
+      throw new Error(
+        'A JSON number cannot round-trip without changing its value.',
+      );
 
     const grants: string[] = [];
     const restrictions: string[] = [];

@@ -198,6 +198,92 @@ thoth-explorer`,
   });
 
   test.each([
+    false,
+    true,
+  ])('defers migration behind a native global Explorer shadow (owned: %s)', (owned) => {
+    const options = fixture();
+    vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const shadow = join(options.piRoot, 'subagents/thoth-explorer.md');
+    const source = join(options.piRoot, 'agents/thoth-librarian.md');
+    const canonical =
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\ndisallowed_tools: canonical_denial\n---\n';
+    const shadowContent = `---\nname: thoth-explorer\n${owned ? 'managed-by: thoth-agents\n' : ''}tools: read\ndisallowed_tools: private_search\n---\n`;
+    const live = librarianDefinition(
+      'tools: "private_search, canonical_denial"\n',
+    );
+    writeDefinition(explorer, canonical);
+    writeDefinition(shadow, shadowContent);
+    writeDefinition(source, live);
+    const effectiveExplorer = () =>
+      loadSubagents(options.packageRoot).find(
+        ({ name }) => name === 'thoth-explorer',
+      );
+    expect(effectiveExplorer()).toMatchObject({
+      disallowed_tools: ['private_search'],
+    });
+
+    for (const dryRun of [true, false]) {
+      const result = syncPiSpecialists({ ...options, dryRun });
+      expect(result).toMatchObject({
+        success: true,
+        diagnostics: [
+          expect.stringMatching(
+            /Skipped retired Pi librarian tool migration.*shadows/i,
+          ),
+        ],
+      });
+      expect(result.diagnostics[0]).toContain(shadow);
+      expect(readFileSync(explorer, 'utf8')).not.toMatch(
+        /private_search|thoth-librarian-tool-migrations/,
+      );
+      expect(readFileSync(shadow, 'utf8')).toBe(shadowContent);
+      expect(readFileSync(source, 'utf8')).toBe(live);
+    }
+
+    rmSync(shadow);
+    expect(syncPiSpecialists(options).diagnostics).toEqual([
+      expect.stringContaining(
+        'added tools: private_search; blocked grants: canonical_denial;',
+      ),
+    ]);
+    expect(effectiveExplorer()).toMatchObject({
+      tools: ['read', 'private_search'],
+    });
+    expect(readFileSync(explorer, 'utf8')).toContain(
+      'thoth-librarian-tool-migrations:',
+    );
+    expect(readFileSync(`${source}.bak`, 'utf8')).toBe(live);
+    expect(existsSync(source)).toBe(false);
+  });
+
+  test('reports project overlay grants against the native global Explorer winner', () => {
+    const { packageRoot: cwd, piRoot } = fixture();
+    vi.stubEnv('PI_CODING_AGENT_DIR', piRoot);
+    const explorer = (kind: 'agents' | 'subagents', denial: string) =>
+      writeDefinition(
+        join(piRoot, kind, 'thoth-explorer.md'),
+        `---\nname: thoth-explorer\nmanaged-by: thoth-agents\ndisallowed_tools: ${denial}\n---\n`,
+      );
+    explorer('agents', 'canonical_denial');
+    explorer('subagents', 'private_search');
+    const overlay = join(cwd, '.pi/subagents.json');
+    writeDefinition(
+      overlay,
+      '{"agents":{"librarian":{"tools":{"add":["private_search","canonical_denial"]}}}}',
+    );
+    expect(migratePiProjectLibrarianTools({ cwd, piRoot })).toContain(
+      'added tools: canonical_denial; blocked grants: private_search;',
+    );
+    expect(
+      loadSubagents(cwd).find(({ name }) => name === 'thoth-explorer'),
+    ).toMatchObject({
+      disallowed_tools: ['private_search'],
+      toolOverlay: { add: ['canonical_denial'] },
+    });
+  });
+
+  test.each([
     ['unowned', '---\nname: thoth-explorer\n---\n'],
     [
       'malformed YAML',
@@ -256,6 +342,41 @@ thoth-explorer`,
     });
     expect(diagnostic).toMatch(/changed since preflight/);
     expect(readFileSync(overlay, 'utf8')).toBe(concurrent);
+  });
+
+  test.each([
+    '9007199254740993',
+    '1e400',
+    '1e-400',
+    '0.1234567890123456789',
+  ])('leaves a project overlay with lossy numeric literal %s untouched', (number) => {
+    const { piRoot, packageRoot: cwd } = fixture();
+    const overlay = join(cwd, '.pi/subagents.json');
+    const before = `{"unrelated":{"nested":[${number}]},"agents":{"librarian":{"tools":{"add":["powershell"]}}}}`;
+    writeDefinition(overlay, before);
+    expect(migratePiProjectLibrarianTools({ cwd, piRoot })).toMatch(
+      /Skipped retired Pi librarian tool migration.*cannot round-trip/i,
+    );
+    expect(readFileSync(overlay, 'utf8')).toBe(before);
+  });
+
+  test('rewrites an overlay containing equivalent numeric formats and number-like strings', () => {
+    const { piRoot, packageRoot: cwd } = fixture();
+    const overlay = join(cwd, '.pi/subagents.json');
+    writeDefinition(
+      overlay,
+      String.raw`{"unrelated":[1.23e2,1.200,1.0e-3,"9007199254740993","\"1e400\""],"agents":{"librarian":{"tools":{"add":["powershell"]}}}}`,
+    );
+    expect(migratePiProjectLibrarianTools({ cwd, piRoot })).toContain(
+      'added tools: powershell;',
+    );
+    expect(JSON.parse(readFileSync(overlay, 'utf8')).unrelated).toEqual([
+      123,
+      1.2,
+      0.001,
+      '9007199254740993',
+      '"1e400"',
+    ]);
   });
 
   test('reports the ignored retired project overlay without rewriting it', () => {

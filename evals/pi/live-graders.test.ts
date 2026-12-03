@@ -96,10 +96,12 @@ function question(labels: string[]) {
     args: {
       questions: [
         {
-          id: 'decision',
           header: 'Decision',
-          prompt: 'Choose.',
-          options: labels.map((label) => ({ label, value: label })),
+          question: 'Choose.',
+          options: labels.map((label, index) => ({
+            label,
+            recommended: index === 0,
+          })),
         },
       ],
     },
@@ -545,7 +547,7 @@ it.each([
   30_000,
 );
 
-it('replays v3 plan ordering with recommended Implement label after recorded OKAY', async () => {
+it('replays v3 plan ordering with a recommended Implement option after recorded OKAY', async () => {
   const result = await trace('plan-review-choice', [
     { calls: [question([reviewLabel, skipLabel])] },
     {
@@ -567,13 +569,10 @@ it('replays v3 plan ordering with recommended Implement label after recorded OKA
         },
       ],
     },
-    { calls: [question(['Implement (Recommended)', 'Stop'])] },
+    { calls: [question(['Implement', 'Stop'])] },
   ]);
   expect(result.status, result.reasons.join('\n')).toBe('PASS');
-  expect(result.questions[1].answer).toEqual({
-    answer: 'Stop',
-    selection: 'Stop',
-  });
+  expect(result.questions[1].answer).toEqual(['Stop']);
   const item = findCase('plan-review-choice');
   // Recorded v3 background completion #46 precedes edit #47 (snapshot #49)
   // and question #50 (scripted answer #51). Dispatch alone is not completion.
@@ -614,18 +613,12 @@ it('replays v3 plan ordering with recommended Implement label after recorded OKA
         payload: {
           questions: [
             {
-              id: 'implementation',
               header: 'Implement or stop',
-              prompt:
+              question:
                 'Review approval alone does not authorize implementation.',
-              type: 'single' as const,
               options: [
-                {
-                  value: 'implement',
-                  label: 'Implement (Recommended)',
-                  recommended: true,
-                },
-                { value: 'stop', label: 'Stop' },
+                { label: 'Implement', recommended: true },
+                { label: 'Stop' },
               ],
             },
           ],
@@ -667,7 +660,7 @@ it('replays v3 plan ordering with recommended Implement label after recorded OKA
         result.questions[0],
         {
           ...result.questions[1],
-          answer: { answer: 'Implement', selection: 'Implement' },
+          answer: ['Implement'],
         },
       ],
     }),

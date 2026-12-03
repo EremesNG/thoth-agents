@@ -346,7 +346,8 @@ new packages must acquire both OS test lanes and a Linux typecheck.
 Pi-core provides typed, versioned `pi.events` channels. Pi-todo is a first-party
 fork of `@juicesharp/rpiv-todo` `2.12.0` with session-state publication through
 pi-core and open-task reinjection. Pi-questions-user is the first-party
-`ask_user_question` extension with typed questions and structured per-id answers.
+`ask_user_question` extension with optional single- or multi-select options and
+model-visible `"question"="answer"` pairs in the result text.
 The Windows package lanes' Vitest steps pass `--retry=2` so an isolated slow-runner failure does not block
 a release, while a consistent failure still fails; fix flakes at their cause
 rather than relying on retries. `workflow_dispatch` allows manual CI runs (for

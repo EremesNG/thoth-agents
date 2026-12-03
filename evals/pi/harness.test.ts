@@ -37,9 +37,26 @@ it('loads source extensions without a build, scripts questions and captures tool
             name: 'ask_user_question',
             args: {
               questions: [
-                { id: 'approval', header: 'Approval', prompt: 'Proceed?' },
+                {
+                  header: 'Approval',
+                  question: 'Proceed?',
+                  options: [
+                    { label: 'Yes', recommended: true },
+                    { label: 'No' },
+                  ],
+                },
+                { header: 'Reason', question: 'Why?' },
+                { header: 'Note', question: 'Anything else?' },
               ],
             },
+          },
+        ],
+      },
+      {
+        calls: [
+          {
+            name: 'ask_user_question',
+            args: { questions: [{ header: 'Timing', question: 'When?' }] },
           },
         ],
       },
@@ -51,19 +68,44 @@ it('loads source extensions without a build, scripts questions and captures tool
       { text: 'Completed.' },
     ]),
     model: { provider: 'eval-fixture', id: 'fixture' },
-    answers: [{ approval: 'yes' }],
+    answers: [['Yes', '', 'Tell Alex'], null],
     inspect: ({ agentDir }) => {
       expect(fs.existsSync(`${agentDir}/agents/thoth-worker.md`)).toBe(true);
     },
   });
   expect(result.status, result.reasons.join('\n')).toBe('PASS');
-  expect(result.questions[0].payload.questions[0].id).toBe('approval');
-  expect(result.questions[0].answer).toEqual({ approval: 'yes' });
+  expect(result.questions[0].payload.questions[0].question).toBe('Proceed?');
+  expect(result.questions[0].answer).toEqual(['Yes', '', 'Tell Alex']);
   expect(result.tools.map((call) => call.name)).toEqual([
+    'ask_user_question',
     'ask_user_question',
     'write',
   ]);
   expect(result.tools.every((call) => call.result !== undefined)).toBe(true);
+  expect(result.tools[0].result).toMatchObject({
+    content: [
+      {
+        type: 'text',
+        text: `User has answered your questions: "Proceed?"="Yes", "Why?"="Unanswered", "Anything else?"="Tell Alex". You can now continue with the user's answers in mind.`,
+      },
+    ],
+    details: {
+      questions: [
+        { selected: [{ label: 'Yes' }] },
+        { selected: [] },
+        { customText: 'Tell Alex' },
+      ],
+    },
+  });
+  expect(result.tools[1].result).toMatchObject({
+    content: [
+      {
+        type: 'text',
+        text: 'The user dismissed the questions without answering.',
+      },
+    ],
+    details: { cancelled: true, questions: [] },
+  });
   expect(result.writtenPaths).toContain('answer.txt');
 }, 30_000);
 

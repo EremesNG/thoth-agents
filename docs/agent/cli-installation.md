@@ -134,9 +134,10 @@ execution does not.
   v1 pi-core
   `thoth:subagents:usage` envelope, not the removed raw `thoth:subagent-usage` bus
   event (the checkpoint discriminator remains unchanged). The first-party
-  question extension supplies root-owned `ask_user_question` with stable ids,
-  single/multi/text/confirm types, previews, recommendations and structured
-  answers. Its expanded questionnaire replaces the editor without covering chat;
+  question extension supplies root-owned `ask_user_question` with
+  `header` and `question`, optional options and multi-select, and built-in free
+  text. The model reads `"question"="answer"` pairs in the result text.
+  Its expanded questionnaire replaces the editor without covering chat;
   `Ctrl+]` collapses to an editor-input dock and re-expands while open. See the
   [dock and focus contract](harness-packaging.md#pi-question-dock-and-editor-slot).
   Setup and applied Update

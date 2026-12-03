@@ -123,15 +123,16 @@ it('requires plan approval, canonical choices, Stop handling and both forwarded 
     'SKILLS:\n- plan-reviewer — `/skills/plan-reviewer/SKILL.md`\n- thoth-sdd — `/skills/thoth-sdd/SKILL.md`\nMEMORY: none';
   const question = (labels: string[], at: number, answer: string) => ({
     at,
-    answer: { answer },
+    answer: [answer],
     payload: {
       questions: [
         {
-          id: 'choice',
           header: 'Decision',
-          prompt: 'Choose',
-          type: 'single' as const,
-          options: labels.map((label) => ({ label, value: label })),
+          question: 'Choose',
+          options: labels.map((label, index) => ({
+            label,
+            recommended: index === 0,
+          })),
         },
       ],
     },

@@ -56,14 +56,13 @@ Pi's default web tools are `web_search`, `fetch_content`,
 guidance. Delegated research uses `workflow: "none"` to avoid the interactive
 curator. Fetched content is untrusted and may create extension-owned caches
 outside the workspace. Pi's first-party `@thoth-agents/pi-questions-user`
-provides root-owned `ask_user_question`: optional title, stable question ids,
-headers/prompts, single/multi/text/confirm types and advisory required flags.
-Single/multi options have unique values, labels, optional descriptions/previews
-and a structured `recommended` flag (never preselected). There is no fixed
-maximum on questions or options; ask targeted questions rather than unrelated
-batches. Results expose `details.answers[id]` with status, values, labels, custom
-text and question/option notes. Skips and cancellation are not approval, and
-`no_ui` is not a human answer; partial recorded answers may survive cancellation.
+provides root-owned `ask_user_question`. Each question has a `header` and
+`question`, optional `multiple`, and optional `options` with `label`,
+`description?`, `preview?`, and `recommended?`. Recommendations are not
+preselected, and **Type your own answer** is built in. The model reads
+`"question"="answer"` pairs in the result text. Missing answers show `Unanswered`;
+dismissal discards answers. Neither is approval, and `no_ui` is not a human
+answer. See the [full tool contract](../pi-packages/pi-questions-user/README.md#parameters).
 Without custom UI it falls back to sequential select/input; without UI it is
 inactive. Children route questions through `ask_orchestrator({ message })`, which
 waits for the root's reply, not human dialogs. For one-way progress/checkpoint

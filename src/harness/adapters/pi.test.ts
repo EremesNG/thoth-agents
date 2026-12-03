@@ -93,6 +93,21 @@ describe('Pi adapter', () => {
     }
   });
 
+  test('teaches Pi root the question payload and model-visible answer text', () => {
+    const root = renderPiRootInstructions();
+    expect(root).toContain(
+      'questions:[{header,question,options?:[{label,description?,preview?,recommended?}],multiple?}]',
+    );
+    expect(root).toContain('Free text is automatic');
+    expect(root).toContain(
+      '`recommended:true` (several for multi; no suffix/preselection)',
+    );
+    expect(root).toContain('Read `"question"="answer"` pairs in result text');
+    expect(root).toContain('`Unanswered` means missing');
+    expect(root).toContain('dismissal discards answers');
+    expect(root).not.toMatch(/details\.answers/);
+  });
+
   test('keeps question dialogs and session progress root-owned', () => {
     const root = renderPiRootInstructions();
     expect(root).toContain(
@@ -101,14 +116,6 @@ describe('Pi adapter', () => {
     expect(root).not.toContain('no native progress tool is configured');
     expect(root).not.toContain('rpiv-todo');
     expect(root).toContain('ask_user_question');
-    expect(root).toContain('`recommended` (never preselected)');
-    expect(root).toContain('`details.answers[id]`');
-    expect(root).toContain(
-      'a cancelled call keeps answers already recorded; never assume answers for skipped or unanswered questions',
-    );
-    expect(root).toContain(
-      'Cancellation, `no_ui` and failed calls are not confirmed empty returns',
-    );
     expect(root).not.toContain('one to four questions');
     expect(root).not.toContain('Use `subagent_status` only when the work');
     const children = piAdapter.render({ projectRoot: process.cwd() }).artifacts;

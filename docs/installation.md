@@ -281,9 +281,8 @@ The CLI installs and verifies these Pi packages in order:
 4. `npm:pi-mcp-adapter@>=2.32.1` for the lazy Context7 and anonymous grep.app
    MCP endpoints;
 5. `npm:@thoth-agents/pi-questions-user@>=0.3.0` for the root's interactive
-   `ask_user_question` dialog with stable ids, single/multi/text/confirm types,
-   recommendations, previews, notes and structured per-id answers; no fixed
-   maximum on questions or options;
+   `ask_user_question` dialog with single- or multi-select options, built-in
+   free text, and `"question"="answer"` pairs in the result text;
 6. `npm:@thoth-agents/pi-todo@>=0.3.0` for the first-party session task list:
    the `todo` tool, `/todos`, and Todos section in the shared Work panel;
 7. `npm:@thoth-agents/pi-thoth-theme@>=0.3.0` for the theme, Render KIT and status

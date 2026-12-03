@@ -22,9 +22,17 @@ import {
   SUBAGENTS_USAGE_CHANNEL_V2,
 } from '../../pi-packages/pi-core/src/subagents';
 import {
+  buildResult,
+  createState,
+  selectOption,
+  setCustomText,
+  toggleOption,
+} from '../../pi-packages/pi-questions-user/src/answers';
+import {
   type QuestionParameters,
   questionParameters,
 } from '../../pi-packages/pi-questions-user/src/schema';
+import { validateQuestions } from '../../pi-packages/pi-questions-user/src/validate';
 import { SubagentHistoryStore } from '../../pi-packages/pi-subagents/src/history';
 import { REQUIRED_SKILLS } from '../../src/cli/skills';
 import { type ChildToolCall, childToolCalls } from './child-tools';
@@ -76,6 +84,9 @@ export interface PathChange {
   previousContent?: string;
   contentUnavailable?: boolean;
 }
+/** One label or custom string per question; null dismisses the call. */
+type ScriptedQuestionAnswer = readonly string[] | null;
+
 export interface EvaluationResult {
   status: 'PASS' | 'FAIL' | 'INCONCLUSIVE';
   reasons: string[];
@@ -83,7 +94,11 @@ export interface EvaluationResult {
   loadedSkills: { name: string; filePath: string }[];
   tools: ToolCall[];
   subagents: ToolCall[];
-  questions: { payload: QuestionParameters; answer: unknown; at: number }[];
+  questions: {
+    payload: QuestionParameters;
+    answer: ScriptedQuestionAnswer;
+    at: number;
+  }[];
   writtenPaths: string[];
   changes: PathChange[];
   turns: number;
@@ -110,7 +125,7 @@ export interface EvaluationOptions {
   model: { provider: string; id: string };
   offline?: boolean;
   provider?: ProviderConfig;
-  answers?: unknown[];
+  answers?: readonly ScriptedQuestionAnswer[];
   authSource?: string;
   /** Read-only external required skill source, resolved before leasing HOME. */
   skillsSource?: string;
@@ -540,23 +555,42 @@ export async function runEvaluation(
           {
             name: 'ask_user_question',
             label: 'Scripted question',
-            description: 'Ask the user structured questions.',
+            description:
+              'Ask the user one or more questions and read their answers.',
+            exposure: 'model-only',
+            executionMode: 'sequential',
             parameters: questionParameters,
             async execute(_id, payload) {
-              const index = result.questions.length;
-              if (index >= (options.answers?.length ?? 0))
+              const validated = validateQuestions(payload);
+              if (!validated.valid)
+                return buildResult(createState({ questions: [] }), {
+                  error: 'invalid_questions',
+                  issues: validated.issues,
+                });
+              const answer = options.answers?.[result.questions.length];
+              if (answer === undefined)
                 throw new Error('Question script exhausted');
-              const answer = options.answers?.[index];
               capturePaths();
               result.questions.push({
-                payload: payload as QuestionParameters,
+                payload: validated.value,
                 answer,
                 at: ++sequence,
               });
-              return {
-                content: [{ type: 'text', text: JSON.stringify(answer) }],
-                details: answer,
-              };
+              let state = createState(validated.value);
+              if (answer === null)
+                return buildResult(state, { cancelled: true });
+              for (const [index, question] of state.questions.entries()) {
+                const text = answer[index];
+                if (!text?.trim()) continue;
+                const option =
+                  question.options?.findIndex(({ label }) => label === text) ??
+                  -1;
+                if (option < 0) state = setCustomText(state, index, text);
+                else if (question.multiple)
+                  state = toggleOption(state, index, option);
+                else state = selectOption(state, index, option);
+              }
+              return buildResult(state);
             },
           },
         ],

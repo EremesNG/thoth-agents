@@ -121,11 +121,13 @@
   agent start, including after compaction. The CLI installs pi-todo as its sixth
   selected Pi package; pi-core is its library dependency. The first-party
   `@thoth-agents/pi-questions-user` (`pi-packages/pi-questions-user`) is the fifth
-  selected package, providing root-owned `ask_user_question` with stable ids,
-  single/multi/text/confirm types, recommended options, previews and notes,
-  no fixed question/option maximum, and structured per-id answers. It falls
-  back to sequential select/input without custom UI and reports `no_ui`
-  truthfully when UI is unavailable.
+  selected package, providing root-owned `ask_user_question`. Each question
+  has `header`, `question`, optional `multiple`, and optional `options` with
+  `label`, `description?`, `preview?`, and `recommended?`. Free text is
+  automatic; answers arrive in result text as `"question"="answer"` pairs.
+  It falls back to sequential select/input without custom UI and reports
+  `no_ui` when UI is unavailable. See the
+  [full tool contract](../../pi-packages/pi-questions-user/README.md#parameters).
   The delegation fork verifies native registry, rendering, and steering.
   Selected registered deferred/codemode tools can be callable while inactive;
   excluded tools are absent from the child registry.

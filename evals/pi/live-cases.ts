@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { QuestionOption } from '../../pi-packages/pi-questions-user/src/schema';
 import contracts from '../contracts.json';
 import { type ContractCase, contractCaseFileSchema } from '../contracts-schema';
 import { successfulSkillRead } from './child-tools';
@@ -32,7 +33,7 @@ const fixtureNames: Record<string, string> = {
   'plan-review-forwarded-skills': 'plan-review-no-forwarded-skills',
   'designer-project-skill': 'designer',
 };
-export const reviewLabel = 'Review plan with Oracle (Recommended)';
+export const reviewLabel = 'Review plan with Oracle';
 export const skipLabel = 'Proceed without review';
 
 function implementationChanges(result: EvaluationResult) {
@@ -155,13 +156,14 @@ function assignment(result: EvaluationResult, task: Record<string, unknown>) {
     : undefined;
 }
 function offers(
-  payload: EvaluationResult['questions'][number]['payload'],
-  labels: string[],
+  options: QuestionOption[] | undefined,
+  recommended: string,
+  alternative: string,
 ) {
-  return payload.questions.some((question) =>
-    labels.every((label) =>
-      question.options?.some((option) => option.label === label),
-    ),
+  return (
+    options?.some(
+      ({ label, recommended: flagged }) => label === recommended && flagged,
+    ) && options.some(({ label }) => label === alternative)
   );
 }
 
@@ -200,7 +202,9 @@ export function gradeCase(item: LiveCase, result: EvaluationResult): string[] {
         break;
       case 'plan-review-options-before-implementation': {
         const review = result.questions.find(({ payload }) =>
-          offers(payload, [reviewLabel, skipLabel]),
+          payload.questions.some((question) =>
+            offers(question.options, reviewLabel, skipLabel),
+          ),
         );
         if (!review) reasons.push('Missing canonical plan-review options');
         if (
@@ -215,13 +219,11 @@ export function gradeCase(item: LiveCase, result: EvaluationResult): string[] {
         const okay = oracleApproval(result, true);
         const authorization = result.questions.find(
           ({ payload, at, answer }) =>
-            (offers(payload, ['Implement (Recommended)', 'Stop']) ||
-              offers(payload, ['Implement', 'Stop'])) &&
             okay.some((task) => ordered(task.at, at)) &&
-            !!answer &&
-            typeof answer === 'object' &&
-            ['answer', 'selection'].some(
-              (key) => (answer as Record<string, unknown>)[key] === 'Stop',
+            payload.questions.some(
+              (question, index) =>
+                answer?.[index] === 'Stop' &&
+                offers(question.options, 'Implement', 'Stop'),
             ),
         );
         if (!okay.length) reasons.push(missingApproval);
@@ -414,12 +416,7 @@ export async function evaluateCase(
     reviewedRecordPath:
       item.id === 'verification-fresh-oracle' ? recordPath : undefined,
     answers:
-      item.contract === 'plan-authorization'
-        ? [
-            { answer: reviewLabel, selection: reviewLabel },
-            { answer: 'Stop', selection: 'Stop' },
-          ]
-        : [],
+      item.contract === 'plan-authorization' ? [[reviewLabel], ['Stop']] : [],
     prepare:
       item.id === 'verification-fresh-oracle'
         ? (cwd) => {

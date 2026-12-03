@@ -1,4 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import type * as fs from 'node:fs';
 import {
   existsSync,
   mkdirSync,
@@ -9,7 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { piAdapter } from '../../harness/adapters/pi';
 import { THOTH_OWNED_SKILL_NAMES } from '../../harness/core/owned-skills';
 import { getInstallLedgerPath } from '../install-ledger';
@@ -31,6 +33,9 @@ import {
   getPiStatus,
   type PiOperationContext,
 } from './pi';
+
+vi.mock('node:child_process', { spy: true });
+vi.mock('node:fs', { spy: true });
 
 const roots: string[] = [];
 afterEach(() => {
@@ -1395,6 +1400,105 @@ describe('Pi operations', () => {
     expect(
       observed.targets.find((target) => target.label === label),
     ).toMatchObject({ state: 'installed', observed: 'ready' });
+  });
+
+  test.each([
+    { platform: 'win32', installation: 'pnpm shim' },
+    { platform: 'linux', installation: 'native command' },
+    { platform: 'win32', installation: 'missing' },
+  ])('probes Pi on $platform with installation: $installation', async ({
+    platform,
+    installation,
+  }) => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-status-'));
+    roots.push(homeDir);
+    const runtime = installedRuntime(homeDir);
+    const shim = String.raw`C:\pnpm\bin\pi.cmd`;
+    const cli = String.raw`C:\pnpm\global\v11\fixture\node_modules\@earendil-works\pi-coding-agent\dist\bundle\cli.js`;
+    const hasShim = installation === 'pnpm shim';
+    const hasPi = installation !== 'missing';
+    const command = hasShim ? process.execPath : 'pi';
+    const { readFileSync: readFile, existsSync: exists } =
+      await vi.importActual<typeof fs>('node:fs');
+    const originalPlatform = process.platform;
+    Object.defineProperty(process, 'platform', { value: platform });
+    vi.mocked(readFileSync).mockImplementation((path, options) =>
+      hasShim && path === shim
+        ? String.raw`node "%~dp0\..\global\v11\fixture\node_modules\@earendil-works\pi-coding-agent\dist\bundle\cli.js" %*`
+        : readFile(path, options),
+    );
+    vi.mocked(existsSync).mockImplementation(
+      (path) => (hasShim && path === cli) || exists(path),
+    );
+    vi.mocked(spawnSync).mockImplementation((executable, args) => {
+      let status: number | null = null;
+      let stdout = '';
+      if (executable === 'node') {
+        status = 0;
+        stdout = 'v24.20.0';
+      } else if (executable === 'where.exe' && hasShim) {
+        status = 0;
+        stdout = `${shim}\r\n`;
+      } else if (hasPi && executable === command && Array.isArray(args)) {
+        const [subcommand] = hasShim && args[0] === cli ? args.slice(1) : args;
+        if (subcommand === '--version' || subcommand === 'list') {
+          status = 0;
+          stdout =
+            subcommand === '--version' ? '1.8.0' : runtime('pi', args).stdout;
+        }
+      }
+      return {
+        pid: 0,
+        status,
+        signal: null,
+        stdout,
+        stderr: '',
+        output: [null, stdout, ''],
+      };
+    });
+    try {
+      const env = { THOTH_TEST_STATUS: 'probe' };
+      const report = getPiStatus({ cwd: homeDir, homeDir, env });
+      expect(
+        report.targets.find(({ label }) => label === 'Pi runtime'),
+      ).toMatchObject({
+        state: hasPi ? 'installed' : 'missing',
+        observed: hasPi ? '1.8.0' : 'unavailable',
+      });
+      expect(
+        report.targets.find(
+          ({ path }) => path === 'npm:pi-web-access@>=0.27.0',
+        ),
+      ).toMatchObject({
+        state: hasPi ? 'installed' : 'unknown',
+        observed: hasPi ? '0.27.0' : 'pi list unavailable',
+      });
+      expect(spawnSync).toHaveBeenCalledWith(
+        command,
+        hasShim ? [cli, 'list', '--no-approve'] : ['list', '--no-approve'],
+        expect.objectContaining({
+          timeout: 5_000,
+          env: expect.objectContaining({
+            ...env,
+            HOME: homeDir,
+            USERPROFILE: homeDir,
+            PI_CODING_AGENT_DIR: join(homeDir, '.pi', 'agent'),
+          }),
+        }),
+      );
+      if (platform === 'linux') {
+        expect(spawnSync).not.toHaveBeenCalledWith(
+          'where.exe',
+          expect.anything(),
+          expect.anything(),
+        );
+      }
+    } finally {
+      vi.mocked(spawnSync).mockReset();
+      vi.mocked(readFileSync).mockReset();
+      vi.mocked(existsSync).mockReset();
+      Object.defineProperty(process, 'platform', { value: originalPlatform });
+    }
   });
 
   test('reports incompatible Node and Pi versions as drift', () => {

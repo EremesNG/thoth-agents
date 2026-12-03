@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { type SpawnSyncOptions, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
@@ -61,8 +61,11 @@ export function resolvePiWindowsCliFromShim(
   return win32.isAbsolute(expanded) ? win32.normalize(expanded) : undefined;
 }
 
-export function findPiWindowsCli(): string | undefined {
+export function findPiWindowsCli(
+  options?: Pick<SpawnSyncOptions, 'env' | 'timeout'>,
+): string | undefined {
   const located = spawnSync('where.exe', ['pi.cmd'], {
+    ...options,
     windowsHide: true,
     encoding: 'utf8',
   })

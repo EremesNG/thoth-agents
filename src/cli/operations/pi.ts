@@ -58,6 +58,7 @@ import {
   readPiModelConfig,
   savePiModelConfig,
 } from '../pi-model-config';
+import { findPiWindowsCli } from '../pi-native-probe';
 import {
   classifyPiPackageOwnership,
   getPiPackageReceiptPath,
@@ -332,6 +333,39 @@ function runtimeDiagnostic(
   );
 }
 
+function piStatusExecutor(
+  context: PiOperationContext,
+  piRoot: string,
+): PiCommandExecutor {
+  const env = {
+    ...process.env,
+    ...context.env,
+    ...(context.homeDir
+      ? { HOME: context.homeDir, USERPROFILE: context.homeDir }
+      : {}),
+    PI_CODING_AGENT_DIR: piRoot,
+  };
+  const timeout = 5_000;
+  const windowsPiCli =
+    process.platform === 'win32'
+      ? findPiWindowsCli({ env, timeout })
+      : undefined;
+  return (command, args) => {
+    const cli = command === 'pi' ? windowsPiCli : undefined;
+    const result = spawnSync(
+      cli ? process.execPath : command,
+      cli ? [cli, ...args] : [...args],
+      { windowsHide: true, encoding: 'utf8', timeout, env },
+    );
+    return {
+      exitCode: result.status,
+      stdout: result.stdout ?? '',
+      stderr: result.stderr ?? '',
+      error: result.error,
+    };
+  };
+}
+
 function statusFromPlan(
   plan: PiSetupPlan,
   context: PiOperationContext,
@@ -392,29 +426,8 @@ function statusFromPlan(
         'Managed MCP entry evidence only; no live provider request was observed.',
     });
   }
-  const execute: PiCommandExecutor =
-    context.piCommandExecutor ??
-    ((command, args) => {
-      const result = spawnSync(command, [...args], {
-        windowsHide: true,
-        encoding: 'utf8',
-        timeout: 5_000,
-        env: {
-          ...process.env,
-          ...context.env,
-          ...(context.homeDir
-            ? { HOME: context.homeDir, USERPROFILE: context.homeDir }
-            : {}),
-          PI_CODING_AGENT_DIR: plan.paths.piRoot,
-        },
-      });
-      return {
-        exitCode: result.status,
-        stdout: result.stdout ?? '',
-        stderr: result.stderr ?? '',
-        error: result.error,
-      };
-    });
+  const execute =
+    context.piCommandExecutor ?? piStatusExecutor(context, plan.paths.piRoot);
   const node = execute('node', ['--version']);
   const pi = execute('pi', ['--version']);
   const packages = execute('pi', ['list', '--no-approve']);

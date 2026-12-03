@@ -915,3 +915,13 @@ On Pi versions exposing `pi.appendUsage`, `@thoth-agents/pi-subagents` MUST appe
 - **GIVEN** a Pi 1.8 parent session with a legacy restored subagent total of $0.50 and a running subagent
 - **WHEN** the child completes two assistant messages costing $0.10 and $0.20, a continuation replays them and the session is then reloaded
 - **THEN** the session holds exactly two native `subagent` usage records with the child's provider and model, the persisted custom ledger stays $0.50, the published subagent total is $0.80 with $0.30 native, the status line and sidebar Session Cost include $0.80 of subagent spend once, and the sidebar Cost panel total is at least $0.80
+
+### Requirement: Subagent MCP tools reach children
+
+When a subagent's resolved tool selection references MCP tools, `@thoth-agents/pi-subagents` MUST keep the pi-mcp-adapter lifecycle active in that child, MUST pass raw MCP selectors in the child's construction-time allowlist and `disallowed_tools`, native exclusions and the MCP-namespace part of overlay removals as construction-time exclusions without letting overlays affect injected controls, MUST keep only the adapter's startup handler (not its prompt hooks) in the child and stop the adapter through an independent bounded teardown path, MUST connect the referenced servers through the adapter's runtime protocol under one deadline covering adapter startup, connection and status sync before the first model turn, and MUST report dropped tools only for selected tools still unavailable after discovery with the server outcome; project servers MUST connect only when the user's adapter project-server policy admits them for a headless session, never prompting in a child; children whose selection references no MCP tools MUST start without discovery, and when the SDK is older than 1.8.0 or the adapter runtime protocol probe fails the child MUST keep today's selection and pre-start verification with one diagnostic.
+
+#### Scenario: Subagent MCP tools reach children
+
+- **GIVEN** a trusted project with an approved `robloxstudio-mcp` server, global lazy `context7` whose metadata is private, and a worker selection `mcp__robloxstudio_mcp, mcp__context7, read`
+- **WHEN** the worker is dispatched
+- **THEN** before its first model turn the child has `mcp__robloxstudio_mcp` and `mcp__context7` active, no dropped warning is emitted, and a sibling explorer dispatch selecting only `read` starts without connecting any server

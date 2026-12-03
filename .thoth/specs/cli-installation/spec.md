@@ -413,3 +413,13 @@ OpenCode installation and update MUST parse the detected host version and MUST f
 - **GIVEN** an OpenCode host reporting version 2.2.6
 - **WHEN** `install --agent=opencode` runs
 - **THEN** it fails with a message requiring OpenCode 2.3.0 or later and writes no configuration
+
+### Requirement: Migrate stale Context7 tool grants
+
+Pi managed agent sync MUST replace the retired Context7 grants `mcp__context7__query_docs` and `mcp__context7__resolve_library_id` in installed managed agent tool lists with `mcp__context7`, without duplicating it and without altering any other entry, keeping a backup of the previous file per the existing sync convention.
+
+#### Scenario: Migrate stale Context7 tool grants
+
+- **GIVEN** an installed managed explorer with tools `read, mcp__context7__query_docs, mcp__context7__resolve_library_id, mcp__context7, mcp, custom_tool`
+- **WHEN** Pi install sync runs
+- **THEN** the tools become `read, mcp__context7, mcp, custom_tool` and a backup of the previous file exists

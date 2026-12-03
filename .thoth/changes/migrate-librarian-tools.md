@@ -21,6 +21,8 @@ Plan review round 1 (Oracle, REJECT): R-1 wildcard precedence and OpenCode proje
 
 Plan review round 2 (Oracle, REJECT): either-direction wildcard matching misses overlapping patterns (`allow mcp__*search` vs `deny mcp__private*` both match `mcp__private_search`); `/subagents-tools` TUI model/flow and RPC preview still present replacement semantics; direct `install --agent=pi --dry-run` uses `buildPiSetupPlan` outside the planned writes. Root repaired S-3, S-5 and the Pi/OpenCode plan rows.
 
+Final verification round 1 (Oracle, FAIL, open): (1) R-1 OpenCode overlap guard ignores Explorer's shipped base deny/ask rules, so a migrated `allow edit` overrides the shipped edit deny; (2) R-2/S-5 Pi migrates into the lower-priority owned `agents/thoth-explorer.md` while native Pi selects an unowned `subagents/thoth-explorer.md` shadow, reporting an unusable grant as added and retiring the source; (3) R-3 OpenCode rewrites `tools.json` through a project `.opencode/thoth` junction outside scope. Caution: JSON parse/stringify loses non-round-trippable numbers. Repairs routed to the Pi and OpenCode owners. Repair commits: 7bc6d682 (OpenCode: explicit shipped deny/ask in overlap guard; reject linked or escaping tools.json scopes before staging and before rename; skip lossy-number rewrites), 84745035 (Pi: defer migration without marker while a noncanonical Explorer shadows the canonical one; effective denials for reporting; skip lossy-number overlay rewrites). Root checks after repair: src 3,005 passed; typecheck, check:ci, build pass.
+
 ## Specs
 
 ### Intent

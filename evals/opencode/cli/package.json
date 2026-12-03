@@ -1,0 +1,9 @@
+{
+  "name": "thoth-opencode-e2e-cli",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@11.2.2",
+  "dependencies": {
+    "@opencode/cli": "2.4.4"
+  }
+}

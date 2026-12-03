@@ -44,6 +44,7 @@ local
 .ignore
 opencode
 !src/opencode/
+!evals/opencode/
 oh-my-opencode
 opencode.jsonc
 

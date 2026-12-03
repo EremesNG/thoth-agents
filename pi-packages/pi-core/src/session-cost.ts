@@ -1,3 +1,8 @@
+import type {
+  SubagentsUsageSnapshot,
+  SubagentsUsageSnapshotV2,
+} from './subagents.js';
+
 /** Structural session entry contract; the helper has no runtime Pi dependency. */
 export interface SessionCostEntry {
   type: string;
@@ -41,10 +46,12 @@ export function computeSessionCost(
   };
 }
 
-/** Pass the latest cumulative snapshot total, never a sum of past snapshots. */
+/** Only the latest snapshot can identify spend already counted natively. */
 export function combineSessionAndSubagentCost(
   sessionCost: number,
-  latestSubagentCost = 0,
+  snapshot?: SubagentsUsageSnapshot | SubagentsUsageSnapshotV2,
 ): number {
-  return sessionCost + latestSubagentCost;
+  if (!snapshot) return sessionCost;
+  const nativeCost = 'nativeCost' in snapshot ? snapshot.nativeCost : 0;
+  return sessionCost + (snapshot.totalCost - nativeCost);
 }

@@ -77,7 +77,6 @@ it('stacks configured panels in order, uses fresh discovered rows and kit, bound
     theme,
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => 0,
     workspace: () => ({ cwd: '/project', branch: 'main' }),
     height: () => 30,
   });
@@ -135,7 +134,6 @@ function sourcePanel(
     theme: customTheme,
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => 0,
     workspace: () => ({ cwd: '/project' }),
     height: () => 100,
   });
@@ -457,7 +455,6 @@ it('shows resumed Agent history and uses the exact host clock frame for animated
     theme,
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => 0,
     workspace: () => ({ cwd: '/project' }),
     height: () => 30,
   });

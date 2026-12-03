@@ -118,7 +118,6 @@ export function sidebar(
     theme,
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => 0,
     workspace: () => ({ cwd: '/project' }),
     height: () => 40,
     ...options,

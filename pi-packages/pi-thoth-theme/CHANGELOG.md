@@ -4,6 +4,10 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Count native subagent spend only once in the status line and refresh token totals even when newly recorded usage costs nothing. Upgrade Thoth Pi packages together.
+
 ## [0.10.1] - 2026-11-24
 
 ### Changed

@@ -24,6 +24,7 @@ import {
   SUBAGENTS_STATE_CHANNEL,
   SUBAGENTS_STATE_REQUEST,
   SUBAGENTS_USAGE_CHANNEL,
+  SUBAGENTS_USAGE_CHANNEL_V2,
   SUBAGENTS_USAGE_REQUEST,
   type SubagentStatus,
   type SubagentsCounts,
@@ -1044,7 +1045,7 @@ describe('registerStatusLine', () => {
         contextPercent: 25,
         contextWindow: 200000,
         cost: 0.3,
-        subagentCost: 0,
+        subagentUsage: undefined,
         isSubscription: true,
         tokenTotals: { input: 10, output: 10, cacheRead: 0, cacheWrite: 0 },
         tokensPerSecond: null,
@@ -1661,33 +1662,75 @@ describe('registerStatusLine', () => {
     }
   });
 
-  it('requests usage renders only when the displayed cumulative cost changes', () => {
+  it('shows persisted native cost before a snapshot and counts owned spend exactly once after v2', () => {
+    const mocks = createMocks();
+    const appendUsage = (id: string, input: number, total: number) => {
+      const entries = mocks.ctx.sessionManager.getEntries();
+      vi.mocked(mocks.ctx.sessionManager.getEntries).mockReturnValue([
+        ...entries,
+        {
+          id,
+          parentId: mocks.sessionManager.getLeafId(),
+          timestamp: '2026-10-02T10:01:00Z',
+          type: 'usage',
+          kind: 'subagent',
+          provider: 'anthropic',
+          model: 'child-model',
+          usage: {
+            input,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: input,
+            cost: {
+              input: total,
+              output: 0,
+              cacheRead: 0,
+              cacheWrite: 0,
+              total,
+            },
+          },
+        },
+      ]);
+      mocks.sessionManager.getLeafId.mockReturnValue(id);
+    };
+    const publishV2 = () =>
+      publish(mocks.events, SUBAGENTS_USAGE_CHANNEL_V2, {
+        source: '@thoth-agents/pi-subagents',
+        sessionId: 'parent-session',
+        data: { totalCost: 0.8, nativeCost: 0.3, runCount: 1 },
+      });
+    appendUsage('owned', 40, 0.3);
+    const component = createFooter(mocks);
+    try {
+      expect(component.render(120)[0]).toContain('\uf155 0.600');
+      publishV2();
+      expect(component.render(120)[0]).toContain('\uf155 1.100');
+      expect(component.getStatusSnapshot().tokenTotals.input).toBe(50);
+
+      mocks.tui.requestRender.mockClear();
+      appendUsage('zero-cost', 100, 0);
+      publishV2();
+      expect(mocks.tui.requestRender).toHaveBeenCalledTimes(1);
+      expect(component.getStatusSnapshot().tokenTotals.input).toBe(150);
+      expect(component.render(120)[0]).toContain('\uf155 1.100');
+    } finally {
+      component.dispose();
+    }
+  });
+
+  it('requests a refresh for every v1 snapshot, including repeated totals', () => {
     const mocks = createMocks();
     const component = createFooter(mocks);
     try {
       publishUsage(mocks.events, 'parent-session', 0.7, 1);
       const current = component.render(120);
-      const fgCalls = mocks.theme.fg.mock.calls.length;
       mocks.tui.requestRender.mockClear();
 
-      // Each publish carries a new object; run count is not displayed.
       publishUsage(mocks.events, 'parent-session', 0.7, 1);
       publishUsage(mocks.events, 'parent-session', 0.7, 2);
-      expect(mocks.tui.requestRender).not.toHaveBeenCalled();
-      expect(component.render(120)).toBe(current);
-      expect(mocks.theme.fg.mock.calls.length).toBe(fgCalls);
-
-      publishUsage(mocks.events, 'parent-session', 1.2, 2);
-      expect(mocks.tui.requestRender).toHaveBeenCalledTimes(1);
-      expect(component.getStatusSnapshot().subagentCost).toBe(1.2);
-      expect(component.render(120)[0]).toContain('\uf155 1.500');
-
-      publishUsage(mocks.events, 'parent-session', 0, 0);
       expect(mocks.tui.requestRender).toHaveBeenCalledTimes(2);
-      expect(component.render(120)[0]).toContain('\uf155 0.300');
-      mocks.tui.requestRender.mockClear();
-      publishUsage(mocks.events, 'parent-session', 0, 0);
-      expect(mocks.tui.requestRender).not.toHaveBeenCalled();
+      expect(component.render(120)).toBe(current);
     } finally {
       component.dispose();
     }
@@ -1727,6 +1770,7 @@ describe('registerStatusLine', () => {
         'not a snapshot',
         {},
         { ...validEnvelope, v: 2 },
+        { ...validEnvelope, v: 3 },
         { ...validEnvelope, source: '' },
         { ...validEnvelope, sessionId: '' },
         { ...validEnvelope, at: Number.NaN },
@@ -1821,22 +1865,22 @@ describe('registerStatusLine', () => {
 
     try {
       publishUsage(mocks.events, 'parent-session', 0.7, 1);
-      expect(component.getStatusSnapshot().subagentCost).toBe(0.7);
+      expect(component.getStatusSnapshot().subagentUsage?.totalCost).toBe(0.7);
       mocks.sessionManager.getSessionId.mockReturnValue('next-session');
       mocks.sessionManager.getEntries.mockReturnValue([]);
       for (const handler of mocks.eventHandlers.get('session_start') ?? [])
         handler();
 
-      expect(component.getStatusSnapshot().subagentCost).toBe(0.2);
+      expect(component.getStatusSnapshot().subagentUsage?.totalCost).toBe(0.2);
       expect(component.render(120)[0]).toContain('\uf155 0.200');
       mocks.tui.requestRender.mockClear();
       publishUsage(mocks.events, 'parent-session', 99, 5);
-      expect(component.getStatusSnapshot().subagentCost).toBe(0.2);
+      expect(component.getStatusSnapshot().subagentUsage?.totalCost).toBe(0.2);
       expect(mocks.tui.requestRender).not.toHaveBeenCalled();
 
       component.dispose();
       publishUsage(mocks.events, 'next-session', 1, 2);
-      expect(component.getStatusSnapshot().subagentCost).toBe(0.2);
+      expect(component.getStatusSnapshot().subagentUsage?.totalCost).toBe(0.2);
       expect(mocks.tui.requestRender).not.toHaveBeenCalled();
     } finally {
       component.dispose();
@@ -1934,7 +1978,7 @@ describe('registerStatusLine', () => {
     expect(mocks.tui.requestRender).toHaveBeenCalledTimes(5);
   });
 
-  it('reads session data once and caches repeat frames with subagent cost and subscription marking', () => {
+  it('refreshes session data on usage snapshots and caches repeat frames with subscription marking', () => {
     const mocks = createMocks('claude-bridge');
     const component = createFooter(mocks);
 
@@ -1946,8 +1990,8 @@ describe('registerStatusLine', () => {
     const emissions = mocks.emit.mock.calls.length;
     for (let i = 0; i < 20; i++) expect(component.render(120)).toBe(first);
 
-    expect(mocks.sessionManager.getEntries).toHaveBeenCalledTimes(1);
-    expect(mocks.ctx.getContextUsage).toHaveBeenCalledTimes(1);
+    expect(mocks.sessionManager.getEntries).toHaveBeenCalledTimes(2);
+    expect(mocks.ctx.getContextUsage).toHaveBeenCalledTimes(2);
     expect(mocks.sessionManager.getSessionId).toHaveBeenCalledTimes(
       identityReads,
     );
@@ -1957,7 +2001,7 @@ describe('registerStatusLine', () => {
 
     publishUsage(mocks.events, 'parent-session', 0.7, 2);
     expect(component.render(120)).toBe(first);
-    expect(mocks.theme.fg.mock.calls.length).toBe(fgCalls);
+    expect(mocks.sessionManager.getEntries).toHaveBeenCalledTimes(3);
   });
 
   it('exposes main-session totals and runtime tok/s before footer rendering while excluding subagent tokens', () => {
@@ -1996,7 +2040,7 @@ describe('registerStatusLine', () => {
       publishUsage(mocks.events, 'parent-session', 0.7, 1);
       expect(component.getStatusSnapshot()).toMatchObject({
         cost: 0.6,
-        subagentCost: 0.7,
+        subagentUsage: { totalCost: 0.7, runCount: 1 },
         tokenTotals: { input: 20, output: 20, cacheRead: 80, cacheWrite: 20 },
         tokensPerSecond: 40,
       });
@@ -2592,7 +2636,7 @@ describe('registerStatusLine', () => {
     for (const unsub of mocks.unsubs.values()) {
       expect(unsub).toHaveBeenCalledTimes(1);
     }
-    expect(busUnsubs).toHaveLength(3);
+    expect(busUnsubs).toHaveLength(4);
     for (const unsub of busUnsubs) expect(unsub).toHaveBeenCalledTimes(1);
   });
 });

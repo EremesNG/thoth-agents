@@ -16,7 +16,10 @@ import {
   SUBAGENTS_STATE_CHANNEL,
   SUBAGENTS_STATE_REQUEST,
   SUBAGENTS_USAGE_CHANNEL,
+  SUBAGENTS_USAGE_CHANNEL_V2,
   SUBAGENTS_USAGE_REQUEST,
+  type SubagentsUsageSnapshot,
+  type SubagentsUsageSnapshotV2,
   subscribe,
   subscribeAnimationLevel,
   subscribeAnimationSteps,
@@ -74,7 +77,10 @@ export class SidebarSession {
   private readonly panels: SidebarPanels;
   private readonly workspaceReader: WorkspaceReader;
   private workspace: WorkspaceSnapshot;
-  private subagentCost = 0;
+  private subagentUsage:
+    | SubagentsUsageSnapshot
+    | SubagentsUsageSnapshotV2
+    | undefined;
   private readonly costTracker = new CostTracker();
   private limits: readonly ProviderLimitEntry[] = [];
   private preference: symbol | undefined;
@@ -112,7 +118,7 @@ export class SidebarSession {
       theme,
       thinking: () => pi.getThinkingLevel(),
       subscriptionProviders: loadSubscriptionProviders(),
-      subagentCost: () => this.subagentCost,
+      subagentUsage: () => this.subagentUsage,
       cost: () => this.costTracker,
       limits: () => this.limits,
       workspace: () => this.workspace,
@@ -151,15 +157,21 @@ export class SidebarSession {
         this.providerChanged();
       }),
     );
+    const usageOptions = {
+      sessionId: ctx.sessionManager.getSessionId(),
+      onSnapshot: ({
+        data,
+      }: {
+        data: SubagentsUsageSnapshot | SubagentsUsageSnapshotV2;
+      }) => {
+        this.subagentUsage = data;
+        this.panels.refreshSessionCost();
+        this.providerChanged();
+      },
+    };
     this.releases.push(
-      subscribe(pi.events, SUBAGENTS_USAGE_CHANNEL, {
-        sessionId: ctx.sessionManager.getSessionId(),
-        onSnapshot: ({ data }) => {
-          this.subagentCost = data.totalCost;
-          this.panels.refreshSessionCost();
-          this.providerChanged();
-        },
-      }),
+      subscribe(pi.events, SUBAGENTS_USAGE_CHANNEL, usageOptions),
+      subscribe(pi.events, SUBAGENTS_USAGE_CHANNEL_V2, usageOptions),
     );
     this.releases.push(
       subscribe(pi.events, SUBAGENTS_STATE_CHANNEL, {

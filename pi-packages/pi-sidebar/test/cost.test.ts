@@ -29,7 +29,7 @@ const cost = (
     [{ id: 'cost', visible: true }],
     {
       cost: () => data,
-      subagentCost: () => subagentCost,
+      subagentUsage: () => ({ totalCost: subagentCost, runCount: 1 }),
     },
     bars,
   )
@@ -508,7 +508,7 @@ it('bumps revision and refreshes the legend when only snapshot liveness changes'
   const data = tracker(tasks);
   const panel = sidebar([{ id: 'cost', visible: true }], {
     cost: () => data,
-    subagentCost: () => 5.01,
+    subagentUsage: () => ({ totalCost: 5.01, runCount: 1 }),
   });
   const render = () => panel.renderAt(50, 40).map(strip).join('\n');
   const revision = data.revision;

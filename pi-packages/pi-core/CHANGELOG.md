@@ -8,6 +8,10 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 - Define subagent usage snapshots v2 with `nativeCost`, the owned native spend already included in `totalCost`. The v1 descriptor remains available for older producers. Upgrade Thoth Pi packages together; a new pi-subagents producer with an older pi-thoth-theme or pi-sidebar is unsupported.
 
+### Fixed
+
+- Combine native session and subagent costs without double-counting Pi's native subagent usage. The helper accepts v1 and v2 snapshots; upgrade Thoth Pi packages together.
+
 ## [0.10.2] - 2026-11-24
 
 ### Added

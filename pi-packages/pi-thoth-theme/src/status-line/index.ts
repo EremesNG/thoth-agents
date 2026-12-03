@@ -10,7 +10,10 @@ import {
   SUBAGENTS_STATE_CHANNEL,
   SUBAGENTS_STATE_REQUEST,
   SUBAGENTS_USAGE_CHANNEL,
+  SUBAGENTS_USAGE_CHANNEL_V2,
   SUBAGENTS_USAGE_REQUEST,
+  type SubagentsUsageSnapshot,
+  type SubagentsUsageSnapshotV2,
   subscribe,
 } from '@thoth-agents/pi-core';
 import {
@@ -70,7 +73,10 @@ export function registerStatusLine(
     let cacheSegmentVisible = false;
     let cacheTimer: ReturnType<typeof setInterval> | undefined;
     let session = readSession(sessionLeafId);
-    let subagentCost = 0;
+    let subagentUsage:
+      | SubagentsUsageSnapshot
+      | SubagentsUsageSnapshotV2
+      | undefined;
     let cachedKey = '';
     let cachedLines: string[] = [];
     let snapshotKey = '';
@@ -97,7 +103,7 @@ export function registerStatusLine(
         cacheExpiryRemainingMs: requestInFlight
           ? undefined
           : cacheExpiryRemainingMs(cacheAnchor, config.cacheExpiry, Date.now()),
-        subagentCost,
+        subagentUsage,
         tokensPerSecond: throughput.tokensPerSecond,
       };
       const key = JSON.stringify(data);
@@ -190,15 +196,25 @@ export function registerStatusLine(
       const sessionId = ctx.sessionManager.getSessionId();
       // Rebind first: a request responder can publish synchronously.
       offSubagentUsage?.();
-      offSubagentUsage = subscribe(pi.events, SUBAGENTS_USAGE_CHANNEL, {
+      const options = {
         sessionId,
-        onSnapshot: ({ data }) => {
-          if (disposed || subagentCost === data.totalCost) return;
-          // The publisher sends a cumulative snapshot, not a delta.
-          subagentCost = data.totalCost;
-          invalidateRender();
+        onSnapshot: ({
+          data,
+        }: {
+          data: SubagentsUsageSnapshot | SubagentsUsageSnapshotV2;
+        }) => {
+          if (disposed) return;
+          subagentUsage = data;
+          // A native append can increase token totals without changing cost.
+          refreshSession();
         },
-      });
+      };
+      const offV1 = subscribe(pi.events, SUBAGENTS_USAGE_CHANNEL, options);
+      const offV2 = subscribe(pi.events, SUBAGENTS_USAGE_CHANNEL_V2, options);
+      offSubagentUsage = () => {
+        offV1();
+        offV2();
+      };
       request(pi.events, SUBAGENTS_USAGE_REQUEST, {
         source: '@thoth-agents/pi-thoth-theme',
         sessionId,
@@ -258,7 +274,7 @@ export function registerStatusLine(
       unsubs.push(
         pi.on('session_start', () => {
           if (disposed) return;
-          subagentCost = 0;
+          subagentUsage = undefined;
           throughput.reset();
           if (inputBoxEnabled) working.end();
           refreshSession();

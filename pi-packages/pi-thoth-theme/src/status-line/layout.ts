@@ -1,5 +1,9 @@
 import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui';
-import { combineSessionAndSubagentCost } from '@thoth-agents/pi-core';
+import {
+  combineSessionAndSubagentCost,
+  type SubagentsUsageSnapshot,
+  type SubagentsUsageSnapshotV2,
+} from '@thoth-agents/pi-core';
 import type { IconMode } from '../shared/config.ts';
 import { icon } from '../shared/icons.ts';
 import type { SessionTokenTotals } from './tokens.ts';
@@ -22,9 +26,9 @@ export interface StatusData {
   contextPercent?: number | null;
   /** Rounded milliseconds until the prompt cache is expected to expire. */
   cacheExpiryRemainingMs?: number;
-  /** Parent session cost; subagent cost is accounted for separately. */
+  /** Native session cost, including usage entries appended by subagents. */
   cost?: number;
-  subagentCost?: number;
+  subagentUsage?: SubagentsUsageSnapshot | SubagentsUsageSnapshotV2;
   isSubscription?: boolean;
 }
 
@@ -275,7 +279,7 @@ export function renderStatusLine(
   const segments: string[] = [];
 
   if (data.cost !== undefined) {
-    const total = combineSessionAndSubagentCost(data.cost, data.subagentCost);
+    const total = combineSessionAndSubagentCost(data.cost, data.subagentUsage);
     segments.push(
       themeFg(
         theme,

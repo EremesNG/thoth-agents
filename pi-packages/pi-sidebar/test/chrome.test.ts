@@ -143,7 +143,10 @@ function panels(options: {
     theme: options.theme ?? plain,
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => options.subagentCost ?? 0,
+    subagentUsage: () => ({
+      totalCost: options.subagentCost ?? 0,
+      runCount: 1,
+    }),
     limits: options.limits,
     workspace: () =>
       options.workspace ?? {

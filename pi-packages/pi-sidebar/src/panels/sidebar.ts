@@ -11,6 +11,8 @@ import {
   type ProviderLimitEntry,
   type RenderKitTheme,
   resolveIcon,
+  type SubagentsUsageSnapshot,
+  type SubagentsUsageSnapshotV2,
   type WorkPanelRow,
   type WorkPanelSource,
 } from '@thoth-agents/pi-core';
@@ -371,7 +373,10 @@ export interface SidebarPanelsOptions {
   theme: RenderKitTheme;
   thinking(): string;
   subscriptionProviders: readonly string[];
-  subagentCost(): number;
+  subagentUsage?():
+    | SubagentsUsageSnapshot
+    | SubagentsUsageSnapshotV2
+    | undefined;
   /** Cached, event-driven provider-limit observations. */
   limits?(): readonly ProviderLimitEntry[];
   workspace(): WorkspaceSnapshot;
@@ -454,7 +459,7 @@ export class SidebarPanels implements Component {
       this.options.context(),
       this.options.thinking(),
       this.cost,
-      this.options.subagentCost(),
+      this.options.subagentUsage?.(),
       this.usage ?? null,
       this.options.limits?.() ?? [],
     );
@@ -513,7 +518,10 @@ export class SidebarPanels implements Component {
       } else if (preference.id === 'cost') {
         const tracker = options.cost?.();
         if (!tracker) continue;
-        const total = Math.max(options.subagentCost() || 0, tracker.total());
+        const total = Math.max(
+          options.subagentUsage?.()?.totalCost ?? 0,
+          tracker.total(),
+        );
         const view = renderCostRows(tracker, total, width, options.theme, bars);
         // The bar is meaningless without a legend entry to key it.
         const blocks = view.entries.map((entry, index) =>
@@ -661,6 +669,7 @@ export class SidebarPanels implements Component {
     const workspace = options.workspace();
     const git = workspace.git;
     const limit = activeLimit(options.limits?.() ?? []);
+    const subagentUsage = options.subagentUsage?.();
     // Only small input fields are compared structurally. Provider rows are
     // covered by source revisions; session traversals stay behind readSession.
     const key = [
@@ -673,7 +682,10 @@ export class SidebarPanels implements Component {
       ctx.model?.provider,
       ctx.model?.id,
       ctx.thinkingLevel ?? options.thinking(),
-      options.subagentCost(),
+      subagentUsage?.totalCost,
+      subagentUsage && 'nativeCost' in subagentUsage
+        ? subagentUsage.nativeCost
+        : 0,
       limit?.window,
       limit?.status,
       limit?.utilization,

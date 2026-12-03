@@ -76,7 +76,6 @@ it('shares one bounded plan per frame and never scans session entries on render'
     theme: { fg: (_role, text) => text },
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => 0,
     workspace: () => ({ cwd: '.' }),
     height: () => 14, // Session chrome is two rows taller than before.
   });
@@ -142,7 +141,6 @@ it('keeps static output cached across frames, and invalidates on kit replacement
     theme: { fg: (_role, text) => text },
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => 0,
     workspace: () => ({ cwd: '.' }),
     height: () => 4,
   });
@@ -204,7 +202,6 @@ function sessionFixture() {
     theme: { fg: (_role, text) => text },
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => 0,
     workspace: () => ({ cwd: '.' }),
     height: () => 20,
   });
@@ -273,7 +270,6 @@ it('builds once per revision input set across animation, source and render queri
     theme: { fg: (_role, text) => text },
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => 0,
     workspace: () => ({ ...workspace }), // Value-equivalent snapshots are hits.
     height: () => height,
   });
@@ -488,7 +484,6 @@ it('reuses the plan across renders and replans only when the cost data revision 
     theme: { fg: (_role, text) => text },
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => 0,
     workspace: () => ({ cwd: '.' }),
     cost: () => data,
     height: () => 20,
@@ -579,7 +574,6 @@ async function costFixture(
     theme: { fg: (_role, text) => text },
     thinking: () => 'off',
     subscriptionProviders: [],
-    subagentCost: () => 0,
     workspace: () => ({ cwd: '.' }),
     cost: () => data,
     height: () => 20,

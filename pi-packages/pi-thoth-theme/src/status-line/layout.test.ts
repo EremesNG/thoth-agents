@@ -146,7 +146,7 @@ describe('renderStatusLine - subscription cost', () => {
     const data: StatusData = {
       modelName: 'A very long model display name',
       cost: 0.3,
-      subagentCost: 0.7,
+      subagentUsage: { totalCost: 0.7, runCount: 1 },
       isSubscription: true,
     };
     for (let width = 1; width <= 60; width++) {
@@ -279,7 +279,11 @@ describe('footer row - cost, tokens, cache and tok/s only', () => {
 
   it('adds subagent cost and applies thoth palette tokens', () => {
     const rendered = renderStatusLine(
-      { ...data, subagentCost: 0.766, isSubscription: true },
+      {
+        ...data,
+        subagentUsage: { totalCost: 0.766, runCount: 1 },
+        isSubscription: true,
+      },
       { width: 200, mode: 'nerd', theme: mockTheme },
     );
     expect(rendered).toContain('[accent]\uf155 2.000 (sub)[/accent]');
@@ -343,7 +347,7 @@ describe('footer row - cost, tokens, cache and tok/s only', () => {
   it('stays within every width from 1 to 200, including ANSI themes and subagent cost', () => {
     const wide: FooterData = {
       ...data,
-      subagentCost: 12.3456,
+      subagentUsage: { totalCost: 12.3456, runCount: 1 },
       isSubscription: true,
       tokenTotals: {
         input: 123_456_789,

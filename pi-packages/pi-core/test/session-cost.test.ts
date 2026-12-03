@@ -46,10 +46,21 @@ it('aggregates every supported usage entry but classifies by the current provide
       .isSubscription,
   ).toBe(false);
 });
-it('combines the latest cumulative subagent cost without accumulating previous snapshots', () => {
-  expect(combineSessionAndSubagentCost(0.3, 0.7)).toBe(1);
-  expect(combineSessionAndSubagentCost(0.3, 0.2)).toBe(0.5);
-  expect(combineSessionAndSubagentCost(0.3)).toBe(0.3);
+it('counts owned native subagent spend exactly once and keeps inherited usage', () => {
+  // Native cost includes $0.20 parent, $0.30 owned and $0.10 inherited.
+  const snapshot = { totalCost: 0.8, runCount: 1, nativeCost: 0.3 };
+  expect(combineSessionAndSubagentCost(0.6, snapshot)).toBeCloseTo(1.1);
+});
+it('keeps native session spend visible before any usage snapshot', () => {
+  expect(combineSessionAndSubagentCost(0.6)).toBe(0.6);
+});
+it('uses the latest v1 cumulative snapshot as a fully additive cost', () => {
+  expect(
+    combineSessionAndSubagentCost(0.3, { totalCost: 0.7, runCount: 1 }),
+  ).toBe(1);
+  expect(
+    combineSessionAndSubagentCost(0.3, { totalCost: 0.2, runCount: 1 }),
+  ).toBe(0.5);
 });
 it('returns zero and no subscription classification for missing entries/provider', () => {
   expect(computeSessionCost([])).toEqual({ cost: 0, isSubscription: false });

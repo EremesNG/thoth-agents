@@ -1,8 +1,11 @@
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
 import {
+  combineSessionAndSubagentCost,
   formatCwd,
   type ProviderLimitEntry,
   type RenderKitTheme,
+  type SubagentsUsageSnapshot,
+  type SubagentsUsageSnapshotV2,
 } from '@thoth-agents/pi-core';
 import { panelFg } from '@thoth-agents/pi-core/panel';
 import {
@@ -37,7 +40,7 @@ export interface SessionView {
   context?: { percent: number | null; known: boolean };
   cost: number;
   subscription: boolean;
-  subagentCost: number;
+  subagentUsage?: SubagentsUsageSnapshot | SubagentsUsageSnapshotV2;
   limit?: {
     window: string;
     status: ProviderLimitEntry['status'];
@@ -77,7 +80,7 @@ export function sessionView(
   ctx: ExtensionContext,
   thinking: string,
   cost: { cost: number; isSubscription: boolean },
-  subagentCost: number,
+  subagentUsage: SessionView['subagentUsage'],
   usage: ReturnType<ExtensionContext['getContextUsage']> | null,
   limits: readonly ProviderLimitEntry[],
 ): SessionView {
@@ -95,7 +98,7 @@ export function sessionView(
       : {}),
     cost: cost.cost,
     subscription: cost.isSubscription,
-    subagentCost,
+    subagentUsage,
     limit: activeLimit(limits),
   };
 }
@@ -162,12 +165,14 @@ export function renderSessionRows(
     );
   }
   const amount = (value: number) => `$${value.toFixed(3)}`;
+  // Keep the split display: only spend not counted in the native amount is additive.
+  const subagentCost = combineSessionAndSubagentCost(0, view.subagentUsage);
   rows.push(
     row(
       'Cost',
       amount(view.cost) +
         (view.subscription ? ` ${fg('muted', '(sub)')}` : '') +
-        (view.subagentCost > 0 ? ` +${amount(view.subagentCost)}` : ''),
+        (subagentCost > 0 ? ` +${amount(subagentCost)}` : ''),
     ),
   );
   if (view.limit)

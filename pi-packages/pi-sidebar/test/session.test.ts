@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type {
   ExtensionAPI,
   ExtensionContext,
+  SessionEntry,
 } from '@earendil-works/pi-coding-agent';
 import type { TuiMainScreen } from '@earendil-works/pi-tui';
 import {
@@ -17,6 +18,7 @@ import {
   SUBAGENTS_STATE_CHANNEL,
   SUBAGENTS_STATE_REQUEST,
   SUBAGENTS_USAGE_CHANNEL,
+  SUBAGENTS_USAGE_CHANNEL_V2,
   SUBAGENTS_USAGE_REQUEST,
   setAnimationLevel,
   subscribeAnimationClock,
@@ -1320,6 +1322,112 @@ const stateSnapshot = (cost: number, endedAt?: number) => ({
     interrupted: 0,
     total: 1,
   },
+});
+
+function setupNativeCost(note: string) {
+  const app = setup();
+  writeFileSync(
+    join(app.dir, 'thoth-sidebar.json'),
+    JSON.stringify({
+      panels: [
+        { id: 'session', visible: true },
+        { id: 'cost', visible: true },
+      ],
+    }),
+  );
+  const native = {
+    type: 'usage',
+    id: 'native-usage',
+    parentId: null,
+    timestamp: '2026-10-02T10:00:00Z',
+    kind: 'subagent',
+    provider: 'anthropic',
+    model: 'child-model',
+    note,
+    usage: {
+      input: 10,
+      output: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+      totalTokens: 10,
+      cost: { input: 0.3, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.3 },
+    },
+  } satisfies SessionEntry;
+  const entries = vi
+    .spyOn(app.ctx.sessionManager, 'getEntries')
+    .mockReturnValue([native]);
+  const send = (totalCost: number, nativeCost: number, runCount: number) =>
+    publish(app.events, SUBAGENTS_USAGE_CHANNEL_V2, {
+      sessionId: 'session',
+      source: 'test',
+      data: { totalCost, nativeCost, runCount },
+    });
+  app.handlers.get('session_start')?.({}, app.ctx);
+  app.tui.start();
+  const screen = () => {
+    app.tui.renderNow(true);
+    return app.screen();
+  };
+  return { app, entries, native, send, screen };
+}
+
+it('shows native cost before v2, then only adds untracked legacy spend in Session while the Cost panel keeps the full total', () => {
+  const { app, send, screen } = setupNativeCost(
+    'thoth-subagent:session:live:message',
+  );
+  expect(screen()).toMatch(/Cost\s+\$0\.300 \(sub\)\s/);
+  const completed = stateSnapshot(0.3);
+  publish(app.events, SUBAGENTS_STATE_CHANNEL, {
+    sessionId: 'session',
+    source: 'test',
+    data: {
+      tasks: [],
+      history: [{ ...completed.tasks[0], status: 'completed', endedAt: 10 }],
+      counts: { ...completed.counts, running: 0 },
+      totals: { ...completed.totals, running: 0, completed: 1 },
+    },
+  });
+  send(0.8, 0.3, 1);
+  const lines = screen();
+  expect(lines).toMatch(/Cost\s+\$0\.300 \(sub\) \+\$0\.500/);
+  expect(lines).toMatch(/COST[^\n]*\$0\.80/);
+  expect(lines).toMatch(/Fix auth[^\n]*\$0\.30/);
+  expect(lines).toMatch(/other[^\n]*\$0\.50/);
+});
+
+it('refreshes cached sidebar session data for a zero-cost append with an identical v2 snapshot', () => {
+  const { entries, native, send, screen } = setupNativeCost(
+    'thoth-subagent:session:live:message',
+  );
+  send(0.3, 0.3, 1);
+  expect(screen()).not.toMatch(/Cost[^\n]*\+\$/);
+  entries.mockReturnValue([
+    native,
+    {
+      ...native,
+      id: 'zero-cost-usage',
+      parentId: native.id,
+      usage: {
+        ...native.usage,
+        cost: { ...native.usage.cost, input: 0, total: 0 },
+      },
+    },
+  ]);
+  entries.mockClear();
+  send(0.3, 0.3, 1);
+  expect(entries).toHaveBeenCalledTimes(1);
+  expect(screen()).toMatch(/Cost\s+\$0\.300 \(sub\)\s/);
+});
+
+it('keeps inherited native usage in Session and leaves the fork Cost panel empty without owned spend', () => {
+  const { send, screen } = setupNativeCost(
+    'thoth-subagent:origin:live:message',
+  );
+  const before = screen();
+  send(0, 0, 0);
+  expect(screen()).toBe(before);
+  expect(before).toMatch(/Cost\s+\$0\.300 \(sub\)\s/);
+  expect(before).toMatch(/COST[^\n]*\/sidebar cost/);
 });
 
 it('requests subagent state, ranks live and persisted cost from state snapshots and opens the curves overlay', async () => {

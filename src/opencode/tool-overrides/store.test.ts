@@ -263,6 +263,101 @@ it('atomically renames a complete temporary file, cleaning it on success and fai
   ]);
 });
 
+function directoryLink(
+  target: string,
+  link: string,
+  skip: (note: string) => never,
+) {
+  try {
+    fs.symlinkSync(
+      target,
+      link,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (
+      code === 'EPERM' ||
+      code === 'EACCES' ||
+      code === 'ENOSYS' ||
+      code === 'ENOTSUP'
+    )
+      skip(`Directory links unavailable: ${code}`);
+    throw error;
+  }
+}
+
+const legacyTools = JSON.stringify({
+  version: 1,
+  roles: { explorer: { overrides: deny }, librarian: { overrides: allow } },
+});
+
+it.for([
+  'project',
+  'global',
+] as const)('reads a linked %s file without staging migration outside its scope', (scope, {
+  skip,
+}) => {
+  store = new ToolsOverrideStore({
+    cwd: path.join(dir, 'project'),
+    configDir: path.join(dir, 'config'),
+  });
+  const outside = path.join(dir, 'outside');
+  const file = path.join(outside, 'tools.json');
+  const linked = path.dirname(store.paths[scope]);
+  fs.mkdirSync(outside);
+  fs.mkdirSync(path.dirname(linked), { recursive: true });
+  fs.writeFileSync(file, legacyTools);
+  directoryLink(outside, linked, skip);
+  const stage = vi.spyOn(fs, 'writeFileSync');
+
+  const state = store.refresh();
+
+  expect(state.effective.explorer?.overrides).toEqual(deny);
+  expect(fs.readFileSync(file, 'utf8')).toBe(legacyTools);
+  expect(stage).not.toHaveBeenCalled();
+  expect(state.warnings).toContainEqual(
+    expect.stringMatching(/Cannot migrate.*linked/i),
+  );
+});
+
+it('does not rename a staged migration after its directory is replaced by a link', ({
+  skip,
+}) => {
+  store = new ToolsOverrideStore({
+    cwd: path.join(dir, 'project'),
+    configDir: path.join(dir, 'config'),
+  });
+  const outside = path.join(dir, 'outside');
+  const swap = path.join(dir, 'swap');
+  const target = path.dirname(store.paths.project);
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, 'tools.json'), legacyTools);
+  directoryLink(outside, swap, skip);
+  raw('project', legacyTools);
+  const write = fs.writeFileSync.bind(fs);
+  const rename = fs.renameSync.bind(fs);
+  const replace = vi.spyOn(fs, 'renameSync');
+  vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data, options) => {
+    write(file, data, options);
+    if (String(file).endsWith('.tmp')) {
+      rename(target, `${target}.old`);
+      rename(swap, target);
+    }
+  });
+
+  const state = store.refresh();
+
+  expect(replace).not.toHaveBeenCalled();
+  expect(state.effective.explorer?.overrides).toEqual(deny);
+  expect(fs.readFileSync(path.join(outside, 'tools.json'), 'utf8')).toBe(
+    legacyTools,
+  );
+  expect(state.warnings).toContainEqual(
+    expect.stringMatching(/Cannot migrate.*linked/i),
+  );
+});
+
 it('skips a librarian migration when the file changes after staging', () => {
   const warn = vi.fn();
   store = new ToolsOverrideStore({
@@ -290,6 +385,39 @@ it('skips a librarian migration when the file changes after staging', () => {
   expect(warn).not.toHaveBeenCalledWith(
     expect.stringContaining('Migrated retired role'),
   );
+});
+
+it.each([
+  '9007199254740993',
+  '1e400',
+  '1e-400',
+  '0.10000000000000001',
+])('leaves migration input untouched when unrelated number %s would change', (number) => {
+  const content = `{"metadata":{"number":${number}},${legacyTools.slice(1)}`;
+  raw('project', content);
+
+  const state = store.refresh();
+
+  expect(fs.readFileSync(store.paths.project, 'utf8')).toBe(content);
+  expect(state.effective.explorer?.overrides).toEqual(deny);
+  expect(state.warnings).toContainEqual(
+    expect.stringMatching(/Cannot migrate.*number/i),
+  );
+});
+
+it('migrates when different number spellings would preserve their values', () => {
+  raw(
+    'project',
+    `{"metadata":[0.1000,42e-1,1E+03,"1e400"],${legacyTools.slice(1)}`,
+  );
+
+  store.refresh();
+
+  expect(JSON.parse(fs.readFileSync(store.paths.project, 'utf8'))).toEqual({
+    version: 1,
+    metadata: [0.1, 4.2, 1000, '1e400'],
+    roles: { explorer: { overrides: deny } },
+  });
 });
 
 it('keeps an unmigrated legacy entry when saving another role', () => {

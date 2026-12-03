@@ -651,6 +651,32 @@ describe('OpenCode retired tool migration', () => {
     );
   });
 
+  test('blocks and reports librarian grants that overlap shipped Explorer restrictions, but not implicit ask', async () => {
+    const file = write('global', {
+      librarian: {
+        overrides: [
+          { action: 'edit', effect: 'allow' },
+          { action: 'custom_search', effect: 'allow' },
+        ],
+      },
+    });
+    const { ctx, deps, registered } = fixture(root);
+    await registerAgents(ctx, deps);
+    const rules = registered.explorer.permissions as PermissionRule[];
+    expect(evaluateAction(rules, undefined, 'edit').effect).toBe('deny');
+    expect(evaluateAction(rules, undefined, 'custom_search').effect).toBe(
+      'allow',
+    );
+    expect(JSON.parse(readFileSync(file, 'utf8')).roles).toEqual({
+      explorer: { overrides: [{ action: 'custom_search', effect: 'allow' }] },
+    });
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'added tools: custom_search; blocked grants: edit',
+      ),
+    );
+  });
+
   test('blocks intersecting glob grants using restrictions from both scopes on refresh', () => {
     const { deps } = fixture(root);
     const global = write('global', {

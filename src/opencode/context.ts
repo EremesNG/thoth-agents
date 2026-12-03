@@ -4,6 +4,7 @@ import type { Plugin } from '@opencode/plugin';
 import { type AgentDefinition, createAgents } from '../agents';
 import { loadPluginConfig, type PluginConfig } from '../config';
 import { renderOpenCodeAgentConfigs } from '../harness/adapters/opencode';
+import { translatePermissionRules } from './permission-rules';
 import {
   type EffectiveRoster,
   type ModelProfileSelection,
@@ -146,8 +147,16 @@ export function loadOpenCodeDependencies(
   }
   applyProfile();
 
+  const explorerPermission = agents.explorer.permission;
+  const explorerRules = translatePermissionRules(explorerPermission);
   const toolStore = new ToolsOverrideStore({
     cwd: directory,
+    // Object permissions get a synthetic leading `ask *`; a scalar rule
+    // (including an explicit `ask`) is itself an intentional restriction.
+    explorerBaseRules:
+      typeof explorerPermission === 'string'
+        ? explorerRules
+        : explorerRules.slice(1),
     warn: (message) => console.warn(`[thoth-agents] ${message}`),
   });
   const toolState: OpenCodeDependencies['toolState'] = {

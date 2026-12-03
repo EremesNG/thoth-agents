@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { planToolsMigration } from './migration.js';
 import {
+  type ActionOverride,
   SPECIALIST_ROLES,
   type SpecialistRole,
   type ToolScope,
@@ -26,25 +27,30 @@ export type ToolsOverrideStoreOptions = {
   homeDir?: string;
   env?: Record<string, string | undefined>;
   paths?: { global: string; project: string };
+  explorerBaseRules?: readonly ActionOverride[];
   warn?: (message: string) => void;
 };
 
-export function toolsOverridePaths(options: ToolsOverrideStoreOptions): {
-  global: string;
-  project: string;
-} {
-  if (options.paths) return { ...options.paths };
+function globalConfigDir(options: ToolsOverrideStoreOptions): string {
   const env = options.env ?? process.env;
-  const configDir =
+  return (
     options.configDir ??
     (env.OPENCODE_CONFIG_DIR?.trim() ||
       path.join(
         env.XDG_CONFIG_HOME ||
           path.join(options.homeDir ?? os.homedir(), '.config'),
         'opencode',
-      ));
+      ))
+  );
+}
+
+export function toolsOverridePaths(options: ToolsOverrideStoreOptions): {
+  global: string;
+  project: string;
+} {
+  if (options.paths) return { ...options.paths };
   return {
-    global: path.join(configDir, 'thoth', 'tools.json'),
+    global: path.join(globalConfigDir(options), 'thoth', 'tools.json'),
     project: path.join(options.cwd, '.opencode', 'thoth', 'tools.json'),
   };
 }
@@ -54,16 +60,77 @@ const revisionOf = (raw: Buffer | null): ToolsRevision =>
   raw === null ? 'missing' : createHash('sha256').update(raw).digest('hex');
 
 const SCOPES = ['global', 'project'] as const;
-const decodeJson = (raw: Buffer): unknown =>
-  JSON.parse(
-    new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(raw),
-  );
+const decodeText = (raw: Buffer): string =>
+  new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(raw);
+const decodeJson = (raw: Buffer): unknown => JSON.parse(decodeText(raw));
 const encodeJson = (value: unknown): Buffer =>
   Buffer.from(
     `${JSON.stringify(value, null, 2)}
 `,
     'utf8',
   );
+
+// Compare exact decimal values without requiring the same spelling (1e3 == 1000).
+function decimalValue(token: string): string {
+  const sign = token.startsWith('-') ? '-' : '';
+  const [mantissa, exponent = '0'] = token.slice(sign.length).split(/[eE]/);
+  const [integer, fraction = ''] = mantissa.split('.');
+  const digits = `${integer}${fraction}`.replace(/^0+/, '');
+  if (!digits) return `${sign}0`;
+  let end = digits.length;
+  while (digits[end - 1] === '0') end--;
+  return `${sign}${digits.slice(0, end)}e${Number(exponent) - fraction.length + digits.length - end}`;
+}
+
+function checkMigrationNumbers(raw: Buffer): void {
+  JSON.parse(
+    decodeText(raw),
+    (key, value: unknown, context?: { source?: string }) => {
+      if (
+        typeof value === 'number' &&
+        (!Number.isFinite(value) ||
+          !context?.source ||
+          decimalValue(context.source) !== decimalValue(String(value)))
+      )
+        throw new Error(
+          `Cannot round-trip JSON number at key ${JSON.stringify(key)}`,
+        );
+      return value;
+    },
+  );
+}
+
+function isWithin(root: string, file: string): boolean {
+  const relative = path.relative(root, file);
+  return (
+    relative !== '' &&
+    relative !== '..' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+}
+
+function migrationPath(root: string, file: string): string {
+  const outside = () => new Error(`Target is outside tools scope ${root}`);
+  if (!isWithin(root, file)) throw outside();
+  const realRoot = fs.realpathSync.native(root);
+  for (let entry = path.resolve(file); ; entry = path.dirname(entry)) {
+    if (fs.lstatSync(entry).isSymbolicLink())
+      throw new Error(`Refusing linked migration path ${entry}`);
+    if (path.relative(root, entry) === '') break;
+  }
+  const realFile = fs.realpathSync.native(file);
+  if (!isWithin(realRoot, realFile)) throw outside();
+  return realFile;
+}
+
+function isUnchangedDirectory(directory: string): boolean {
+  try {
+    return fs.realpathSync.native(directory) === directory;
+  } catch {
+    return false;
+  }
+}
 
 export class ToolsConflictError extends Error {
   readonly code = 'TOOLS_CONFLICT';
@@ -76,8 +143,13 @@ export class ToolsConflictError extends Error {
 /** Synchronous host-neutral store with per-file optimistic revisions. */
 export class ToolsOverrideStore {
   readonly paths: { global: string; project: string };
+  private readonly scopeRoots: Record<ToolScope, string>;
   constructor(private readonly options: ToolsOverrideStoreOptions) {
     this.paths = toolsOverridePaths(options);
+    this.scopeRoots = {
+      global: globalConfigDir(options),
+      project: options.cwd,
+    };
   }
 
   private raw(scope: ToolScope): Buffer | null {
@@ -145,12 +217,13 @@ export class ToolsOverrideStore {
         return { scope, raw };
       }
     });
-    const restrictions = captured.flatMap(({ explorer = [] }) =>
-      explorer.filter(({ effect }) => effect !== 'allow'),
-    );
+    const restrictions = [
+      ...(this.options.explorerBaseRules ?? []),
+      ...captured.flatMap(({ explorer = [] }) => explorer),
+    ].filter(({ effect }) => effect !== 'allow');
     const warnings: string[] = [];
     for (const entry of captured) {
-      if (!entry.explorer) continue;
+      if (!entry.explorer || !entry.raw) continue;
       const { scope } = entry;
       const file = this.paths[scope];
       if (
@@ -166,26 +239,32 @@ export class ToolsOverrideStore {
           restrictions,
         );
         if (!migration) continue;
+        checkMigrationNumbers(entry.raw);
         const next = encodeJson(migration.value);
-        this.replace(scope, next, () => {
-          // Re-check the other scope first, then the target immediately before rename.
-          for (const expected of [
-            ...captured.filter((item) => item !== entry),
-            entry,
-          ]) {
-            if (expected.raw === undefined)
-              throw new Error(
-                `Cannot verify ${this.paths[expected.scope]} before migration`,
-              );
-            const current = this.raw(expected.scope);
-            if (
-              current === null
-                ? expected.raw !== null
-                : !expected.raw?.equals(current)
-            )
-              throw new ToolsConflictError(expected.scope);
-          }
-        });
+        this.replace(
+          scope,
+          next,
+          () => {
+            // Re-check the other scope first, then the target immediately before rename.
+            for (const expected of [
+              ...captured.filter((item) => item !== entry),
+              entry,
+            ]) {
+              if (expected.raw === undefined)
+                throw new Error(
+                  `Cannot verify ${this.paths[expected.scope]} before migration`,
+                );
+              const current = this.raw(expected.scope);
+              if (
+                current === null
+                  ? expected.raw !== null
+                  : !expected.raw?.equals(current)
+              )
+                throw new ToolsConflictError(expected.scope);
+            }
+          },
+          this.scopeRoots[scope],
+        );
         entry.raw = next;
         warnings.push(migration.warning);
       } catch (error) {
@@ -199,15 +278,35 @@ export class ToolsOverrideStore {
     return { ...state, warnings: [...warnings, ...state.warnings] };
   }
 
-  private replace(scope: ToolScope, next: Buffer, compare: () => void): void {
-    const file = this.paths[scope];
+  private replace(
+    scope: ToolScope,
+    next: Buffer,
+    compare: () => void,
+    migrationRoot?: string,
+  ): void {
+    const configuredFile = this.paths[scope];
+    const file =
+      migrationRoot === undefined
+        ? configuredFile
+        : migrationPath(migrationRoot, configuredFile);
     const temp = `${file}.${randomUUID()}.tmp`;
     try {
       fs.writeFileSync(temp, next, { flag: 'wx' });
       compare();
+      if (
+        migrationRoot !== undefined &&
+        migrationPath(migrationRoot, configuredFile) !== file
+      )
+        throw new ToolsConflictError(scope);
       fs.renameSync(temp, file);
     } finally {
-      if (fs.existsSync(temp)) fs.unlinkSync(temp);
+      // Don't follow a replaced parent to remove a temp file after aborting.
+      if (
+        (migrationRoot === undefined ||
+          isUnchangedDirectory(path.dirname(temp))) &&
+        fs.existsSync(temp)
+      )
+        fs.unlinkSync(temp);
     }
   }
 

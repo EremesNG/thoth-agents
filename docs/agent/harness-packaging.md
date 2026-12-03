@@ -263,9 +263,12 @@
   in Explorer's `thoth-librarian-tool-migrations` frontmatter in the same write,
   even when no tools are added, so later removals are not undone. Unedited
   definitions are merged before removal; edited definitions are backed up.
-  When another Explorer takes precedence over the canonical owned definition,
-  sync warns and leaves Librarian live until that shadow clears. Install,
-  Update and Sync preview global changes without writing. Only Pi startup
+  When another global Explorer takes precedence over the canonical owned
+  definition, sync warns and leaves Librarian live until that shadow clears.
+  Project-local Explorer definitions do not defer the global merge; when one
+  exists, the warning names the unchanged project definition and clarifies
+  that added tools apply only to the global Explorer. Install, Update and Sync
+  preview global changes without writing. Only Pi startup
   migrates the current project's `.pi/subagents.json`: it merges `tools.add`
   from `thoth-librarian` or
   `librarian` into `thoth-explorer`, then removes the retired entries in the

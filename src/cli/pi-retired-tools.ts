@@ -85,20 +85,23 @@ function readPiOverlayPatterns(
   return value;
 }
 
+function explorerCandidatesInRoot(root: string): string[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(root)
+    .filter(
+      (entry) =>
+        entry.endsWith('.md') &&
+        entry.slice(0, -3).trim().toLowerCase() === PI_EXPLORER_NAME,
+    )
+    .sort()
+    .map((entry) => join(root, entry));
+}
+
 function explorerCandidates(base: string): string[] {
   // Native Pi uses normalized filename identities and subagents wins over
   // agents, even when an invalid higher-priority definition masks the name.
   for (const dir of ['subagents', 'agents']) {
-    const root = join(base, dir);
-    if (!existsSync(root)) continue;
-    const paths = readdirSync(root)
-      .filter(
-        (entry) =>
-          entry.endsWith('.md') &&
-          entry.slice(0, -3).trim().toLowerCase() === PI_EXPLORER_NAME,
-      )
-      .sort()
-      .map((entry) => join(root, entry));
+    const paths = explorerCandidatesInRoot(join(base, dir));
     if (paths.length > 0) return paths;
   }
   return [];
@@ -130,6 +133,19 @@ export function globalPiExplorerShadow(
   if (winner !== canonical) return winner;
   // A malformed same-directory duplicate also masks the canonical name.
   for (const path of candidates.slice(0, -1)) readExplorerDenials(path);
+}
+
+export function projectPiExplorer(
+  roots: readonly string[] = [],
+): string | undefined {
+  for (const root of [...roots].reverse()) {
+    try {
+      const path = explorerCandidatesInRoot(root).at(-1);
+      if (path) return path;
+    } catch {
+      // Project discovery only informs the warning; it must not block a global merge.
+    }
+  }
 }
 
 function explorerDenials(piRoot: string, cwd: string): string[] {

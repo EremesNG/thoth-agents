@@ -28,6 +28,7 @@ import {
   globalPiExplorerShadow,
   mergePiRetiredToolGrants,
   PI_RETIRED_MIGRATION_SKIPPED,
+  projectPiExplorer,
   RETIRED_PI_RESEARCH_NAME,
 } from './pi-retired-tools';
 import {
@@ -156,6 +157,8 @@ export interface PiSpecialistSyncOptions {
   piRoot: string;
   dryRun?: boolean;
   projectRoots?: readonly string[];
+  /** Disable when the caller migrates the project overlay and reports its own diagnostics. */
+  inspectProjectOverlays?: boolean;
   /** Test-only seam for exercising replacement races before retirement. */
   beforeRetireForTest?: () => void;
 }
@@ -315,7 +318,11 @@ function preserveOverrides(
 function planExplorerMigration(
   content: string,
   sources: readonly PiLibrarianSource[],
+  projectExplorer: string | undefined,
 ) {
+  const scopeNote = projectExplorer
+    ? ` Project-local Explorer (${projectExplorer}) was not modified; added tools apply to the global Explorer only.`
+    : '';
   const notices = new Map<string, string>();
   const source =
     /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(content)?.[1] ?? '';
@@ -345,7 +352,7 @@ function planExplorerMigration(
         added,
         blocked,
         restrictions: item.restrictions,
-      }),
+      }) + scopeNote,
     );
   }
   if (notices.size === 0) return { content, notices };
@@ -395,7 +402,9 @@ export function syncPiSpecialists(
       );
   const overlayDirs = new Set([
     options.piRoot,
-    ...(options.projectRoots ?? []).map(dirname),
+    ...(options.inspectProjectOverlays === false
+      ? []
+      : (options.projectRoots ?? []).map(dirname)),
   ]);
   for (const dir of overlayDirs) {
     const warning = retiredOverlayWarning(join(dir, 'subagents.json'));
@@ -479,6 +488,7 @@ export function syncPiSpecialists(
               ({ content, notices } = planExplorerMigration(
                 content,
                 librarianSources,
+                projectPiExplorer(options.projectRoots),
               ));
             for (const item of librarianSources)
               if (item.live)

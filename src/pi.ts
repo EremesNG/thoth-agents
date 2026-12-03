@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findPackageRoot } from './cli/package-root';
+import { resolvePiPaths } from './cli/pi-paths';
 import {
   RETIRED_PI_BACKUP_WARNING,
   syncPiSpecialists,
@@ -210,7 +211,14 @@ export default function thothAgentsPiExtension(
         findPackageRoot(dirname(fileURLToPath(import.meta.url)));
       const piRoot = globalPiRoot(options);
       const sync = packageRoot
-        ? syncPiSpecialists({ packageRoot, piRoot })
+        ? syncPiSpecialists({
+            packageRoot,
+            piRoot,
+            projectRoots: ctx?.cwd
+              ? resolvePiPaths({ cwd: ctx.cwd }).projectAgentRoots
+              : undefined,
+            inspectProjectOverlays: false,
+          })
         : undefined;
       const projectWarning = ctx?.cwd
         ? migratePiProjectLibrarianTools({ cwd: ctx.cwd, piRoot })

@@ -174,7 +174,11 @@ function nativeInstallerFixture(paths: ReturnType<typeof fixture>) {
 }
 
 describe('Pi setup', () => {
-  test('migrates global librarian tools on package setup without writing project overlays', () => {
+  test.each([
+    undefined,
+    'agents',
+    'subagents',
+  ])('previews and applies the global librarian merge without writing project files (local Explorer directory: %s)', (localDir) => {
     const paths = fixture();
     const native = nativeInstallerFixture(paths);
     const global = join(
@@ -185,25 +189,65 @@ describe('Pi setup', () => {
       'thoth-librarian.md',
     );
     const overlay = join(paths.cwd, '.pi', 'subagents.json');
-    const retired =
-      '---\nname: thoth-librarian\nmanaged-by: thoth-agents\ntools: powershell\n---\n';
+    const retired = readFileSync(
+      new URL('./fixtures/pi-v0.18-retired-librarian.md', import.meta.url),
+      'utf8',
+    );
+    const globalExplorer = join(dirname(global), 'thoth-explorer.md');
+    const globalContent =
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\ndisallowed_tools: fetch_content\n---\n';
     const config =
       '{"agents":{"librarian":{"tools":{"add":["project_only"]}}}}';
     for (const [path, content] of [
       [global, retired],
+      [globalExplorer, globalContent],
       [overlay, config],
     ] as const) {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, content);
     }
-    const result = applyPiSetup(
-      buildPiSetupPlan({ ...paths, commandExecutor: native.commandExecutor }),
-    );
+    const local = localDir
+      ? join(paths.cwd, '.pi', localDir, 'thoth-explorer.md')
+      : undefined;
+    const localContent =
+      '---\nname: thoth-explorer\ntools: read\ndisallowed_tools: web_search\n---\n';
+    if (local) {
+      mkdirSync(dirname(local), { recursive: true });
+      writeFileSync(local, localContent);
+    }
+    const options = { ...paths, commandExecutor: native.commandExecutor };
+    const preview = buildPiSetupPlan({ ...options, dryRun: true });
+    expect(readFileSync(global, 'utf8')).toBe(retired);
+    expect(readFileSync(globalExplorer, 'utf8')).toBe(globalContent);
+    const result = applyPiSetup(buildPiSetupPlan(options));
     expect(result.success).toBe(true);
-    expect(
-      readFileSync(join(dirname(global), 'thoth-explorer.md'), 'utf8'),
-    ).toMatch(/^tools: .*powershell/m);
+    for (const diagnostics of [preview.diagnostics, result.diagnostics]) {
+      const migration = diagnostics.find((message) =>
+        /added tools: [^;]*\bweb_search\b[^;]*; blocked grants: fetch_content;/.test(
+          message,
+        ),
+      );
+      expect(migration).toContain(global);
+      if (local) {
+        expect(migration).toContain(
+          `Project-local Explorer (${local}) was not modified`,
+        );
+        expect(migration).toContain(
+          'added tools apply to the global Explorer only',
+        );
+      } else {
+        expect(migration).not.toContain('Project-local Explorer');
+      }
+    }
+    expect(existsSync(global)).toBe(false);
+    expect(existsSync(`${global}.bak`)).toBe(false);
+    const tools = readFileSync(globalExplorer, 'utf8').match(
+      /^tools: (.*)/m,
+    )?.[1];
+    expect(tools).toContain('web_search');
+    expect(tools).not.toContain('fetch_content');
     expect(readFileSync(overlay, 'utf8')).toBe(config);
+    if (local) expect(readFileSync(local, 'utf8')).toBe(localContent);
   });
 
   test.each([

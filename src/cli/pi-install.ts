@@ -1109,6 +1109,7 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
     const preview = syncPiSpecialists({
       packageRoot,
       piRoot: paths.piRoot,
+      projectRoots: paths.projectAgentRoots,
       dryRun: true,
     });
     diagnostics.push(

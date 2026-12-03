@@ -330,6 +330,50 @@ describe('native Pi extension', () => {
     }
   });
 
+  test('session start scopes the global librarian migration warning when the project has an Explorer', () => {
+    const root = mkdtempSync(join(tmpdir(), 'thoth-pi-local-explorer-'));
+    try {
+      const packageRoot = join(root, 'package');
+      const piRoot = join(root, 'home');
+      seedPackageSpecialists(packageRoot);
+      const librarian = join(piRoot, 'agents', 'thoth-librarian.md');
+      const local = join(root, '.pi', 'subagents', 'thoth-explorer.md');
+      const localContent =
+        '---\nname: thoth-explorer\ntools: read\ndisallowed_tools: startup_search\n---\n';
+      mkdirSync(dirname(librarian), { recursive: true });
+      writeFileSync(
+        librarian,
+        '---\nname: thoth-librarian\nmanaged-by: thoth-agents\ntools: startup_search\n---\n',
+      );
+      mkdirSync(dirname(local), { recursive: true });
+      writeFileSync(local, localContent);
+      const handlers = new Map<string, PiHandler>();
+      piExtension(
+        { on: (name, handler) => handlers.set(name, handler) },
+        { packageRoot, piRoot },
+      );
+      const notify = vi.fn();
+      handlers.get('session_start')?.({}, { cwd: root, ui: { notify } });
+      const migration = notify.mock.calls.find(
+        ([message, level]) =>
+          level === 'warning' &&
+          message.includes(
+            'added tools: startup_search; blocked grants: none;',
+          ),
+      )?.[0];
+      expect(migration).toContain(
+        `Project-local Explorer (${local}) was not modified`,
+      );
+      expect(migration).toContain(
+        'added tools apply to the global Explorer only',
+      );
+      expect(readFileSync(local, 'utf8')).toBe(localContent);
+      expect(existsSync(librarian)).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test('session start warns where edited retired specialists were backed up', () => {
     const root = mkdtempSync(join(tmpdir(), 'thoth-pi-retired-backup-'));
     try {

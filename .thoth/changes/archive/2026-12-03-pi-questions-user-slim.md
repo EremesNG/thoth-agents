@@ -66,7 +66,7 @@ Slim `ask_user_question` in `@thoth-agents/pi-questions-user` so the agent spend
 
 Approach: test-first. Worker first replaces the agent contract and answer model, keeping the existing UI compiling with minimal mechanical adaptations, then updates consumers. Designer then redesigns the TUI and transcript card on the accepted model. Root commits each verified unit.
 
-- [ ] S-1: Agent contract, answer model and model result implemented in pi-questions-user
+- [x] S-1: Agent contract, answer model and model result implemented in pi-questions-user
   - Outcome: new schema/validation/normalization/answers/result/RPC fallback/question-service provider with English constants, labels removed, compact description and guidelines, budget test ≤1,800
   - Known entrypoints: pi-packages/pi-questions-user/src/{schema.ts,validate.ts,answers.ts,index.ts,rpc.ts,question-service.ts}, src/ui/questionnaire.ts (minimal compile adaptations only), test/{tool-budget,validate,answers,index,rpc}.test.ts
   - SKILLS: tdd C:\Users\EremesNG\.agents\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.agents\skills\simplify\SKILL.md
@@ -79,8 +79,8 @@ Approach: test-first. Worker first replaces the agent contract and answer model,
   - Focused check and PASS evidence: `pnpm --filter @thoth-agents/pi-questions-user test` and typecheck pass; `pnpm --filter @thoth-agents/pi-askcodex test` passes; budget test measures the full serialized definition (name, description, schema, prompt snippet, guidelines) and asserts ≤1,800; a test proves a model call offers custom text while a question-service request with free text disabled does not
   - Return milestone: contract and tests green with interface summary
   - Stop / reassessment: question-service contract change required, or UI cannot compile without presentation redesign
-  - Commit: PENDING
-- [ ] S-3: Root guidance, evals, docs and generated Pi assets aligned
+  - Commit: 5355a016
+- [x] S-3: Root guidance, evals, docs and generated Pi assets aligned
   - Outcome: consumers describe the new schema/result; regenerated assets committed
   - Known entrypoints: src/harness/adapters/pi.ts, src/harness/adapters/pi.test.ts, src/pi.ts, src/agents/prompt-sections.ts, evals/pi/harness.ts, evals/pi/catalog-grading.test.ts, evals/pi/live-graders.test.ts, docs/agent/harness-packaging.md, docs/agent/cli-installation.md, pi-packages/pi-questions-user/{README.md,CHANGELOG.md}, pi/ generated assets
   - SKILLS: tdd C:\Users\EremesNG\.agents\skills\tdd\SKILL.md
@@ -93,8 +93,8 @@ Approach: test-first. Worker first replaces the agent contract and answer model,
   - Focused check and PASS evidence: pi.test.ts asserts the new model-visible answer format guidance and no `details.answers[id]`; eval fixtures use the new schema; affected adapter/eval tests pass; `rg "details.answers|labels\?|allowCustom" ` shows no stale model-facing references; `pnpm run typecheck` and `pnpm run check:ci` pass
   - Return milestone: consumers aligned and checks green
   - Stop / reassessment: generated assets require unrelated regeneration
-  - Commit: PENDING
-- [ ] S-5: TUI redesigned: single preview layout, Submit review tab, narrow-terminal friendly, option notes UX
+  - Commit: 2a160d4d
+- [x] S-5: TUI redesigned: single preview layout, Submit review tab, narrow-terminal friendly, option notes UX
   - Outcome: modern friendly questionnaire and transcript card per S-5/S-6 with dock/focus intact
   - Known entrypoints: pi-packages/pi-questions-user/src/ui/**, src/render.ts, test/{ui,render,focus,duplicate}.test.ts
   - SKILLS: tdd C:\Users\EremesNG\.agents\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.agents\skills\simplify\SKILL.md
@@ -107,8 +107,8 @@ Approach: test-first. Worker first replaces the agent contract and answer model,
   - Focused check and PASS evidence: package tests and typecheck pass, including width-40 render tests, focus/dock tests and AskCodex tests
   - Return milestone: UI tests green with rendered samples at 40 and 120 columns
   - Stop / reassessment: answer model change needed
-  - Commit: PENDING
-- [ ] S-6: Option notes verified end-to-end through UI and result (read-only root check after S-5 acceptance)
+  - Commit: c5161b4c
+- [x] S-6: Option notes verified end-to-end through UI and result (read-only root check after S-5 acceptance)
   - Outcome: root confirms the S-5 unit's note tests prove a note on a selected option and on each multi-select option reaches the model text, with no question-level note editor
   - Known entrypoints: pi-packages/pi-questions-user/test/ui.test.ts
   - SKILLS: none
@@ -121,8 +121,8 @@ Approach: test-first. Worker first replaces the agent contract and answer model,
   - Focused check and PASS evidence: named note tests pass in the package run
   - Return milestone: with S-2 checks
   - Stop / reassessment: missing coverage routes to the designer
-  - Commit: PENDING
-- [ ] S-2: Size budget, S-4 English constants, S-7 fallback and S-8 AskCodex closed by focused checks
+  - Commit: none (read-only root check)
+- [x] S-2: Size budget, S-4 English constants, S-7 fallback and S-8 AskCodex closed by focused checks
   - Outcome: root runs package, AskCodex, typecheck and check:ci; confirms budget and string grep
   - Known entrypoints: pi-packages/pi-questions-user, pi-packages/pi-askcodex
   - SKILLS: none
@@ -135,8 +135,8 @@ Approach: test-first. Worker first replaces the agent contract and answer model,
   - Focused check and PASS evidence: all listed commands exit 0
   - Return milestone: before final Oracle
   - Stop / reassessment: any failure routes to owning writer
-  - Commit: PENDING
-- [ ] S-4: English constants confirmed (covered by S-1 unit tests and root grep)
+  - Commit: none (read-only root check)
+- [x] S-4: English constants confirmed (covered by S-1 unit tests and root grep)
   - Outcome: no agent-supplied UI string path remains
   - Known entrypoints: pi-packages/pi-questions-user/src
   - SKILLS: none
@@ -149,8 +149,8 @@ Approach: test-first. Worker first replaces the agent contract and answer model,
   - Focused check and PASS evidence: `rg "labels" pi-packages/pi-questions-user/src` shows no UI-label plumbing
   - Return milestone: with S-2 checks
   - Stop / reassessment: stale plumbing routes to owner
-  - Commit: PENDING
-- [ ] S-7: Fallback and dock/focus behavior covered (RPC, no_ui, focus tests green)
+  - Commit: none (read-only root check)
+- [x] S-7: Fallback and dock/focus behavior covered (RPC, no_ui, focus tests green)
   - Outcome: rpc/index/focus tests pass on new model
   - Known entrypoints: pi-packages/pi-questions-user/test/{rpc,index,focus}.test.ts
   - SKILLS: none
@@ -163,8 +163,8 @@ Approach: test-first. Worker first replaces the agent contract and answer model,
   - Focused check and PASS evidence: named test files pass
   - Return milestone: with S-2 checks
   - Stop / reassessment: failure routes to owner
-  - Commit: PENDING
-- [ ] S-8: AskCodex approvals verified through the new provider
+  - Commit: none (read-only root check)
+- [x] S-8: AskCodex approvals verified through the new provider
   - Outcome: pi-askcodex tests green
   - Known entrypoints: pi-packages/pi-askcodex/tests/{ask-tool,approvals}.test.ts
   - SKILLS: none
@@ -177,8 +177,8 @@ Approach: test-first. Worker first replaces the agent contract and answer model,
   - Focused check and PASS evidence: pi-askcodex tests pass and the S-1 provider test shows free text absent when a service request disables it
   - Return milestone: with S-2 checks
   - Stop / reassessment: failure routes to owner
-  - Commit: PENDING
-- [ ] S-9: Consumer references verified (covered by S-3 consumers unit)
+  - Commit: none (read-only root check)
+- [x] S-9: Consumer references verified (covered by S-3 consumers unit)
   - Outcome: no stale references remain
   - Known entrypoints: src/, evals/, docs/agent/, pi/
   - SKILLS: none
@@ -191,7 +191,7 @@ Approach: test-first. Worker first replaces the agent contract and answer model,
   - Focused check and PASS evidence: grep for `details.answers`, `ask_user_question` field names shows only new contract
   - Return milestone: with S-2 checks
   - Stop / reassessment: stale references route to owner
-  - Commit: PENDING
+  - Commit: none (read-only root check)
 
 ## Authorization
 
@@ -210,30 +210,83 @@ Verdict: `PASS`; Reviewed record SHA-256: 64 lowercase hex characters hashing
 exact UTF-8 bytes before the case-sensitive `## Authorization` heading. Use
 exactly one SHA field line; put notes on separate lines below the fields.
 
-**Reviewer**: PENDING
-**Independent from implementer**: PENDING
-**Verdict**: PENDING
-**Reviewed record SHA-256**: PENDING
+**Reviewer**: oracle
+**Independent from implementer**: Yes
+**Verdict**: PASS
+**Reviewed record SHA-256**: c6d08fd9d01ece3b458a5eddf7ef577966ddcd32f79532b23de42f30c35c6388
 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS at 2a160d4d. AskCodex approvals remain fail-closed, dock focus and height behavior are preserved, and the reviewed Pi consumers use the model-visible answer text.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "source",
+      "locator": "pi-packages/pi-questions-user/src/question-service.ts:21-88; pi-packages/pi-askcodex/src/ask-tool.ts:489-532",
+      "claim": "The approval request supplies previews, no recommendation, and allowCustom:false. The provider maps selections to the original offered values. Cancellation and abort cannot authorize; only unavailable permits fallback.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "source-and-tests",
+      "locator": "pi-packages/pi-questions-user/src/ui/questionnaire.ts:350-445; test/focus.test.ts:67,272 and test/ui.test.ts:1219,1453 in that package",
+      "claim": "Collapsed rendering uses one row; expanded rendering retains the adaptive cap and caches height by terminal dimensions. Tests exercise Ctrl+] takeover from history, next-key routing, height bounds and shared approval preview scrolling.",
+      "basis": "observed",
+      "uncertainty": "No manual terminal session."
+    },
+    {
+      "id": "E3",
+      "kind": "diff-and-search",
+      "locator": "src/harness/adapters/pi.ts:49; evals/pi/harness.ts:555-596; docs/agent/harness-packaging.md:124; 86205ae2..2a160d4d",
+      "claim": "Root guidance and docs describe question/answer pairs; the eval uses the production schema, validation and result builder. Independent search found no details.answers reference in src, evals, docs, pi or the question package.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E4",
+      "kind": "supplied-checks",
+      "locator": "Root final-verification dispatch for 2a160d4d",
+      "claim": "Question package: 222 passed; AskCodex: 319 passed, 4 skipped; Pi adapter: 28 passed. Integration sync produced no diff and integration verification passed 13 checks.",
+      "basis": "observed",
+      "uncertainty": "Reported results reused, not independently rerun."
+    }
+  ],
+  "verification": [
+    {"check":"R-1 approval integrity","method":"Trace approval payload, provider mapping and cancellation checks against approval tests.","outcome":"pass","evidenceIds":["E1","E2","E4"],"reason":"Only an explicit offered decision qualifies; dismissal or abort is not an allow."},
+    {"check":"R-2 dock, focus and height","method":"Compare height policy with base and inspect focus and geometry coverage.","outcome":"pass","evidenceIds":["E2","E4"],"reason":"Height bounds remain intact and the overlay-to-question keyboard handoff is exercised."},
+    {"check":"R-3 consumer contract","method":"Inspect consumer diff, search for stale answer access, and reuse generated-asset drift checks.","outcome":"pass","evidenceIds":["E3","E4"],"reason":"Guidance and eval results agree with the production result text; no stale lookup or generated drift found."}
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "root",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/pi-questions-user-slim.md",
+    "reviewedRecordSha256": "c6d08fd9d01ece3b458a5eddf7ef577966ddcd32f79532b23de42f30c35c6388"
+  }
+}
 ```
 
 After PASS, root pastes the Oracle's unchanged final-verification envelope here.
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
-- S-4: PENDING | check | evidence
-- S-5: PENDING | check | evidence
-- S-6: PENDING | check | evidence
-- S-7: PENDING | check | evidence
-- S-8: PENDING | check | evidence
-- S-9: PENDING | check | evidence
+- S-1: PASS | pnpm --filter @thoth-agents/pi-questions-user test | 10 files, 222 tests passed (schema/validate/index tests; model call offers custom text, service allowCustom:false does not)
+- S-2: PASS | test/tool-budget.test.ts | serialized definition 853 chars ≤ 1,800 asserted; no translation guideline
+- S-3: PASS | src/harness/adapters/pi.test.ts + package result tests | 28 adapter tests pass; result template incl. multi, note, custom, Unanswered, dismissal covered
+- S-4: PASS | rg labels/context in package src | only render context and service-contract `labels` output remain; English strings in src/controls.ts
+- S-5: PASS | test/ui.test.ts width 40/80/120 suites | 222 package tests pass; single preview layout, Submit tab, lone single-choice submit
+- S-6: PASS | test/ui.test.ts:1490 "option notes reach the model" | passes in package run
+- S-7: PASS | rpc/index/focus/tool-budget tests | 4 files, 55 tests passed
+- S-8: PASS | pnpm --filter @thoth-agents/pi-askcodex test | 319 passed, 4 skipped; Oracle E1
+- S-9: PASS | rg details.answers in src evals docs pi package; pnpm run typecheck | no matches; typecheck exit 0; integration:sync no diff
 - Source: .thoth/specs/pi-ecosystem/spec.md | sha256:1832eaa28478898de4dfffcf5af3faaf410e8a008e54967ec0ea61f31a588f67
 
 Set Archive to `READY` after recording the final PASS and evidence for every S-n.
 
-**Archive**: PENDING
+**Archive**: READY

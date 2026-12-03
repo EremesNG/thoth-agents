@@ -138,13 +138,13 @@ Themed tool and notification cards that render through the Thoth render kit or t
 
 ### Requirement: Thoth Pi question tool
 
-The `@thoth-agents/pi-questions-user` package MUST register `ask_user_question` with stable question ids, `single`/`multi`/`text`/`confirm` types, structured `recommended` options, optional previews and no declared maximum on questions or options; MUST return per-id structured answers with status, values, labels, custom text and notes, and report cancellation without implying answers; MUST fall back to sequential select/input without custom UI and return `no_ui` without UI; its TUI MUST show the preview beside the options on wide terminals and below them on narrow ones, and offer a review step before submitting multiple questions.
+The `@thoth-agents/pi-questions-user` package MUST register `ask_user_question` with a schema of questions carrying `header`, `question`, optional `multiple` and options with `label` and optional `description`, `preview` and `recommended` (several allowed per question), with no ids, option values, types, context or UI label fields and no declared maximum on questions or options; for model calls the UI MUST always offer a free-text answer and per-option notes using fixed English controls, while question-service requests MAY disable free text per question; it MUST return to the model `User has answered your questions: "<question>"="<answer>"` entries with multi-select answers joined by `, `, notes as `(note: <text>)`, `Unanswered` for missing answers and a dismissal message without answers; MUST fall back to sequential select/input without custom UI and return `no_ui` without UI; its TUI MUST use one preview layout usable on narrow terminals and show a final Submit review tab before submitting multiple questions or a multi-select question.
 
 #### Scenario: Thoth Pi question tool
 
 - **GIVEN** a root session with the TUI
-- **WHEN** the model asks two questions with option previews on a wide terminal
-- **THEN** previews render to the right of the options, a review step precedes submission and the result lists each answer by question id
+- **WHEN** the model asks two questions, one multi-select with two recommended options and previews, and the user picks options, adds a note and submits from the Submit tab
+- **THEN** previews render in the single layout, both recommended options show a badge, and the model receives `"<question>"="<label> (note: <text>), <label>"` entries in the OpenCode template 
 
 ### Requirement: Thoth Pi work panel
 

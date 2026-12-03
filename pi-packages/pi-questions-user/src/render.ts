@@ -102,7 +102,6 @@ interface SummaryOptions {
 }
 
 const COLLAPSED_ROWS = 10;
-const MAX_HEADER_COLUMN = 16;
 const plain: Paint = (_role, text) => text;
 
 function renderState(context: RenderContext | undefined): RenderState {
@@ -151,8 +150,8 @@ function pendingRows(headers: string[], paint: Paint, width: number): string[] {
 }
 
 /**
- * Header column, then the answer; notes hang beneath the answer. Expanded adds
- * each prompt above its row and wraps notes in full. Never reads plain content
+ * The Submit tab's `Header: answer` rows, with notes beneath. Expanded adds each
+ * prompt above its row and wraps everything in full. Never reads plain content
  * when details exist.
  */
 export function summarizeResult(
@@ -176,15 +175,11 @@ export function summarizeResult(
   }
   const expanded = options.expanded === true;
   const g = glyphs();
-  const column = Math.max(
-    1,
-    Math.min(
-      MAX_HEADER_COLUMN,
-      Math.max(0, ...details.questions.map((q) => visibleWidth(q.header))),
-      Number.isFinite(width) ? Math.floor(width / 3) : MAX_HEADER_COLUMN,
-    ),
-  );
   const rows: string[] = [];
+  const add = (first: string, rest: string, text: string) => {
+    if (expanded) rows.push(...hang(text, first, rest, width));
+    else rows.push(truncateToWidth(`${first}${text}`, width, g.ellipsis));
+  };
   if (details.error) {
     rows.push(paint('error', `${g.fail} ${L.error}: ${details.error}`));
     if (expanded) {
@@ -193,8 +188,6 @@ export function summarizeResult(
       }
     }
   }
-  const gap = '  ';
-  const indent = ' '.repeat(column + gap.length);
   for (const question of details.questions) {
     if (expanded && question.question) {
       rows.push(
@@ -204,34 +197,27 @@ export function summarizeResult(
         ),
       );
     }
-    const lead = paint(
-      'accent',
-      truncateToWidth(question.header, column, g.ellipsis, true),
+    const picks = [
+      ...question.selected.map(({ label }) => label),
+      ...(question.customText ? [`“${question.customText}”`] : []),
+    ];
+    const answered = picks.length > 0;
+    const header = paint('accent', `${question.header.replace(/\s+/g, ' ')}:`);
+    const answer = answered
+      ? paint('success', picks.join(', ').replace(/\s+/g, ' '))
+      : paint('dim', L.notAnswered);
+    add(
+      answered ? `${paint('success', g.ok)} ` : `${paint('dim', g.skipped)} `,
+      '  ',
+      `${header} ${answer}`,
     );
-    if (!question.selected.length && !question.customText) {
-      rows.push(`${lead}${gap}${paint('dim', `${g.skipped} ${L.skipped}`)}`);
-    } else {
-      const picks = [
-        ...question.selected.map(({ label }) => label),
-        ...(question.customText
-          ? [`“${question.customText.replace(/\s+/g, ' ')}”`]
-          : []),
-      ];
-      const first = `${lead}${gap}${paint('success', g.ok)} `;
-      const picked = paint('success', picks.join(', '));
-      if (expanded) rows.push(...hang(picked, first, `${indent}  `, width));
-      else rows.push(truncateToWidth(`${first}${picked}`, width, g.ellipsis));
-    }
     for (const { label, note } of question.selected) {
       if (!note) continue;
-      const flat = `${label}: ${note}`.replace(/\s+/g, ' ');
-      const first = `${indent}${paint('dim', g.note)} `;
-      if (expanded)
-        rows.push(...hang(paint('dim', flat), first, `${indent}  `, width));
-      else
-        rows.push(
-          truncateToWidth(`${first}${paint('dim', flat)}`, width, g.ellipsis),
-        );
+      add(
+        `  ${paint('dim', g.note)} `,
+        '    ',
+        paint('dim', `${label}: ${note}`.replace(/\s+/g, ' ')),
+      );
     }
   }
   return {
@@ -307,7 +293,7 @@ export function createQuestionRenderers(
           ? []
           : [
               ...pendingRows(headers, paint, width),
-              ...(state.collapsed ? ['collapsed · Ctrl+] expand'] : []),
+              ...(state.collapsed ? [`collapsed · Ctrl+] ${L.expand}`] : []),
             ];
       return component(
         theme,

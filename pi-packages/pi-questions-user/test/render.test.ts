@@ -98,10 +98,10 @@ describe('question renderers', () => {
     const done = summarize(buildResult(answered()).details);
     expect(done.status).toBe('completed');
     expect(done.rows).toEqual([
-      'Approach  ✓ Safe',
-      '          ✎ Safe: careful',
-      'Why       ✓ “because”',
-      'Skipme    – skipped',
+      '✓ Approach: Safe',
+      '  ✎ Safe: careful',
+      '✓ Why: “because”',
+      '– Skipme: (not answered)',
     ]);
   });
 
@@ -121,8 +121,8 @@ describe('question renderers', () => {
     state = setCustomText(state, 0, 'more');
     state = setOptionNote(state, 0, 0, 'because');
     expect(summarize(buildResult(state).details).rows).toEqual([
-      'Pick  ✓ Alpha, Beta, “more”',
-      '      ✎ Alpha: because',
+      '✓ Pick: Alpha, Beta, “more”',
+      '  ✎ Alpha: because',
     ]);
   });
 
@@ -266,34 +266,41 @@ describe('question renderers', () => {
     );
     const details = buildResult(state).details;
     const collapsed = summarize(details, { width: 24 }).rows;
-    expect(collapsed).toEqual(['Approach  ✓ Safe', '          ✎ Safe: one t…']);
+    expect(collapsed).toEqual(['✓ Approach: Safe', '  ✎ Safe: one two three…']);
     const expanded = summarize(details, { width: 24, expanded: true }).rows;
     expect(expanded[0]).toBe('Which approach should we');
     expect(expanded[1]).toBe('take?');
     expect(expanded.slice(2)).toEqual([
-      'Approach  ✓ Safe',
-      '          ✎ Safe: one',
-      '            two three',
-      '            four five',
-      '            six seven',
-      '            eight',
+      '✓ Approach: Safe',
+      '  ✎ Safe: one two three',
+      '    four five six seven',
+      '    eight',
     ]);
   });
 
-  it('caps and ellipsizes long headers; narrow widths never overflow', () => {
+  it('keeps long headers whole when there is room; narrow widths never overflow', () => {
     const state = createState({
-      questions: [
-        {
-          header: 'A very long header indeed',
-          question: 'p',
-        },
-      ],
+      questions: [{ header: 'A very long header indeed', question: 'p' }],
     });
     const details = buildResult(state).details;
-    expect(summarize(details).rows).toEqual(['A very long hea…  – skipped']);
-    for (const width of [1, 3, 6, 12])
-      for (const row of summarize(details, { width }).rows)
-        expect(visibleWidth(row)).toBeLessThanOrEqual(width);
+    expect(summarize(details).rows).toEqual([
+      '– A very long header indeed: (not answered)',
+    ]);
+    for (const width of [1, 3, 6, 12, 40])
+      for (const expanded of [false, true])
+        for (const row of summarize(details, { width, expanded }).rows)
+          expect(visibleWidth(row)).toBeLessThanOrEqual(width);
+  });
+
+  it.each([40, 80, 120])('matches the review screen at %i columns', (width) => {
+    const { rows } = summarize(buildResult(answered()).details, {
+      width,
+      expanded: true,
+    });
+    expect(rows).toContain('✓ Approach: Safe');
+    expect(rows).toContain('– Skipme: (not answered)');
+    for (const row of rows)
+      expect(visibleWidth(row)).toBeLessThanOrEqual(width);
   });
 
   it('falls back to a native padded box: pending line, then title plus answers once', () => {
@@ -320,8 +327,8 @@ describe('question renderers', () => {
       ctx,
     );
     const out = result?.render(60).join('\n');
-    expect(out).toContain('Approach  ✓ Safe');
-    expect(out).toContain('Why       ✓ “because”');
+    expect(out).toContain('✓ Approach: Safe');
+    expect(out).toContain('✓ Why: “because”');
     expect(out).not.toContain('╭');
     const settled = answeredCall?.render(60).join('\n');
     expect(settled).toContain('Ask user');
@@ -377,8 +384,8 @@ describe('question renderers', () => {
         )
         .render(60)
         .join('\n') ?? '';
-    expect(make(false)).not.toContain('p\nApproach');
-    expect(make(true)).toContain('p\nApproach');
+    expect(make(false)).not.toContain('p\n✓ Approach');
+    expect(make(true)).toContain('p\n✓ Approach');
   });
 
   it.each([
@@ -465,7 +472,7 @@ describe('question renderers', () => {
     ]);
   });
 
-  it('aligns the header column and wraps long answers under the answer column', () => {
+  it('wraps long answers with a hanging indent', () => {
     const state = setCustomText(
       createState({
         questions: [
@@ -480,11 +487,10 @@ describe('question renderers', () => {
       width: 22,
       expanded: true,
     });
-    expect(rows.slice(1, 3)).toEqual(['A       – skipped', 'p']);
+    expect(rows.slice(1, 3)).toEqual(['– A: (not answered)', 'p']);
     expect(rows.slice(3)).toEqual([
-      'Longer  ✓ “one two',
-      '          three four',
-      '          five six”',
+      '✓ Longer: “one two',
+      '  three four five six”',
     ]);
   });
 

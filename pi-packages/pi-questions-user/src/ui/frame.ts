@@ -18,7 +18,7 @@ const H = '─';
 const V = '│';
 
 /** Clip or right-pad to exactly `width` columns. */
-export function pad(text: string, width: number): string {
+function pad(text: string, width: number): string {
   const clipped = truncateToWidth(text, width);
   return clipped + ' '.repeat(Math.max(0, width - visibleWidth(clipped)));
 }

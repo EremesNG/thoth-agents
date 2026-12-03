@@ -13,11 +13,11 @@ import {
   type TUI,
   truncateToWidth,
   visibleWidth,
-  wrapTextWithAnsi,
 } from '@earendil-works/pi-tui';
 import {
   type AnswerState,
   buildResult,
+  formatAnswer,
   getAnswer,
   hasAnswer,
   markSkipped,
@@ -30,45 +30,37 @@ import {
 } from '../answers.js';
 import { CONTROLS as L } from '../controls.js';
 import type { QuestionUIFactory, QuestionUISession } from '../custom-ui.js';
-import type { Question, QuestionOption } from '../schema.js';
-import { pad, renderFrame } from './frame.js';
-import { adaptiveHeight, isWide, splitColumns, windowStart } from './layout.js';
+import type { Question } from '../schema.js';
+import { renderFrame } from './frame.js';
+import { adaptiveHeight, itemWindow, windowStart } from './layout.js';
 import { MarkdownCache } from './markdown-cache.js';
+import {
+  footerLines,
+  type Hint,
+  hasFreeText,
+  type OptionItem,
+  optionItem,
+  rowCount,
+  singleLine,
+  tabLine,
+  wrap,
+} from './parts.js';
 
 type EditTarget =
   | { kind: 'custom'; question: number }
   | { kind: 'optionNote'; question: number; option: number };
 
-type ReviewRow =
-  | { kind: 'question'; index: number }
-  | { kind: 'action'; action: 'submit' | 'back' | 'cancel' };
-
-const MIN_PREVIEW_BODY_ROWS = 2;
-const MAX_PROMPT_ROWS = 3;
-const MAX_MEASURED_PREVIEWS = 1024;
-/** Label, native editor borders and cursor row, even before an editor opens. */
+/** Preview body rows kept visible under a crowded option list. */
+const MIN_PANE_BODY = 2;
+/** Heading, native editor borders and cursor row. */
 const EDITOR_ROWS = 4;
-const REVIEW_ACTIONS = ['submit', 'back', 'cancel'] as const;
+/** Below this inner width the key hints get a second footer row. */
+const TWO_ROW_FOOTER = 64;
 
-/** Cached questionnaire-wide height; active sections divide its available rows. */
-interface Geometry {
-  inner: number;
-  wide: boolean;
-  left: number;
-  right: number;
-  available: number;
-}
-
-interface Layout extends Geometry {
-  promptRows: number;
-  content: number;
-  listRows: number;
-  previewBody: number;
-}
-
-/** User text in fixed-row chrome must be flattened before measuring or clipping. */
-function singleLine(text: string): string {
-  return text.replace(/\s+/g, ' ');
+interface Body {
+  rows: string[];
+  /** Question or review text that does not fit and needs the scroll keys. */
+  clipped?: boolean;
 }
 
 /** Exactly `rows` lines: clipped, or padded with blanks. */
@@ -76,66 +68,20 @@ function fixed(lines: string[], rows: number): string[] {
   return Array.from({ length: rows }, (_, i) => lines[i] ?? '');
 }
 
-function hasFreeText(question: Question): boolean {
-  return question.allowCustom !== false;
-}
-
-function rowCount(question: Question): number {
-  return (question.options?.length ?? 0) + (hasFreeText(question) ? 1 : 0);
-}
-
-function listHeight(items: string[][]): number {
-  return items.reduce((sum, item) => sum + item.length, 0);
-}
-
-/** Window whole items; the overflow counter yields to the selected label. */
-function listWindow(
-  items: string[][],
-  cursor: number,
-  size: number,
-  previous: number,
-) {
-  const overflow = listHeight(items) > size;
-  const counter = overflow && (items[cursor]?.length ?? 1) < size;
-  const body = Math.max(1, size - (counter ? 1 : 0));
-  let start = overflow ? Math.min(previous, cursor) : 0;
-  let selectedRows = listHeight(items.slice(start, cursor + 1));
-  while (start < cursor && selectedRows > body) {
-    selectedRows -= items[start].length;
-    start++;
-  }
-  let end = start;
-  let used = 0;
-  while (end < items.length) {
-    if (used + items[end].length > body && end > start) break;
-    used += items[end].length;
-    end++;
-  }
-  return {
-    start,
-    end,
-    counter,
-    body,
-    rows: Math.min(used, body) + (counter ? 1 : 0),
-  };
-}
-
 export class QuestionnaireComponent implements Component {
   private state: AnswerState;
   private tab = 0;
   private readonly cursors: number[];
   private readonly starts: number[];
-  private reviewCursor = 0;
-  private reviewStart = 0;
-  private previewScroll = 0;
-  private previewExpanded = false;
-  private edit?: { target: EditTarget; editor: Editor };
+  /** Rows scrolled through clipped text: first the question, then the preview. */
+  private scroll = 0;
+  private page = 1;
+  private edit?: { target: EditTarget; editor: Editor; initial: string };
   private finished = false;
   private collapsed = false;
   private readonly onAbort = () => this.finish(true, 'aborted');
   private readonly markdown = new MarkdownCache();
-  private readonly layouts = new Map<string, Geometry>();
-  private lastWidth = 80;
+  private readonly heights = new Map<string, number>();
 
   constructor(
     private readonly session: QuestionUISession,
@@ -153,19 +99,16 @@ export class QuestionnaireComponent implements Component {
 
   // --- state helpers -------------------------------------------------------
 
+  /** Several questions, or any multi-select, are confirmed on a Submit tab. */
   private get reviewIndex(): number | undefined {
-    return this.state.questions.length > 1
-      ? this.state.questions.length
+    const { questions } = this.state;
+    return questions.length > 1 || questions.some((q) => q.multiple)
+      ? questions.length
       : undefined;
   }
 
   private get question(): Question | undefined {
     return this.state.questions[this.tab];
-  }
-
-  private get chromeRows(): number {
-    // Title, spacer, footer divider, hint and bottom; multi adds tabs + progress.
-    return 5 + (this.reviewIndex === undefined ? 0 : 2);
   }
 
   private apply(next: AnswerState): void {
@@ -187,9 +130,9 @@ export class QuestionnaireComponent implements Component {
   // --- navigation ----------------------------------------------------------
 
   private goTo(tab: number): void {
-    const last = this.reviewIndex ?? this.state.questions.length - 1;
-    this.tab = (tab + last + 1) % (last + 1);
-    this.previewScroll = 0;
+    const count = (this.reviewIndex ?? this.state.questions.length - 1) + 1;
+    this.tab = (tab + count) % count;
+    this.scroll = 0;
     this.enterTab();
   }
 
@@ -207,34 +150,30 @@ export class QuestionnaireComponent implements Component {
   }
 
   private advance(): void {
-    if (this.reviewIndex === undefined) {
-      this.finish(false);
-      return;
-    }
-    this.goTo(this.tab + 1);
+    if (this.reviewIndex === undefined) this.finish(false);
+    else this.goTo(this.tab + 1);
   }
 
-  private move(delta: number): void {
+  private moveTo(index: number): void {
     const question = this.question;
     if (!question) return;
-    const total = rowCount(question);
-    this.cursors[this.tab] = Math.min(
-      Math.max(this.cursors[this.tab] + delta, 0),
-      total - 1,
+    const previous = question.options?.[this.cursors[this.tab]]?.preview;
+    this.cursors[this.tab] = Math.max(
+      0,
+      Math.min(index, rowCount(question) - 1),
     );
-    this.previewScroll = 0;
+    // A preview shared between options (approvals) keeps its reading position.
+    if (question.options?.[this.cursors[this.tab]]?.preview !== previous)
+      this.scroll = 0;
   }
 
   // --- answering -----------------------------------------------------------
 
   private choose(question: Question, index: number, activate: boolean): void {
-    const option = question.options?.[index];
-    if (!option) {
-      if (hasFreeText(question)) {
+    if (!question.options?.[index]) {
+      if (hasFreeText(question))
         this.openEditor({ kind: 'custom', question: this.tab });
-      } else if (activate && !question.options?.length) {
-        this.advance();
-      }
+      else if (activate && !question.options?.length) this.advance();
       return;
     }
     if (question.multiple) {
@@ -249,13 +188,9 @@ export class QuestionnaireComponent implements Component {
     const question = this.question;
     if (!question) return;
     const index = this.cursors[this.tab];
-    const isOption = index < (question.options?.length ?? 0);
-    if (question.multiple && isOption) {
-      // Enter confirms a multi question; Space toggles.
-      this.advance();
-      return;
-    }
-    this.choose(question, index, true);
+    // Enter confirms a multi question; Space toggles.
+    if (question.multiple && question.options?.[index]) this.advance();
+    else this.choose(question, index, true);
   }
 
   private openEditor(target: EditTarget): void {
@@ -276,7 +211,7 @@ export class QuestionnaireComponent implements Component {
     editor.focused = true;
     // The editor clears itself on submit, so take the text from the callback.
     editor.onSubmit = (submitted) => this.closeEditor(true, submitted);
-    this.edit = { target, editor };
+    this.edit = { target, editor, initial };
   }
 
   /** Saves the draft text. Only an explicit submit may advance or finish. */
@@ -286,9 +221,12 @@ export class QuestionnaireComponent implements Component {
     this.edit = undefined;
     const text = submittedText ?? edit.editor.getText();
     const { target } = edit;
+    const question = this.state.questions[target.question];
+    const answer = getAnswer(this.state, target.question);
     if (target.kind === 'custom') {
+      // Leaving an untouched empty editor must not clear a picked option.
+      if (!text.trim() && !answer.customText) return;
       this.apply(setCustomText(this.state, target.question, text));
-      const question = this.state.questions[target.question];
       if (
         submitted &&
         (!question.multiple || !question.options?.length) &&
@@ -296,10 +234,17 @@ export class QuestionnaireComponent implements Component {
       ) {
         this.advance();
       }
-    } else {
-      this.apply(
-        setOptionNote(this.state, target.question, target.option, text),
-      );
+      return;
+    }
+    this.apply(setOptionNote(this.state, target.question, target.option, text));
+    // Only picked options reach the model, so writing a note picks its option.
+    if (
+      text.trim() &&
+      (submitted || text !== edit.initial) &&
+      !answer.selected.includes(target.option)
+    ) {
+      const pick = question.multiple ? toggleOption : selectOption;
+      this.apply(pick(this.state, target.question, target.option));
     }
   }
 
@@ -321,740 +266,503 @@ export class QuestionnaireComponent implements Component {
     }
     if (matchesKey(data, 'escape')) {
       this.finish(true);
-      return;
-    }
-    if (matchesKey(data, 'tab') || matchesKey(data, 'right')) {
+    } else if (matchesKey(data, 'tab') || matchesKey(data, 'right')) {
       this.goTo(this.tab + 1);
-      return;
-    }
-    if (matchesKey(data, 'shift+tab') || matchesKey(data, 'left')) {
+    } else if (matchesKey(data, 'shift+tab') || matchesKey(data, 'left')) {
       this.goTo(this.tab - 1);
+    } else if (this.handleScroll(data)) {
       return;
-    }
-    if (this.tab === this.reviewIndex) {
+    } else if (this.tab === this.reviewIndex) {
       this.handleReviewInput(data);
-      return;
+    } else {
+      this.handleQuestionInput(data);
     }
-    this.handleQuestionInput(data);
   }
 
   private handleEditorInput(data: string): void {
     if (matchesKey(data, 'escape')) {
       this.closeEditor(false);
-      return;
-    }
-    if (matchesKey(data, 'tab') || matchesKey(data, 'shift+tab')) {
+    } else if (matchesKey(data, 'tab') || matchesKey(data, 'shift+tab')) {
       const delta = matchesKey(data, 'tab') ? 1 : -1;
       this.closeEditor(false);
       this.goTo(this.tab + delta);
-      return;
+    } else {
+      this.edit?.editor.handleInput(data);
     }
-    this.edit?.editor.handleInput(data);
+  }
+
+  /**
+   * Fullscreen hosts consume PgUp/PgDn/Home/End/Ctrl+arrows and the wheel before
+   * the component; Shift+arrows and brackets always reach it.
+   */
+  private handleScroll(data: string): boolean {
+    let delta: number;
+    if (matchesKey(data, 'shift+up')) delta = -1;
+    else if (matchesKey(data, 'shift+down')) delta = 1;
+    else if (matchesKey(data, 'pageUp') || data === '[') delta = -this.page;
+    else if (matchesKey(data, 'pageDown') || data === ']') delta = this.page;
+    else return false;
+    this.scroll = Math.max(0, this.scroll + delta);
+    return true;
+  }
+
+  private handleReviewInput(data: string): void {
+    if (matchesKey(data, 'enter')) this.finish(false);
+    else if (matchesKey(data, 'up')) this.scroll = Math.max(0, this.scroll - 1);
+    else if (matchesKey(data, 'down')) this.scroll++;
   }
 
   private handleQuestionInput(data: string): void {
     const question = this.question;
     if (!question) return;
-    if (data === 'p' && !isWide(this.lastWidth)) {
-      this.previewExpanded = !this.previewExpanded;
-      this.previewScroll = 0;
-      this.tui.requestRender();
-      return;
-    }
-    if (matchesKey(data, 'up')) {
-      this.move(-1);
-      return;
-    }
-    if (matchesKey(data, 'down')) {
-      this.move(1);
-      return;
-    }
-    if (matchesKey(data, 'home')) {
-      this.move(-Number.MAX_SAFE_INTEGER);
-      return;
-    }
-    if (matchesKey(data, 'end')) {
-      this.move(Number.MAX_SAFE_INTEGER);
-      return;
-    }
-    // Fullscreen hosts consume PgUp/PgDn/Home/End/Ctrl+arrows and the wheel
-    // before the component; Shift+arrows and brackets always reach it.
-    if (matchesKey(data, 'shift+up')) {
-      this.scrollPreview(-1, 1);
-      return;
-    }
-    if (matchesKey(data, 'shift+down')) {
-      this.scrollPreview(1, 1);
-      return;
-    }
-    if (matchesKey(data, 'pageUp') || data === '[') {
-      this.scrollPreview(-1);
-      return;
-    }
-    if (matchesKey(data, 'pageDown') || data === ']') {
-      this.scrollPreview(1);
-      return;
-    }
-    if (matchesKey(data, 'enter')) {
-      this.activate();
-      return;
-    }
-    if (matchesKey(data, 'space')) {
-      this.choose(question, this.cursors[this.tab], false);
-      return;
-    }
-    if (/^[1-9]$/.test(data)) {
+    const cursor = this.cursors[this.tab];
+    if (matchesKey(data, 'up')) this.moveTo(cursor - 1);
+    else if (matchesKey(data, 'down')) this.moveTo(cursor + 1);
+    else if (matchesKey(data, 'home')) this.moveTo(0);
+    else if (matchesKey(data, 'end')) this.moveTo(rowCount(question) - 1);
+    else if (matchesKey(data, 'enter')) this.activate();
+    else if (matchesKey(data, 'space')) this.choose(question, cursor, false);
+    else if (/^[1-9]$/.test(data)) {
       const index = Number(data) - 1;
-      if (index < (question.options?.length ?? 0)) {
-        this.cursors[this.tab] = index;
-        this.previewScroll = 0;
-        this.choose(question, index, !question.multiple);
-      }
-      return;
-    }
-    if (data === 'n') {
-      const option = this.cursors[this.tab];
-      if (question.options?.[option]) {
-        this.openEditor({ kind: 'optionNote', question: this.tab, option });
-      }
-      return;
-    }
-    if (data === 'x' || matchesKey(data, 'delete')) {
+      if (index >= rowCount(question)) return;
+      this.moveTo(index);
+      this.choose(question, index, !question.multiple);
+    } else if (data === 'n') {
+      if (hasFreeText(question) && question.options?.[cursor])
+        this.openEditor({
+          kind: 'optionNote',
+          question: this.tab,
+          option: cursor,
+        });
+    } else if (data === 'x' || matchesKey(data, 'delete')) {
       this.apply(markSkipped(this.state, this.tab));
     }
-  }
-
-  private reviewRows(): ReviewRow[] {
-    return [
-      ...this.state.questions.map(
-        (_q, index): ReviewRow => ({ kind: 'question', index }),
-      ),
-      ...REVIEW_ACTIONS.map(
-        (action): ReviewRow => ({ kind: 'action', action }),
-      ),
-    ];
-  }
-
-  private firstUnanswered(): number {
-    return Math.max(
-      this.state.answers.findIndex((answer) => !hasAnswer(answer)),
-      0,
-    );
-  }
-
-  private handleReviewInput(data: string): void {
-    const rows = this.reviewRows();
-    if (matchesKey(data, 'up')) {
-      this.reviewCursor = Math.max(this.reviewCursor - 1, 0);
-    } else if (matchesKey(data, 'down')) {
-      this.reviewCursor = Math.min(this.reviewCursor + 1, rows.length - 1);
-    } else if (matchesKey(data, 'enter') || matchesKey(data, 'space')) {
-      const row = rows[this.reviewCursor];
-      if (row.kind === 'question') {
-        this.goTo(row.index);
-        return;
-      }
-      if (row.action === 'submit') {
-        this.finish(false);
-        return;
-      }
-      if (row.action === 'cancel') {
-        this.finish(true);
-        return;
-      }
-      this.goTo(this.firstUnanswered());
-    }
-  }
-
-  private scrollPreview(direction: number, step?: number): void {
-    if (!isWide(this.lastWidth) && !this.previewExpanded) return;
-    this.previewScroll = Math.max(
-      0,
-      this.previewScroll +
-        direction * (step ?? Math.max(1, this.previewHeight() >> 1)),
-    );
   }
 
   // --- rendering -----------------------------------------------------------
 
   invalidate(): void {
     this.markdown.clear();
-    this.layouts.clear();
+    this.heights.clear();
     this.edit?.editor.invalidate();
   }
 
-  /**
-   * Static geometry for a width/terminal height. It depends only on the
-   * questionnaire content and explicit preview expansion, never on cursor, tab
-   * or answers, so the component keeps one height while the user navigates.
-   */
-  private layout(width: number): Geometry {
-    const rows = this.tui.terminal.rows;
-    const key = `${width}x${rows}x${this.previewExpanded}`;
-    let layout = this.layouts.get(key);
-    if (layout) return layout;
-    const inner = Math.max(1, width - 4);
-    const wide = isWide(width);
-    const { left, right } = splitColumns(inner);
-    const questions = this.state.questions;
-    const promptNeed = Math.max(
-      1,
-      ...questions.map((q) =>
-        Math.min(MAX_PROMPT_ROWS, this.promptLines(q, inner).length),
-      ),
-    );
-    const interactive = questions.filter((q) => q.options?.length);
-    const lists = interactive.map((q) =>
-      this.listLabels(q, wide ? left : inner),
-    );
-    const listNeed = Math.max(0, ...lists.map(listHeight));
-    // All previews use one width in this geometry pass. Retain only heights
-    // locally so repeated sources cannot thrash the smaller rendered-line cache.
-    // Stop admitting new sources at the cap rather than evicting shared ones.
-    const previewWidth = wide ? right : inner;
-    const previewHeights = new Map<string, number>();
-    let previewNeed = 0;
-    for (const question of interactive) {
-      for (const option of question.options ?? []) {
-        const source = this.previewSource(option);
-        let height = previewHeights.get(source);
-        if (height === undefined) {
-          height = this.markdown.render(source, previewWidth).length;
-          if (previewHeights.size < MAX_MEASURED_PREVIEWS) {
-            previewHeights.set(source, height);
-          }
-        }
-        previewNeed = Math.max(previewNeed, height);
-      }
-    }
-    const review =
-      this.reviewIndex === undefined ? 0 : questions.length + 3 + 2;
-    const compactPreview = interactive.some((q) =>
-      q.options?.some(
-        (option) => option.preview?.trim() || option.description?.trim(),
-      ),
-    )
-      ? 1
-      : 0;
-    const contentNeed = Math.max(
-      EDITOR_ROWS,
-      review,
-      wide
-        ? Math.max(listNeed, previewNeed + 1)
-        : listNeed + (this.previewExpanded ? 1 + previewNeed : compactPreview),
-    );
-    const height = adaptiveHeight(
-      rows,
-      this.chromeRows + promptNeed + contentNeed,
-    );
-    layout = {
-      inner,
-      wide,
-      left,
-      right,
-      available: height - this.chromeRows,
-    };
-    this.layouts.set(key, layout);
-    return layout;
-  }
-
-  /** Pin the prompt above the active options and preview. */
-  private currentLayout(width: number): Layout {
-    const reserved = this.layout(width);
-    const question = this.question;
-    const promptNeed = question
-      ? this.promptLines(question, reserved.inner).length
-      : 1;
-    const items = question?.options?.length
-      ? this.listLabels(
-          question,
-          reserved.wide ? reserved.left : reserved.inner,
-          true,
-        )
-      : [];
-    const cursor = this.cursors[this.tab] ?? 0;
-    const listNeed = listHeight(items);
-    const selectedMinimum = Math.min(
-      listNeed,
-      (items[cursor]?.length ?? 1) + 1,
-    );
-    const showPreview = reserved.wide || this.previewExpanded;
-    const previewHeader =
-      showPreview || (question && this.hasFocusedPreview(question)) ? 1 : 0;
-    const previewMinimum =
-      showPreview && question?.options?.length
-        ? Math.min(
-            MIN_PREVIEW_BODY_ROWS,
-            this.markdown.render(
-              this.focusPreview(question),
-              reserved.wide ? reserved.right : reserved.inner,
-            ).length,
-          )
-        : 0;
-    // On extremely small terminals, retain space for the editor or selected label.
-    const promptRows = Math.min(
-      MAX_PROMPT_ROWS,
-      promptNeed,
-      Math.max(0, reserved.available - (this.edit ? 3 : 1)),
-    );
-    const content = Math.max(0, reserved.available - promptRows);
-    const listRows = reserved.wide
-      ? content
-      : listWindow(
-          items,
-          cursor,
-          Math.min(
-            content,
-            Math.max(selectedMinimum, content - previewHeader - previewMinimum),
-          ),
-          this.starts[this.tab] ?? 0,
-        ).rows;
-    const previewBody = reserved.wide
-      ? Math.max(0, content - 1)
-      : showPreview
-        ? Math.max(0, content - 1 - listRows)
-        : 0;
-    return {
-      ...reserved,
-      promptRows,
-      content,
-      listRows,
-      previewBody,
-    };
-  }
-
-  private previewHeight(): number {
-    return this.currentLayout(this.lastWidth).previewBody;
-  }
-
-  private promptLines(question: Question, width: number): string[] {
-    return wrapTextWithAnsi(question.question, width);
-  }
-
   render(width: number): string[] {
-    if (width <= 0 || this.tui.terminal.rows <= 0) return [];
-    this.lastWidth = width;
-    const title = L.askUser;
+    const terminalRows = this.tui.terminal.rows;
+    if (width <= 0 || terminalRows <= 0) return [];
+    const t = this.theme;
     if (this.collapsed) {
       return [
-        this.theme.fg(
+        t.fg(
           'dim',
-          truncateToWidth(` ${title} · Ctrl+] ${L.expand}`, width),
+          truncateToWidth(` ${L.askUser} · Ctrl+] ${L.expand}`, width),
         ),
       ];
     }
-    const layout = this.currentLayout(width);
-    const t = this.theme;
-    const onReview = this.tab === this.reviewIndex;
-    const answered = this.state.answers.filter(hasAnswer).length;
-    const body = [
-      ...this.renderPrompt(layout),
-      ...fixed(
-        onReview ? this.renderReview(layout) : this.renderQuestion(layout),
-        layout.content,
-      ),
-      '',
-    ];
-    const multi = this.reviewIndex !== undefined;
-    const frame = renderFrame(
+    const inner = Math.max(1, width - 4);
+    const tabbed = this.reviewIndex !== undefined;
+    const footerRows = inner < TWO_ROW_FOOTER ? 2 : 1;
+    // Top border, footer divider and bottom border, plus the tab row.
+    const chrome = 3 + footerRows + (tabbed ? 1 : 0);
+    const content = Math.max(0, this.height(width, inner, chrome) - chrome);
+    const body = this.edit
+      ? this.renderEditor(inner, content)
+      : this.question
+        ? this.renderQuestion(this.question, inner, content)
+        : this.renderReview(inner, content);
+    const tabs = tabbed
+      ? [
+          tabLine(
+            t,
+            this.state.questions.map((question, index) => ({
+              label: question.header,
+              answered: hasAnswer(getAnswer(this.state, index)),
+            })),
+            this.tab,
+            inner,
+          ),
+        ]
+      : [];
+    return renderFrame(
       t,
       {
-        title,
-        head: multi ? [this.renderTabs(layout.inner)] : body,
+        title: L.askUser,
+        head: [...tabs, ...fixed(body.rows, content)],
         sections: [
-          ...(multi
-            ? [
-                {
-                  title: `${answered}/${this.state.questions.length} ${L.answered}`,
-                  rows: body,
-                },
-              ]
-            : []),
-          { title: '', rows: this.renderHints(layout) },
+          {
+            title: '',
+            rows: footerLines(t, this.hints(body), inner, footerRows),
+          },
         ],
       },
       width,
-    );
-    return frame
-      .slice(0, this.tui.terminal.rows)
+    )
+      .slice(0, terminalRows)
       .map((line) => truncateToWidth(line, width));
   }
 
-  private renderPrompt(layout: Layout): string[] {
-    const lines = this.question
-      ? this.promptLines(this.question, layout.inner)
-      : [this.theme.bold(L.reviewHeading)];
-    const visible = lines.slice(0, layout.promptRows);
-    if (lines.length > layout.promptRows && visible.length) {
-      visible[visible.length - 1] =
-        `${truncateToWidth(visible[visible.length - 1], Math.max(0, layout.inner - 1), '')}…`;
-    }
-    return fixed(visible, layout.promptRows);
-  }
-
-  private renderTabs(width: number): string {
-    const t = this.theme;
-    const labels = this.state.questions.map((question, index) => {
-      const answered = hasAnswer(getAnswer(this.state, index));
-      const text = `${answered ? '✓' : '○'} ${singleLine(question.header)}`;
-      return index === this.tab
-        ? t.bold(t.fg('accent', `[${text}]`))
-        : ` ${text} `;
-    });
-    if (this.reviewIndex !== undefined) {
-      labels.push(
-        this.tab === this.reviewIndex
-          ? t.bold(t.fg('accent', `[${L.review}]`))
-          : ` ${L.review} `,
-      );
-    }
-    // Drop leading tabs until the active one fits.
-    let first = 0;
-    const span = (from: number) =>
-      labels
-        .slice(from, this.tab + 1)
-        .reduce((sum, label) => sum + visibleWidth(label), 0);
-    while (first < this.tab && span(first) > width - 2) first++;
-    return (first > 0 ? '‹ ' : '') + labels.slice(first).join('');
-  }
-
-  private renderQuestion(layout: Layout): string[] {
-    const question = this.question;
-    if (!question) return [];
-    const t = this.theme;
-    if (this.edit) return this.renderEditor(layout);
-    const answer = getAnswer(this.state, this.tab);
-    if (!question.options?.length) {
-      return answer.customText
-        ? wrapTextWithAnsi(
-            `${t.fg('success', '✓')} ${answer.customText}`,
-            layout.inner,
-          )
-        : hasFreeText(question)
-          ? [t.fg('muted', L.noTextYet)]
-          : [];
-    }
-    const preview = this.focusPreview(question);
-    if (layout.wide) {
-      const list = this.renderList(question, layout.left, layout.listRows);
-      const side = this.renderPreview(
-        preview,
-        layout.right,
-        layout.previewBody,
-        this.previewTitle(question),
-      );
-      return Array.from(
-        { length: layout.content },
-        (_, i) =>
-          `${pad(list[i] ?? '', layout.left)} ${t.fg('borderMuted', '│')} ${side[i] ?? ''}`,
-      );
-    }
-    if (!this.previewExpanded) {
-      const list = this.renderList(question, layout.inner, layout.listRows);
-      if (
-        this.hasFocusedPreview(question) &&
-        layout.listRows < layout.content
-      ) {
-        list.push(t.fg('muted', `▸ ${L.preview} · p`));
+  /**
+   * One height per width and terminal size, from the tallest tab, so the editor
+   * slot never jumps while navigating. Measuring stops at the height cap.
+   */
+  private height(width: number, inner: number, chrome: number): number {
+    const rows = this.tui.terminal.rows;
+    const key = `${width}x${rows}`;
+    let height = this.heights.get(key);
+    if (height !== undefined) return height;
+    const cap = adaptiveHeight(rows, Number.POSITIVE_INFINITY);
+    const tabbed = this.reviewIndex !== undefined;
+    const lead = tabbed ? 1 : 0;
+    let need = tabbed ? lead + 2 + this.reviewLines(inner).length : EDITOR_ROWS;
+    for (const [index, question] of this.state.questions.entries()) {
+      if (chrome + need >= cap) break;
+      const above = lead + this.questionLines(question, inner).length + 1;
+      let list = 0;
+      for (let i = 0; i < rowCount(question) && above + list < cap; i++) {
+        const item = optionItem(
+          this.theme,
+          question,
+          getAnswer(this.state, index),
+          i,
+          false,
+          inner,
+        );
+        list += item.head.length + item.extra.length;
       }
-      return list;
+      let pane = 0;
+      for (const option of question.options ?? []) {
+        if (above + list + pane >= cap) break;
+        if (option.preview?.trim())
+          pane = Math.max(
+            pane,
+            1 + this.markdown.render(option.preview, inner).length,
+          );
+      }
+      need = Math.max(need, above + Math.max(list + pane, EDITOR_ROWS));
     }
-    if (layout.listRows === layout.content) {
-      return this.renderList(question, layout.inner, layout.listRows);
-    }
-    const [header, ...body] = this.renderPreview(
-      preview,
-      layout.inner,
-      layout.previewBody,
-      this.previewTitle(question),
+    height = adaptiveHeight(rows, chrome + need);
+    this.heights.set(key, height);
+    return height;
+  }
+
+  private questionLines(question: Question, width: number): string[] {
+    // Two spare columns keep the "more below" mark from covering text.
+    const lines = wrap(question.question, width - 2).map((line) =>
+      this.theme.bold(line),
     );
-    return [
-      ...fixed(
-        this.renderList(question, layout.inner, layout.listRows),
-        layout.listRows,
+    if (question.multiple && question.options?.length)
+      lines.push(
+        ...wrap(L.selectAll, width - 2).map((line) =>
+          this.theme.fg('muted', line),
+        ),
+      );
+    return lines;
+  }
+
+  /**
+   * Question on top, options beneath it, the focused option's preview below. The
+   * question and the focused label come first; whatever cannot sit in place
+   * (long question, description or preview) stays reachable with the scroll keys.
+   */
+  private renderQuestion(
+    question: Question,
+    width: number,
+    content: number,
+  ): Body {
+    const t = this.theme;
+    const answer = getAnswer(this.state, this.tab);
+    const cursor = this.cursors[this.tab];
+    const items: OptionItem[] = Array.from(
+      { length: rowCount(question) },
+      (_, i) => optionItem(t, question, answer, i, i === cursor, width),
+    );
+    const focused = items[cursor] ?? { head: [], extra: [] };
+    const prompt = this.questionLines(question, width);
+    const source = question.options?.[cursor]?.preview;
+    const preview = source?.trim() ? this.markdown.render(source, width) : [];
+    const minPane = (lines: number) =>
+      lines ? 1 + Math.min(MIN_PANE_BODY, lines) : 0;
+    const whole = focused.head.length + focused.extra.length;
+    const inline = prompt.length + whole + minPane(preview.length) <= content;
+    const pane = inline
+      ? preview
+      : [
+          ...focused.extra.map((line) => line.trimStart()),
+          ...(focused.extra.length && preview.length ? [''] : []),
+          ...preview,
+        ];
+    const block = inline ? whole : focused.head.length;
+    const promptRows = Math.max(
+      Math.min(1, content),
+      Math.min(prompt.length, content - block - minPane(pane.length)),
+    );
+    const room = content - promptRows;
+    const paneNeed = pane.length ? 1 + pane.length : 0;
+    const paneShare = Math.min(
+      paneNeed,
+      Math.max(minPane(pane.length), Math.floor(room / 2)),
+    );
+    const compact = items.reduce((sum, item) => sum + item.head.length, 0);
+    const neighbours = compact + block - focused.head.length;
+    // Before the preview grows: a row showing that more options exist, then a
+    // few neighbours of the focused one.
+    const listRoom = Math.min(
+      room,
+      Math.max(
+        block,
+        room - paneShare,
+        Math.min(neighbours, block + 1, room - (pane.length ? 2 : 0)),
+        Math.min(neighbours, block + 3, room - minPane(pane.length)),
       ),
-      this.separator(header, layout.inner),
-      ...body,
+    );
+    // Every description when the whole list fits; otherwise only the focused one.
+    const everything = items.reduce(
+      (sum, item) => sum + item.head.length + item.extra.length,
+      0,
+    );
+    const shown = items.map((item, i) =>
+      everything <= listRoom || (i === cursor && inline)
+        ? [...item.head, ...item.extra]
+        : item.head,
+    );
+    const list = this.renderList(shown, width, Math.max(0, listRoom));
+    let spare = content - promptRows - list.length - minPane(pane.length);
+    const gap = spare-- > 0 ? [''] : [];
+    const lead = this.reviewIndex !== undefined && spare > 0 ? [''] : [];
+    const paneRows = Math.min(
+      paneNeed,
+      content - promptRows - list.length - gap.length - lead.length,
+    );
+    const paneBody = Math.max(0, paneRows - 1);
+    const promptOverflow = prompt.length - promptRows;
+    const overflow =
+      promptOverflow + (paneBody ? Math.max(0, pane.length - paneBody) : 0);
+    this.scroll = Math.min(this.scroll, overflow);
+    this.page = Math.max(1, (paneBody || promptRows) >> 1);
+    const promptStart = Math.min(this.scroll, promptOverflow);
+    const visible = prompt.slice(promptStart, promptStart + promptRows);
+    if (promptStart < promptOverflow && visible.length)
+      visible[visible.length - 1] += t.fg('muted', ' …');
+    return {
+      clipped: promptOverflow > 0,
+      rows: [
+        ...lead,
+        ...visible,
+        ...gap,
+        ...list,
+        ...(paneRows > 1
+          ? this.renderPane(
+              pane,
+              inline || !focused.extra.length ? L.preview : L.details,
+              this.scroll - promptStart,
+              paneBody,
+              width,
+            )
+          : []),
+      ],
+    };
+  }
+
+  private renderList(items: string[][], width: number, size: number): string[] {
+    if (!size || !items.length) return [];
+    const cursor = this.cursors[this.tab];
+    const { start, end, counter, body } = itemWindow(
+      items.map((item) => item.length),
+      cursor,
+      size,
+      this.starts[this.tab],
+    );
+    this.starts[this.tab] = start;
+    const lines = items.slice(start, end).flat();
+    if (lines.length > body) {
+      lines.length = body;
+      lines[body - 1] = `${truncateToWidth(lines[body - 1], width - 1, '')}…`;
+    }
+    if (counter) {
+      const up = start > 0 ? '↑' : ' ';
+      const down = end < items.length ? '↓' : ' ';
+      lines.push(
+        this.theme.fg('muted', `  ${up}${down} ${cursor + 1}/${items.length}`),
+      );
+    }
+    return lines;
+  }
+
+  /** A titled rule, then exactly `height` rows of the preview from `start`. */
+  private renderPane(
+    lines: readonly string[],
+    title: string,
+    start: number,
+    height: number,
+    width: number,
+  ): string[] {
+    const first = Math.min(start, Math.max(0, lines.length - height));
+    const last = Math.min(lines.length, first + height);
+    const range =
+      lines.length > height
+        ? ` ${first + 1}-${last}/${lines.length} ${first > 0 ? '↑' : ''}${last < lines.length ? '↓' : ''} [ ] ${L.scroll}`
+        : '';
+    const label = truncateToWidth(`── ${title}${range} `, width);
+    return [
+      this.theme.fg(
+        'muted',
+        label + '─'.repeat(Math.max(0, width - visibleWidth(label))),
+      ),
+      ...fixed(lines.slice(first, last), height),
     ];
   }
 
-  /** Rule carrying the preview header; splits the list from the preview below it. */
-  private separator(label: string, width: number): string {
-    const text = ` ${label} `;
-    const rest = Math.max(0, width - 2 - visibleWidth(text));
-    return this.theme.fg('borderMuted', `──${text}${'─'.repeat(rest)}`);
-  }
-
-  private renderEditor(layout: Layout): string[] {
+  private renderEditor(width: number, content: number): Body {
     const edit = this.edit;
-    if (!edit) return [];
+    if (!edit) return { rows: [] };
     const { target } = edit;
     const question = this.state.questions[target.question];
     const label =
       target.kind === 'custom'
         ? L.typeOwn
         : `${L.noteFor} “${question.options?.[target.option]?.label ?? ''}”`;
-    const lines = edit.editor.render(layout.inner);
-    // In tiny terminals the label yields to the native borders and cursor row.
+    const lines = edit.editor.render(width);
+    const needed = Math.min(EDITOR_ROWS - 1, lines.length);
+    // In tiny terminals the heading yields to the native borders and cursor row.
     const heading =
-      layout.content > Math.min(3, lines.length)
+      content > needed
         ? [
             this.theme.fg(
               'accent',
-              truncateToWidth(singleLine(label), layout.inner),
+              truncateToWidth(`✎ ${singleLine(label)}`, width),
             ),
           ]
         : [];
-    const rows = layout.content - heading.length;
-    if (lines.length <= rows) return [...heading, ...lines];
-    const body = lines.slice(1, -1);
+    const prompt = this.questionLines(question, width);
+    const promptRows = Math.max(
+      0,
+      Math.min(prompt.length, content - heading.length - needed),
+    );
+    const visible = prompt.slice(0, promptRows);
+    if (prompt.length > promptRows && visible.length)
+      visible[visible.length - 1] += this.theme.fg('muted', ' …');
+    const spare = content - promptRows - heading.length - lines.length;
+    const gap = spare > 0 && promptRows ? [''] : [];
+    const lead = this.reviewIndex !== undefined && spare > 1 ? [''] : [];
+    const above = [...lead, ...visible, ...gap, ...heading];
+    const rows = content - above.length;
+    if (lines.length <= rows) return { rows: [...above, ...lines] };
+    const text = lines.slice(1, -1);
     const size = Math.max(1, rows - 2);
     const cursor = Math.max(
       0,
-      body.findIndex((line) => line.includes(CURSOR_MARKER)),
+      text.findIndex((line) => line.includes(CURSOR_MARKER)),
     );
     const start = windowStart(
-      body.length,
+      text.length,
       cursor,
       size,
       Math.max(0, cursor - Math.floor(size / 2)),
     );
-    return [
-      ...heading,
-      lines[0],
-      ...body.slice(start, start + size),
-      lines[lines.length - 1],
-    ];
+    return {
+      rows: [
+        ...above,
+        lines[0],
+        ...text.slice(start, start + size),
+        lines[lines.length - 1],
+      ],
+    };
   }
 
-  /** Prefix includes an aligned star gutter only when this question needs it. */
-  private listIndent(question: Question): number {
-    return question.options?.some((option) => option.recommended) ? 9 : 7;
-  }
-
-  private listLabels(
-    question: Question,
-    width: number,
-    withDrafts = false,
-  ): string[][] {
-    const answer = withDrafts ? getAnswer(this.state, this.tab) : undefined;
-    const labelWidth = Math.max(1, width - this.listIndent(question));
-    return Array.from({ length: rowCount(question) }, (_, i) => {
-      const option = question.options?.[i];
-      let label = option?.label ?? L.typeOwn;
-      if (option && answer?.optionNotes?.[i]) {
-        label += this.theme.fg('muted', ' ✎');
-      }
-      if (!option && answer?.customText) {
-        label += this.theme.fg('muted', `: ${singleLine(answer.customText)}`);
-      }
-      return wrapTextWithAnsi(label, labelWidth);
+  /** `Header: answer` per question, wrapped with a hanging indent. */
+  private reviewLines(width: number): string[] {
+    const t = this.theme;
+    return this.state.questions.flatMap((question, index) => {
+      const answer = getAnswer(this.state, index);
+      const answered = hasAnswer(answer);
+      const value = answered
+        ? formatAnswer(summarizeAnswer(question, answer))
+        : L.notAnswered;
+      const header = `${singleLine(question.header)}:`;
+      return wrap(`${header} ${singleLine(value)}`, width - 2).map(
+        (line, row) => {
+          if (row) return `  ${t.fg(answered ? 'text' : 'warning', line)}`;
+          const lead = line.slice(0, header.length);
+          return (
+            t.fg('muted', lead) +
+            t.fg(answered ? 'text' : 'warning', line.slice(lead.length))
+          );
+        },
+      );
     });
   }
 
-  private renderList(
-    question: Question,
-    width: number,
-    size: number,
-  ): string[] {
-    const t = this.theme;
-    const answer = getAnswer(this.state, this.tab);
-    const items = this.listLabels(question, width, true);
-    const total = items.length;
-    const cursor = this.cursors[this.tab];
-    const { start, end, counter, body } = listWindow(
-      items,
-      cursor,
-      size,
-      this.starts[this.tab],
-    );
-    this.starts[this.tab] = start;
-    const multi = question.multiple;
-    const indent = this.listIndent(question);
-    const lines: string[] = [];
-    for (let i = start; i < end; i++) {
-      const item = items[i];
-      const focused = i === cursor;
-      const option = question.options?.[i];
-      const checked = option
-        ? answer.selected.includes(i)
-        : Boolean(answer.customText);
-      const mark = multi ? (checked ? '☑' : '☐') : checked ? '◉' : '○';
-      const number = i < 9 ? `${i + 1}.` : '  ';
-      const star =
-        indent === 9
-          ? `${option?.recommended ? t.fg('success', '★') : ' '} `
-          : '';
-      const prefix = `${focused ? '›' : ' '} ${number} ${mark} `;
-      const color = (text: string) => (focused ? t.fg('accent', text) : text);
-      for (const [row, label] of item.entries()) {
-        // Color the label after the star so its reset cannot clear selection.
-        const leading =
-          row === 0 ? `${color(prefix)}${star}` : ' '.repeat(indent);
-        lines.push(`${leading}${color(label)}`);
-      }
-    }
-    if (lines.length > body) {
-      lines.splice(body);
-      lines[body - 1] = t.fg(
-        'accent',
-        `${truncateToWidth(lines[body - 1], width - 1, '')}…`,
+  private renderReview(width: number, content: number): Body {
+    const answers = this.reviewLines(width);
+    const heading = [this.theme.bold(truncateToWidth(L.reviewHeading, width))];
+    const spare = content - heading.length - answers.length;
+    const gap = spare > 0 ? [''] : [];
+    const lead = spare > 1 ? [''] : [];
+    const above = [...lead, ...heading, ...gap];
+    const size = Math.max(0, content - above.length);
+    const clipped = answers.length > size;
+    const body = Math.max(0, size - (clipped ? 1 : 0));
+    this.scroll = Math.min(this.scroll, Math.max(0, answers.length - body));
+    this.page = Math.max(1, body >> 1);
+    const visible = answers.slice(this.scroll, this.scroll + body);
+    if (clipped)
+      visible.push(
+        this.theme.fg(
+          'muted',
+          `  ${this.scroll > 0 ? '↑' : ' '}${this.scroll + body < answers.length ? '↓' : ' '} ${this.scroll + visible.length}/${answers.length}`,
+        ),
       );
-    }
-    if (counter) {
-      const up = start > 0 ? '↑' : ' ';
-      const down = end < total ? '↓' : ' ';
-      lines.push(t.fg('muted', `  ${up} ${cursor + 1}/${total} ${down}`));
-    }
-    return lines.map((line) => truncateToWidth(line, width));
+    return { rows: [...above, ...visible], clipped };
   }
 
-  private previewTitle(question: Question): string {
-    const option = question.options?.[this.cursors[this.tab]];
-    const recommended = L.recommended;
-    return option?.recommended
-      ? `${L.preview} · ${this.theme.fg('success', `★ ${recommended.charAt(0).toUpperCase()}${recommended.slice(1)}`)}`
-      : L.preview;
-  }
-
-  private previewSource(option: QuestionOption): string {
-    return option.preview ?? option.description ?? `*${L.noDescription}*`;
-  }
-
-  private hasFocusedPreview(question: Question): boolean {
-    const option = question.options?.[this.cursors[this.tab]];
-    return Boolean(
-      option &&
-        (option.preview?.trim() ||
-          option.description?.trim() ||
-          getAnswer(this.state, this.tab).optionNotes?.[
-            this.cursors[this.tab]
-          ]?.trim()),
-    );
-  }
-
-  private focusPreview(question: Question): string {
-    const answer = getAnswer(this.state, this.tab);
-    const option = question.options?.[this.cursors[this.tab]];
-    if (!option) return answer.customText ?? L.pressEnterToType;
-    const body = this.previewSource(option);
-    const note = answer.optionNotes?.[this.cursors[this.tab]];
-    return note ? `${body}\n\n**${L.note}:** ${note}` : body;
-  }
-
-  /** Header row followed by exactly `height` rows, scrolled internally. */
-  private renderPreview(
-    source: string,
-    width: number,
-    height: number,
-    title: string,
-  ): string[] {
-    const all = this.markdown.render(source, width);
-    this.previewScroll = Math.min(
-      this.previewScroll,
-      Math.max(0, all.length - height),
-    );
-    const visible = all.slice(this.previewScroll, this.previewScroll + height);
-    const above = this.previewScroll;
-    const below = all.length - above - visible.length;
-    const header = this.theme.fg(
-      'muted',
-      all.length > height
-        ? `${title} ${above + 1}-${above + visible.length}/${all.length}${above > 0 ? ` · ↑ ${above} ${L.more}` : ''}${below > 0 ? ` · ↓ ${below} ${L.more}` : ''}`
-        : title,
-    );
-    return [header, ...fixed(visible, height)].map((line) =>
-      truncateToWidth(line, width),
-    );
-  }
-
-  private renderReview(layout: Layout): string[] {
-    const t = this.theme;
-    const rows = this.reviewRows();
-    const size = Math.max(1, layout.content - 2);
-    const start = windowStart(
-      rows.length,
-      this.reviewCursor,
-      size,
-      this.reviewStart,
-    );
-    this.reviewStart = start;
-    const actions = {
-      submit: L.submit,
-      back: L.backToEdit,
-      cancel: L.cancel,
-    };
-    const lines: string[] = [];
-    for (const [offset, row] of rows.slice(start, start + size).entries()) {
-      const focused = start + offset === this.reviewCursor;
-      const prefix = focused ? '›' : ' ';
-      let text: string;
-      if (row.kind === 'question') {
-        const question = this.state.questions[row.index];
-        const answer = getAnswer(this.state, row.index);
-        const summary = hasAnswer(answer)
-          ? [
-              ...summarizeAnswer(question, answer).selected.map(
-                ({ label }) => label,
-              ),
-              answer.customText,
-            ]
-              .filter(Boolean)
-              .join(', ')
-              .replace(/\s+/g, ' ')
-          : t.fg('muted', L.skipped);
-        text = `${prefix} ${singleLine(question.header)}: ${summary}`;
-      } else {
-        text = `${prefix} ▸ ${actions[row.action]}`;
-      }
-      lines.push(focused ? t.fg('accent', text) : text);
-    }
-    return [...fixed(lines, size), '', ''];
-  }
-
-  /** One clipped row; action, navigation and cancellation survive narrow widths. */
-  private renderHints(layout: Layout): string[] {
-    const width = layout.inner;
-    const l = L;
-    let items: string[];
+  private hints(body: Body): Hint[] {
+    const hint = (key: string, label: string, priority: number): Hint => ({
+      key,
+      label,
+      priority,
+    });
     if (this.edit) {
-      items = [
-        `Enter ${l.save}`,
-        `Esc ${l.keepDraft}`,
-        `Ctrl+] ${l.collapse}`,
-        `Shift+Enter ${l.newline}`,
-        `Tab ${l.switchTab}`,
-      ];
-    } else if (this.tab === this.reviewIndex) {
-      items = [
-        `Enter ${l.select}`,
-        `↑↓ ${l.move}`,
-        `Esc ${l.cancel.toLowerCase()}`,
-        `Tab/←→ ${l.switchTab}`,
-        `Ctrl+] ${l.collapse}`,
-      ];
-    } else {
-      items = [
-        this.question?.multiple ? `Enter ${l.next}` : `Enter ${l.select}`,
-        `↑↓ ${l.move}`,
-        `Esc ${l.cancel.toLowerCase()}`,
-        `1-9 ${l.pick}`,
-        ...(!layout.wide &&
-        this.question &&
-        (this.previewExpanded || this.hasFocusedPreview(this.question))
-          ? [`p ${l.preview.toLowerCase()}`]
-          : []),
-        `Ctrl+] ${l.collapse}`,
-        ...(this.question?.multiple ? [`Space ${l.toggle}`] : []),
-        `n ${l.note.toLowerCase()}`,
-        `x ${l.clear}`,
-        ...(layout.wide || this.previewExpanded
-          ? [`⇧↑↓/[ ] ${l.scrollPreview}`]
-          : []),
-        `Tab/←→ ${l.switchTab}`,
+      return [
+        hint('enter', L.save, 1),
+        hint('esc', L.keepDraft, 2),
+        hint('shift+enter', L.newline, 3),
+        ...(this.reviewIndex === undefined ? [] : [hint('⇆', L.tab, 4)]),
+        hint('ctrl+]', L.hide, 5),
       ];
     }
-    return [this.theme.fg('dim', truncateToWidth(items.join(' · '), width))];
+    const question = this.question;
+    const tabs = this.reviewIndex === undefined ? [] : [hint('⇆', L.tab, 6)];
+    if (!question) {
+      return [
+        ...tabs,
+        ...(body.clipped ? [hint('↑↓', L.scroll, 3)] : []),
+        hint('enter', L.submitKey, 1),
+        hint('esc', L.dismiss, 2),
+        hint('ctrl+]', L.hide, 7),
+      ];
+    }
+    const option = question.options?.[this.cursors[this.tab]];
+    const enter = !option
+      ? hasFreeText(question)
+        ? L.write
+        : L.next
+      : question.multiple
+        ? L.next
+        : this.reviewIndex === undefined
+          ? L.submitKey
+          : L.select;
+    return [
+      ...tabs,
+      hint('↑↓', L.move, 3),
+      ...(question.multiple ? [hint('space', L.toggle, 4)] : []),
+      hint('enter', enter, 1),
+      ...(option && hasFreeText(question) ? [hint('n', L.note, 5)] : []),
+      ...(body.clipped ? [hint('[ ]', L.scroll, 3)] : []),
+      hint('esc', L.dismiss, 2),
+      hint('1-9', L.pick, 8),
+      hint('x', L.clear, 9),
+      hint('ctrl+]', L.hide, 7),
+    ];
   }
 }
 

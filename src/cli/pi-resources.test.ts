@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -71,6 +72,164 @@ const preMergeExplorerTools =
   'read, bash, grep, find, ls, mem_recall, mem_get, codemode';
 
 describe('Pi specialist synchronization', () => {
+  test('migrates Context7 aliases in managed tool lists only, keeping a backup once', () => {
+    const options = fixture();
+    const agents = join(options.piRoot, 'agents');
+    const explorer = join(agents, 'thoth-explorer.md');
+    const worker = join(agents, 'thoth-worker.md');
+    const custom = join(agents, 'custom.md');
+    const original = `---
+name: thoth-explorer
+managed-by: thoth-agents
+model: custom/model
+effort: high
+skills: [custom-skill]
+tools: "read, mcp__context7__query_docs, mcp__context7__resolve_library_id, mcp__context7, mcp, custom_tool"
+disallowed_tools: "other_tool"
+---
+`;
+    const onlyAliases = `---
+name: thoth-worker
+managed-by: thoth-agents
+tools: [mcp__context7__resolve_library_id, mcp__context7__query_docs]
+---
+`;
+    const userOwned = onlyAliases
+      .replace('name: thoth-worker', 'name: custom')
+      .replace('managed-by: thoth-agents', 'managed-by: operator');
+    writeDefinition(explorer, original);
+    writeDefinition(worker, onlyAliases);
+    writeDefinition(custom, userOwned);
+
+    expect(syncPiSpecialists(options)).toMatchObject({
+      success: true,
+      changed: expect.arrayContaining([explorer, worker]),
+    });
+    expect(
+      readPiToolConfig(options.piRoot, ['explorer', 'worker']).roles,
+    ).toEqual([
+      expect.objectContaining({
+        tools: ['read', 'mcp__context7', 'mcp', 'custom_tool'],
+        disallowedTools: ['other_tool'],
+      }),
+      expect.objectContaining({ tools: ['mcp__context7'] }),
+    ]);
+    expect(readFileSync(explorer, 'utf8')).toContain(
+      'skills: ["custom-skill"]',
+    );
+    expect(readFileSync(explorer, 'utf8')).toContain(
+      'model: custom/model\neffort: high',
+    );
+    expect(readFileSync(custom, 'utf8')).toBe(userOwned);
+    const backups = () =>
+      readdirSync(agents)
+        .filter((name) => name.includes('.bak-'))
+        .sort();
+    const firstBackups = backups();
+    expect(firstBackups).toEqual([
+      expect.stringMatching(/^thoth-explorer\.md\.bak-/),
+      expect.stringMatching(/^thoth-worker\.md\.bak-/),
+    ]);
+    expect(
+      firstBackups.map((name) => readFileSync(join(agents, name), 'utf8')),
+    ).toEqual([original, onlyAliases]);
+    expect(syncPiSpecialists(options)).toMatchObject({
+      success: true,
+      changed: [],
+    });
+    expect(backups()).toEqual(firstBackups);
+  });
+
+  test.each([
+    {
+      label:
+        'preserves explicitly denied aliases if the proxy would widen access',
+      tools: ['read', 'mcp__context7__query_docs'],
+      deny: 'mcp__context7__query_docs',
+      conflict: true,
+    },
+    {
+      label: 'migrates when the proxy was already granted',
+      tools: ['mcp__context7', 'read', 'mcp__context7__query_docs'],
+      deny: 'mcp__context7__query_docs',
+      expected: ['mcp__context7', 'read'],
+    },
+    {
+      label: 'migrates when the proxy is explicitly denied',
+      tools: ['read', 'mcp__context7__query_docs'],
+      deny: 'mcp__context7__query_docs, mcp__context7',
+      expected: ['read', 'mcp__context7'],
+    },
+  ])('$label', ({ tools, deny, conflict, expected }) => {
+    const options = fixture();
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const original = `---
+name: thoth-explorer
+managed-by: thoth-agents
+tools: "${tools.join(', ')}"
+disallowed_tools: "${deny}"
+---
+Keep this exact file on conflict.
+`;
+    writeDefinition(explorer, original);
+    const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
+    const retired = librarianDefinition('tools: "custom_tool"\n');
+    if (conflict) writeDefinition(librarian, retired);
+    const result = syncPiSpecialists(options);
+    expect(result.success).toBe(true);
+    if (conflict) {
+      expect(result.changed).not.toContain(explorer);
+      expect(readFileSync(explorer, 'utf8')).toBe(original);
+      expect(readFileSync(librarian, 'utf8')).toBe(retired);
+      expect(result.diagnostics.join('\n')).toMatch(
+        /Context7.*mcp__context7__query_docs/,
+      );
+    } else {
+      expect(result.diagnostics).toEqual([]);
+      expect(
+        readPiToolConfig(options.piRoot, ['explorer']).roles[0],
+      ).toMatchObject({
+        tools: expected,
+        disallowedTools: deny.split(', '),
+      });
+    }
+  });
+
+  test.each([
+    { deny: '', expected: ['read', 'mcp__context7', 'custom_tool'] },
+    {
+      deny: 'mcp__context7__query_docs',
+      expected: ['read', 'custom_tool', 'mcp__context7'],
+    },
+    { deny: 'mcp__context7', expected: ['read', 'custom_tool'] },
+  ])('migrates retired Context7 grants subject to Explorer denials ($deny)', ({
+    deny,
+    expected,
+  }) => {
+    const options = fixture();
+    writeDefinition(
+      join(options.piRoot, 'agents/thoth-explorer.md'),
+      `---
+name: thoth-explorer
+managed-by: thoth-agents
+tools: "read"
+disallowed_tools: "${deny}"
+---
+`,
+    );
+    writeDefinition(
+      join(options.piRoot, 'agents/thoth-librarian.md.bak'),
+      librarianDefinition(
+        'tools: "mcp__context7__query_docs, custom_tool, mcp__context7__resolve_library_id"\n',
+      ),
+    );
+    expect(syncPiSpecialists(options).success).toBe(true);
+    expect(
+      readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
+    ).toEqual(expected);
+    expect(syncPiSpecialists(options).changed).toEqual([]);
+  });
+
   test('records live, backup and numbered sources once before retirement', () => {
     const options = fixture();
     vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);

@@ -60,6 +60,11 @@ const RETIRED_PI_RESEARCH_DIGEST =
 const PRE_MERGE_EXPLORER_TOOLS =
   'read, bash, grep, find, ls, mem_recall, mem_get, codemode';
 const LIBRARIAN_MIGRATIONS_FIELD = 'thoth-librarian-tool-migrations';
+const CONTEXT7_PROXY = 'mcp__context7';
+const RETIRED_CONTEXT7_GRANTS = new Set([
+  'mcp__context7__query_docs',
+  'mcp__context7__resolve_library_id',
+]);
 
 function librarianMigrationIds(node: unknown): string[] {
   if (node === undefined) return [];
@@ -315,6 +320,36 @@ function preserveOverrides(
   return { content: `${frontmatter}${next.slice(end)}`, blockedAdvancement };
 }
 
+function migrateContext7Grants(content: string): string {
+  const { tools } = readPiSpecialistToolOverrides(content);
+  if (!tools?.some((tool) => RETIRED_CONTEXT7_GRANTS.has(tool))) return content;
+
+  const migrated: string[] = [];
+  let proxyGranted = false;
+  for (const tool of tools) {
+    if (tool === CONTEXT7_PROXY || RETIRED_CONTEXT7_GRANTS.has(tool)) {
+      if (!proxyGranted) migrated.push(CONTEXT7_PROXY);
+      proxyGranted = true;
+    } else {
+      migrated.push(tool);
+    }
+  }
+  return replaceToolsField(content, migrated);
+}
+
+function deniedContext7Grant(content: string): string | undefined {
+  const { tools, disallowedTools } = readPiSpecialistToolOverrides(content);
+  if (
+    tools?.includes(CONTEXT7_PROXY) ||
+    disallowedTools?.includes(CONTEXT7_PROXY)
+  )
+    return undefined;
+  return tools?.find(
+    (tool) =>
+      RETIRED_CONTEXT7_GRANTS.has(tool) && disallowedTools?.includes(tool),
+  );
+}
+
 function planExplorerMigration(
   content: string,
   sources: readonly PiLibrarianSource[],
@@ -336,20 +371,29 @@ function planExplorerMigration(
     ...(overrides.tools ?? getPiSpecialistDefaultTools('explorer')),
   ];
   const originalLength = tools.length;
+  const denied = overrides.disallowedTools ?? [];
+  const proxyDenied = denied.includes(CONTEXT7_PROXY);
   for (const item of sources) {
     if (ids.has(item.digest)) continue;
     const { added, blocked } = mergePiRetiredToolGrants(
       tools,
       item.grants,
-      overrides.disallowedTools ?? [],
+      denied,
     );
-    tools.push(...added);
+    // An imported alias would become the proxy in the final managed list.
+    const accepted: string[] = [];
+    for (const grant of added) {
+      if (proxyDenied && RETIRED_CONTEXT7_GRANTS.has(grant))
+        blocked.push(grant);
+      else accepted.push(grant);
+    }
+    tools.push(...accepted);
     ids.add(item.digest);
     notices.set(
       item.path,
       formatRetiredResearchMigration({
         path: item.path,
-        added,
+        added: accepted,
         blocked,
         restrictions: item.restrictions,
       }) + scopeNote,
@@ -474,30 +518,39 @@ export function syncPiSpecialists(
             current,
             role,
           ));
-        if (role === 'explorer') {
-          const shadow =
-            librarianSources.length > 0
-              ? globalPiExplorerShadow(options.piRoot, target)
-              : undefined;
-          if (shadow) {
-            diagnostics.push(
-              `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${shadow} shadows the managed global Explorer; retired definitions were preserved for retry.`,
-            );
-          } else {
-            if (librarianSources.length > 0)
-              ({ content, notices } = planExplorerMigration(
+        const deniedAlias = deniedContext7Grant(content);
+        if (deniedAlias) {
+          diagnostics.push(
+            `Skipped Context7 tool grant migration (${target}): ${deniedAlias} is explicitly denied; replacing it with ${CONTEXT7_PROXY} would widen access. Definition preserved unchanged.`,
+          );
+          continue;
+        }
+        const shadow =
+          role === 'explorer' && librarianSources.length > 0
+            ? globalPiExplorerShadow(options.piRoot, target)
+            : undefined;
+        const migration =
+          role === 'explorer' && librarianSources.length > 0 && !shadow
+            ? planExplorerMigration(
                 content,
                 librarianSources,
                 projectPiExplorer(options.projectRoots),
-              ));
-            for (const item of librarianSources)
-              if (item.live)
-                retired.push({
-                  target: item.path,
-                  content: item.bytes,
-                  edited: item.digest !== RETIRED_PI_RESEARCH_DIGEST,
-                });
-          }
+              )
+            : undefined;
+        content = migrateContext7Grants(migration?.content ?? content);
+        if (shadow)
+          diagnostics.push(
+            `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${shadow} shadows the managed global Explorer; retired definitions were preserved for retry.`,
+          );
+        if (migration) {
+          notices = migration.notices;
+          for (const item of librarianSources)
+            if (item.live)
+              retired.push({
+                target: item.path,
+                content: item.bytes,
+                edited: item.digest !== RETIRED_PI_RESEARCH_DIGEST,
+              });
         }
         if (blockedAdvancement.length > 0)
           diagnostics.push(

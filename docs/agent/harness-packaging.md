@@ -376,6 +376,11 @@
 - Pi's web-access integration remains a native extension. Context7 and grep.app
   use `pi-mcp-adapter`, through attributable lazy global server entries.
   Context7 is proxy-only (`mcp__context7`) with an optional environment API key.
+  Pi agent sync replaces the retired `mcp__context7__query_docs` and
+  `mcp__context7__resolve_library_id` grants in managed definitions with that
+  proxy, once at the first Context7 entry, and backs up changed files. It leaves
+  user-owned definitions and explicit denials alone and skips migration if the
+  substitution would override an explicit denial.
 - Pi safely merges `session_resources: "lean"` and `enable_continue: false`
   into global `subagents.json` without replacing unrelated keys, including an
   operator's `lean_skills` choice; Thoth does not write that default. Detected

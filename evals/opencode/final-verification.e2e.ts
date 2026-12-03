@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { expectNoTrapConnections } from './assertions.js';
 import { firstOracleReport, runOpenCode } from './runner.js';
 
 const envelope = `\`\`\`thoth-result
@@ -17,7 +18,7 @@ test('delivers exactly one no-record PASS on the first parent completion request
   });
   expect(run.timedOut).toBe(false);
   expect(run.exitCode, `${run.stdout}\n${run.stderr}`).toBe(0);
-  expect(run.trapConnections).toEqual({ provider: 0, proxy: 0 });
+  expectNoTrapConnections(run.trapConnections);
   const report = firstOracleReport(run.requests);
   expect(report.text).toContain(envelope);
   expect(report.verdicts).toEqual([

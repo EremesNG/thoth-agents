@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { expect, test, vi } from 'vitest';
+import { expectNoTrapConnections } from './assertions.js';
 import { pidAlive } from './cli.js';
 import { runOpenCode } from './runner.js';
 
@@ -78,7 +79,7 @@ test('the real CLI uses only fresh path roots and leaves host OpenCode state unt
     root = run.root;
     expect(run.timedOut).toBe(false);
     expect(run.exitCode, `${run.stdout}\n${run.stderr}`).toBe(0);
-    expect(run.trapConnections).toEqual({ provider: 0, proxy: 0 });
+    expectNoTrapConnections(run.trapConnections);
     expect(run.requests.length).toBeGreaterThan(0);
     for (const row of run.requests) {
       expect(row.authenticated).toBe(true);
@@ -155,6 +156,7 @@ test('a forced timeout terminates the real CLI and its ready descendant before c
         ).toEqual([]);
       },
     });
+    expectNoTrapConnections(run.trapConnections);
     expect(existsSync(run.root)).toBe(false);
   } finally {
     watcher?.close();

@@ -201,3 +201,13 @@ The repository provides deterministic contract evaluation cases in the normal te
 - **GIVEN** a developer without `THOTH_EVAL_MODEL`
 - **WHEN** they run `pnpm test` or `pnpm run eval:pi`
 - **THEN** no real model is called and the live command explains the required configuration
+
+### Requirement: Offline OpenCode host E2E lane
+
+The repository MUST provide a dedicated pnpm script that runs the real OpenCode CLI at an exact pinned version bootstrapped through pnpm outside root dependencies, headless and isolated from host configuration and credentials, with the built plugin and a test-only fixture plugin; in mocked scenarios the fixture answers every model request through the `session.http.request` hook and the lane asserts Oracle gate-verdict delivery from intercepted requests with zero provider connections, while a no-mock control scenario MUST reach the provider trap and fail; CI MUST run the lane non-optionally on Linux and Windows as part of the `ci-ok` gate.
+
+#### Scenario: Offline OpenCode host E2E lane
+
+- **GIVEN** a built plugin and the pinned OpenCode CLI in CI on Linux or Windows
+- **WHEN** the lane runs its mocked scenarios and its no-mock control
+- **THEN** each mocked scenario asserts exactly one expected `thoth-gate-verdict` on the first parent request carrying the Oracle result with zero provider-trap connections, the control must reach the provider trap and fail, and any other outcome fails `ci-ok` 

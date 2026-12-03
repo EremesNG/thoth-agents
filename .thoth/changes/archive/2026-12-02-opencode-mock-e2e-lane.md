@@ -205,28 +205,93 @@ Verdict: `PASS`; Reviewed record SHA-256: 64 lowercase hex characters hashing
 exact UTF-8 bytes before the case-sensitive `## Authorization` heading. Use
 exactly one SHA field line; put notes on separate lines below the fields.
 
-**Reviewer**: PENDING
-**Independent from implementer**: PENDING
-**Verdict**: PENDING
-**Reviewed record SHA-256**: PENDING
+**Reviewer**: oracle
+**Independent from implementer**: Yes
+**Verdict**: PASS
+**Reviewed record SHA-256**: 1ab27e1b4a818cc9d25bf6d3cbc11abec7d31d98143fdc7c4c3990a68bda6d4c
+
+Final verification: round 1 FAIL (F1 R-1, F2 R-4) → repaired in d3997fbd; round 2 PASS, task subtask_thoth-oracle_1796273378787_ef158bb2, verdict valid:true kind final-verification mode record recordDigest match.
 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS: both round-1 findings are resolved. The repair fails closed on Linux managed config and no longer uses postinstall to select or download the executable. No blocking regression found in the repair diff.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "record",
+      "locator": ".thoth/changes/opencode-mock-e2e-lane.md",
+      "claim": "The exact record-prefix digest matched, verify-stage validation passed, and the tree was clean at ac7c7455.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "code and test",
+      "locator": "evals/opencode/environment.ts:33-64; evals/opencode/runner.ts:153-177; evals/opencode/guards.e2e.ts:52-69",
+      "claim": "Linux checks /etc/opencode before either CLI launch and refuses existing paths, including dangling symlinks, or inspection errors. Windows redirects the exact ProgramData key. The Windows lane passed 11/11, including managed-path refusal, missing-native-package refusal, sentinel isolation, and timeout teardown.",
+      "basis": "observed",
+      "uncertainty": "The record supplies WSL2 11/11 and managed-path stand-in evidence; WSL2 was not independently rerun."
+    },
+    {
+      "id": "E3",
+      "kind": "bootstrap and test",
+      "locator": "evals/opencode/cli.ts:11-39; evals/opencode/cli/pnpm-workspace.yaml:1; src/harness/ci-workflow.test.ts:177-203",
+      "claim": "An empty-store Windows frozen install left the wrapper's unbuilt stub in place. The native executable matched the SHA-256 of the binary used by the lane rerun without an override. The resolver has no download fallback, the CI contract passed 19/19, and the workflow and lockfiles are unchanged by the repair.",
+      "basis": "observed",
+      "uncertainty": "Hosted GitHub Actions was not run."
+    }
+  ],
+  "verification": [
+    {
+      "check": "Record binding",
+      "method": "Hash exact bytes before Authorization and run the verify-stage validator",
+      "outcome": "pass",
+      "evidenceIds": ["E1"],
+      "reason": "Expected digest matched and the validator returned valid:true."
+    },
+    {
+      "check": "F1: R-1/S-5 managed config isolation",
+      "method": "Trace the prelaunch guard and rerun the Windows lane",
+      "outcome": "pass",
+      "evidenceIds": ["E2"],
+      "reason": "Linux refuses unsafe managed paths before spawn; Windows uses redirected ProgramData."
+    },
+    {
+      "check": "F2: R-4/S-6 lockfile-backed executable",
+      "method": "Inspect resolver and pnpm settings, perform an empty-store frozen install, and rerun the CI contract",
+      "outcome": "pass",
+      "evidenceIds": ["E2", "E3"],
+      "reason": "The pinned platform executable is used directly; missing binaries fail explicitly and postinstall is not needed."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root → archive validation",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/opencode-mock-e2e-lane.md",
+    "reviewedRecordSha256": "1ab27e1b4a818cc9d25bf6d3cbc11abec7d31d98143fdc7c4c3990a68bda6d4c"
+  }
+}
 ```
 
 After PASS, root pastes the Oracle's unchanged final-verification envelope here.
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
-- S-4: PENDING | check | evidence
-- S-5: PENDING | check | evidence
-- S-6: PENDING | check | evidence
-- S-7: PENDING | check | evidence
+- S-1: PASS | `pnpm run test:opencode-e2e` final-verification.e2e.ts | exactly one valid:true final-verification/no-record PASS verdict on first parent `<background-result>` request, zero trap connections; Windows + WSL2 green (e2b5b59e, d3997fbd)
+- S-2: PASS | invalid-envelope.e2e.ts | exactly one valid:false verdict with non-empty issues; mutation demo failed as expected (7cec0405)
+- S-3: PASS | plan-review.e2e.ts | exactly one valid:true plan-review/record verdict, record null (7cec0405)
+- S-4: PASS | no-mock-control.e2e.ts + shared expectNoTrapConnections | control hits provider trap and exits 1; mocked runs zero provider/proxy connections (7cec0405)
+- S-5: PASS | isolation.e2e.ts + guards.e2e.ts | host sentinels unchanged, env/cwd under temp root, forced timeout kills live CLI + descendant before temp removal, managed-config refusal, missing/wrong CLI fail explicitly, lane excluded from `pnpm test`; 11/11 Windows + WSL2 (d3997fbd)
+- S-6: PASS | `pnpm exec vitest run src/harness/ci-workflow.test.ts` | 19/19; bundles legs build, frozen `ignoreScripts` CLI install, required lane; 19 job instances; mutations fail as expected; hosted Actions not run (700dd938, d3997fbd)
+- S-7: PASS | `pnpm run check:ci` + doc review | testing.md, runtime-integrations.md, index.md document the lane (1d587c81, d3997fbd)
 - Source: .thoth/specs/project-tooling/spec.md | sha256:922b10cf2710e1aa337a27fa14477a4c9508cb837d6c9a3216ab9c7bd539021e
 
 Set Archive to `READY` after recording the final PASS and evidence for every S-n.
 
-**Archive**: PENDING
+**Archive**: READY

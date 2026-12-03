@@ -30,6 +30,8 @@ session ID and report message ID, so subsequent requests and plugin reloads
 reuse the same bytes. Running placeholders and non-gate results are unchanged.
 Only when no verdict was delivered does root run the explicit compact-validator
 fallback from the installed `thoth-sdd` skill on the unchanged report.
+The [OpenCode mock E2E lane](testing.md#opencode-mock-e2e-lane) checks delivery
+from native Oracle delegation to the parent request.
 
 The hook uses completion metadata (`source: "subagent"`, `agent: "oracle"`,
 `state: "completed"`) and a standalone `thoth-result` fence to identify gate
@@ -164,8 +166,11 @@ only orchestrator may delegate. These are host permissions, not an OS sandbox.
 ## Focused verification
 
 Run `src/opencode/`, `src/hooks/`, `src/agents/`, `src/tools/` and
-`src/plugin-node-runtime.test.ts`. See [testing](testing.md) for host smoke and
-cache-guard boundaries; [CLI installation](cli-installation.md) owns paths/pins.
+`src/plugin-node-runtime.test.ts`. For Oracle verdict delivery, run
+`pnpm run test:opencode-e2e` after the build and pinned CLI setup in
+[testing](testing.md#opencode-mock-e2e-lane). See [testing](testing.md) for the
+separate host smoke and cache guards; [CLI installation](cli-installation.md)
+owns installed runtime paths/pins.
 
 Pi runtime composition remains separate in `src/pi.ts`; see
 [harness packaging](harness-packaging.md). thoth-mem mechanics remain provider-owned.

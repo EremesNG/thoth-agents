@@ -7,6 +7,7 @@
 | unit/contract | `src/**/*.test.ts` | Vitest | colocated tests by responsibility |
 | TUI/React | `src/**/*.test.tsx` | Vitest in Node environment | includes snapshot under `src/cli/tui/__snapshots__/` |
 | built runtime | `src/plugin-node-runtime.test.ts` | Vitest | release runs it after build |
+| OpenCode host E2E | `evals/opencode/*.e2e.ts` | `vitest.opencode-e2e.config.ts` | separate from `pnpm test` and root CI shards |
 
 `vitest.config.ts` includes `src/**/*.test.ts`, `src/**/*.test.tsx`, and
 `evals/**/*.test.ts`; a snapshot does not run by itself. Evaluation tests run
@@ -22,10 +23,52 @@ sequentially in a separate project; `*.live.ts` is excluded.
 | Biome CI check | `pnpm run check:ci` | root | `package.json`, `ci.yml` |
 | typecheck | `pnpm run typecheck` | root | `package.json`, `ci.yml` |
 | build | `pnpm run build` | root | `package.json`, `release.yml` |
+| offline OpenCode host E2E | `pnpm run test:opencode-e2e` | root after build and CLI bootstrap | [OpenCode mock E2E lane](#opencode-mock-e2e-lane) |
 | built Pi extension bundles | `pnpm run test:pi-extensions` | root after build | `scripts/pi-extension-bundles.test.mjs` |
 | packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, five attributable runtime-discovered skills, one `session_start` materializing four specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
 
 Replace `path/to/test` with a real test; do not literally run the placeholder.
+
+## OpenCode mock E2E lane
+
+From the root, run `pnpm run build`, then
+`pnpm --dir evals/opencode/cli install --frozen-lockfile`, then
+`pnpm run test:opencode-e2e`. The CLI is installed outside root dependencies.
+Set `OPENCODE_E2E_BIN` to a native executable to bypass the CLI install. Either
+way, `--version` must report exactly `2.4.4`; a missing or mismatched CLI fails
+rather than skips.
+
+[`evals/opencode/`](../../evals/opencode/) runs the real CLI via
+`opencode run --standalone --format json` with the built Thoth plugin. A fixture
+plugin answers `session.http.request` with scripted SSE in `event.response`.
+The fake OpenAI-compatible provider points to a loopback trap: mocked runs must
+make zero trap connections. The lane guards
+[`src/hooks/oracle-gate-verdict/hook.ts`](../../src/hooks/oracle-gate-verdict/hook.ts)
+through native Oracle delegation. Assertions read intercepted request JSONL,
+not CLI final text:
+
+- Final-verification PASS: one valid `thoth-gate-verdict` in `no-record` mode.
+- Malformed envelope: one `valid:false` verdict with issues.
+- Plan review: one valid verdict in `record` mode.
+- No-mock control: disabling interception must reach the trap and fail.
+
+Verdicts are checked on the first parent request carrying `<background-result>`.
+Each run uses a fresh temp root for `HOME`, `USERPROFILE`, `OPENCODE_TEST_HOME`,
+`APPDATA`, `LOCALAPPDATA`, `PROGRAMDATA`, `TEMP`/`TMP`/`TMPDIR`, and
+`XDG_{CONFIG,DATA,CACHE,STATE}_HOME`. The cwd is `OPENCODE_CONFIG_DIR`;
+`OPENCODE_DISABLE_PROJECT_CONFIG`, `OPENCODE_DISABLE_CLAUDE_CODE`, and
+`OPENCODE_DISABLE_MODELS_FETCH` are set to `1`. Host credentials and proxy
+settings are not inherited, and Thoth MCPs are disabled. The isolation check
+uses disposable host config and credential sentinels and verifies they are not
+referenced or changed. The timeout check verifies a live CLI and descendant are
+terminated before the temp root is removed. On Linux, teardown kills descendants
+first because `serve --stdio` creates a separate process group.
+
+To update the pin, change `evals/opencode/cli/package.json`, update the CLI and
+platform package release-age exemptions in its `pnpm-workspace.yaml`, and
+regenerate its `pnpm-lock.yaml`. Keep `evals/opencode/cli.ts` and
+`src/harness/ci-workflow.test.ts` in sync; verify the frozen install and rerun
+the lane on Linux and Windows.
 
 ## Project QA evaluation suite
 
@@ -173,8 +216,10 @@ one frozen verdict to each background Oracle gate completion report in the
 parent request. Tests cover unchanged input, ignored non-gate reports, no
 duplicate append, persistence before delivery, and byte-identical verdicts
 across concurrent requests and plugin reloads. `src/opencode/cache-stability.test.ts`
-checks the request prefix after a record edit. Only when no verdict was delivered
-does root use the explicit compact CLI fallback on the unchanged report.
+checks the request prefix after a record edit. The
+[OpenCode mock E2E lane](#opencode-mock-e2e-lane) checks delivery in the real
+host. Only when no verdict was delivered does root
+use the explicit compact CLI fallback on the unchanged report.
 
 Both validation paths accept a bare fence or a completed native wrapper with
 an end-anchored envelope: `<subagent ... state="completed">` on 2.3.0 or
@@ -274,8 +319,11 @@ The root install includes all eleven `pi-packages/*` members and
 - `root-tests`: three Linux shards of `pnpm exec vitest run --shard=i/3`, covering
   both unit and eval projects without changing eval isolation. Every shard checks
   out `EremesNG/thoth-plugins` and sets `THOTH_PLUGINS_ROOT`.
-- `bundles`: Linux and Windows each build and verify Pi extension bundles;
-  verification retains its two-minute timeout. CI does not run the full root build.
+- `bundles`: Linux and Windows each run `pnpm run build`, bootstrap the pinned
+  CLI with `pnpm install --frozen-lockfile` in `evals/opencode/cli`, and run the
+  `pnpm run test:opencode-e2e` step before verifying Pi extension bundles.
+  The lane is required by `ci-ok` through `bundles`. Pi verification retains
+  its two-minute timeout.
 - `packages-linux` and `packages-windows`: six lanes per OS, grouped as background;
   subagents; Claude; Antigravity + OpenAI fast; AskCodex + theme; and core + todo +
   questions + sidebar + OpenCode multi-codex. Each package has a separate
@@ -511,9 +559,11 @@ src/harness src/hooks src/config src/tools src/plugin-node-runtime.test.ts`.
 Cache guards check structural system/tool/history immutability, deterministic
 keyed instructions and compaction carry-over, not provider cache-hit rates.
 
-For a no-model smoke, build first and use OpenCode >=2.3.0 in a new scratch
-project with isolated `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`,
-`XDG_STATE_HOME` and `OPENCODE_CONFIG_DIR`. Set project `opencode.json` to
+For a no-model registration smoke (separate from the
+[OpenCode mock E2E lane](#opencode-mock-e2e-lane)), build first and use OpenCode
+>=2.3.0 in a new scratch project with isolated `XDG_CONFIG_HOME`,
+`XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME` and `OPENCODE_CONFIG_DIR`.
+Set project `opencode.json` to
 `{"plugins":[{"package":"<absolute built repository path>"}]}`. Start
 `opencode serve --stdio --hostname 127.0.0.1 --port 0`; use non-model API listing
 commands. Await `agent.list` first (activation barrier), then list commands,

@@ -80,6 +80,7 @@ const BUILTIN_PERMISSION_PRESETS = {
     question: 'allow',
     skill: 'allow',
     webfetch: 'allow',
+    websearch: 'allow',
     exa: 'allow',
     edit: 'deny',
     todowrite: 'deny',

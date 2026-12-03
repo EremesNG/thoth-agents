@@ -39,6 +39,7 @@ describe('ordered OpenCode role permissions', () => {
       'allow',
     );
     expect(effect('webfetch')).toBe(webfetch);
+    expect(effect('websearch')).toBe(role === 'explorer' ? 'allow' : 'ask');
     expect(effect('exa_*')).toBe(webfetch);
     expect(effect('todowrite')).toBe(todo);
     expect(effect('unknown-action')).toBe('ask');

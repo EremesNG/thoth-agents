@@ -4,12 +4,14 @@ import {
   isSubagentsStateRequest,
   isSubagentsUsageRequest,
   isSubagentsUsageSnapshot,
+  isSubagentsUsageSnapshotV2,
   onRequest,
   publish,
   request,
   SUBAGENTS_STATE_CHANNEL,
   SUBAGENTS_STATE_REQUEST,
   SUBAGENTS_USAGE_CHANNEL,
+  SUBAGENTS_USAGE_CHANNEL_V2,
   SUBAGENTS_USAGE_REQUEST,
   type SubagentsSnapshot,
   type SubagentsStateRequest,
@@ -543,4 +545,40 @@ it('requires v2 bounded history with the same strict task allow-list', () => {
   ).toBe(false);
   const { history: _history, ...legacy } = snapshot;
   expect(isSubagentsSnapshot(legacy)).toBe(false);
+});
+
+it('validates and delivers v2 usage separately from v1 on the same channel', () => {
+  expect(SUBAGENTS_USAGE_CHANNEL_V2).toMatchObject({
+    name: SUBAGENTS_USAGE_CHANNEL.name,
+    version: 2,
+  });
+  const events = createFakeBus();
+  const onV1 = vi.fn();
+  const onV2 = vi.fn();
+  subscribe(events, SUBAGENTS_USAGE_CHANNEL, { onSnapshot: onV1 });
+  subscribe(events, SUBAGENTS_USAGE_CHANNEL_V2, { onSnapshot: onV2 });
+  const v1 = { totalCost: 0.75, runCount: 1 };
+  const v2 = { ...v1, nativeCost: 0.25 };
+  expect(isSubagentsUsageSnapshot(v2)).toBe(false);
+  expect(isSubagentsUsageSnapshotV2(v1)).toBe(false);
+  for (const data of [
+    { ...v2, v: 1 },
+    { ...v2, nativeCost: Number.NaN },
+    { ...v2, nativeCost: -1 },
+    { ...v2, nativeCost: 1 },
+    { ...v2, runCount: 0.5 },
+  ])
+    expect(isSubagentsUsageSnapshotV2(data)).toBe(false);
+  publish(events, SUBAGENTS_USAGE_CHANNEL, {
+    source: 'old',
+    sessionId: 'parent',
+    data: v1,
+  });
+  publish(events, SUBAGENTS_USAGE_CHANNEL_V2, {
+    source: 'new',
+    sessionId: 'parent',
+    data: v2,
+  });
+  expect(onV1.mock.calls.map(([snapshot]) => snapshot.data)).toEqual([v1]);
+  expect(onV2.mock.calls.map(([snapshot]) => snapshot.data)).toEqual([v2]);
 });

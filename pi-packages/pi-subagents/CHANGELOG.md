@@ -5,6 +5,10 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+### Added
+
+- Record child assistant tokens and cost in the parent session on Pi versions with native usage reporting, without double-counting legacy or replayed spend. Older Pi retains custom-ledger accounting. Upgrade Thoth Pi packages together; a new pi-subagents producer with an older pi-thoth-theme or pi-sidebar is unsupported.
+
 ## [0.17.1] - 2026-11-27
 
 ### Changed

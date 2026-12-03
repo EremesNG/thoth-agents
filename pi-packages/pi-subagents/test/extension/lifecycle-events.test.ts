@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createEventBus } from '@earendil-works/pi-coding-agent';
-import { getOrInstallSessionLivenessRegistry } from '@thoth-agents/pi-core';
+import {
+  getOrInstallSessionLivenessRegistry,
+  SUBAGENTS_USAGE_CHANNEL_V2,
+  subscribe,
+} from '@thoth-agents/pi-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import subagentsExtension from '../../src/extension/subagents-extension.js';
 import type { SubagentManager } from '../../src/manager.js';
@@ -50,11 +54,22 @@ function controlledRunner() {
   return { runner, started, aborted, result };
 }
 
-async function fixture(runner: SubagentRunner, initialSessionId = 'parent') {
+async function fixture(
+  runner: SubagentRunner,
+  initialSessionId = 'parent',
+  native = false,
+) {
   env.writeAgent('worker');
   const handlers = new Map<string, Array<(...args: any[]) => unknown>>();
   const events = createEventBus();
   const emitted: string[] = [];
+  const appendUsage = vi.fn();
+  const appendEntry = vi.fn();
+  const usageSnapshots: unknown[] = [];
+  subscribe(events, SUBAGENTS_USAGE_CHANNEL_V2, {
+    onSnapshot: ({ sessionId, data }) =>
+      usageSnapshots.push({ sessionId, ...data }),
+  });
   // The theme bridge owns Orca signalling; pi-subagents must not emit these.
   for (const name of ['task:subagent:lifecycle', 'subagent:process-terminal'])
     events.on(name, () => {
@@ -71,13 +86,16 @@ async function fixture(runner: SubagentRunner, initialSessionId = 'parent') {
   };
   subagentsExtension({
     events,
+    appendEntry,
+    ...(native ? { appendUsage } : {}),
     sendMessage: vi.fn(),
     on(name: string, handler: (...args: any[]) => unknown) {
       handlers.set(name, [...(handlers.get(name) ?? []), handler]);
     },
   });
-  const dispatch = async (name: string) => {
-    for (const handler of handlers.get(name) ?? []) await handler({}, ctx);
+  const dispatch = async (name: string, reason?: string) => {
+    for (const handler of handlers.get(name) ?? [])
+      await handler({ reason }, ctx);
   };
   const shutdown = () => dispatch('session_shutdown');
   shutdowns.push(shutdown);
@@ -88,6 +106,9 @@ async function fixture(runner: SubagentRunner, initialSessionId = 'parent') {
   return {
     manager,
     emitted,
+    appendEntry,
+    appendUsage,
+    usageSnapshots,
     ctx,
     shutdown,
     dispatch,
@@ -355,4 +376,84 @@ describe('Orca lifecycle ownership', () => {
     expect(continued.results?.[0].status).toBe('completed');
     expect(host.emitted).toEqual([]);
   });
+});
+
+it.each([
+  'switch',
+  'fork',
+  'shutdown',
+  'pre-1.8',
+] as const)('uses custom spend for the captured parent on %s without a native append', async (transition) => {
+  const started = deferred<void>();
+  const report = deferred<void>();
+  releaseRunners.push(() => report.resolve());
+  const host = await fixture(
+    async ({ onActivity, signal }) => {
+      const aborted = () => report.resolve();
+      signal.addEventListener('abort', aborted, { once: true });
+      started.resolve();
+      await report.promise;
+      signal.removeEventListener('abort', aborted);
+      onActivity?.({
+        message: 'assistant ended',
+        assistant_message: {
+          role: 'assistant',
+          id: 'late',
+          provider: 'child',
+          model: 'fixture',
+          usage: {
+            input: 1,
+            output: 1,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: 2,
+            cost: {
+              input: 0.125,
+              output: 0.125,
+              cacheRead: 0,
+              cacheWrite: 0,
+              total: 0.25,
+            },
+          },
+        },
+      });
+      return { result: 'done' };
+    },
+    'parent',
+    transition !== 'pre-1.8',
+  );
+  const launch = host.manager.run(
+    { agent: 'worker', task: 'work', mode: 'task' },
+    host.ctx,
+  );
+  await started.promise;
+  if (transition === 'shutdown') await host.shutdown();
+  else {
+    if (transition !== 'pre-1.8') {
+      host.setSessionId('replacement');
+      await host.dispatch('session_start', transition);
+    }
+    report.resolve();
+  }
+  await launch;
+  if (transition !== 'shutdown') await host.shutdown();
+  expect(host.usageSnapshots.at(-1)).toEqual({
+    sessionId: 'parent',
+    totalCost: 0.25,
+    runCount: 1,
+    nativeCost: 0,
+  });
+  expect(host.appendUsage).not.toHaveBeenCalled();
+  const checkpoints = host.appendEntry.mock.calls.filter(
+    ([type]) => type === 'thoth:subagent-usage',
+  );
+  if (transition === 'switch' || transition === 'fork')
+    expect(checkpoints).toEqual([]);
+  else
+    expect(checkpoints).toEqual([
+      [
+        'thoth:subagent-usage',
+        expect.objectContaining({ parentSessionId: 'parent', totalCost: 0.25 }),
+      ],
+    ]);
 });

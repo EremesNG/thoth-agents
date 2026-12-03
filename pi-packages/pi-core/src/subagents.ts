@@ -228,6 +228,34 @@ export const SUBAGENTS_USAGE_CHANNEL = defineChannel<SubagentsUsageSnapshot>({
   validate: isSubagentsUsageSnapshot,
 });
 
+/** The owned native spend already included in totalCost. */
+export type SubagentsUsageSnapshotV2 = SubagentsUsageSnapshot & {
+  nativeCost: number;
+};
+
+export function isSubagentsUsageSnapshotV2(
+  value: unknown,
+): value is SubagentsUsageSnapshotV2 {
+  try {
+    return (
+      isExactRecord(value, ['totalCost', 'runCount', 'nativeCost']) &&
+      isNonNegativeNumber(value.totalCost) &&
+      isNonNegativeInteger(value.runCount) &&
+      isNonNegativeNumber(value.nativeCost) &&
+      value.nativeCost <= value.totalCost
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const SUBAGENTS_USAGE_CHANNEL_V2 =
+  defineChannel<SubagentsUsageSnapshotV2>({
+    name: SUBAGENTS_USAGE_CHANNEL.name,
+    version: 2,
+    validate: isSubagentsUsageSnapshotV2,
+  });
+
 export const SUBAGENTS_USAGE_REQUEST = defineChannel<SubagentsUsageRequest>({
   name: 'thoth:subagents:usage:request',
   version: 1,

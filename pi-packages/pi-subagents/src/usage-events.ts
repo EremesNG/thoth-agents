@@ -1,8 +1,9 @@
-import type { EventBus } from '@earendil-works/pi-coding-agent';
+import type { Usage } from '@earendil-works/pi-ai';
+import type { EventBus, UsageRecord } from '@earendil-works/pi-coding-agent';
 import {
   onRequest,
   publish,
-  SUBAGENTS_USAGE_CHANNEL,
+  SUBAGENTS_USAGE_CHANNEL_V2,
   SUBAGENTS_USAGE_REQUEST,
 } from '@thoth-agents/pi-core';
 import type { SubagentAssistantAccountingMessage } from './types.js';
@@ -48,6 +49,18 @@ function messageTimestamp(
 // Keep this persisted discriminator stable; it is not a bus channel.
 const usageEntryType = 'thoth:subagent-usage';
 const persistIntervalMs = 5_000;
+const nativeNotePrefix = 'thoth-subagent:';
+const nativeNotePattern = /^thoth-subagent:([^:]+):([^:]+):(.+)$/s;
+
+// The message key consumes the rest of the note; escape separators only in
+// the two preceding fields (agent filenames can contain colons on Unix).
+function notePart(id: string): string {
+  return id.replace(/[%:]/g, (char) => (char === ':' ? '%3A' : '%25'));
+}
+
+function parseNotePart(part: string): string {
+  return part.replace(/%3A|%25/g, (encoded) => (encoded === '%3A' ? ':' : '%'));
+}
 
 type RunUsage = {
   totalCost: number;
@@ -55,10 +68,13 @@ type RunUsage = {
   throughTimestamp: number | null;
   throughKeys: Set<string>;
   untimedKeys: Set<string>;
+  nativeKeys: Set<string>;
   restoredThroughTimestamp: number | null;
 };
 type ParentUsage = {
-  totalCost: number;
+  customCost: number;
+  nativeCost: number;
+  inheritedKeys: Map<string, Set<string>>;
   runs: Map<string, RunUsage>;
   dirty: boolean;
 };
@@ -70,9 +86,51 @@ type PersistedUsage = SubagentUsageSnapshot & {
     throughTimestamp: number | null;
     throughKeys: string[];
     untimedKeys: string[];
+    nativeKeys?: string[];
   }[];
 };
-type UsageEntry = { type: string; customType?: string; data?: unknown };
+type UsageEntry = {
+  type: string;
+  customType?: string;
+  data?: unknown;
+  kind?: string;
+  note?: string;
+  usage?: { cost?: { total?: number } };
+};
+
+function newRun(): RunUsage {
+  return {
+    totalCost: 0,
+    seen: new Set(),
+    throughTimestamp: null,
+    throughKeys: new Set(),
+    untimedKeys: new Set(),
+    nativeKeys: new Set(),
+    restoredThroughTimestamp: null,
+  };
+}
+
+function isFullUsage(
+  usage: SubagentAssistantAccountingMessage['usage'],
+): usage is Usage {
+  if (!usage) return false;
+  return (
+    (
+      ['input', 'output', 'cacheRead', 'cacheWrite', 'totalTokens'] as const
+    ).every((key) => isNonNegativeCost(usage[key])) &&
+    (['input', 'output', 'cacheRead', 'cacheWrite', 'total'] as const).every(
+      (key) => isNonNegativeCost(usage.cost?.[key]),
+    )
+  );
+}
+
+export function isStaleContextError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return (
+    message.includes('extension ctx is stale') ||
+    message.includes('stale after session replacement or reload')
+  );
+}
 
 function isNonNegativeCost(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -111,7 +169,8 @@ function isPersistedUsage(
         (typeof run.throughTimestamp !== 'number' ||
           !Number.isFinite(run.throughTimestamp))) ||
       !isStringArray(run.throughKeys) ||
-      !isStringArray(run.untimedKeys)
+      !isStringArray(run.untimedKeys) ||
+      (run.nativeKeys !== undefined && !isStringArray(run.nativeKeys))
     )
       return false;
     runIds.add(run.runId);
@@ -125,12 +184,17 @@ export class SubagentUsageEvents {
   private lastPersistedAt = Number.NEGATIVE_INFINITY;
   private persistTimer: ReturnType<typeof setTimeout> | undefined;
   private sessionReady: boolean;
+  private staleApi = false;
   private readonly pendingRequests = new Set<string>();
   private readonly offRequest: () => void;
 
   constructor(
     private readonly events: EventBus,
     private readonly appendEntry?: (customType: string, data: unknown) => void,
+    private readonly appendUsage?: (
+      parentSessionId: string,
+      record: UsageRecord,
+    ) => boolean,
   ) {
     this.sessionReady = !appendEntry;
     this.offRequest = onRequest(events, SUBAGENTS_USAGE_REQUEST, {
@@ -148,9 +212,13 @@ export class SubagentUsageEvents {
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = undefined;
     this.lastPersistedAt = Number.NEGATIVE_INFINITY;
+    this.staleApi = false;
     this.activeSessionId = parentSessionId;
-    if (parentSessionId && !this.parents.has(parentSessionId))
-      this.restoreParent(parentSessionId, entries);
+    if (parentSessionId) {
+      if (!this.parents.has(parentSessionId))
+        this.restoreParent(parentSessionId, entries);
+      this.restoreNativeUsage(parentSessionId, entries);
+    }
     this.sessionReady = true;
     if (parentSessionId) this.publish(parentSessionId);
     for (const requestedParent of this.pendingRequests) {
@@ -162,24 +230,28 @@ export class SubagentUsageEvents {
   flush(): void {
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = undefined;
-    if (!this.appendEntry || !this.activeSessionId) return;
-    const parent = this.parents.get(this.activeSessionId);
+    const { appendEntry, activeSessionId } = this;
+    if (!appendEntry || !activeSessionId) return;
+    const parent = this.parents.get(activeSessionId);
     if (!parent?.dirty) return;
-    this.appendEntry(usageEntryType, {
-      version: 1,
-      parentSessionId: this.activeSessionId,
-      totalCost: parent.totalCost,
-      runCount: parent.runs.size,
-      runs: Array.from(parent.runs, ([runId, run]) => ({
-        runId,
-        totalCost: run.totalCost,
-        throughTimestamp: run.throughTimestamp,
-        throughKeys: [...run.throughKeys],
-        untimedKeys: [...run.untimedKeys],
-      })),
-    } satisfies PersistedUsage);
-    parent.dirty = false;
-    this.lastPersistedAt = Date.now();
+    this.withLiveApi(activeSessionId, () => {
+      appendEntry(usageEntryType, {
+        version: 1,
+        parentSessionId: activeSessionId,
+        totalCost: parent.customCost,
+        runCount: parent.runs.size,
+        runs: Array.from(parent.runs, ([runId, run]) => ({
+          runId,
+          totalCost: run.totalCost,
+          throughTimestamp: run.throughTimestamp,
+          throughKeys: [...run.throughKeys],
+          untimedKeys: [...run.untimedKeys],
+          ...(run.nativeKeys.size ? { nativeKeys: [...run.nativeKeys] } : {}),
+        })),
+      } satisfies PersistedUsage);
+      parent.dirty = false;
+      this.lastPersistedAt = Date.now();
+    });
   }
 
   recordAssistantMessage(
@@ -188,35 +260,63 @@ export class SubagentUsageEvents {
     message: SubagentAssistantAccountingMessage,
   ): void {
     if (!parentSessionId) return;
-    let parent = this.parents.get(parentSessionId);
-    if (!parent) {
-      parent = { totalCost: 0, runs: new Map(), dirty: false };
-      this.parents.set(parentSessionId, parent);
-    }
-    let run = parent.runs.get(runId);
-    if (!run) {
-      run = {
-        totalCost: 0,
-        seen: new Set(),
-        throughTimestamp: null,
-        throughKeys: new Set(),
-        untimedKeys: new Set(),
-        restoredThroughTimestamp: null,
-      };
-      parent.runs.set(runId, run);
-    }
+    const parent = this.parentUsage(parentSessionId);
+    const previousRun = parent.runs.get(runId);
     const identity = messageIdentity(message);
     const timestamp = messageTimestamp(message);
+    const restoredThrough = previousRun?.restoredThroughTimestamp;
     if (
-      (identity && run.seen.has(identity)) ||
+      (identity &&
+        (previousRun?.seen.has(identity) ||
+          parent.inheritedKeys.get(runId)?.has(identity))) ||
       (timestamp !== undefined &&
-        run.restoredThroughTimestamp !== null &&
-        timestamp < run.restoredThroughTimestamp)
+        restoredThrough != null &&
+        timestamp < restoredThrough)
     )
       return;
+
+    const run = this.runUsage(parent, runId);
     if (identity) run.seen.add(identity);
-    // SDK assistant messages are chronological and always timestamped. Keep
-    // only the checkpoint boundary keys, not the whole run's message history.
+    const { provider, model, usage } = message;
+    if (
+      identity &&
+      provider &&
+      model &&
+      isFullUsage(usage) &&
+      this.withLiveApi(parentSessionId, () =>
+        this.appendUsage?.(parentSessionId, {
+          kind: 'subagent',
+          provider,
+          model,
+          usage,
+          note: `${nativeNotePrefix}${notePart(parentSessionId)}:${notePart(runId)}:${identity}`,
+        }),
+      )
+    ) {
+      run.nativeKeys.add(identity);
+      parent.nativeCost += usage.cost.total;
+    } else {
+      this.recordCustomUsage(
+        parent,
+        run,
+        timestamp,
+        identity,
+        usage?.cost?.total,
+      );
+    }
+    parent.dirty = true;
+    this.publish(parentSessionId);
+    this.scheduleFlush(parentSessionId);
+  }
+
+  private recordCustomUsage(
+    parent: ParentUsage,
+    run: RunUsage,
+    timestamp: number | undefined,
+    identity: string | undefined,
+    cost: number | undefined,
+  ): void {
+    // Preserve the compact legacy timestamp boundary for custom-only messages.
     if (timestamp !== undefined) {
       if (run.throughTimestamp === null || timestamp > run.throughTimestamp) {
         run.throughTimestamp = timestamp;
@@ -225,17 +325,56 @@ export class SubagentUsageEvents {
       if (identity && timestamp === run.throughTimestamp)
         run.throughKeys.add(identity);
     } else if (identity) {
-      // Non-SDK messages without a usable clock need exact fallback keys.
       run.untimedKeys.add(identity);
     }
-    const cost = message.usage?.cost?.total;
     if (isNonNegativeCost(cost)) {
-      parent.totalCost += cost;
+      parent.customCost += cost;
       run.totalCost += cost;
     }
-    parent.dirty = true;
-    this.publish(parentSessionId);
-    this.scheduleFlush(parentSessionId);
+  }
+
+  private withLiveApi<T>(
+    parentSessionId: string,
+    operation: () => T,
+  ): T | undefined {
+    if (this.staleApi) return undefined;
+    try {
+      return operation();
+    } catch (error) {
+      if (!isStaleContextError(error)) throw error;
+      this.staleApi = true;
+      if (this.persistTimer) clearTimeout(this.persistTimer);
+      this.persistTimer = undefined;
+      console.warn(
+        `[pi-subagents] Usage API is stale for parent ${parentSessionId}; changes remain in memory.`,
+        error,
+      );
+      return undefined;
+    }
+  }
+
+  private parentUsage(parentSessionId: string): ParentUsage {
+    let parent = this.parents.get(parentSessionId);
+    if (!parent) {
+      parent = {
+        customCost: 0,
+        nativeCost: 0,
+        inheritedKeys: new Map(),
+        runs: new Map(),
+        dirty: false,
+      };
+      this.parents.set(parentSessionId, parent);
+    }
+    return parent;
+  }
+
+  private runUsage(parent: ParentUsage, runId: string): RunUsage {
+    let run = parent.runs.get(runId);
+    if (!run) {
+      run = newRun();
+      parent.runs.set(runId, run);
+    }
+    return run;
   }
 
   dispose(): void {
@@ -262,16 +401,23 @@ export class SubagentUsageEvents {
       const data = entry.data;
       if (!isPersistedUsage(data, parentSessionId)) continue;
       this.parents.set(parentSessionId, {
-        totalCost: data.totalCost,
+        customCost: data.totalCost,
+        nativeCost: 0,
+        inheritedKeys: new Map(),
         runs: new Map(
           data.runs.map((run) => [
             run.runId,
             {
               totalCost: run.totalCost,
-              seen: new Set([...run.throughKeys, ...run.untimedKeys]),
+              seen: new Set([
+                ...run.throughKeys,
+                ...run.untimedKeys,
+                ...(run.nativeKeys ?? []),
+              ]),
               throughTimestamp: run.throughTimestamp,
               throughKeys: new Set(run.throughKeys),
               untimedKeys: new Set(run.untimedKeys),
+              nativeKeys: new Set(run.nativeKeys),
               restoredThroughTimestamp: run.throughTimestamp,
             },
           ]),
@@ -282,8 +428,42 @@ export class SubagentUsageEvents {
     }
   }
 
+  private restoreNativeUsage(
+    parentSessionId: string,
+    entries: readonly UsageEntry[],
+  ): void {
+    const parent = this.parentUsage(parentSessionId);
+    parent.nativeCost = 0;
+    parent.inheritedKeys.clear();
+    for (const entry of entries) {
+      if (entry.type !== 'usage' || entry.kind !== 'subagent' || !entry.note)
+        continue;
+      const match = nativeNotePattern.exec(entry.note);
+      if (!match) continue;
+      const [, origin, encodedRunId, identity] = match;
+      const runId = parseNotePart(encodedRunId);
+      if (parseNotePart(origin) === parentSessionId) {
+        const run = this.runUsage(parent, runId);
+        run.seen.add(identity);
+        run.nativeKeys.add(identity);
+        const cost = entry.usage?.cost?.total;
+        if (isNonNegativeCost(cost)) parent.nativeCost += cost;
+      } else {
+        // Inherited native records gate replay without creating an owned run.
+        const keys = parent.inheritedKeys.get(runId) ?? new Set<string>();
+        keys.add(identity);
+        parent.inheritedKeys.set(runId, keys);
+      }
+    }
+  }
+
   private scheduleFlush(parentSessionId: string): void {
-    if (!this.appendEntry || parentSessionId !== this.activeSessionId) return;
+    if (
+      this.staleApi ||
+      !this.appendEntry ||
+      parentSessionId !== this.activeSessionId
+    )
+      return;
     const delay = this.lastPersistedAt + persistIntervalMs - Date.now();
     if (delay <= 0) this.flush();
     else if (!this.persistTimer) {
@@ -294,13 +474,17 @@ export class SubagentUsageEvents {
 
   private publish(parentSessionId: string): void {
     const parent = this.parents.get(parentSessionId);
-    publish(this.events, SUBAGENTS_USAGE_CHANNEL, {
-      source: '@thoth-agents/pi-subagents',
-      sessionId: parentSessionId,
-      data: {
-        totalCost: parent?.totalCost ?? 0,
-        runCount: parent?.runs.size ?? 0,
-      },
-    });
+    const nativeCost = parent?.nativeCost ?? 0;
+    this.withLiveApi(parentSessionId, () =>
+      publish(this.events, SUBAGENTS_USAGE_CHANNEL_V2, {
+        source: '@thoth-agents/pi-subagents',
+        sessionId: parentSessionId,
+        data: {
+          totalCost: (parent?.customCost ?? 0) + nativeCost,
+          runCount: parent?.runs.size ?? 0,
+          nativeCost,
+        },
+      }),
+    );
   }
 }

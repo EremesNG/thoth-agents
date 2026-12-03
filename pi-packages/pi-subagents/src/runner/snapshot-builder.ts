@@ -26,14 +26,34 @@ export function assistantAccountingMessage(
     'cacheRead',
     'cacheWrite',
     'totalTokens',
+    'cacheWrite1h',
+    'reasoning',
+    'imageOutput',
   ] as const) {
     if (isFiniteNonNegative(message.usage?.[key]))
       usage[key] = message.usage[key];
   }
-  if (isFiniteNonNegative(message.usage?.cost?.total))
-    usage.cost = { total: message.usage.cost.total };
+  const cost: NonNullable<typeof usage.cost> = {};
+  for (const key of [
+    'input',
+    'output',
+    'cacheRead',
+    'cacheWrite',
+    'total',
+  ] as const) {
+    if (isFiniteNonNegative(message.usage?.cost?.[key]))
+      cost[key] = message.usage.cost[key];
+  }
+  if (typeof message.usage?.cost?.totalFromProvider === 'boolean')
+    cost.totalFromProvider = message.usage.cost.totalFromProvider;
+  if (Object.keys(cost).length) usage.cost = cost;
+  const model = message.responseModel ?? message.model;
   return {
     role: 'assistant',
+    ...(typeof message.provider === 'string'
+      ? { provider: message.provider }
+      : {}),
+    ...(typeof model === 'string' ? { model } : {}),
     ...(typeof message.id === 'string' ? { id: message.id } : {}),
     ...(typeof message.timestamp === 'number' ||
     typeof message.timestamp === 'string'

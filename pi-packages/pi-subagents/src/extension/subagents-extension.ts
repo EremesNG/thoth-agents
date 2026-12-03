@@ -54,7 +54,7 @@ import {
 } from '../ui/panel-overlay.js';
 import { SubagentProviderLimitCache } from '../ui/provider-limit-cache.js';
 import { createSubagentsWorkPanelProvider } from '../ui/work-panel-provider.js';
-import { SubagentUsageEvents } from '../usage-events.js';
+import { isStaleContextError, SubagentUsageEvents } from '../usage-events.js';
 
 const HISTORY_PRUNE_INTERVAL_MS = 60 * 60 * 1000;
 // Leave startup and the initial interaction clear of legacy-history maintenance.
@@ -121,14 +121,6 @@ function currentSessionId(ctx: any): string | undefined {
   return typeof file === 'string' && file.length > 0 ? file : undefined;
 }
 
-function isStaleContextError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error ?? '');
-  return (
-    message.includes('extension ctx is stale') ||
-    message.includes('stale after session replacement or reload')
-  );
-}
-
 export default function subagentsExtension(pi: any): void {
   // Capture is extension-owned, never gated by UI readiness or row subscriptions.
   const providerLimits = new SubagentProviderLimitCache();
@@ -184,6 +176,15 @@ export default function subagentsExtension(pi: any): void {
         typeof pi.appendEntry === 'function'
           ? (customType, data) => pi.appendEntry(customType, data)
           : undefined,
+        (parentSessionId, record) => {
+          if (
+            activeSessionOwner?.sessionId !== parentSessionId ||
+            typeof pi.appendUsage !== 'function'
+          )
+            return false;
+          pi.appendUsage(record);
+          return true;
+        },
       )
     : undefined;
   const manager: SubagentManager = new SubagentManager(

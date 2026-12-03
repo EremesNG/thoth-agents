@@ -36,6 +36,9 @@ function sessionFixture() {
         id: `assistant-${promptCount}`,
         role: 'assistant',
         timestamp: promptCount * 100,
+        provider: 'fixture',
+        model: 'requested',
+        responseModel: 'resolved',
         content: [{ type: 'text', text: 'private response text' }],
         usage: {
           input: 8,
@@ -43,7 +46,17 @@ function sessionFixture() {
           cacheRead: 1,
           cacheWrite: 2,
           totalTokens: 15,
-          cost: { total: 0.1 },
+          reasoning: 2,
+          cacheWrite1h: 1,
+          imageOutput: 1,
+          cost: {
+            input: 0.01,
+            output: 0.02,
+            cacheRead: 0.03,
+            cacheWrite: 0.04,
+            total: 0.1,
+            totalFromProvider: true,
+          },
         },
       };
       stats = {
@@ -185,6 +198,8 @@ describe('child runtime metrics', () => {
     expect(assistantActivity.assistant_message).toEqual({
       role: 'assistant',
       id: 'assistant-1',
+      provider: 'fixture',
+      model: 'resolved',
       timestamp: 100,
       usage: {
         input: 8,
@@ -192,7 +207,17 @@ describe('child runtime metrics', () => {
         cacheRead: 1,
         cacheWrite: 2,
         totalTokens: 15,
-        cost: { total: 0.1 },
+        reasoning: 2,
+        cacheWrite1h: 1,
+        imageOutput: 1,
+        cost: {
+          input: 0.01,
+          output: 0.02,
+          cacheRead: 0.03,
+          cacheWrite: 0.04,
+          total: 0.1,
+          totalFromProvider: true,
+        },
       },
     });
     expect(JSON.stringify(assistantActivity.assistant_message)).not.toContain(

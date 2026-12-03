@@ -1,3 +1,4 @@
+import type { Usage } from '@earendil-works/pi-ai';
 import type { SubagentInteractionRequest } from './interaction-channel.js';
 
 export type SubagentMode = 'task' | 'background';
@@ -172,14 +173,9 @@ export type SubagentAssistantAccountingMessage = {
   id?: string;
   role: 'assistant';
   timestamp?: number | string;
-  usage?: {
-    input?: number;
-    output?: number;
-    cacheRead?: number;
-    cacheWrite?: number;
-    totalTokens?: number;
-    cost?: { total?: number };
-  };
+  provider?: string;
+  model?: string;
+  usage?: Partial<Omit<Usage, 'cost'>> & { cost?: Partial<Usage['cost']> };
 };
 
 export type SubagentActivity = {

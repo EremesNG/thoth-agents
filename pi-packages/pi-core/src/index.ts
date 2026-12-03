@@ -141,6 +141,7 @@ export type {
   SubagentsTotals,
   SubagentsUsageRequest,
   SubagentsUsageSnapshot,
+  SubagentsUsageSnapshotV2,
   SubagentTaskSummary,
   SubagentTaskUsage,
 } from './subagents.js';
@@ -149,10 +150,12 @@ export {
   isSubagentsStateRequest,
   isSubagentsUsageRequest,
   isSubagentsUsageSnapshot,
+  isSubagentsUsageSnapshotV2,
   SUBAGENT_PREVIEW_MAX_LENGTH,
   SUBAGENTS_STATE_CHANNEL,
   SUBAGENTS_STATE_REQUEST,
   SUBAGENTS_USAGE_CHANNEL,
+  SUBAGENTS_USAGE_CHANNEL_V2,
   SUBAGENTS_USAGE_REQUEST,
 } from './subagents.js';
 export type {

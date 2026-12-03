@@ -4,12 +4,13 @@ import path from 'node:path';
 import {
   createEventBus,
   SessionManager,
+  type UsageRecord,
 } from '@earendil-works/pi-coding-agent';
 import {
   request,
-  SUBAGENTS_USAGE_CHANNEL,
+  SUBAGENTS_USAGE_CHANNEL_V2,
   SUBAGENTS_USAGE_REQUEST,
-  type SubagentsUsageSnapshot,
+  type SubagentsUsageSnapshotV2,
   subscribe,
 } from '@thoth-agents/pi-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,8 +39,8 @@ function usageSession(entries: UsageSessionEntry[] = []) {
 }
 
 function collectUsageEvents(events = createEventBus()) {
-  const snapshots: Array<SubagentsUsageSnapshot & { sessionId: string }> = [];
-  subscribe(events, SUBAGENTS_USAGE_CHANNEL, {
+  const snapshots: Array<SubagentsUsageSnapshotV2 & { sessionId: string }> = [];
+  subscribe(events, SUBAGENTS_USAGE_CHANNEL_V2, {
     onSnapshot: ({ sessionId, data }) => snapshots.push({ sessionId, ...data }),
   });
   return { events, snapshots };
@@ -83,11 +84,11 @@ describe('subagent usage events', () => {
 
     expect(envelopes).toEqual([
       {
-        v: 1,
+        v: 2,
         source: '@thoth-agents/pi-subagents',
         sessionId: 'parent-a',
         at: 1_000,
-        data: { totalCost: 0.125, runCount: 1 },
+        data: { totalCost: 0.125, runCount: 1, nativeCost: 0 },
       },
     ]);
     expect(rawUsage).not.toHaveBeenCalled();
@@ -112,6 +113,253 @@ describe('subagent usage events', () => {
         },
       },
     ]);
+  });
+
+  const priced = {
+    role: 'assistant' as const,
+    id: 'message-native',
+    timestamp: 200,
+    provider: 'child-provider',
+    model: 'response-model',
+    usage: {
+      input: 8,
+      output: 4,
+      cacheRead: 1,
+      cacheWrite: 2,
+      totalTokens: 15,
+      cacheWrite1h: 1,
+      reasoning: 1,
+      imageOutput: 1,
+      cost: {
+        input: 0.125,
+        output: 0.125,
+        cacheRead: 0,
+        cacheWrite: 0,
+        total: 0.25,
+        totalFromProvider: true,
+      },
+    },
+  };
+
+  it('keeps legacy spend custom and never re-appends native or legacy messages after continuation or reload', () => {
+    const session = usageSession([
+      {
+        type: 'custom',
+        customType: 'thoth:subagent-usage',
+        data: {
+          version: 1,
+          parentSessionId: 'parent-a',
+          totalCost: 0.5,
+          runCount: 1,
+          runs: [
+            {
+              runId: 'child-a',
+              totalCost: 0.5,
+              throughTimestamp: 100,
+              throughKeys: ['id:legacy'],
+              untimedKeys: [],
+            },
+          ],
+        },
+      },
+    ]);
+    const { events, snapshots } = collectUsageEvents();
+    const native: Array<UsageRecord & { type: 'usage' }> = [];
+    const append = (_parent: string, record: UsageRecord) => {
+      native.push({ type: 'usage', ...record });
+      return true;
+    };
+    const legacy = { ...priced, id: 'legacy', timestamp: 100 };
+    const next = {
+      ...priced,
+      id: 'next',
+      timestamp: 300,
+      usage: {
+        ...priced.usage,
+        cost: { ...priced.usage.cost, input: 0, output: 0, total: 0 },
+      },
+    };
+    const usage = new SubagentUsageEvents(events, session.appendEntry, append);
+    usage.startSession('parent-a', session.entries);
+    usage.recordAssistantMessage('parent-a', 'child-a', legacy);
+    usage.recordAssistantMessage('parent-a', 'child-a', priced);
+    usage.recordAssistantMessage('parent-a', 'child-a', { ...priced });
+    usage.recordAssistantMessage('parent-a', 'child-a', next);
+    usage.dispose();
+    expect(native).toHaveLength(2);
+    expect(native[0]).toEqual({
+      type: 'usage',
+      kind: 'subagent',
+      provider: 'child-provider',
+      model: 'response-model',
+      usage: priced.usage,
+      note: 'thoth-subagent:parent-a:child-a:id:message-native',
+    });
+    expect(session.entries.at(-1)?.data).toMatchObject({
+      totalCost: 0.5,
+      runs: [{ totalCost: 0.5 }],
+    });
+    const accounted = {
+      sessionId: 'parent-a',
+      totalCost: 0.75,
+      runCount: 1,
+      nativeCost: 0.25,
+    };
+    expect(snapshots).toEqual([
+      { ...accounted, totalCost: 0.5, nativeCost: 0 },
+      accounted,
+      accounted,
+    ]);
+
+    snapshots.length = 0;
+    const resumed = new SubagentUsageEvents(
+      events,
+      session.appendEntry,
+      append,
+    );
+    resumed.startSession('parent-a', [...session.entries, ...native]);
+    resumed.recordAssistantMessage('parent-a', 'child-a', priced);
+    resumed.recordAssistantMessage('parent-a', 'child-a', next);
+    resumed.recordAssistantMessage('parent-a', 'child-a', legacy);
+    requestUsage(events, 'parent-a');
+    expect(snapshots).toEqual([accounted, accounted]);
+    expect(native).toHaveLength(2);
+    resumed.dispose();
+
+    // An exact native identity survives in the checkpoint even without its native entry.
+    const fromCheckpoint = new SubagentUsageEvents(
+      events,
+      session.appendEntry,
+      append,
+    );
+    fromCheckpoint.startSession('parent-a', session.entries);
+    fromCheckpoint.recordAssistantMessage('parent-a', 'child-a', next);
+    expect(native).toHaveLength(2);
+    fromCheckpoint.dispose();
+  });
+
+  it.each([
+    ['parent-a', 0.25, 1],
+    ['fork-b', 0, 0],
+  ] as const)('restores native notes without a checkpoint into %s (owned cost %s)', (parentId, cost, runCount) => {
+    const { events, snapshots } = collectUsageEvents();
+    const append = vi.fn(() => true);
+    const usage = new SubagentUsageEvents(events, undefined, append);
+    usage.startSession(parentId, [
+      {
+        type: 'usage',
+        kind: 'subagent',
+        usage: priced.usage,
+        note: 'thoth-subagent:parent-a:child-a:id:message-native',
+      },
+    ]);
+    usage.recordAssistantMessage(parentId, 'child-a', priced);
+    expect(append).not.toHaveBeenCalled();
+    expect(snapshots).toEqual([
+      { sessionId: parentId, totalCost: cost, runCount, nativeCost: cost },
+    ]);
+    usage.dispose();
+  });
+
+  it('restores opaque task and parent identities containing note separators', () => {
+    const native: Array<UsageRecord & { type: 'usage' }> = [];
+    const append = (_parent: string, record: UsageRecord) => {
+      native.push({ type: 'usage', ...record });
+      return true;
+    };
+    const parent = 'parent:one';
+    const task = 'child:%3A';
+    const first = new SubagentUsageEvents(createEventBus(), undefined, append);
+    first.startSession(parent, []);
+    first.recordAssistantMessage(parent, task, priced);
+    first.dispose();
+    const { events, snapshots } = collectUsageEvents();
+    const reopened = new SubagentUsageEvents(events, undefined, append);
+    reopened.startSession(parent, native);
+    reopened.recordAssistantMessage(parent, task, priced);
+    expect(native).toHaveLength(1);
+    expect(snapshots).toEqual([
+      { sessionId: parent, totalCost: 0.25, nativeCost: 0.25, runCount: 1 },
+    ]);
+    reopened.dispose();
+  });
+
+  it('retains custom spend after stale native refusal without publishing or flushing', () => {
+    vi.useFakeTimers();
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { events, snapshots } = collectUsageEvents();
+      const session = usageSession();
+      const appendEntry = vi.fn(session.appendEntry);
+      const stale = new Error(
+        'This extension ctx is stale after session replacement or reload.',
+      );
+      const appendUsage = vi.fn(() => {
+        throw stale;
+      });
+      const ledger = new SubagentUsageEvents(events, appendEntry, appendUsage);
+      ledger.startSession('parent-a', []);
+      snapshots.length = 0;
+      expect(() =>
+        ledger.recordAssistantMessage('parent-a', 'child-a', priced),
+      ).not.toThrow();
+      expect(appendUsage).toHaveBeenCalledTimes(1);
+      expect(snapshots).toEqual([]);
+      vi.advanceTimersByTime(5_000);
+      ledger.flush();
+      expect(appendEntry).not.toHaveBeenCalled();
+      expect(warning).toHaveBeenCalledWith(
+        expect.stringContaining('parent-a'),
+        stale,
+      );
+      // When a live binding becomes available, the captured parent's ledger
+      // still owns the failed append and replay does not retry it.
+      ledger.startSession('parent-a', []);
+      ledger.recordAssistantMessage('parent-a', 'child-a', priced);
+      expect(appendUsage).toHaveBeenCalledTimes(1);
+      expect(snapshots).toEqual([
+        { sessionId: 'parent-a', totalCost: 0.25, runCount: 1, nativeCost: 0 },
+      ]);
+      ledger.dispose();
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
+  it('handles a pending checkpoint timer refusal even when no other message arrives', () => {
+    vi.useFakeTimers();
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const events = createEventBus();
+      const stale = new Error(
+        'This extension ctx is stale after session replacement or reload.',
+      );
+      const appendEntry = vi
+        .fn()
+        .mockImplementationOnce(() => {})
+        .mockImplementation(() => {
+          throw stale;
+        });
+      const appendUsage = vi.fn(() => true);
+      const ledger = new SubagentUsageEvents(events, appendEntry, appendUsage);
+      ledger.startSession('parent-a', []);
+      ledger.recordAssistantMessage('parent-a', 'child-a', priced);
+      ledger.recordAssistantMessage('parent-a', 'child-a', {
+        ...priced,
+        id: 'second',
+      });
+      expect(appendEntry).toHaveBeenCalledTimes(1);
+      expect(() => vi.advanceTimersByTime(5_000)).not.toThrow();
+      expect(appendEntry).toHaveBeenCalledTimes(2);
+      expect(warning).toHaveBeenCalledWith(
+        expect.stringContaining('parent-a'),
+        stale,
+      );
+      ledger.dispose();
+      expect(appendEntry).toHaveBeenCalledTimes(2);
+    } finally {
+      warning.mockRestore();
+    }
   });
 
   it('restores the latest session snapshot after restart and answers requests with it', () => {
@@ -141,7 +389,7 @@ describe('subagent usage events', () => {
     resumed.dispose();
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.375, runCount: 2 },
+      { sessionId: 'parent-a', totalCost: 0.375, runCount: 2, nativeCost: 0 },
     ]);
   });
 
@@ -178,13 +426,13 @@ describe('subagent usage events', () => {
 
     usage.startSession('parent-a', session.entries);
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.375, runCount: 1 },
-      { sessionId: 'parent-b', totalCost: 0, runCount: 0 },
+      { sessionId: 'parent-a', totalCost: 0.375, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-b', totalCost: 0, runCount: 0, nativeCost: 0 },
     ]);
     snapshots.length = 0;
     usage.startSession('parent-a', session.entries);
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.375, runCount: 1 },
+      { sessionId: 'parent-a', totalCost: 0.375, runCount: 1, nativeCost: 0 },
     ]);
     usage.dispose();
   });
@@ -231,9 +479,9 @@ describe('subagent usage events', () => {
     resumed.dispose();
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.5, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.75, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.875, runCount: 2 },
+      { sessionId: 'parent-a', totalCost: 0.5, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.75, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.875, runCount: 2, nativeCost: 0 },
     ]);
   });
 
@@ -281,7 +529,7 @@ describe('subagent usage events', () => {
     resumed.dispose();
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.875, runCount: 1 },
+      { sessionId: 'parent-a', totalCost: 0.875, runCount: 1, nativeCost: 0 },
     ]);
   });
 
@@ -367,7 +615,7 @@ describe('subagent usage events', () => {
     resumed.dispose();
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.25, runCount: 1 },
+      { sessionId: 'parent-a', totalCost: 0.25, runCount: 1, nativeCost: 0 },
     ]);
   });
 
@@ -412,9 +660,9 @@ describe('subagent usage events', () => {
     usage.dispose();
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.875, runCount: 1 },
-      { sessionId: 'parent-b', totalCost: 1, runCount: 1 },
-      { sessionId: 'parent-b', totalCost: 1, runCount: 1 },
+      { sessionId: 'parent-a', totalCost: 0.875, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-b', totalCost: 1, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-b', totalCost: 1, runCount: 1, nativeCost: 0 },
     ]);
     expect(parentB.entries).toHaveLength(1);
     expect(parentB.entries[0].data).toMatchObject({
@@ -472,7 +720,7 @@ describe('subagent usage events', () => {
     });
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1 },
+      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1, nativeCost: 0 },
     ]);
   });
 
@@ -497,9 +745,9 @@ describe('subagent usage events', () => {
     });
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.375, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.875, runCount: 2 },
+      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.375, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.875, runCount: 2, nativeCost: 0 },
     ]);
   });
 
@@ -525,9 +773,9 @@ describe('subagent usage events', () => {
     usage.recordAssistantMessage('parent-a', 'child-b', first);
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.375, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.5, runCount: 2 },
+      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.375, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.5, runCount: 2, nativeCost: 0 },
     ]);
   });
 
@@ -557,9 +805,9 @@ describe('subagent usage events', () => {
     });
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.25, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.5, runCount: 1 },
+      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.25, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.5, runCount: 1, nativeCost: 0 },
     ]);
   });
 
@@ -584,9 +832,9 @@ describe('subagent usage events', () => {
     });
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1 },
-      { sessionId: 'parent-b', totalCost: 0.5, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.375, runCount: 2 },
+      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-b', totalCost: 0.5, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.375, runCount: 2, nativeCost: 0 },
     ]);
   });
 
@@ -610,9 +858,9 @@ describe('subagent usage events', () => {
     requestUsage(events, 'parent-b');
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1 },
-      { sessionId: 'parent-b', totalCost: 1, runCount: 1 },
+      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-b', totalCost: 1, runCount: 1, nativeCost: 0 },
     ]);
   });
 
@@ -648,7 +896,7 @@ describe('subagent usage events', () => {
     requestUsage(events, 'parent-a');
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0, runCount: 0 },
+      { sessionId: 'parent-a', totalCost: 0, runCount: 0, nativeCost: 0 },
     ]);
   });
 
@@ -666,8 +914,8 @@ describe('subagent usage events', () => {
     usage.recordAssistantMessage('parent-a', 'child-a', { ...message });
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.25, runCount: 1 },
+      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.25, runCount: 1, nativeCost: 0 },
     ]);
   });
 
@@ -704,8 +952,8 @@ describe('subagent usage events', () => {
     });
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.25, runCount: 2 },
+      { sessionId: 'parent-a', totalCost: 0, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.25, runCount: 2, nativeCost: 0 },
     ]);
   });
 });
@@ -793,8 +1041,8 @@ describe('subagent usage accounting integration', () => {
     await manager.run({ agent: 'analyst', task: 'second', mode: 'task' }, ctx);
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1 },
-      { sessionId: 'parent-b', totalCost: 0.125, runCount: 1 },
+      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-b', totalCost: 0.125, runCount: 1, nativeCost: 0 },
     ]);
   });
 
@@ -846,8 +1094,8 @@ describe('subagent usage accounting integration', () => {
     );
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1 },
-      { sessionId: 'parent-a', totalCost: 0.375, runCount: 1 },
+      { sessionId: 'parent-a', totalCost: 0.125, runCount: 1, nativeCost: 0 },
+      { sessionId: 'parent-a', totalCost: 0.375, runCount: 1, nativeCost: 0 },
     ]);
   });
 
@@ -886,7 +1134,12 @@ describe('subagent usage accounting integration', () => {
     resumed.dispose();
 
     expect(snapshots).toEqual([
-      { sessionId: parentSessionId, totalCost: 0.375, runCount: 2 },
+      {
+        sessionId: parentSessionId,
+        totalCost: 0.375,
+        runCount: 2,
+        nativeCost: 0,
+      },
     ]);
   });
 
@@ -937,12 +1190,12 @@ describe('subagent usage accounting integration', () => {
       expect(snapshots).toEqual([]);
       await handlers.get('session_start')?.({ reason }, ctx);
       expect(snapshots).toEqual([
-        { sessionId: 'parent-a', totalCost: 0.375, runCount: 1 },
+        { sessionId: 'parent-a', totalCost: 0.375, runCount: 1, nativeCost: 0 },
       ]);
       snapshots.length = 0;
       requestUsage(events, 'parent-a');
       expect(snapshots).toEqual([
-        { sessionId: 'parent-a', totalCost: 0.375, runCount: 1 },
+        { sessionId: 'parent-a', totalCost: 0.375, runCount: 1, nativeCost: 0 },
       ]);
     } finally {
       await handlers.get('session_shutdown')?.({}, ctx);
@@ -968,7 +1221,7 @@ describe('subagent usage accounting integration', () => {
     requestUsage(events, 'parent-a');
 
     expect(snapshots).toEqual([
-      { sessionId: 'parent-a', totalCost: 0, runCount: 0 },
+      { sessionId: 'parent-a', totalCost: 0, runCount: 0, nativeCost: 0 },
     ]);
   });
 });

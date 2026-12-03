@@ -19,6 +19,7 @@ export function childProjectTrusted(
   // outside the parent's project. Use the same canonical decision for all
   // project resources, and never inherit trust when canonicalization fails.
   let withinParent = false;
+  let sameCwd = false;
   try {
     if (typeof parentCwd !== 'string')
       throw new Error('Parent project root unavailable');
@@ -30,6 +31,7 @@ export function childProjectTrusted(
       normalizeCase(canonicalParent),
       normalizeCase(canonicalChild),
     );
+    sameCwd = relative === '';
     withinParent =
       relative !== '..' &&
       !relative.startsWith(`..${path.sep}`) &&
@@ -43,19 +45,25 @@ export function childProjectTrusted(
       `Canonical project containment unavailable; using persisted trust only: ${String(error)}`,
     );
   }
-  let trusted = false;
   try {
+    const persisted =
+      typeof sdk.ProjectTrustStore === 'function'
+        ? new sdk.ProjectTrustStore(agentDir).get(cwd)
+        : undefined;
+    // A saved denial cannot be overridden by the live parent's trust.
+    if (persisted === false) return false;
+    if (!sameCwd && persisted === true) return true;
     if (withinParent) {
       const trust =
         ctx?.isProjectTrusted?.() ?? ctx?.settingsManager?.isProjectTrusted?.();
-      trusted = trust === true;
-      if (typeof trust !== 'boolean')
-        diagnostic(
-          'Parent project trust API unavailable; project skills excluded.',
-        );
-    } else if (typeof sdk.ProjectTrustStore === 'function') {
-      trusted = new sdk.ProjectTrustStore(agentDir).get(cwd) === true;
-    } else {
+      // At the same cwd, preserve a live session-only denial as Pi would
+      // preserve an explicit override; a saved allow cannot elevate it.
+      if (typeof trust === 'boolean') return trust;
+      if (persisted === true) return true;
+      diagnostic(
+        'Parent project trust API unavailable; project skills excluded.',
+      );
+    } else if (typeof sdk.ProjectTrustStore !== 'function') {
       diagnostic('ProjectTrustStore unavailable; project skills excluded.');
     }
   } catch (error) {
@@ -63,8 +71,7 @@ export function childProjectTrusted(
       `Project trust unavailable; project skills excluded: ${String(error)}`,
     );
   }
-
-  return trusted;
+  return false;
 }
 
 /** Resolve once with a skip handler, then give reload a package-free snapshot. */

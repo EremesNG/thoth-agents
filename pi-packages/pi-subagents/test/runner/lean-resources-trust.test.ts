@@ -102,7 +102,6 @@ it('genuine subdirectory inherits parent trust for skills and extensions', async
   const f = fixture();
   const cwd = path.join(f.parent, 'nested');
   const resources = f.resources(cwd);
-  new ProjectTrustStore(f.agentDir).set(cwd, false);
   // Windows filesystem paths may differ only by casing at the two entrypoints.
   const parentCwd =
     process.platform === 'win32' ? f.parent.toUpperCase() : f.parent;
@@ -112,6 +111,26 @@ it('genuine subdirectory inherits parent trust for skills and extensions', async
   expect(result.additionalSkillPaths).toContain(resources.skill);
   expect(result.additionalExtensionPaths).toContain(resources.extension);
   expect(f.diagnostics).toEqual([]);
+});
+
+it.each([
+  false,
+  true,
+])('nearest persisted trust (%s) controls non-MCP project resources', async (trusted) => {
+  const f = fixture();
+  const nested = path.join(f.parent, 'nested');
+  const cwd = path.join(nested, 'child');
+  const resources = f.resources(cwd);
+  const store = new ProjectTrustStore(f.agentDir);
+  store.set(f.parent, true);
+  store.set(nested, trusted);
+  const result = await f.discover(cwd);
+  expect(result.settingsManager.isProjectTrusted()).toBe(trusted);
+  expect(result.loaderSettings.isProjectTrusted()).toBe(trusted);
+  expect(result.additionalSkillPaths.includes(resources.skill)).toBe(trusted);
+  expect(result.additionalExtensionPaths.includes(resources.extension)).toBe(
+    trusted,
+  );
 });
 
 it.each([

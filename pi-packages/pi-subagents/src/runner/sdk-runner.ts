@@ -4,7 +4,6 @@ import type {
   EventBus,
   LoadExtensionsResult,
   ResolvedPaths,
-  SettingsManager,
 } from '@earendil-works/pi-coding-agent';
 import {
   DEFAULT_LIFECYCLE_PASSTHROUGH,
@@ -731,8 +730,15 @@ async function createSession(
     options.agentDir = agentDir;
     options.resourceLoader = resourceLoader;
   } else {
+    // Resolve trust before full resource discovery, not just before startup.
+    const trusted = childProjectTrusted(piSdk, cwd, agentDir, ctx, diagnostic);
+    const parentSettings = ctx?.settingsManager;
     const settingsManager =
-      ctx?.settingsManager ?? piSdk.SettingsManager.create(cwd, agentDir);
+      parentSettings?.isProjectTrusted?.() === trusted
+        ? parentSettings
+        : piSdk.SettingsManager.create(cwd, agentDir, {
+            projectTrusted: trusted,
+          });
     await settingsManager.reload();
     const packages = new piSdk.DefaultPackageManager({
       cwd,
@@ -766,23 +772,6 @@ async function createSession(
   if (mcpSelection && adapter) {
     options.tools = mcpSelection.tools;
     options.excludeTools = mcpSelection.exclusions;
-    if (config.session_resources !== 'lean') {
-      const trusted = childProjectTrusted(
-        piSdk,
-        cwd,
-        agentDir,
-        ctx,
-        diagnostic,
-      );
-      if (
-        (options.settingsManager as SettingsManager).isProjectTrusted?.() !==
-        trusted
-      ) {
-        options.settingsManager = piSdk.SettingsManager.create(cwd, agentDir, {
-          projectTrusted: trusted,
-        });
-      }
-    }
   } else if (mcpSelection) {
     diagnostic(
       `MCP discovery unavailable (${mcpSupported ? 'no compatible pi-mcp-adapter protocol' : 'requires Pi SDK >= 1.8.0'}); using legacy tool selection.`,

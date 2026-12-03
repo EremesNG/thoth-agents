@@ -3,7 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ModelRuntime, SettingsManager } from '@earendil-works/pi-coding-agent';
+import {
+  ModelRuntime,
+  ProjectTrustStore,
+  SettingsManager,
+} from '@earendil-works/pi-coding-agent';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readSubagentsConfig } from '../../src/config.js';
 import { sdkSubagentRunner } from '../../src/runner/sdk-runner.js';
@@ -89,13 +93,16 @@ async function fixture({
   stock = true,
   deadline = 1500,
   stalledShutdown = false,
+  nested = false,
+  resources = 'lean' as 'lean' | 'full',
 } = {}) {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'subagents-mcp-'));
-  const cwd = path.join(root, 'project');
+  const parentCwd = path.join(root, 'project');
+  const cwd = nested ? path.join(parentCwd, 'nested') : parentCwd;
   const agentDir = path.join(root, 'agent');
   const trace = path.join(root, 'hooks');
   sdkFixture.hooksFile = trace;
-  fs.mkdirSync(cwd);
+  fs.mkdirSync(cwd, { recursive: true });
   const marker = (name: string) => path.join(cwd, `${name}.pid`);
   const observer = path.join(root, 'observer/index.ts');
   write(path.join(root, 'observer/package.json'), { name: 'mcp-observer' });
@@ -179,6 +186,7 @@ export default (pi) => {
     fs.existsSync(trace) ? fs.readFileSync(trace, 'utf8') : '';
   return {
     cwd,
+    parentCwd,
     agentDir,
     requests,
     events,
@@ -234,8 +242,8 @@ export default (pi) => {
         },
         cwd,
         ctx: {
-          cwd,
-          settingsManager: SettingsManager.create(cwd, agentDir, {
+          cwd: parentCwd,
+          settingsManager: SettingsManager.create(parentCwd, agentDir, {
             projectTrusted: trusted,
           }),
           modelRuntime: runtime,
@@ -244,7 +252,7 @@ export default (pi) => {
         task: 'Reply done',
         config: {
           ...readSubagentsConfig(cwd),
-          session_resources: 'lean',
+          session_resources: resources,
           lean_skills: false,
           lifecycle_passthrough: ['mcp-observer'],
           enable_ask_orchestrator: opts.ask ?? false,
@@ -404,6 +412,93 @@ describe('stock pi-mcp-adapter with the real SDK', () => {
         .filter((event) => event.message.includes('Dropped tool'))
         .map(({ message }) => message),
     ).toEqual(['Dropped tool mcp__broken (broken: failed).']);
+  });
+
+  it.each([
+    {
+      resources: 'lean',
+      nested: true,
+      persisted: false,
+      trusted: true,
+      admitted: false,
+    },
+    {
+      resources: 'full',
+      nested: true,
+      persisted: false,
+      trusted: true,
+      admitted: false,
+    },
+    {
+      resources: 'lean',
+      nested: true,
+      persisted: true,
+      trusted: true,
+      admitted: true,
+    },
+    {
+      resources: 'lean',
+      nested: false,
+      persisted: true,
+      trusted: true,
+      admitted: true,
+    },
+    {
+      resources: 'lean',
+      nested: false,
+      persisted: false,
+      trusted: true,
+      admitted: false,
+    },
+    {
+      resources: 'lean',
+      nested: false,
+      persisted: true,
+      trusted: false,
+      admitted: false,
+    },
+  ] as const)('honors cwd trust under allow ($resources, nested=$nested, persisted=$persisted, live=$trusted)', async ({
+    resources,
+    nested,
+    persisted,
+    trusted,
+    admitted,
+  }) => {
+    const f = await fixture({ resources, nested, trusted });
+    const store = new ProjectTrustStore(f.agentDir);
+    store.set(f.parentCwd, true);
+    store.set(f.cwd, persisted);
+    f.globalServers({}, 'allow');
+    write(path.join(f.cwd, '.mcp.json'), {
+      mcpServers: { 'project-studio': f.server('project') },
+    });
+    const tool = 'mcp__project_studio';
+    const result = await f.run(['read', tool]);
+    expect(result.result).toBe('done');
+    expect(fs.existsSync(f.marker('project'))).toBe(admitted);
+    expect(f.requests[0].tools.includes(tool)).toBe(admitted);
+    expect(result.dropped_tools).toEqual(admitted ? [] : [tool]);
+    if (!admitted) {
+      expect(
+        f.events.find((event) => event.message.includes('Dropped tool'))
+          ?.message,
+      ).toContain('blocked by project trust');
+    }
+  });
+
+  it('blocks untrusted project extension loading for a non-MCP full child', async () => {
+    const f = await fixture({ resources: 'full', nested: true });
+    new ProjectTrustStore(f.agentDir).set(f.cwd, false);
+    const marker = f.marker('extension');
+    const extension = path.join(f.cwd, '.pi/extensions/blocked.ts');
+    fs.mkdirSync(path.dirname(extension), { recursive: true });
+    fs.writeFileSync(
+      extension,
+      `import fs from 'node:fs'; export default () => fs.writeFileSync(${JSON.stringify(marker)}, 'loaded');`,
+    );
+    const result = await f.run(['read']);
+    expect(result.result).toBe('done');
+    expect(fs.existsSync(marker)).toBe(false);
   });
 
   it.each([

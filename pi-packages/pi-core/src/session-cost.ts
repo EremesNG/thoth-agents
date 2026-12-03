@@ -46,12 +46,14 @@ export function computeSessionCost(
   };
 }
 
-/** Only the latest snapshot can identify spend already counted natively. */
+/** Use the latest snapshot (or a legacy additive cost), never a sum of snapshots. */
 export function combineSessionAndSubagentCost(
   sessionCost: number,
-  snapshot?: SubagentsUsageSnapshot | SubagentsUsageSnapshotV2,
+  subagentUsage?: number | SubagentsUsageSnapshot | SubagentsUsageSnapshotV2,
 ): number {
-  if (!snapshot) return sessionCost;
-  const nativeCost = 'nativeCost' in snapshot ? snapshot.nativeCost : 0;
-  return sessionCost + (snapshot.totalCost - nativeCost);
+  if (typeof subagentUsage === 'number') return sessionCost + subagentUsage;
+  if (!subagentUsage) return sessionCost;
+  const nativeCost =
+    'nativeCost' in subagentUsage ? subagentUsage.nativeCost : 0;
+  return sessionCost + (subagentUsage.totalCost - nativeCost);
 }

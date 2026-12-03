@@ -19,6 +19,7 @@ import { subscribe } from '../../pi-packages/pi-core/src/channels';
 import {
   SUBAGENTS_STATE_CHANNEL,
   SUBAGENTS_USAGE_CHANNEL,
+  SUBAGENTS_USAGE_CHANNEL_V2,
 } from '../../pi-packages/pi-core/src/subagents';
 import {
   type QuestionParameters,
@@ -629,15 +630,21 @@ export async function runEvaluation(
         }
       }),
     );
-    off.push(
-      subscribe(events, SUBAGENTS_USAGE_CHANNEL, {
-        sessionId: session.sessionManager.getSessionId(),
-        onSnapshot: (event) => {
-          result.childCost = Math.max(result.childCost, event.data.totalCost);
-          checkCost();
-        },
-      }),
-    );
+    for (const channel of [
+      SUBAGENTS_USAGE_CHANNEL,
+      SUBAGENTS_USAGE_CHANNEL_V2,
+    ]) {
+      off.push(
+        subscribe(events, channel, {
+          sessionId: session.sessionManager.getSessionId(),
+          onSnapshot: ({ data }) => {
+            // Parent cost comes from assistant messages, not native usage entries.
+            result.childCost = Math.max(result.childCost, data.totalCost);
+            checkCost();
+          },
+        }),
+      );
+    }
     off.push(
       subscribe(events, SUBAGENTS_STATE_CHANNEL, {
         sessionId: session.sessionManager.getSessionId(),

@@ -920,10 +920,13 @@ branch-summary and usage entries. `providerOf: () => ctx.model?.provider` sample
 the **current** provider for subscription classification; historical providers
 are not used. The caller supplies its configured subscription provider list.
 
-`combineSessionAndSubagentCost(sessionCost: number, latestSubagentCost = 0)`
-returns the combined numeric cost (pass the result's `cost`, not the object). The subagent usage channel publishes cumulative snapshots:
-replace the previous snapshot with `data.totalCost`, never accumulate snapshots,
-and reset it when changing sessions. These helpers do not format output or
+`combineSessionAndSubagentCost(sessionCost, subagentUsage?)` combines the
+result's numeric `cost` with the latest cumulative subagent usage snapshot. It
+adds the v1 `totalCost`; for v2 it subtracts `nativeCost` from `totalCost`
+because those entries are already included in the session cost. It also accepts
+a legacy additive number (`combineSessionAndSubagentCost(1, 0.25)` returns
+`1.25`). Replace the previous snapshot rather than accumulating snapshots, and
+reset it when changing sessions. These helpers do not format output or
 subscribe to lifecycle events.
 
 ## Shared path formatting

@@ -54,6 +54,9 @@ it('counts owned native subagent spend exactly once and keeps inherited usage', 
 it('keeps native session spend visible before any usage snapshot', () => {
   expect(combineSessionAndSubagentCost(0.6)).toBe(0.6);
 });
+it('adds a legacy numeric subagent cost', () => {
+  expect(combineSessionAndSubagentCost(1, 0.25)).toBe(1.25);
+});
 it('uses the latest v1 cumulative snapshot as a fully additive cost', () => {
   expect(
     combineSessionAndSubagentCost(0.3, { totalCost: 0.7, runCount: 1 }),

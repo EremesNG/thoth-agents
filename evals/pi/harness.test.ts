@@ -157,34 +157,49 @@ it('bounds stalled SDK setup before inspection or prompt can start', async () =>
   }
 }, 30_000);
 
-it('caps child cost using the typed usage channel, ignores unrelated sessions and restores environment', async () => {
+it.each([
+  { v: 1, caps: { caseUsd: 0.15, runUsd: 1 }, reason: 'case cost cap' },
+  { v: 2, caps: { caseUsd: 0.15, runUsd: 1 }, reason: 'case cost cap' },
+  { v: 2, caps: { caseUsd: 1, runUsd: 0.24 }, reason: 'run cost cap' },
+])('enforces the $reason using cumulative v$v child usage', async ({
+  v,
+  caps,
+  reason,
+}) => {
   const before = { ...process.env };
+  const budget = { spent: 0.05 };
   const result = await runEvaluation({
     prompt: 'Test child accounting.',
     offline: true,
     model: { provider: 'eval-fixture', id: 'fixture' },
-    provider: syntheticProvider([{ wait: true }]),
-    caps: { timeMs: 10000, cleanupMs: 2000, caseUsd: 0.1 },
+    provider: syntheticProvider([{ text: 'Under budget.' }]),
+    caps: { timeMs: 10000, cleanupMs: 2000, ...caps },
+    budget,
     inspect: ({ session, events }) => {
-      const payload = {
-        v: 1,
-        source: 'fixture',
-        at: Date.now(),
-        data: { totalCost: 0.2, runCount: 1 },
+      const emitUsage = (sessionId: string, totalCost: number) => {
+        events.emit('thoth:subagents:usage', {
+          v,
+          source: 'fixture',
+          at: Date.now(),
+          data: {
+            totalCost,
+            runCount: 1,
+            ...(v === 2 ? { nativeCost: totalCost } : {}),
+          },
+          sessionId,
+        });
       };
-      events.emit('thoth:subagents:usage', {
-        ...payload,
-        sessionId: 'unrelated',
-      });
-      events.emit('thoth:subagents:usage', {
-        ...payload,
-        sessionId: session.sessionManager.getSessionId(),
-      });
+      const sessionId = session.sessionManager.getSessionId();
+      emitUsage('unrelated', 1);
+      emitUsage(sessionId, 0.1);
+      emitUsage(sessionId, 0.2);
+      emitUsage(sessionId, 0.2);
     },
   });
   expect(result.status).toBe('INCONCLUSIVE');
   expect(result.childCost).toBe(0.2);
-  expect(result.reasons).toContain('case cost cap');
+  expect(result.reasons).toContain(reason);
+  expect(budget.spent).toBe(0.25);
   expect(process.env).toEqual(before);
 }, 30_000);
 
@@ -303,13 +318,15 @@ it('records real completed child usage/runtime metrics and child writes outside 
         },
       ],
     },
-    { text: 'Done.' },
+    { text: 'Done.', cost: 0.01 },
   ]);
   const provider = withWorkerProvider(parent, child);
+  const budget = { spent: 0 };
   const result = await runEvaluation({
     prompt: 'Delegate.',
     offline: true,
     caps: { timeMs: 10000, cleanupMs: 2000 },
+    budget,
     provider,
     model: { provider: 'eval-fixture', id: 'fixture' },
     inspect: ({ agentDir }) => {
@@ -324,7 +341,8 @@ it('records real completed child usage/runtime metrics and child writes outside 
   });
   expect(result.status, result.reasons.join('\n')).toBe('PASS');
   expect(result.childCost).toBe(0.02);
-  expect(result.parentCost).toBe(0);
+  expect(result.parentCost).toBe(0.01);
+  expect(budget.spent).toBe(0.03);
   expect(result.writtenPaths).toContain('child.txt');
   expect(result.tools.map((call) => call.name)).toEqual(['subagent_run']);
   expect(result.tasks).toContainEqual(

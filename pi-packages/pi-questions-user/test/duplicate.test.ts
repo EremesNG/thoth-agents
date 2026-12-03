@@ -16,11 +16,9 @@ it('renders the answers once when the row is finished before the result arrives'
   const questionnaire = {
     questions: [
       {
-        id: 'a',
         header: 'Scope',
-        prompt: 'p',
-        type: 'single' as const,
-        options: [{ value: 'x', label: 'UNIQUE-ANSWER' }],
+        question: 'p',
+        options: [{ label: 'UNIQUE-ANSWER' }],
       },
     ],
   };
@@ -42,9 +40,7 @@ it('renders the answers once when the row is finished before the result arrives'
   // execute()'s finally runs first, then the SDK delivers the result.
   bridge.finish('call-1');
   row.render(80);
-  const result = buildResult(
-    selectOption(createState(questionnaire), 'a', 'x'),
-  );
+  const result = buildResult(selectOption(createState(questionnaire), 0, 0));
   row.updateResult({ ...result, isError: false });
   const text = row.render(80).join('\n');
   expect(text.match(/UNIQUE-ANSWER/g)).toHaveLength(1);

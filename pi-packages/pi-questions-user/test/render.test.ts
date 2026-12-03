@@ -15,7 +15,6 @@ import {
   selectOption,
   setCustomText,
   setOptionNote,
-  setQuestionNote,
   toggleOption,
 } from '../src/answers.js';
 import { createQuestionTool } from '../src/index.js';
@@ -38,25 +37,22 @@ const theme = {
 } as unknown as Theme;
 
 const questionnaire = {
-  title: 'Plan',
   questions: [
     {
-      id: 'a',
       header: 'Approach',
-      prompt: 'p',
-      type: 'single' as const,
-      options: [{ value: 'x', label: 'Safe' }],
+      question: 'p',
+      options: [{ label: 'Safe' }],
     },
-    { id: 'b', header: 'Why', prompt: 'p', type: 'text' as const },
-    { id: 'c', header: 'Skipme', prompt: 'p', type: 'text' as const },
+    { header: 'Why', question: 'p' },
+    { header: 'Skipme', question: 'p' },
   ],
 };
 
 function answered() {
   let state = createState(questionnaire);
-  state = selectOption(state, 'a', 'x');
-  state = setQuestionNote(state, 'a', 'careful');
-  state = setCustomText(state, 'b', 'because');
+  state = selectOption(state, 0, 0);
+  state = setOptionNote(state, 0, 0, 'careful');
+  state = setCustomText(state, 1, 'because');
   return state;
 }
 
@@ -103,7 +99,7 @@ describe('question renderers', () => {
     expect(done.status).toBe('completed');
     expect(done.rows).toEqual([
       'Approach  ✓ Safe',
-      '          ✎ careful',
+      '          ✎ Safe: careful',
       'Why       ✓ “because”',
       'Skipme    – skipped',
     ]);
@@ -113,35 +109,30 @@ describe('question renderers', () => {
     let state = createState({
       questions: [
         {
-          id: 'm',
           header: 'Pick',
-          prompt: 'p',
-          type: 'multi' as const,
-          options: [
-            { value: 'a', label: 'Alpha' },
-            { value: 'b', label: 'Beta' },
-          ],
+          question: 'p',
+          multiple: true,
+          options: [{ label: 'Alpha' }, { label: 'Beta' }],
         },
       ],
     });
-    state = toggleOption(state, 'm', 'a');
-    state = toggleOption(state, 'm', 'b');
-    state = setCustomText(state, 'm', 'more');
-    state = setOptionNote(state, 'm', 'a', 'because');
+    state = toggleOption(state, 0, 0);
+    state = toggleOption(state, 0, 1);
+    state = setCustomText(state, 0, 'more');
+    state = setOptionNote(state, 0, 0, 'because');
     expect(summarize(buildResult(state).details).rows).toEqual([
       'Pick  ✓ Alpha, Beta, “more”',
       '      ✎ Alpha: because',
     ]);
   });
 
-  it('keeps partial answers when cancelled and reports it as status', () => {
+  it('discards partial answers when cancelled and reports it as status', () => {
     const cancelled = summarize(
       buildResult(answered(), { cancelled: true }).details,
     );
     expect(cancelled.status).toBe('cancelled');
     expect(cancelled.cancelled).toBe('Cancelled');
-    expect(cancelled.rows[0]).toBe('Approach  ✓ Safe');
-    expect(cancelled.rows.join('\n')).not.toContain('kept');
+    expect(cancelled.rows).toEqual([]);
   });
 
   it('reports errors on one line and plain text without details', () => {
@@ -158,7 +149,7 @@ describe('question renderers', () => {
 
   it('splits and wraps plain multi-line text without details to the width', () => {
     const text =
-      'Validation failed for tool "ask_user_question":\n  - labels: must be object\n\nReceived arguments:\n{ "questions": [ { "id": "preview_final", "header": "Vista previa" } ] }';
+      'Validation failed for tool "ask_user_question":\n  - question: must be a string\n\nReceived arguments:\n{ "questions": [ { "header": "Vista previa", "question": false } ] }';
     const { rows } = summarizeResult(undefined, text, { width: 30 });
     expect(rows.length).toBeGreaterThan(5);
     for (const row of rows) {
@@ -194,7 +185,7 @@ describe('question renderers', () => {
           content: [
             {
               type: 'text',
-              text: 'Validation failed:\n  - labels: must be object',
+              text: 'Validation failed:\n  - question: must be a string',
             },
           ],
           // pi-agent-core createErrorToolResult: SDK failures carry empty details.
@@ -207,30 +198,26 @@ describe('question renderers', () => {
       ?.render(40);
     expect(seen.at(-1)).toEqual([
       'Validation failed:',
-      '  - labels: must be object',
+      '  - question: must be a string',
     ]);
   });
 
   it.each([
     false,
     true,
-  ])('renders the real context maxLength validation error at mobile width (kit: %s)', (kit) => {
+  ])('renders a real Pi question validation error at mobile width (kit: %s)', (kit) => {
     if (kit) token = registerRenderKit(createTestRenderKit(), {});
     const tool = createQuestionTool();
     let message = '';
     try {
       validateToolArguments(tool, {
         type: 'toolCall',
-        id: 'too-long',
+        id: 'invalid-question',
         name: tool.name,
         arguments: {
           questions: [
             {
-              id: 'plan',
               header: 'Plan',
-              prompt: 'Which?',
-              type: 'text',
-              context: 'x'.repeat(501),
             },
           ],
         },
@@ -238,7 +225,7 @@ describe('question renderers', () => {
     } catch (error) {
       message = (error as Error).message;
     }
-    expect(message).toMatch(/questions.*context:.*500/);
+    expect(message).toContain('questions.0.question: missing');
     const frame = tool
       .renderResult?.(
         {
@@ -255,41 +242,41 @@ describe('question renderers', () => {
       expect(row).not.toContain('\n');
       expect(visibleWidth(row)).toBeLessThanOrEqual(48);
     }
-    expect(frame?.join(' ')).toContain('500');
+    expect(frame?.join(' ')).toContain('missing');
   });
 
   it('truncates a long note when collapsed and wraps it with prompts when expanded', () => {
-    const state = setQuestionNote(
+    const state = setOptionNote(
       selectOption(
         createState({
           questions: [
             {
-              id: 'a',
               header: 'Approach',
-              prompt: 'Which approach should we take?',
-              type: 'single' as const,
-              options: [{ value: 'x', label: 'Safe' }],
+              question: 'Which approach should we take?',
+              options: [{ label: 'Safe' }],
             },
           ],
         }),
-        'a',
-        'x',
+        0,
+        0,
       ),
-      'a',
+      0,
+      0,
       'one two three four five six seven eight',
     );
     const details = buildResult(state).details;
     const collapsed = summarize(details, { width: 24 }).rows;
-    expect(collapsed).toEqual(['Approach  ✓ Safe', '          ✎ one two thr…']);
+    expect(collapsed).toEqual(['Approach  ✓ Safe', '          ✎ Safe: one t…']);
     const expanded = summarize(details, { width: 24, expanded: true }).rows;
     expect(expanded[0]).toBe('Which approach should we');
     expect(expanded[1]).toBe('take?');
     expect(expanded.slice(2)).toEqual([
       'Approach  ✓ Safe',
-      '          ✎ one two',
-      '            three four',
-      '            five six',
-      '            seven eight',
+      '          ✎ Safe: one',
+      '            two three',
+      '            four five',
+      '            six seven',
+      '            eight',
     ]);
   });
 
@@ -297,10 +284,8 @@ describe('question renderers', () => {
     const state = createState({
       questions: [
         {
-          id: 'a',
           header: 'A very long header indeed',
-          prompt: 'p',
-          type: 'text' as const,
+          question: 'p',
         },
       ],
     });
@@ -311,41 +296,6 @@ describe('question renderers', () => {
         expect(visibleWidth(row)).toBeLessThanOrEqual(width);
   });
 
-  it.each([
-    '__proto__',
-    'constructor',
-    'toString',
-    'hasOwnProperty',
-  ])('summarizes own answers for %s but ignores inherited answers', (key) => {
-    const state = setOptionNote(
-      selectOption(
-        createState({
-          questions: [
-            {
-              id: key,
-              header: 'Special',
-              prompt: 'Choose',
-              type: 'single',
-              options: [{ value: key, label: 'Special option' }],
-            },
-          ],
-        }),
-        key,
-        key,
-      ),
-      key,
-      key,
-      'Saved note',
-    );
-    const details = JSON.parse(JSON.stringify(buildResult(state).details));
-    expect(summarize(details).rows).toEqual([
-      'Special  ✓ Special option',
-      '         ✎ Special option: Saved note',
-    ]);
-    details.answers = Object.create({ [key]: details.answers[key] });
-    expect(summarize(details).rows).toEqual(['Special  – skipped']);
-  });
-
   it('falls back to a native padded box: pending line, then title plus answers once', () => {
     const renderers = createQuestionRenderers();
     const call = renderers.renderCall?.(
@@ -354,7 +304,7 @@ describe('question renderers', () => {
       context({ isPartial: true }),
     );
     const callText = call?.render(60).join('\n');
-    expect(callText).toContain('Ask user · Plan');
+    expect(callText).toContain('Ask user');
     expect(callText).toContain('? Approach · ? Why · ? Skipme');
     expect(callText).not.toContain('questions:');
     const ctx = context();
@@ -374,12 +324,12 @@ describe('question renderers', () => {
     expect(out).toContain('Why       ✓ “because”');
     expect(out).not.toContain('╭');
     const settled = answeredCall?.render(60).join('\n');
-    expect(settled).toContain('Ask user · Plan');
+    expect(settled).toContain('Ask user');
     expect(settled).not.toContain('?');
     expect(settled).not.toContain('Safe');
   });
 
-  it('omits the title suffix when no title was supplied', () => {
+  it('always uses the fixed English title', () => {
     const call = createQuestionRenderers().renderCall?.(
       { questions: questionnaire.questions } as never,
       theme,
@@ -390,7 +340,7 @@ describe('question renderers', () => {
     expect(text).not.toContain('Ask user ·');
   });
 
-  it('renders through the pi-core kit: one block, cancelled footer, partial answers', () => {
+  it('renders through the pi-core kit: one block and a cancelled footer without answers', () => {
     const renderers = createQuestionRenderers();
     const ctx = context();
     const result = renderers.renderResult?.(
@@ -405,12 +355,12 @@ describe('question renderers', () => {
     result?.invalidate();
     const out = result?.render(60).join('\n') ?? '';
     expect(out).toContain('╰');
-    expect(out).toContain('Approach  ✓ Safe');
+    expect(out).not.toContain('Safe');
     expect(out).toContain('✗');
     expect(out).toContain('Cancelled');
     const call = renderers.renderCall?.(questionnaire as never, theme, ctx);
     const top = call?.render(60).join('\n') ?? '';
-    expect(top).toContain('╭─ Ask user · Plan');
+    expect(top).toContain('╭─ Ask user');
     expect(top).not.toContain('Safe');
     expect(top).not.toContain('╰');
   });
@@ -442,10 +392,8 @@ describe('question renderers', () => {
     token = registerRenderKit(createTestRenderKit(), {});
     const state = createState({
       questions: Array.from({ length: 12 }, (_, index) => ({
-        id: `q${index}`,
         header: `Q${index}`,
-        prompt: 'Answer?',
-        type: 'text',
+        question: 'Answer?',
       })),
     });
     const result = createQuestionRenderers()
@@ -517,31 +465,15 @@ describe('question renderers', () => {
     ]);
   });
 
-  it('localizes skipped/cancelled/error rows with the labels carried in details', () => {
-    const state = createState({
-      labels: {
-        skipped: 'omitida',
-        cancelled: 'Cancelado',
-        error: 'Error',
-      },
-      questions: questionnaire.questions.slice(2),
-    });
-    const cancelled = summarize(
-      buildResult(state, { cancelled: true }).details,
-    );
-    expect(cancelled.rows).toEqual(['Skipme  – omitida']);
-    expect(cancelled.cancelled).toBe('Cancelado');
-  });
-
   it('aligns the header column and wraps long answers under the answer column', () => {
     const state = setCustomText(
       createState({
         questions: [
-          { id: 'a', header: 'A', prompt: 'p', type: 'text' as const },
-          { id: 'b', header: 'Longer', prompt: 'p', type: 'text' as const },
+          { header: 'A', question: 'p' },
+          { header: 'Longer', question: 'p' },
         ],
       }),
-      'b',
+      1,
       'one two three four five six',
     );
     const { rows } = summarize(buildResult(state).details, {
@@ -561,7 +493,7 @@ describe('question renderers', () => {
       error: 'invalid_questions',
       issues: [
         {
-          path: 'questions[0].id',
+          path: 'questions[0].question',
           code: 'blank',
           message: 'Must not be blank.',
         },
@@ -569,7 +501,7 @@ describe('question renderers', () => {
     }).details;
     expect(summarize(details, { expanded: true }).rows.slice(0, 2)).toEqual([
       '✗ Error: invalid_questions',
-      '  questions[0].id: Must not be blank.',
+      '  questions[0].question: Must not be blank.',
     ]);
   });
 
@@ -577,7 +509,7 @@ describe('question renderers', () => {
     const blank = () => createState(questionnaire);
     const issues = [
       {
-        path: 'questions[0].id',
+        path: 'questions[0].question',
         code: 'blank' as const,
         message: 'Must not be blank.',
       },
@@ -657,36 +589,25 @@ describe('question renderers', () => {
       expect(summarize(details).rows).toEqual(['✗ Error: invalid_questions']);
       expect(summarize(details, { expanded: true }).rows).toEqual([
         '✗ Error: invalid_questions',
-        '  questions[0].id: Must not be blank.',
+        '  questions[0].question: Must not be blank.',
       ]);
-    });
-
-    it('keeps recorded partial answers when cancelled', () => {
-      const { rows } = summarize(
-        buildResult(answered(), { cancelled: true }).details,
-      );
-      expect(rows[0]).toBe('Approach  ✓ Safe');
     });
 
     it('truncates answer and note rows to one line at width 24', () => {
       let state = createState({
         questions: [
           {
-            id: 'a',
             header: 'Pick',
-            prompt: 'p',
-            type: 'multi' as const,
-            options: [
-              { value: 'a', label: 'Alpha' },
-              { value: 'b', label: 'Beta' },
-            ],
+            question: 'p',
+            multiple: true,
+            options: [{ label: 'Alpha' }, { label: 'Beta' }],
           },
         ],
       });
-      state = toggleOption(state, 'a', 'a');
-      state = toggleOption(state, 'a', 'b');
-      state = setCustomText(state, 'a', 'custom');
-      state = setQuestionNote(state, 'a', 'a rather long note here');
+      state = toggleOption(state, 0, 0);
+      state = toggleOption(state, 0, 1);
+      state = setCustomText(state, 0, 'custom');
+      state = setOptionNote(state, 0, 0, 'a rather long note here');
       const details = buildResult(state).details;
       const collapsed = summarize(details, { width: 24 }).rows;
       expect(collapsed).toHaveLength(2);

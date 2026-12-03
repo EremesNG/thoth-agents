@@ -18,13 +18,9 @@ import { createQuestionTool } from '../src/index.js';
 const params = {
   questions: [
     {
-      id: 'plan',
       header: 'Plan',
-      prompt: 'Choose a plan',
-      options: [
-        { value: 'safe', label: 'Safe' },
-        { value: 'fast', label: 'Fast' },
-      ],
+      question: 'Choose a plan',
+      options: [{ label: 'Safe' }, { label: 'Fast' }],
     },
   ],
 };
@@ -107,7 +103,10 @@ it('replaces the editor without an overlay, collapses to a dock, and lets editor
   expect(mounted.render(120).join('\n')).toContain('Choose a plan');
   input('\r');
   await expect(result).resolves.toMatchObject({
-    details: { cancelled: false, answers: { plan: { values: ['fast'] } } },
+    details: {
+      cancelled: false,
+      questions: [{ selected: [{ label: 'Fast' }] }],
+    },
   });
   expect(editorContainer.children).toEqual([editor]);
   expect(tui.getFocusedComponent()).toBe(editor);
@@ -175,7 +174,10 @@ it('returns focus and keys to the owned model panel after the questionnaire comp
   await opened();
   input('1');
   await expect(result).resolves.toMatchObject({
-    details: { cancelled: false, answers: { plan: { values: ['safe'] } } },
+    details: {
+      cancelled: false,
+      questions: [{ selected: [{ label: 'Safe' }] }],
+    },
   });
   expect(tui.getFocusedComponent()).toBe(panel);
   input('\x1b');
@@ -223,7 +225,7 @@ it.each([
   expect(tui.hasOverlay()).toBe(false);
   input('\r');
   await expect(result).resolves.toMatchObject({
-    details: { answers: { plan: { values: ['fast'] } } },
+    details: { questions: [{ selected: [{ label: 'Fast' }] }] },
   });
   expect(editorContainer.children).toEqual([mountedEditor]);
   expect(tui.getFocusedComponent()).toBe(mountedEditor);
@@ -292,7 +294,7 @@ it('Ctrl+] from a history overlay expands and the next key goes to the question,
   await overlay;
   input('\r');
   await expect(result).resolves.toMatchObject({
-    details: { answers: { plan: { values: ['fast'] } } },
+    details: { questions: [{ selected: [{ label: 'Fast' }] }] },
   });
   expect(tui.hasOverlay()).toBe(false);
 });
@@ -334,7 +336,7 @@ it.each([
     const completed = await result;
     expect(completed.details).toMatchObject({
       cancelled: action !== 'answer',
-      answers: { plan: { values: ['safe'] } },
+      questions: action === 'answer' ? [{ selected: [{ label: 'Safe' }] }] : [],
     });
     expect(settled).toHaveBeenCalledExactlyOnceWith(completed);
     expect(dock()).toEqual([]);
@@ -461,7 +463,7 @@ it('abort during synchronous factory creation settles once, disposes the late co
   const dispose = vi.fn();
   let lateAnswer = () => {};
   const tool = createQuestionTool((session) => (_tui, _theme, _keys, done) => {
-    const answered = selectOption(session.state, 'plan', 'safe');
+    const answered = selectOption(session.state, 0, 0);
     session.onStateChange(answered);
     lateAnswer = () => done(buildResult(answered));
     controller.abort();
@@ -477,7 +479,7 @@ it('abort during synchronous factory creation settles once, disposes the late co
   expect(result.details).toMatchObject({
     cancelled: true,
     error: 'aborted',
-    answers: { plan: { values: ['safe'] } },
+    questions: [],
   });
   lateAnswer();
   expect(dispose).toHaveBeenCalledTimes(1);

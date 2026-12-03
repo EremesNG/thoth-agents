@@ -21,8 +21,8 @@ import {
   type ThothRenderKit,
 } from '@thoth-agents/pi-core';
 import type { QuestionDetails } from './answers.js';
-import { getOwn } from './records.js';
-import { type questionParameters, resolveLabels } from './schema.js';
+import { CONTROLS as L } from './controls.js';
+import type { questionParameters } from './schema.js';
 
 type QuestionRenderers = Pick<
   ToolDefinition<typeof questionParameters, QuestionDetails | undefined>,
@@ -89,7 +89,7 @@ export function createQuestionRenderBridge() {
 interface Summary {
   status: RenderStatus;
   rows: string[];
-  /** Localized cancelled label, shown in the footer (kit) or as a row (native). */
+  /** Shown in the footer (kit) or as a row (native). */
   cancelled?: string;
 }
 
@@ -140,10 +140,6 @@ function glyphs() {
   };
 }
 
-function titleOf(title: string | undefined): string {
-  return title ? `Ask user · ${title}` : 'Ask user';
-}
-
 /** Pending call: one line of question headers. */
 function pendingRows(headers: string[], paint: Paint, width: number): string[] {
   if (!headers.length) return [];
@@ -180,7 +176,6 @@ export function summarizeResult(
   }
   const expanded = options.expanded === true;
   const g = glyphs();
-  const labels = resolveLabels(details.labels);
   const column = Math.max(
     1,
     Math.min(
@@ -191,26 +186,20 @@ export function summarizeResult(
   );
   const rows: string[] = [];
   if (details.error) {
-    rows.push(paint('error', `${g.fail} ${labels.error}: ${details.error}`));
+    rows.push(paint('error', `${g.fail} ${L.error}: ${details.error}`));
     if (expanded) {
       for (const issue of details.issues ?? []) {
         rows.push(paint('muted', `  ${issue.path}: ${issue.message}`));
       }
     }
   }
-  const recorded = details.questions.some(
-    (q) => getOwn(details.answers, q.id)?.status === 'answered',
-  );
-  // An error without recorded answers is only its error row (issues expanded).
-  const questions = details.error && !recorded ? [] : details.questions;
   const gap = '  ';
   const indent = ' '.repeat(column + gap.length);
-  for (const question of questions) {
-    const answer = getOwn(details.answers, question.id);
-    if (expanded && question.prompt) {
+  for (const question of details.questions) {
+    if (expanded && question.question) {
       rows.push(
         ...wrapTextWithAnsi(
-          paint('dim', question.prompt.replace(/\s+/g, ' ')),
+          paint('dim', question.question.replace(/\s+/g, ' ')),
           Math.max(1, width),
         ),
       );
@@ -219,15 +208,13 @@ export function summarizeResult(
       'accent',
       truncateToWidth(question.header, column, g.ellipsis, true),
     );
-    if (!answer || answer.status !== 'answered') {
-      rows.push(
-        `${lead}${gap}${paint('dim', `${g.skipped} ${labels.skipped}`)}`,
-      );
+    if (!question.selected.length && !question.customText) {
+      rows.push(`${lead}${gap}${paint('dim', `${g.skipped} ${L.skipped}`)}`);
     } else {
       const picks = [
-        ...answer.labels,
-        ...(answer.customText
-          ? [`“${answer.customText.replace(/\s+/g, ' ')}”`]
+        ...question.selected.map(({ label }) => label),
+        ...(question.customText
+          ? [`“${question.customText.replace(/\s+/g, ' ')}”`]
           : []),
       ];
       const first = `${lead}${gap}${paint('success', g.ok)} `;
@@ -235,15 +222,9 @@ export function summarizeResult(
       if (expanded) rows.push(...hang(picked, first, `${indent}  `, width));
       else rows.push(truncateToWidth(`${first}${picked}`, width, g.ellipsis));
     }
-    const notes = [
-      ...(answer?.note ? [answer.note] : []),
-      ...Object.entries(answer?.optionNotes ?? {}).map(
-        ([value, note]) =>
-          `${question.options?.find((o) => o.value === value)?.label ?? value}: ${note}`,
-      ),
-    ];
-    for (const note of notes) {
-      const flat = note.replace(/\s+/g, ' ');
+    for (const { label, note } of question.selected) {
+      if (!note) continue;
+      const flat = `${label}: ${note}`.replace(/\s+/g, ' ');
       const first = `${indent}${paint('dim', g.note)} `;
       if (expanded)
         rows.push(...hang(paint('dim', flat), first, `${indent}  `, width));
@@ -263,9 +244,7 @@ export function summarizeResult(
       ? rows.map((row) => truncateToWidth(row, width, g.ellipsis))
       : rows,
     // An error-only outcome is just its error; cancellation adds nothing.
-    ...(details.cancelled && !(details.error && !recorded)
-      ? { cancelled: labels.cancelled }
-      : {}),
+    ...(details.cancelled && !details.error ? { cancelled: L.cancelled } : {}),
   };
 }
 
@@ -318,7 +297,7 @@ export function createQuestionRenderers(
       state.isError = state.hasResult
         ? state.isError
         : (context?.isError ?? false);
-      const title = titleOf(args.title);
+      const title = L.askUser;
       const headers = (args.questions ?? []).map(
         (question) => question.header ?? '…',
       );

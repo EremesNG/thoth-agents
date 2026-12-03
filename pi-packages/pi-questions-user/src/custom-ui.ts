@@ -9,7 +9,7 @@ import { createQuestionnaireUI } from './ui/index.js';
 export interface QuestionUISession {
   state: AnswerState;
   signal?: AbortSignal;
-  /** Report recorded answers after transitions so an abort can preserve them. */
+  /** Report transitions so service callers can recover the latest progress. */
   onStateChange(state: AnswerState): void;
   /** Host hands focus between the questionnaire and retained editor. */
   onCollapseChange?(collapsed: boolean): void;

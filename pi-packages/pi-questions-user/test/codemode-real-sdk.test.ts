@@ -83,7 +83,11 @@ it.each([
     let turn = 0;
     const params = {
       questions: [
-        { id: 'q', header: 'Question', prompt: 'Continue?', type: 'confirm' },
+        {
+          header: 'Question',
+          question: 'Continue?',
+          options: [{ label: 'Yes' }, { label: 'No' }],
+        },
       ],
     };
     session.agent.getApiKey = () => 'offline';

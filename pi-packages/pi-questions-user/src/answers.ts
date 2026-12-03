@@ -1,24 +1,17 @@
-import { getOwn } from './records.js';
-import {
-  type Question,
-  type Questionnaire,
-  type QuestionOption,
-  resolveLabels,
-} from './schema.js';
+import { CONTROLS } from './controls.js';
+import type { Question, Questionnaire } from './schema.js';
 import type { ValidationIssue } from './validate.js';
 
 export interface QuestionAnswer {
-  status: 'answered' | 'skipped';
-  values: string[];
-  labels: string[];
+  /** Selected option indices, in display order. */
+  selected: number[];
   customText?: string;
-  note?: string;
-  optionNotes?: Record<string, string>;
+  optionNotes?: Record<number, string>;
 }
 
-/** Plain serializable state. Transitions return new state; callers keep the returned value. */
+/** Serializable state. Transitions return a new state; questions and answers align by index. */
 export interface AnswerState extends Questionnaire {
-  answers: Record<string, QuestionAnswer>;
+  answers: QuestionAnswer[];
 }
 
 export type QuestionError = 'no_ui' | 'invalid_questions' | 'aborted';
@@ -29,7 +22,15 @@ export interface ResultOptions {
   issues?: ValidationIssue[];
 }
 
-export interface QuestionDetails extends AnswerState {
+export interface QuestionSummary {
+  header: string;
+  question: string;
+  selected: { label: string; note?: string }[];
+  customText?: string;
+}
+
+export interface QuestionDetails {
+  questions: QuestionSummary[];
   cancelled: boolean;
   error?: QuestionError;
   issues?: ValidationIssue[];
@@ -41,162 +42,129 @@ export interface QuestionResult {
 }
 
 export function createState(questionnaire: Questionnaire): AnswerState {
-  const labels = resolveLabels(questionnaire.labels);
-  const questions = structuredClone(questionnaire.questions).map((question) =>
-    question.type === 'confirm'
-      ? {
-          ...question,
-          options: [
-            { value: 'yes', label: labels.yes },
-            { value: 'no', label: labels.no },
-          ],
-        }
-      : question,
-  );
   return {
-    ...(questionnaire.title !== undefined
-      ? { title: questionnaire.title }
-      : {}),
-    ...(questionnaire.labels !== undefined
-      ? { labels: structuredClone(questionnaire.labels) }
-      : {}),
-    questions,
-    answers: Object.fromEntries(
-      questions.map((question) => [
-        question.id,
-        { status: 'skipped', values: [], labels: [] },
-      ]),
-    ),
+    questions: structuredClone(questionnaire.questions),
+    answers: questionnaire.questions.map(() => ({ selected: [] })),
   };
 }
 
-/** A questionnaire always has its own answer entry for every question id. */
-export function getAnswer(state: AnswerState, id: string): QuestionAnswer {
-  const answer = getOwn(state.answers, id);
-  if (!answer) throw new Error(`Missing answer for question: ${id}`);
+export function getAnswer(state: AnswerState, index: number): QuestionAnswer {
+  const answer = state.answers[index];
+  if (!answer) throw new Error(`Unknown question: ${index}`);
   return answer;
 }
 
-function getQuestion(state: AnswerState, id: string): Question {
-  const question = state.questions.find((question) => question.id === id);
-  if (!question) throw new Error(`Unknown question: ${id}`);
-  return question;
+export function hasAnswer(answer: QuestionAnswer): boolean {
+  return Boolean(answer.selected.length || answer.customText);
 }
 
-function getOption(question: Question, value: string): QuestionOption {
-  const option = question.options?.find((option) => option.value === value);
-  if (!option) throw new Error(`Unknown option for ${question.id}: ${value}`);
-  return option;
+function checkOption(question: Question | undefined, option: number): void {
+  if (!question?.options?.[option])
+    throw new Error(`Unknown option: ${option}`);
 }
 
 function updateAnswer(
   state: AnswerState,
-  id: string,
+  index: number,
   answer: QuestionAnswer,
 ): AnswerState {
-  const status =
-    answer.values.length || answer.customText?.trim() ? 'answered' : 'skipped';
-  return {
-    ...state,
-    answers: { ...state.answers, [id]: { ...answer, status } },
-  };
+  const answers = state.answers.slice();
+  answers[index] = answer;
+  return { ...state, answers };
 }
 
 export function selectOption(
   state: AnswerState,
-  id: string,
-  value: string,
+  index: number,
+  option: number,
 ): AnswerState {
-  const question = getQuestion(state, id);
-  if (question.type !== 'single' && question.type !== 'confirm') {
-    throw new Error('selectOption requires a single or confirm question.');
-  }
-  const option = getOption(question, value);
-  const { customText: _customText, ...answer } = getAnswer(state, id);
-  return updateAnswer(state, id, {
-    ...answer,
-    values: [value],
-    labels: [option.label],
-  });
+  const question = state.questions[index];
+  checkOption(question, option);
+  if (question.multiple)
+    throw new Error('selectOption requires a single-choice question.');
+  const { customText: _customText, ...answer } = getAnswer(state, index);
+  return updateAnswer(state, index, { ...answer, selected: [option] });
 }
 
 export function toggleOption(
   state: AnswerState,
-  id: string,
-  value: string,
+  index: number,
+  option: number,
 ): AnswerState {
-  const question = getQuestion(state, id);
-  if (question.type !== 'multi')
-    throw new Error('toggleOption requires a multi question.');
-  getOption(question, value);
-  const answer = getAnswer(state, id);
-  const selected = new Set(answer.values);
-  if (selected.has(value)) selected.delete(value);
-  else selected.add(value);
-  const options = (question.options ?? []).filter((option) =>
-    selected.has(option.value),
-  );
-  return updateAnswer(state, id, {
-    ...answer,
-    values: options.map((option) => option.value),
-    labels: options.map((option) => option.label),
-  });
+  const question = state.questions[index];
+  checkOption(question, option);
+  if (!question.multiple)
+    throw new Error('toggleOption requires a multiple-choice question.');
+  const answer = getAnswer(state, index);
+  const selected = answer.selected.includes(option)
+    ? answer.selected.filter((pick) => pick !== option)
+    : [...answer.selected, option].sort((a, b) => a - b);
+  return updateAnswer(state, index, { ...answer, selected });
 }
 
 export function setCustomText(
   state: AnswerState,
-  id: string,
+  index: number,
   text: string,
 ): AnswerState {
-  const question = getQuestion(state, id);
-  if (question.type === 'confirm')
-    throw new Error('Confirm questions do not take custom text.');
-  const { customText: _customText, ...answer } = getAnswer(state, id);
-  return updateAnswer(state, id, {
+  const { customText: _customText, ...answer } = getAnswer(state, index);
+  const question = state.questions[index];
+  if (question.allowCustom === false)
+    throw new Error('This question does not accept custom text.');
+  return updateAnswer(state, index, {
     ...answer,
-    ...(question.type === 'multi' ? {} : { values: [], labels: [] }),
+    ...(question.multiple ? {} : { selected: [] }),
     ...(text.trim() ? { customText: text } : {}),
-  });
-}
-
-export function setQuestionNote(
-  state: AnswerState,
-  id: string,
-  note: string,
-): AnswerState {
-  getQuestion(state, id);
-  const { note: _note, ...answer } = getAnswer(state, id);
-  return updateAnswer(state, id, {
-    ...answer,
-    ...(note.trim() ? { note } : {}),
   });
 }
 
 export function setOptionNote(
   state: AnswerState,
-  id: string,
-  value: string,
+  index: number,
+  option: number,
   note: string,
 ): AnswerState {
-  const question = getQuestion(state, id);
-  getOption(question, value);
-  const { optionNotes, ...answer } = getAnswer(state, id);
-  const notes: Record<string, string> = Object.assign(
-    Object.create(null),
-    optionNotes,
-  );
-  if (note.trim()) notes[value] = note;
-  else delete notes[value];
-  return updateAnswer(state, id, {
+  checkOption(state.questions[index], option);
+  const { optionNotes, ...answer } = getAnswer(state, index);
+  const notes = { ...optionNotes };
+  if (note.trim()) notes[option] = note;
+  else delete notes[option];
+  return updateAnswer(state, index, {
     ...answer,
     ...(Object.keys(notes).length ? { optionNotes: notes } : {}),
   });
 }
 
-export function markSkipped(state: AnswerState, id: string): AnswerState {
-  getQuestion(state, id);
-  const { customText: _customText, ...answer } = getAnswer(state, id);
-  return updateAnswer(state, id, { ...answer, values: [], labels: [] });
+export function markSkipped(state: AnswerState, index: number): AnswerState {
+  const { customText: _customText, ...answer } = getAnswer(state, index);
+  return updateAnswer(state, index, { ...answer, selected: [] });
+}
+
+export function summarizeAnswer(
+  question: Question,
+  answer: QuestionAnswer,
+): QuestionSummary {
+  return {
+    header: question.header,
+    question: question.question,
+    selected: answer.selected.map((option) => {
+      const label = question.options?.[option]?.label;
+      if (label === undefined) throw new Error(`Unknown option: ${option}`);
+      const note = answer.optionNotes?.[option];
+      return { label, ...(note !== undefined ? { note } : {}) };
+    }),
+    ...(answer.customText !== undefined
+      ? { customText: answer.customText }
+      : {}),
+  };
+}
+
+export function formatAnswer(summary: QuestionSummary): string {
+  const parts = summary.selected.map(({ label, note }) =>
+    note ? `${label} (note: ${note})` : label,
+  );
+  if (summary.customText) parts.push(summary.customText);
+  return parts.join(', ') || CONTROLS.unanswered;
 }
 
 export function buildResult(
@@ -204,54 +172,31 @@ export function buildResult(
   options: ResultOptions = {},
 ): QuestionResult {
   const details: QuestionDetails = {
-    ...structuredClone(state),
     cancelled: options.cancelled ?? false,
+    questions:
+      options.cancelled || options.error
+        ? []
+        : state.questions.map((question, index) =>
+            summarizeAnswer(question, getAnswer(state, index)),
+          ),
     ...(options.error ? { error: options.error } : {}),
     ...(options.issues ? { issues: structuredClone(options.issues) } : {}),
   };
-  const lines = state.questions.map((question) => {
-    const answer = getAnswer(state, question.id);
-    const summary =
-      answer.status === 'answered'
-        ? [...answer.labels, answer.customText]
-            .filter((part) => part !== undefined)
-            .join(', ')
-        : 'Skipped (unanswered)';
-    const notes = Object.entries(answer.optionNotes ?? {}).map(
-      ([value, note]) => {
-        const label =
-          question.options?.find((option) => option.value === value)?.label ??
-          value;
-        return `  ${label}: ${note}`;
-      },
-    );
-    return [
-      `${question.header} [${question.id}]: ${summary}`,
-      ...(answer.note ? [`  Note: ${answer.note}`] : []),
-      ...notes,
+  let text: string;
+  if (details.error) {
+    text = [
+      `Error: ${details.error}`,
+      ...(details.issues?.map((issue) => `${issue.path}: ${issue.message}`) ??
+        []),
     ].join('\n');
-  });
-  return {
-    content: [
-      {
-        type: 'text',
-        text: [
-          state.title,
-          ...(details.error ? [`Error: ${details.error}`] : []),
-          ...(details.issues?.map(
-            (issue) => `${issue.path}: ${issue.message}`,
-          ) ?? []),
-          ...lines,
-          ...(details.cancelled
-            ? [
-                'Cancelled. Recorded answers are retained. Unanswered questions must not be assumed.',
-              ]
-            : []),
-        ]
-          .filter((line) => line !== undefined)
-          .join('\n'),
-      },
-    ],
-    details,
-  };
+  } else if (details.cancelled) {
+    text = 'The user dismissed the questions without answering.';
+  } else {
+    const entries = details.questions.map(
+      (summary) =>
+        `${JSON.stringify(summary.question)}=${JSON.stringify(formatAnswer(summary))}`,
+    );
+    text = `User has answered your questions: ${entries.join(', ')}. You can now continue with the user's answers in mind.`;
+  }
+  return { content: [{ type: 'text', text }], details };
 }

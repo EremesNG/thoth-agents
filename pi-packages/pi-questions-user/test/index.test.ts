@@ -18,20 +18,17 @@ import {
   selectOption,
   setCustomText,
   setOptionNote,
-  setQuestionNote,
   toggleOption,
 } from '../src/answers.js';
 import registerQuestions, { createQuestionTool } from '../src/index.js';
 import { createQuestionServiceProvider } from '../src/question-service.js';
 
 const params = {
-  title: 'Planning',
   questions: [
     {
-      id: 'plan',
       header: 'Plan',
-      prompt: 'Choose',
-      options: [{ value: 'safe', label: 'Safe', recommended: true }],
+      question: 'Choose',
+      options: [{ label: 'Safe', recommended: true }],
     },
   ],
 };
@@ -156,6 +153,34 @@ function extensionHost() {
   };
 }
 
+it('offers model callers custom text in the native questionnaire and returns the answer to the model', async () => {
+  initTheme('dark');
+  let rendered = '';
+  const ctx = questionContext(['\x1b[B', '\r', 'Other', '\r'], (out) => {
+    rendered = out;
+  });
+  const result = await createQuestionTool().execute(
+    'custom-answer',
+    {
+      questions: [
+        {
+          header: 'Plan',
+          question: 'Which plan?',
+          options: [{ label: 'Safe' }],
+        },
+      ],
+    },
+    undefined,
+    undefined,
+    ctx,
+  );
+  expect(rendered).toContain('Type your own answer');
+  expect(result.content[0]).toEqual({
+    type: 'text',
+    text: 'User has answered your questions: "Which plan?"="Other". You can now continue with the user\'s answers in mind.',
+  });
+});
+
 it('registers the user questionnaire as sequential', () => {
   const { tools } = extensionHost();
   expect([...tools.keys()]).toEqual(['ask_user_question']);
@@ -174,9 +199,7 @@ it('the default questionnaire submits through the editor slot without RPC dialog
   expect(ctx.ui.custom).not.toHaveBeenCalled();
   expect(result.details).toMatchObject({
     cancelled: false,
-    answers: {
-      plan: { status: 'answered', values: ['safe'], labels: ['Safe'] },
-    },
+    questions: [{ selected: [{ label: 'Safe' }] }],
   });
   expect(ctx.ui.select).not.toHaveBeenCalled();
   expect(ctx.ui.input).not.toHaveBeenCalled();
@@ -275,7 +298,6 @@ it('invalid questions return structured issues before interacting', async () => 
   expect(result.details).toMatchObject({
     cancelled: false,
     error: 'invalid_questions',
-    answers: {},
     questions: [],
     issues: [
       {
@@ -300,9 +322,7 @@ it('forced headless calls return no_ui without opening dialogs', async () => {
   expect(result.details).toMatchObject({
     cancelled: true,
     error: 'no_ui',
-    answers: {
-      plan: { status: 'skipped', values: [], labels: [] },
-    },
+    questions: [],
   });
   expect(ctx.ui.select).not.toHaveBeenCalled();
   expect(ctx.ui.input).not.toHaveBeenCalled();
@@ -331,14 +351,14 @@ it('missing editor-slot hooks run the RPC fallback without opening custom UI', a
   expect(custom).not.toHaveBeenCalled();
   expect(result.details).toMatchObject({
     cancelled: false,
-    answers: { plan: { values: ['safe'] } },
+    questions: [{ selected: [{ label: 'Safe' }] }],
   });
   expect(ctx.ui.select).toHaveBeenCalled();
 });
 
-it('custom cancellation is explicit, retains answers, and never starts fallback', async () => {
+it('custom cancellation discards answers and never starts fallback', async () => {
   const initial = createQuestionTool((session) => {
-    const state = selectOption(session.state, 'plan', 'safe');
+    const state = selectOption(session.state, 0, 0);
     return (_tui, _theme, _keys, done) => {
       done(buildResult(state, { cancelled: true }));
       return { render: () => [], invalidate: () => {} };
@@ -354,26 +374,26 @@ it('custom cancellation is explicit, retains answers, and never starts fallback'
   );
   expect(result.details).toMatchObject({
     cancelled: true,
-    answers: { plan: { values: ['safe'] } },
+    questions: [],
   });
   expect(ctx.ui.select).not.toHaveBeenCalled();
 });
 
 it('custom submission returns its structured result without re-asking', async () => {
   const tool = createQuestionTool((session) => (_tui, _theme, _keys, done) => {
-    done(buildResult(selectOption(session.state, 'plan', 'safe')));
+    done(buildResult(selectOption(session.state, 0, 0)));
     return { render: () => [], invalidate: () => {} };
   });
   const ctx = questionContext();
   const result = await tool.execute('call', params, undefined, undefined, ctx);
   expect(result.details).toMatchObject({
     cancelled: false,
-    answers: { plan: { values: ['safe'] } },
+    questions: [{ selected: [{ label: 'Safe' }] }],
   });
   expect(ctx.ui.select).not.toHaveBeenCalled();
 });
 
-it('Esc in the default questionnaire cancels with recorded answers and never starts RPC', async () => {
+it('Esc in the default questionnaire discards recorded answers and never starts RPC', async () => {
   const ctx = questionContext(['1', '\x1b']);
   const result = await createQuestionTool().execute(
     'call',
@@ -381,7 +401,7 @@ it('Esc in the default questionnaire cancels with recorded answers and never sta
       ...params,
       questions: [
         ...params.questions,
-        { ...params.questions[0], id: 'followup' },
+        { ...params.questions[0], question: 'Follow up?' },
       ],
     },
     undefined,
@@ -390,12 +410,13 @@ it('Esc in the default questionnaire cancels with recorded answers and never sta
   );
   expect(result.details).toMatchObject({
     cancelled: true,
-    answers: {
-      plan: { status: 'answered', values: ['safe'] },
-      followup: { status: 'skipped', values: [] },
-    },
+    questions: [],
   });
   expect(result.details.error).toBeUndefined();
+  expect(result.content[0]).toEqual({
+    type: 'text',
+    text: 'The user dismissed the questions without answering.',
+  });
   expect(ctx.ui.select).not.toHaveBeenCalled();
   expect(ctx.ui.input).not.toHaveBeenCalled();
 });
@@ -416,10 +437,10 @@ it('a pre-aborted tool call does not ask through either UI path', async () => {
   expect(ctx.ui.select).not.toHaveBeenCalled();
 });
 
-it('an aborted custom dialog settles and keeps progress reported through the hook', async () => {
+it('an aborted custom dialog settles without exposing its answers', async () => {
   const controller = new AbortController();
   const tool = createQuestionTool((session) => (_tui, _theme, _keys, _done) => {
-    session.onStateChange(selectOption(session.state, 'plan', 'safe'));
+    session.onStateChange(selectOption(session.state, 0, 0));
     controller.abort();
     return { render: () => [], invalidate: () => {} };
   });
@@ -434,9 +455,7 @@ it('an aborted custom dialog settles and keeps progress reported through the hoo
   expect(result.details).toMatchObject({
     cancelled: true,
     error: 'aborted',
-    answers: {
-      plan: { values: ['safe'] },
-    },
+    questions: [],
   });
   expect(ctx.ui.select).not.toHaveBeenCalled();
 }, 200);
@@ -464,165 +483,16 @@ it('registers ask_user_question and uses sequential fallback when the custom hos
   );
   expect(result.details).toMatchObject({
     cancelled: false,
-    answers: {
-      plan: { status: 'answered', values: ['safe'], labels: ['Safe'] },
-    },
+    questions: [{ selected: [{ label: 'Safe' }] }],
   });
-});
-
-it('states context guidance once and localizes labels in the conversation language', () => {
-  const tool = createQuestionTool();
-  const guidelines = tool.promptGuidelines?.join(' ');
-  expect(guidelines).toContain('same turn');
-  expect(guidelines).toContain('reasoning/thinking (not shown as answer text)');
-  expect(guidelines).toContain(
-    'normal visible response text BEFORE calling this tool',
-  );
-  expect(guidelines).toContain('secondary fallback');
-  expect(guidelines).toContain('short markdown summary');
-  expect(guidelines).toContain(
-    'never the main place for long proposals or tables',
-  );
-  expect(guidelines?.indexOf('BEFORE calling')).toBeLessThan(
-    guidelines?.indexOf('secondary fallback') ?? 0,
-  );
-  const definition = JSON.stringify({
-    description: tool.description,
-    parameters: tool.parameters,
-    promptGuidelines: tool.promptGuidelines,
-  });
-  expect(definition.match(/secondary fallback/g)).toHaveLength(1);
-  expect(tool.description).toContain('Required is advisory');
-  expect(tool.description).toContain('recommendations are never preselected');
-  expect(guidelines).toContain('self-contained');
-  expect(guidelines).toContain('`context`');
-  expect(guidelines).toContain('`preview`');
-  expect(tool.promptGuidelines?.join(' ')).toContain('labels');
-  expect(tool.promptGuidelines?.join(' ')).toContain("user's language");
-});
-
-const confirmWithLabels = {
-  labels: { yes: 'Sí', no: 'No, gracias' },
-  questions: [
-    { id: 'go', header: 'Seguir', prompt: '¿Seguimos?', type: 'confirm' },
-  ],
-};
-
-it('applies labels end to end through the native questionnaire', async () => {
-  initTheme('dark');
-  let rendered = '';
-  const result = await extensionHost().tool.execute(
-    'call',
-    confirmWithLabels as never,
-    undefined,
-    undefined,
-    questionContext(['1'], (text) => {
-      rendered = text;
-    }),
-  );
-  expect(rendered).toContain('Sí');
-  expect(rendered).toContain('No, gracias');
-  expect(rendered).not.toContain('Yes');
-  expect(result.details.answers.go).toMatchObject({
-    values: ['yes'],
-    labels: ['Sí'],
-  });
-});
-
-it('applies labels in the sequential fallback', async () => {
-  const select = vi.fn(async (_title: string, options: string[]) => options[1]);
-  const result = await extensionHost().tool.execute(
-    'call',
-    confirmWithLabels as never,
-    undefined,
-    undefined,
-    context(true, { select: select as ExtensionUIContext['select'] }),
-  );
-  expect(select.mock.calls[0][1].slice(0, 2)).toEqual(['Sí', 'No, gracias']);
-  expect(result.details.answers.go).toMatchObject({
-    values: ['no'],
-    labels: ['No, gracias'],
-  });
-});
-
-it('the tool schema keeps all 46 label overrides as plain optional strings', () => {
-  const schema = createQuestionTool().parameters;
-  const labels = schema.properties.labels;
-  expect(schema.required).toEqual(['questions']);
-  expect(labels).not.toHaveProperty('required');
-  expect(Object.keys(labels.properties).sort()).toEqual(
-    [
-      'askUser',
-      'yes',
-      'no',
-      'typeSomething',
-      'yourAnswer',
-      'submit',
-      'backToEdit',
-      'cancel',
-      'review',
-      'reviewHeading',
-      'required',
-      'unanswered',
-      'requiredPending',
-      'skipped',
-      'skip',
-      'done',
-      'recommended',
-      'preview',
-      'noDescription',
-      'typeOwn',
-      'noTextYet',
-      'note',
-      'noteForQuestion',
-      'noteFor',
-      'cancelled',
-      'cancelledKept',
-      'error',
-      'answered',
-      'move',
-      'pick',
-      'select',
-      'toggle',
-      'next',
-      'optionNote',
-      'questionNote',
-      'clear',
-      'scrollPreview',
-      'scrollPrompt',
-      'scrollContext',
-      'more',
-      'switchTab',
-      'save',
-      'newline',
-      'keepDraft',
-      'collapse',
-      'expand',
-    ].sort(),
-  );
-  for (const property of Object.values(labels.properties)) {
-    expect(property).toEqual({ type: 'string' });
-  }
-  expect(labels).toHaveProperty(
-    'description',
-    expect.stringContaining('language of the conversation'),
-  );
-  expect(labels).toHaveProperty(
-    'description',
-    expect.stringContaining('Omitted keys stay English'),
-  );
-  expect(labels).toHaveProperty(
-    'description',
-    expect.stringContaining('Option values and ids are never localized'),
-  );
 });
 
 it('maps service answers by stable id through the dock', async () => {
   const provider = createQuestionServiceProvider(
     (session) => (_tui, _theme, _keys, done) => {
-      queueMicrotask(() =>
-        done(buildResult(selectOption(session.state, 'approval', 'allow'))),
-      );
+      const state = selectOption(session.state, 0, 0);
+      session.onStateChange(state);
+      queueMicrotask(() => done(buildResult(state)));
       return { render: () => [], invalidate() {} };
     },
   );
@@ -647,6 +517,35 @@ it('maps service answers by stable id through the dock', async () => {
     answers: {
       approval: { status: 'answered', values: ['allow'], labels: ['Allow'] },
     },
+  });
+});
+
+it('maps service approvals to the value offered even if the caller mutates its request', async () => {
+  const request = {
+    questions: [
+      {
+        id: 'approval',
+        header: 'Approval',
+        prompt: 'Allow?',
+        type: 'single' as const,
+        allowCustom: false,
+        options: [{ value: 'decline', label: 'Decline' }],
+      },
+    ],
+  };
+  const provider = createQuestionServiceProvider(
+    (session) => (_tui, _theme, _keys, done) => {
+      request.questions[0].options[0].value = 'allow';
+      const state = selectOption(session.state, 0, 0);
+      session.onStateChange(state);
+      queueMicrotask(() => done(buildResult(state)));
+      return { render: () => [], invalidate() {} };
+    },
+  );
+  const result = await provider.ask(questionContext(), request, {});
+  expect(result).toMatchObject({
+    status: 'answered',
+    answers: { approval: { values: ['decline'], labels: ['Decline'] } },
   });
 });
 
@@ -682,8 +581,8 @@ const serviceRequest = {
       type: 'single' as const,
       allowCustom: false,
       options: [
-        { value: 'allow', label: 'Allow' },
-        { value: 'deny', label: 'Decline' },
+        { value: 'allow', label: 'Allow', preview: 'Approval preview' },
+        { value: 'deny', label: 'Decline', preview: 'Approval preview' },
       ],
     },
   ],
@@ -699,7 +598,9 @@ it('the service default UI preserves allowCustom=false and returns an option ans
     serviceRequest,
     {},
   );
-  expect(rendered).not.toContain('Type something.');
+  expect(rendered).not.toContain('Type your own answer');
+  expect(rendered).toContain('Approval preview');
+  expect(rendered).not.toContain('Recommended');
   expect(result).toMatchObject({
     status: 'answered',
     answers: { approval: { values: ['deny'], labels: ['Decline'] } },
@@ -752,7 +653,7 @@ it('the service disposes the dock on abort and preserves recorded answers', asyn
   const controller = new AbortController();
   const dispose = vi.fn();
   const provider = createQuestionServiceProvider((session) => () => {
-    session.onStateChange(selectOption(session.state, 'approval', 'allow'));
+    session.onStateChange(selectOption(session.state, 0, 0));
     return { render: () => [], invalidate() {}, dispose };
   });
   const ctx = questionContext();
@@ -797,13 +698,13 @@ it('the service maps user cancellation and disposes a late asynchronous mount af
   expect(dispose).toHaveBeenCalledOnce();
 });
 
-it('the service maps custom text, notes, multi answers and skipped ids without tool-only option notes', async () => {
+it('the service maps custom text, multi answers and skipped ids without tool-only option notes', async () => {
   const provider = createQuestionServiceProvider(
     (session) => (_tui, _theme, _keys, done) => {
-      let state = toggleOption(session.state, 'choices', 'one');
-      state = setCustomText(state, 'choices', 'Other');
-      state = setQuestionNote(state, 'choices', 'Explanation');
-      state = setOptionNote(state, 'choices', 'one', 'Tool-only annotation');
+      let state = toggleOption(session.state, 0, 0);
+      state = setCustomText(state, 0, 'Other');
+      state = setOptionNote(state, 0, 0, 'Tool-only annotation');
+      session.onStateChange(state);
       queueMicrotask(() => done(buildResult(state)));
       return { render: () => [], invalidate() {} };
     },
@@ -837,7 +738,6 @@ it('the service maps custom text, notes, multi answers and skipped ids without t
         values: ['one'],
         labels: ['One'],
         customText: 'Other',
-        note: 'Explanation',
       },
       later: { status: 'skipped', values: [], labels: [] },
     },

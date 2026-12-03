@@ -5,7 +5,6 @@ import type {
 import { initTheme } from '@earendil-works/pi-coding-agent';
 import {
   CURSOR_MARKER,
-  getKeybindings,
   Markdown,
   stripTerminalSequences,
   type TUI,
@@ -21,12 +20,9 @@ import {
   type QuestionResult,
   setOptionNote,
 } from '../src/answers.js';
+import { CONTROLS } from '../src/controls.js';
 import type { QuestionUISession } from '../src/custom-ui.js';
-import {
-  DEFAULT_LABELS,
-  LABEL_KEYS,
-  type Questionnaire,
-} from '../src/schema.js';
+import type { Questionnaire } from '../src/schema.js';
 import { createQuestionnaireUI } from '../src/ui/index.js';
 
 const theme = {
@@ -55,7 +51,6 @@ const KEY = {
 
 const options = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
-    value: `v${i + 1}`,
     label: `Option ${i + 1}`,
     description: `Description ${i + 1}`,
     ...(i === 0 ? { preview: '# Preview one\n\nbody' } : {}),
@@ -140,21 +135,16 @@ function foregroundCells(line: string): { char: string; color?: number }[] {
 }
 
 const two: Questionnaire = {
-  title: 'Planning',
   questions: [
     {
-      id: 'a',
       header: 'First',
-      prompt: 'Pick one',
-      type: 'single',
-      required: true,
+      question: 'Pick one',
       options: options(3),
     },
     {
-      id: 'b',
       header: 'Second',
-      prompt: 'Pick many',
-      type: 'multi',
+      question: 'Pick many',
+      multiple: true,
       options: options(3),
     },
   ],
@@ -171,33 +161,32 @@ afterEach(() => {
 const lines = (n: number, prefix = 'line') =>
   Array.from({ length: n }, (_, i) => `${prefix} ${i}`).join('\n\n');
 
-/** Previews of 0, 3 and 40 lines plus a confirm and a text question. */
+/** Previews of 0, 3 and 40 lines plus a yes/no choice and a free-text question. */
 const uneven: Questionnaire = {
-  title: 'Uneven',
   questions: [
     {
-      id: 'a',
       header: 'Mixed',
-      prompt:
+      question:
         'A prompt that is long enough to wrap onto a second line at eighty columns wide.',
-      type: 'single',
-      required: true,
       options: [
-        { value: 'none', label: 'No preview' },
-        { value: 'short', label: 'Short', preview: lines(2) },
-        { value: 'long', label: 'Long', preview: lines(40) },
-        ...options(12).map((o) => ({ ...o, value: `x${o.value}` })),
+        { label: 'No preview' },
+        { label: 'Short', preview: lines(2) },
+        { label: 'Long', preview: lines(40) },
+        ...options(12),
       ],
     },
     {
-      id: 'b',
       header: 'Many',
-      prompt: 'Pick',
-      type: 'multi',
+      question: 'Pick',
+      multiple: true,
       options: options(3),
     },
-    { id: 'c', header: 'Sure', prompt: 'Proceed?', type: 'confirm' },
-    { id: 'd', header: 'Why', prompt: 'Explain', type: 'text' },
+    {
+      header: 'Sure',
+      question: 'Proceed?',
+      options: [{ label: 'Yes' }, { label: 'No' }],
+    },
+    { header: 'Why', question: 'Explain' },
   ],
 };
 
@@ -225,11 +214,9 @@ describe('questionnaire UI', () => {
       const host = setup({
         questions: [
           {
-            id: 'a',
             header: 'Choice',
-            prompt,
-            type: 'single',
-            options: [{ value: 'a', label }],
+            question: prompt,
+            options: [{ label }],
           },
         ],
       });
@@ -245,32 +232,19 @@ describe('questionnaire UI', () => {
     });
 
     it.each([
-      'Planning\nDetails',
-      'Planning\r\n\t  Details',
-    ])('normalizes the multiline title %j in the collapsed row', (title) => {
-      const host = setup({ ...two, title });
-      host.send(KEY.collapse);
-      const frame = host.component.render(80);
-      expect(frame).toEqual([' Planning Details · Ctrl+] expand']);
-      expect(physicalRows(frame)).toHaveLength(1);
-      expectRows(frame, 80);
-    });
-
-    it.each([
       { width: 80, kit: false },
       { width: 140, kit: false },
       { width: 80, kit: true },
       { width: 140, kit: true },
-    ])('normalizes multiline titles and tab headers at $width columns (kit: $kit)', ({
+    ])('normalizes multiline tab headers at $width columns (kit: $kit)', ({
       width,
       kit,
     }) => {
       if (kit) kitToken = registerRenderKit(createTestRenderKit(), {});
       const host = setup({
-        title: 'Planning\r\n\t  Details',
         questions: two.questions.map((q, i) => ({
           ...q,
-          prompt,
+          question: prompt,
           header: i === 0 ? 'First\nDetails' : 'Second\r\n\t  Details',
         })),
       });
@@ -278,7 +252,7 @@ describe('questionnaire UI', () => {
         const frame = host.component.render(width);
         expect(frame).toHaveLength(17);
         expect(physicalRows(frame)).toHaveLength(17);
-        expect(frame[0]).toContain('Planning Details');
+        expect(frame[0]).toContain('Ask user');
         expect(frame[1]).toContain(header);
         expectRows(frame, width);
         host.send(KEY.tab);
@@ -288,66 +262,17 @@ describe('questionnaire UI', () => {
       expect(review.join('\n')).toContain('Second Details:');
       expectRows(review, width);
     });
-
-    it.each([
-      80, 140,
-    ])('normalizes multiline label overrides in fixed rows across UI modes at %i columns', (width) => {
-      const host = setup({
-        labels: Object.fromEntries(
-          LABEL_KEYS.map((key) => [key, `${DEFAULT_LABELS[key]}\r\n\t  extra`]),
-        ),
-        questions: [
-          ...two.questions.map((q) => ({ ...q, prompt })),
-          { id: 't', header: 'Text', prompt, type: 'text' },
-        ],
-      });
-      const check = () => expectRows(host.component.render(width), width);
-      check();
-      if (width < 100) host.send('p');
-      host.send(KEY.down);
-      check();
-      expect(host.text(width)).toContain('Preview extra · ★ Recommended extra');
-      host.send('n');
-      check();
-      expect(host.text(width)).toContain('Note for extra “Option 2”');
-      expect(host.text(width)).toContain('Enter save extra');
-      host.send('draft\n\t note', KEY.esc, 'N');
-      check();
-      expect(host.text(width)).toContain('Note for this question extra');
-      host.send('question\n\t note', KEY.esc, KEY.down, KEY.down, KEY.enter);
-      check();
-      expect(host.text(width)).toContain('Type something. extra');
-      host.send(KEY.esc, KEY.tab);
-      check();
-      host.send(KEY.tab);
-      check();
-      expect(host.text(width)).toContain('Your answer extra');
-      host.send(KEY.esc);
-      check();
-      expect(host.text(width)).toContain(
-        'No text yet. Press Enter to write an answer. extra',
-      );
-      host.send(KEY.tab);
-      check();
-      expect(host.text(width)).toContain('Review your answers extra');
-      host.send(KEY.collapse);
-      check();
-      expect(host.text(width)).toContain(
-        'Ask user extra · Ctrl+] expand extra',
-      );
-      expect(host.session.state.labels?.preview).toBe('Preview\r\n\t  extra');
-    });
   });
 
   it('shows title, tabs, header and prompt', () => {
     const { text } = setup(two);
     const out = text();
-    expect(out).toContain('Planning');
+    expect(out).toContain('Ask user');
     expect(out).toContain('First');
     expect(out).toContain('Second');
     expect(out).toContain('Review');
     expect(out).toContain('Pick one');
-    expect(out).toContain('Type something.');
+    expect(out).toContain('Type your own answer');
   });
 
   it('switches tabs with Tab, Shift+Tab and arrows, wrapping', () => {
@@ -367,21 +292,18 @@ describe('questionnaire UI', () => {
     expect(text()).toContain('› 1. ○   Option 1');
     expect(text()).toContain('  2. ○ ★ Option 2');
     expect(text()).not.toContain('Option 2 ★ recommended');
-    expect(session.state.answers.a.values).toEqual([]);
+    expect(session.state.answers[0].selected).toEqual([]);
   });
 
   it('puts recommended status in the preview header without duplicating label text', () => {
     const host = setup({
       questions: [
         {
-          id: 'a',
           header: 'Choice',
-          prompt: 'Pick',
-          type: 'single',
+          question: 'Pick',
           options: [
-            { value: 'a', label: 'Plain' },
+            { label: 'Plain' },
             {
-              value: 'b',
               label: 'Better (Recommended)',
               recommended: true,
               preview: lines(40),
@@ -401,7 +323,7 @@ describe('questionnaire UI', () => {
   it('selects with numeric shortcut and advances; reports state changes', () => {
     const { send, session, text } = setup(two);
     send('2');
-    expect(session.state.answers.a.values).toEqual(['v2']);
+    expect(session.state.answers[0].selected).toEqual([1]);
     expect(session.onStateChange).toHaveBeenCalled();
     expect(text()).toContain('Pick many');
   });
@@ -409,29 +331,25 @@ describe('questionnaire UI', () => {
   it('selects with Enter on the focused option', () => {
     const { send, session } = setup(two);
     send(KEY.down, KEY.down, KEY.enter);
-    expect(session.state.answers.a.values).toEqual(['v3']);
+    expect(session.state.answers[0].selected).toEqual([2]);
   });
 
   it('toggles multi options with Space and combines with custom text', () => {
     const { send, session } = setup(two);
     send(KEY.tab, ' ', KEY.down, KEY.down, ' ');
-    expect(session.state.answers.b.values).toEqual(['v1', 'v3']);
+    expect(session.state.answers[1].selected).toEqual([0, 2]);
     send(KEY.down, KEY.enter, 'h', 'i', KEY.enter);
-    expect(session.state.answers.b).toMatchObject({
-      values: ['v1', 'v3'],
+    expect(session.state.answers[1]).toMatchObject({
+      selected: [0, 2],
       customText: 'hi',
-      status: 'answered',
     });
   });
 
-  it('records option and question notes and keeps editor drafts on Esc', () => {
-    const { send, session, results, text } = setup(two);
-    send('n', 'o', 'k', KEY.enter);
-    expect(session.state.answers.a.optionNotes).toEqual({ v1: 'ok' });
-    send('N', 'd', 'r', KEY.esc);
-    expect(session.state.answers.a.note).toBe('dr');
+  it('keeps an option-note draft on Esc without dismissing', () => {
+    const { send, session, results } = setup(two);
+    send('n', 'o', 'k', KEY.esc);
+    expect(session.state.answers[0].optionNotes).toEqual({ 0: 'ok' });
     expect(results).toEqual([]);
-    expect(text()).toContain('Note: dr');
   });
 
   it.each([
@@ -439,33 +357,34 @@ describe('questionnaire UI', () => {
     'constructor',
     'toString',
     'hasOwnProperty',
-  ])('saves, reopens and cancels a note for %s after a JSON round-trip', (key) => {
+  ])('saves, reopens and dismisses a note for the label %s after a JSON round-trip', (label) => {
     const questionnaire: Questionnaire = {
       questions: [
         {
-          id: key,
           header: 'Special',
-          prompt: 'Pick',
-          type: 'multi',
-          options: [
-            { value: key, label: 'Special option' },
-            { value: 'other', label: 'Other option' },
-          ],
+          question: 'Pick',
+          multiple: true,
+          options: [{ label }, { label: 'Other option' }],
         },
       ],
     };
     const recorded = setOptionNote(
       createState(questionnaire),
-      key,
-      'other',
+      0,
+      1,
       'Other note',
     );
     const restored: AnswerState = JSON.parse(JSON.stringify(recorded));
     const host = setup(questionnaire, 40, undefined, restored);
-    expect(host.text()).not.toMatch(/Special option.*✎/);
+    expect(
+      host
+        .text()
+        .split('\n')
+        .find((line) => line.includes(label)),
+    ).not.toContain('✎');
     expect(host.text()).not.toContain('Note:');
     host.send('n', 'n', 'o', 't', 'e', KEY.enter);
-    expect(host.session.state.answers[key].optionNotes?.[key]).toBe('note');
+    expect(host.session.state.answers[0].optionNotes?.[0]).toBe('note');
     expect(host.text()).toContain('▸ Preview · p');
     host.send('p', KEY.shiftDown);
     expect(host.text()).toContain('Note: note');
@@ -476,77 +395,11 @@ describe('questionnaire UI', () => {
     host.send(KEY.esc);
     const details = JSON.parse(JSON.stringify(host.results[0]?.details));
     expect(details.cancelled).toBe(true);
-    expect(Object.hasOwn(details.answers, key)).toBe(true);
-    expect(details.answers[key].optionNotes).toEqual({
-      [key]: 'note!',
-      other: 'Other note',
+    expect(details.questions).toEqual([]);
+    expect(host.session.state.answers[0].optionNotes).toEqual({
+      0: 'note!',
+      1: 'Other note',
     });
-  });
-
-  it.each([
-    '__proto__',
-    'constructor',
-    'toString',
-    'hasOwnProperty',
-  ])('does not render or edit an inherited answer for %s', (id) => {
-    const questionnaire: Questionnaire = {
-      questions: [
-        {
-          id,
-          header: 'Special',
-          prompt: 'Pick',
-          type: 'multi',
-          options: [{ value: '__proto__', label: 'Prototype' }],
-        },
-      ],
-    };
-    const state = createState(questionnaire);
-    state.answers = Object.create({
-      [id]: {
-        status: 'answered',
-        values: ['__proto__'],
-        labels: ['Prototype'],
-        optionNotes: { ['__proto__']: 'Inherited note' },
-      },
-    });
-    const host = setup(questionnaire, 40, undefined, state);
-    expect(() => host.text()).toThrow();
-    expect(() => host.send('n')).toThrow();
-    expect(host.session.onStateChange).not.toHaveBeenCalled();
-  });
-
-  it('bounds the Work Panel context while keeping its prompt and wrapped choices visible', () => {
-    const prompt =
-      'Ambos widgets son secciones del Work Panel compartido de pi-core. Propuesta: mientras el agente trabaja, cada sección muestra lo en ejecución + los fallidos y hasta 3 completados del turno. En reposo (sin nada en ejecución), cada sección queda en 1 línea: `▲ Agents · 4 done · 1 failed` / `▲ Background · 2 done`. Navegación: `←` enfoca el panel (como hoy), `↑/↓` se mueve entre las líneas de sección, `Enter` abre el historial de esa sección, `→/Esc` sale. Los fallidos del turno pasan al resumen al enviar tu siguiente prompt. ¿De acuerdo?';
-    const host = setup({
-      questions: [
-        {
-          id: 'panel',
-          header: 'Work Panel',
-          context: prompt,
-          prompt: '¿De acuerdo?',
-          type: 'single',
-          options: [
-            { value: 'yes', label: 'Así como está propuesto' },
-            {
-              value: 'inline',
-              label:
-                'Enter expande la sección en el sitio (filas) y un segundo Enter abre el historial completo',
-            },
-          ],
-        },
-      ],
-    });
-    const out = host.component.render(78);
-    expect(out.length).toBeGreaterThanOrEqual(16);
-    expect(out.length).toBeLessThanOrEqual(18);
-    const body = out.map((line) => line.slice(2, -2).trim()).join(' ');
-    expect(body).toContain('¿De acuerdo?');
-    expect(body).toMatch(/↓ [0-9]+ more/);
-    expect(body).toContain(
-      'Enter expande la sección en el sitio (filas) y un segundo Enter abre el historial completo',
-    );
-    expect(out.join('\n')).not.toContain('…');
   });
 
   it.each([
@@ -558,14 +411,10 @@ describe('questionnaire UI', () => {
       const host = setup({
         questions: [
           {
-            id: 'a',
             header: 'Wrap',
-            prompt: 'Pick',
-            type: 'multi',
-            options: [
-              { value: 'a', label, recommended },
-              { value: 'b', label: 'Other' },
-            ],
+            question: 'Pick',
+            multiple: true,
+            options: [{ label, recommended }, { label: 'Other' }],
           },
         ],
       });
@@ -609,18 +458,15 @@ describe('questionnaire UI', () => {
       const questionnaire: Questionnaire = {
         questions: [
           {
-            id: 'a',
             header: 'Wrap',
-            prompt: 'Pick',
-            type: 'single',
+            question: 'Pick',
             options: [
               {
-                value: 'a',
                 label,
                 recommended,
                 preview: 'Visible preview body',
               },
-              { value: 'b', label: 'Other' },
+              { label: 'Other' },
             ],
           },
         ],
@@ -671,10 +517,8 @@ describe('questionnaire UI', () => {
     const questionnaire = (count: number): Questionnaire => ({
       questions: [
         {
-          id: 'a',
           header: 'Preview',
-          prompt: 'Pick',
-          type: 'single',
+          question: 'Pick',
           options: options(count).map((option) => ({
             ...option,
             recommended: false,
@@ -701,12 +545,9 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Whole items',
-            prompt: 'Pick',
-            type: 'single',
+            question: 'Pick',
             options: Array.from({ length: 30 }, (_, i) => ({
-              value: `v${i}`,
               label: `Choice ${i}\nContinuation ${i}`,
               preview: lines(40),
             })),
@@ -725,10 +566,8 @@ describe('questionnaire UI', () => {
     const host = setup({
       questions: [
         {
-          id: 'a',
           header: 'Long',
-          prompt: 'One\nTwo\nThree\nFour\nFive\nSix',
-          type: 'single',
+          question: 'One\nTwo\nThree\nFour\nFive\nSix',
           options: options(30).map((option) => ({
             ...option,
             recommended: false,
@@ -736,10 +575,8 @@ describe('questionnaire UI', () => {
           })),
         },
         {
-          id: 'b',
           header: 'Short',
-          prompt: 'Pick',
-          type: 'single',
+          question: 'Pick',
           options: options(3).map((option) => ({
             ...option,
             recommended: false,
@@ -762,12 +599,10 @@ describe('questionnaire UI', () => {
     const host = setup({
       questions: [
         {
-          id: 'a',
           header: 'Window',
-          prompt: 'Pick',
-          type: 'multi',
+          question: 'Pick',
+          multiple: true,
           options: Array.from({ length: 20 }, (_, i) => ({
-            value: `v${i}`,
             label: `Choice-${i} starts here with a deliberately long explanation that wraps across multiple lines and ends at Tail-${i}.`,
           })),
         },
@@ -790,12 +625,11 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Priority',
-            type: 'single',
-            prompt: Array.from({ length: 3 }, (_, i) => `Prompt-row-${i}`).join(
-              '\n',
-            ),
+            question: Array.from(
+              { length: 3 },
+              (_, i) => `Prompt-row-${i}`,
+            ).join('\n'),
             options: options(30),
           },
         ],
@@ -817,10 +651,8 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Priority',
-            type: 'single',
-            prompt: promptRows.join('\n'),
+            question: promptRows.join('\n'),
             options: options(30).map((option) => ({
               ...option,
               preview: 'One preview row',
@@ -851,10 +683,8 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Priority',
-            type: 'single',
-            prompt: promptRows.join('\n'),
+            question: promptRows.join('\n'),
             options: options(30).map((option) => ({
               ...option,
               preview: 'One preview row',
@@ -891,24 +721,19 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Prompt',
-            type: 'single',
-            prompt: promptRows.join('\n'),
+            question: promptRows.join('\n'),
             options: options(30),
           },
           {
-            id: 'b',
             header: 'Label',
-            type: 'single',
-            prompt: 'Pick',
+            question: 'Pick',
             options: [
               {
-                value: 'long',
                 label: labelRows.join('\n'),
                 preview: lines(40),
               },
-              { value: 'short', label: 'Short' },
+              { label: 'Short' },
             ],
           },
         ],
@@ -931,7 +756,7 @@ describe('questionnaire UI', () => {
     const labelFrame = host.component.render(width);
     expect(labelFrame).toHaveLength(height);
     for (const row of labelRows) expect(labelFrame.join('\n')).toContain(row);
-    for (const keys of [[KEY.down], ['N'], [KEY.esc, KEY.tab], [KEY.tab]]) {
+    for (const keys of [[KEY.down], ['n'], [KEY.esc, KEY.tab], [KEY.tab]]) {
       host.send(...keys);
       expect(host.component.render(width)).toHaveLength(height);
     }
@@ -946,10 +771,8 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Prompt',
-            type: 'single',
-            prompt: ['A', 'B', 'C']
+            question: ['A', 'B', 'C']
               .map((letter, i) => `${letter.repeat(70)}_TAIL${i}`)
               .join('\n'),
             options: options(3),
@@ -973,155 +796,18 @@ describe('questionnaire UI', () => {
     }
   });
 
-  it('scrolls capped context with Alt+arrows, shows an indicator and resets on tab switch', () => {
-    const prompt = Array.from({ length: 50 }, (_, i) => `Prompt-row-${i}`).join(
-      '\n',
-    );
-    const host = setup({
-      questions: [
-        {
-          id: 'a',
-          header: 'Long',
-          prompt: 'Pick a plan',
-          context: prompt,
-          type: 'single',
-          options: options(3),
-        },
-        {
-          id: 'b',
-          header: 'Short',
-          prompt: 'Short prompt',
-          type: 'single',
-          options: options(2),
-        },
-      ],
-    });
-    expect(host.component.render(80)).toHaveLength(18);
-    expect(host.text()).toContain('Prompt-row-0');
-    expect(host.text()).not.toContain('Prompt-row-49');
-    expect(host.text()).toMatch(/↓ \d+ more/);
-    expect(host.text()).toContain('Alt+↑↓');
-    host.send(KEY.altDown);
-    expect(host.text()).not.toContain('Prompt-row-0');
-    expect(host.text()).toContain('↑ 1 more');
-    host.send(KEY.altUp);
-    expect(host.text()).toContain('Prompt-row-0');
-    for (let i = 0; i < 60; i++) host.send(KEY.altDown);
-    expect(host.text()).toContain('Prompt-row-49');
-    host.send(KEY.tab, KEY.shiftTab);
-    expect(host.text()).toContain('Prompt-row-0');
-    host.send('n', KEY.altDown);
-    expect(host.text()).not.toContain('Prompt-row-0');
-    expect(host.text()).toContain('Note for');
-    expect(setup(two).text()).not.toContain('Alt+↑↓ context');
-  });
-
-  it.each([
-    80, 140,
-  ])('shows context scroll help only for the active overflowing context without changing height at %i columns', (width) => {
-    const host = setup({
-      questions: [
-        {
-          ...two.questions[0],
-          prompt: 'Pick a plan',
-          context: Array.from({ length: 50 }, (_, i) => `Prompt-${i}`).join(
-            '\n',
-          ),
-        },
-        { ...two.questions[1], prompt: 'Short prompt' },
-      ],
-    });
-    const height = host.component.render(width).length;
-    expect(host.text(width)).toContain(
-      width < 100 ? 'Alt+↑↓' : 'Alt+↑↓ context',
-    );
-    host.send(KEY.tab);
-    expect(host.text(width)).toContain('Short prompt');
-    expect(host.text(width)).not.toContain('Alt+↑↓ context');
-    expect(host.component.render(width)).toHaveLength(height);
-    host.send('N');
-    expect(host.text(width)).not.toContain('Alt+↑↓ context');
-    expect(host.component.render(width)).toHaveLength(height);
-    host.send(KEY.esc, KEY.tab);
-    expect(host.text(width)).toContain('Review your answers');
-    expect(host.text(width)).not.toContain('Alt+↑↓ context');
-    expect(host.component.render(width)).toHaveLength(height);
-    host.send(KEY.tab);
-    expect(host.text(width)).toContain(
-      width < 100 ? 'Alt+↑↓' : 'Alt+↑↓ context',
-    );
-    expect(host.component.render(width)).toHaveLength(height);
-  });
-
-  it.each([
-    false,
-    true,
-  ])('preserves native editor Alt+arrows unless the active context overflows (%s)', (overflow) => {
-    const keybindings = getKeybindings();
-    const previous = keybindings.getUserBindings();
-    keybindings.setUserBindings({
-      ...previous,
-      'tui.editor.cursorUp': 'alt+up',
-      'tui.editor.cursorDown': 'alt+down',
-    });
-    try {
-      const host = setup({
-        questions: [
-          {
-            ...two.questions[0],
-            prompt: Array.from({ length: 50 }, (_, i) => `Prompt-${i}`).join(
-              '\n',
-            ),
-          },
-          {
-            id: 'b',
-            header: 'Text',
-            prompt: 'Short prompt',
-            context: overflow
-              ? Array.from({ length: 50 }, (_, i) => `Edit-prompt-${i}`).join(
-                  '\n',
-                )
-              : undefined,
-            type: 'text',
-          },
-        ],
-      });
-      host.send(KEY.tab);
-      host.component.render(80);
-      host.send(
-        '\x1b[200~Head\nTail\x1b[201~',
-        KEY.altUp,
-        '!',
-        KEY.altDown,
-        '!',
-        KEY.esc,
-      );
-      expect(host.session.state.answers.b.customText).toBe(
-        overflow ? 'Head\nTail!!' : 'Head!\nTail!',
-      );
-      if (overflow) {
-        expect(host.text()).not.toContain('Edit-prompt-0');
-        expect(host.text()).toContain('↑ 1 more');
-      } else expect(host.text()).toContain('Short prompt');
-    } finally {
-      keybindings.setUserBindings(previous);
-    }
-  });
-
   it.each([
     'options',
     'review',
     'text',
     'custom',
     'optionNote',
-    'questionNote',
   ])('collapses to one row, ignores input and restores the exact %s state', (mode) => {
     const host = setup({
-      title: 'Planning',
       questions: [
         {
           ...two.questions[0],
-          prompt: Array.from({ length: 50 }, (_, i) => `Prompt-${i}`).join(
+          question: Array.from({ length: 50 }, (_, i) => `Prompt-${i}`).join(
             '\n',
           ),
           options: options(30).map((option) => ({
@@ -1129,7 +815,7 @@ describe('questionnaire UI', () => {
             preview: lines(40),
           })),
         },
-        { id: 'text', header: 'Text', prompt: 'Explain', type: 'text' },
+        { header: 'Text', question: 'Explain' },
       ],
     });
     if (mode === 'options') {
@@ -1140,13 +826,13 @@ describe('questionnaire UI', () => {
     else if (mode === 'custom') {
       for (let i = 0; i < 30; i++) host.send(KEY.down);
       host.send(KEY.enter, 'draft', KEY.left);
-    } else host.send(mode === 'optionNote' ? 'n' : 'N', 'draft', KEY.left);
+    } else host.send('n', 'draft', KEY.left);
     const before = host.component.render(80);
     const state = host.session.state;
     host.requestRender.mockClear();
     host.send(KEY.collapse);
     const collapsed = host.component.render(80);
-    expect(collapsed).toEqual([' Planning · Ctrl+] expand']);
+    expect(collapsed).toEqual([' Ask user · Ctrl+] expand']);
     expect(visibleWidth(host.component.render(20)[0])).toBeLessThanOrEqual(20);
     host.send(
       KEY.down,
@@ -1175,14 +861,14 @@ describe('questionnaire UI', () => {
 
   it('leaves collapsed Esc to the editor; expanded Esc keeps a draft before cancelling', () => {
     const host = setup(two);
-    host.send('1', 'N', 'draft', KEY.collapse, KEY.esc);
+    host.send('1', 'n', 'draft', KEY.collapse, KEY.esc);
     expect(host.results).toEqual([]);
     host.send(KEY.collapse, KEY.esc);
     expect(host.results).toEqual([]);
-    expect(host.session.state.answers.b.note).toBe('draft');
+    expect(host.session.state.answers[1].optionNotes?.[0]).toBe('draft');
     host.send(KEY.esc);
     expect(host.results[0]?.details.cancelled).toBe(true);
-    expect(host.results[0]?.details.answers.a.values).toEqual(['v1']);
+    expect(host.results[0]?.details.questions).toEqual([]);
     expect(host.results).toHaveLength(1);
   });
 
@@ -1191,14 +877,8 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Tiny',
-            type: 'single',
-            prompt: 'Pick',
-            context: Array.from(
-              { length: 50 },
-              (_, i) => `Prompt-row-${i}`,
-            ).join('\n'),
+            question: 'Pick',
             options: options(30),
           },
         ],
@@ -1209,7 +889,7 @@ describe('questionnaire UI', () => {
     const out = host.component.render(80);
     expect(out.length).toBeLessThanOrEqual(12);
     expect(out.join('\n')).toContain('› 1. ○   Option 1');
-    expect(out.join('\n')).toMatch(/↓ \d+ more/);
+    expect(out.join('\n')).toContain('1/31 ↓');
     host.send(KEY.down);
     expect(host.text()).toContain('› 2. ○ ★ Option 2');
   });
@@ -1219,14 +899,9 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Tiny',
-            type: 'single',
-            prompt: 'Pick',
-            options: [
-              { value: 'short', label: 'Short' },
-              { value: 'long', label: 'HEAD\nMIDDLE\nTAIL' },
-            ],
+            question: 'Pick',
+            options: [{ label: 'Short' }, { label: 'HEAD\nMIDDLE\nTAIL' }],
           },
         ],
       },
@@ -1251,13 +926,11 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Tiny',
-            type: 'single',
-            prompt: 'Pick',
+            question: 'Pick',
             options: [
-              { value: 'short', label: 'Short' },
-              { value: 'long', label: 'HEAD\nMIDDLE-ONE\nMIDDLE-TWO\nTAIL' },
+              { label: 'Short' },
+              { label: 'HEAD\nMIDDLE-ONE\nMIDDLE-TWO\nTAIL' },
             ],
           },
         ],
@@ -1283,14 +956,11 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Tiny',
-            type: 'single',
-            prompt: 'Prompt-first\nPrompt-last',
+            question: 'Prompt-first\nPrompt-last',
             options: [
-              { value: 'short', label: 'Short' },
+              { label: 'Short' },
               {
-                value: 'long',
                 label:
                   'HEAD\nMIDDLE-ONE\nMIDDLE-TWO\nMIDDLE-THREE\nMIDDLE-FOUR\nMIDDLE-FIVE\nTAIL',
               },
@@ -1341,13 +1011,11 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'a',
             header: 'Tiny',
-            type: 'single',
-            prompt: 'Pick',
+            question: 'Pick',
             options: [
-              { value: 'short', label: 'Short' },
-              { value: 'long', label, preview: 'Preview-body-content' },
+              { label: 'Short' },
+              { label, preview: 'Preview-body-content' },
             ],
           },
         ],
@@ -1378,10 +1046,8 @@ describe('questionnaire UI', () => {
     const q: Questionnaire = {
       questions: [
         {
-          id: 'a',
           header: 'Big',
-          prompt: 'p',
-          type: 'single',
+          question: 'p',
           options: options(30),
         },
       ],
@@ -1402,10 +1068,7 @@ describe('questionnaire UI', () => {
     const questionnaire: Questionnaire = {
       questions: two.questions.map((question) => ({
         ...question,
-        options: [
-          { value: 'details', label: 'Details', preview: lines(20) },
-          { value: 'plain', label: 'Plain' },
-        ],
+        options: [{ label: 'Details', preview: lines(20) }, { label: 'Plain' }],
       })),
     };
     const host = setup(questionnaire, 100);
@@ -1459,13 +1122,11 @@ describe('questionnaire UI', () => {
     const q: Questionnaire = {
       questions: [
         {
-          id: 'a',
           header: 'P',
-          prompt: 'p',
-          type: 'single',
+          question: 'p',
           options: [
-            { value: 'x', label: 'X', preview: long },
-            { value: 'y', label: 'Y', description: 'Plain description' },
+            { label: 'X', preview: long },
+            { label: 'Y', description: 'Plain description' },
           ],
         },
       ],
@@ -1486,14 +1147,9 @@ describe('questionnaire UI', () => {
     const q: Questionnaire = {
       questions: [
         {
-          id: 'a',
           header: 'P',
-          prompt: 'p',
-          type: 'single',
-          options: [
-            { value: 'x', label: 'X', preview: lines(8) },
-            { value: 'y', label: 'Y' },
-          ],
+          question: 'p',
+          options: [{ label: 'X', preview: lines(8) }, { label: 'Y' }],
         },
       ],
     };
@@ -1516,27 +1172,27 @@ describe('questionnaire UI', () => {
     }
   });
 
-  it('single question submits directly; text type is editor-only', () => {
+  it('single question submits directly; a question without options is editor-only', () => {
     const { send, results } = setup({
       questions: [
         {
-          id: 'a',
           header: 'One',
-          prompt: 'p',
-          type: 'single',
+          question: 'p',
           options: options(2),
         },
       ],
     });
     send('1');
-    expect(results[0]?.details.answers.a.values).toEqual(['v1']);
+    expect(results[0]?.details.questions[0].selected).toEqual([
+      { label: 'Option 1' },
+    ]);
     expect(results[0]?.details.cancelled).toBe(false);
     const t = setup({
-      questions: [{ id: 't', header: 'T', prompt: 'p', type: 'text' }],
+      questions: [{ header: 'T', question: 'p' }],
     });
     expect(t.text()).not.toContain('1.');
     t.send('h', 'e', 'y', KEY.enter);
-    expect(t.results[0]?.details.answers.t.customText).toBe('hey');
+    expect(t.results[0]?.details.questions[0].customText).toBe('hey');
   });
 
   it.each([
@@ -1546,34 +1202,24 @@ describe('questionnaire UI', () => {
     { mode: 'custom', width: 140 },
     { mode: 'optionNote', width: 80 },
     { mode: 'optionNote', width: 140 },
-    { mode: 'questionNote', width: 80 },
-    { mode: 'questionNote', width: 140 },
-  ])('keeps the $mode draft and native borders visible under a 50-line context at $width×40 without changing height', ({
+  ])('keeps the $mode draft and native borders visible under a long prompt at $width×40 without changing height', ({
     mode,
     width,
   }) => {
     const host = setup({
       questions: [
         {
-          id: 'draft',
           header: 'Draft',
-          prompt: 'Pick',
-          context: Array.from({ length: 50 }, (_, i) => `Prompt-${i}`).join(
+          question: Array.from({ length: 50 }, (_, i) => `Prompt-${i}`).join(
             '\n',
           ),
-          ...(mode === 'text'
-            ? { type: 'text' as const }
-            : { type: 'single' as const, options: options(1) }),
+          ...(mode === 'text' ? {} : { options: options(1) }),
         },
         two.questions[1],
       ],
     });
     const openKeys =
-      mode === 'text'
-        ? []
-        : mode === 'custom'
-          ? [KEY.down, KEY.enter]
-          : [mode === 'optionNote' ? 'n' : 'N'];
+      mode === 'text' ? [] : mode === 'custom' ? [KEY.down, KEY.enter] : ['n'];
     const height = host.component.render(width).length;
     host.send(...openKeys, 'VISIBLE-DRAFT');
     const frame = host.component.render(width);
@@ -1584,7 +1230,6 @@ describe('questionnaire UI', () => {
       expect(border.slice(2, -2).trim()).toMatch(/^─+$/);
     }
     expect(frame).toHaveLength(height);
-    expect(frame.join('\n')).toContain('Alt+↑↓ context');
     host.send(KEY.esc, KEY.tab);
     expect(host.component.render(width)).toHaveLength(height);
     host.send(KEY.shiftTab, ...(mode === 'text' ? [KEY.enter] : openKeys));
@@ -1605,12 +1250,10 @@ describe('questionnaire UI', () => {
       {
         questions: [
           {
-            id: 'draft',
             header: 'Draft',
-            prompt: Array.from({ length: 50 }, (_, i) => `Prompt-${i}`).join(
+            question: Array.from({ length: 50 }, (_, i) => `Prompt-${i}`).join(
               '\n',
             ),
-            type: 'text',
           },
         ],
       },
@@ -1631,52 +1274,39 @@ describe('questionnaire UI', () => {
     }
     expect(frame).toHaveLength(height);
     expect(frame.every((line) => visibleWidth(line) <= width)).toBe(true);
-    if (rows === 16) {
-      expect(frame.join('\n')).toMatch(/↓ \d+ more/);
-    }
     host.send(KEY.esc);
     expect(host.component.render(width)).toHaveLength(height);
   });
 
-  it('confirm shows Yes/No without free text', () => {
-    const { text } = setup({
-      questions: [{ id: 'c', header: 'C', prompt: 'ok?', type: 'confirm' }],
-    });
-    expect(text()).toContain('Yes');
-    expect(text()).toContain('No');
-    expect(text()).not.toContain('Type something.');
-  });
-
-  it('review flags unanswered required questions and still submits', () => {
+  it('review shows skipped questions and still submits', () => {
     const { send, text, results } = setup(two);
     send(KEY.tab, KEY.tab);
     const out = text();
-    expect(out).toContain('required — unanswered');
-    expect(out).toContain('may still submit');
+    expect(out).toContain('First: skipped');
     send(KEY.down, KEY.down, KEY.enter);
     expect(results[0]?.details.cancelled).toBe(false);
-    expect(results[0]?.details.answers.a.status).toBe('skipped');
+    expect(results[0]?.content[0].text).toContain('"Pick one"="Unanswered"');
   });
 
-  it('review: back to edit jumps to the unanswered required question; cancel keeps answers', () => {
+  it('review: back to edit jumps to the first unanswered question; cancel discards answers', () => {
     const { send, text, results } = setup(two);
     send(KEY.tab, KEY.tab, KEY.down, KEY.down, KEY.down, KEY.enter);
     expect(text()).toContain('Pick one');
     send('1');
     send(KEY.tab, KEY.down, KEY.down, KEY.down, KEY.down, KEY.enter);
     expect(results[0]?.details.cancelled).toBe(true);
-    expect(results[0]?.details.answers.a.values).toEqual(['v1']);
+    expect(results[0]?.details.questions).toEqual([]);
   });
 
-  it('Esc outside editors cancels and keeps recorded answers', () => {
+  it('Esc outside editors cancels and discards recorded answers', () => {
     const { send, results } = setup(two);
     send('1', KEY.esc);
     expect(results).toHaveLength(1);
     expect(results[0]?.details.cancelled).toBe(true);
-    expect(results[0]?.details.answers.a.values).toEqual(['v1']);
+    expect(results[0]?.details.questions).toEqual([]);
   });
 
-  it('abort completes native teardown once, preserving recorded answers and leaving the component inert', () => {
+  it('abort completes native teardown once, discarding answers and leaving the component inert', () => {
     const controller = new AbortController();
     const addListener = vi.spyOn(controller.signal, 'addEventListener');
     const removeListener = vi.spyOn(controller.signal, 'removeEventListener');
@@ -1691,10 +1321,7 @@ describe('questionnaire UI', () => {
     expect(host.results[0]?.details).toMatchObject({
       cancelled: true,
       error: 'aborted',
-      answers: {
-        a: { status: 'answered', values: ['v1'], labels: ['Option 1'] },
-        b: { status: 'skipped', values: [], labels: [] },
-      },
+      questions: [],
     });
     expect(host.mounted).toBe(false);
     expect(removeListener).toHaveBeenCalledWith(
@@ -1748,7 +1375,7 @@ describe('questionnaire UI', () => {
     expect(host.mounted).toBe(false);
     host.send('1', KEY.esc);
     expect(host.results).toHaveLength(1);
-    expect(host.session.state.answers.a.status).toBe('skipped');
+    expect(host.session.state.answers[0].selected).toEqual([]);
   });
 
   it.each([
@@ -1784,10 +1411,8 @@ describe('questionnaire UI', () => {
     const questionCount = 200;
     const optionCount = 300;
     const questions = Array.from({ length: questionCount }, (_, i) => ({
-      id: `q${i}`,
       header: `H${i}`,
-      prompt: 'p',
-      type: 'single' as const,
+      question: 'p',
       options: options(optionCount),
     }));
     const state = createState({ questions });
@@ -1855,10 +1480,10 @@ describe('questionnaire UI', () => {
   describe('frame', () => {
     it('draws the kit frame when a render kit is registered at render time', () => {
       const host = setup(two);
-      expect(host.text()).toContain('╭── Planning');
+      expect(host.text()).toContain('╭── Ask user');
       kitToken = registerRenderKit(createTestRenderKit(), {});
       const out = host.component.render(80);
-      expect(out[0]).toBe('╭─ Planning');
+      expect(out[0]).toBe('╭─ Ask user');
       expect(out.some((l) => l.startsWith('├─ 0/2 answered'))).toBe(true);
       expect(out.at(-1)).toBe('╰─');
       expect(out.join('\n')).toContain('Esc cancel');
@@ -1881,7 +1506,7 @@ describe('questionnaire UI', () => {
 
     it('falls back to a native rounded frame, dividers and a hint row without a kit', () => {
       const out = setup(two).component.render(80);
-      expect(out[0]).toMatch(/^╭── Planning ─+╮$/);
+      expect(out[0]).toMatch(/^╭── Ask user ─+╮$/);
       expect(out.filter((l) => l.startsWith('├'))).toHaveLength(2);
       expect(out.at(-1)).toMatch(/^╰─+╯$/);
       expect(out.filter((l) => l.startsWith('│ Enter select'))).toHaveLength(1);
@@ -1927,16 +1552,11 @@ describe('questionnaire UI', () => {
     ] as const)('fits a short %s question without a baseline or six-row content floor, reserving its editor', (type) => {
       const host = setup(
         {
-          title: 'Compact question',
           questions: [
             {
-              id: 'short',
               header: 'Hidden single tab',
-              prompt: 'Pick',
-              type,
-              ...(type === 'single'
-                ? { options: [{ value: 'a', label: 'A' }] }
-                : {}),
+              question: 'Pick',
+              ...(type === 'single' ? { options: [{ label: 'A' }] } : {}),
             },
           ],
         },
@@ -1944,7 +1564,7 @@ describe('questionnaire UI', () => {
       );
       const initial = host.component.render(200);
       expect(initial).toHaveLength(10);
-      expect(initial[0]).toContain('Compact question');
+      expect(initial[0]).toContain('Ask user');
       expect(initial.join('\n')).not.toContain('Hidden single tab');
       expect(initial.join('\n')).not.toContain('0/1 answered');
       expect(initial.filter((line) => line.startsWith('├'))).toHaveLength(1);
@@ -1967,7 +1587,7 @@ describe('questionnaire UI', () => {
       expect(narrow.at(-2)).toContain('Enter select · ↑↓ move · Esc cancel');
       const wide = host.component.render(500);
       expect(wide.at(-2)).toContain('1-9 pick');
-      expect(wide.at(-2)).toContain('n/N note');
+      expect(wide.at(-2)).toContain('n note');
       expect(wide.at(-2)).toContain('Ctrl+] collapse');
       expect(wide.filter((line) => line.includes('Enter select'))).toHaveLength(
         1,
@@ -1982,289 +1602,6 @@ describe('questionnaire UI', () => {
       expect(height(100)).toBe(45);
     });
   });
-
-  describe('labels', () => {
-    const labelled: Questionnaire = {
-      labels: {
-        yes: 'Sí',
-        no: 'No',
-        review: 'Revisión',
-        reviewHeading: 'Revisa tus respuestas',
-        submit: 'Enviar respuestas',
-        backToEdit: 'Volver a editar',
-        cancel: 'Cancelar',
-        typeSomething: 'Escribe algo.',
-        select: 'elegir',
-        collapse: 'replegar',
-        expand: 'desplegar',
-        recommended: 'recomendado',
-        required: 'obligatoria',
-        unanswered: 'sin responder',
-        answered: 'respondidas',
-        requiredPending:
-          'pregunta(s) obligatoria(s) sin responder; puedes enviar.',
-      },
-      questions: [
-        {
-          id: 'c',
-          header: 'Ok',
-          prompt: '¿Seguimos?',
-          type: 'confirm',
-          required: true,
-        },
-        {
-          id: 'o',
-          header: 'Otro',
-          prompt: 'Elige',
-          type: 'single',
-          options: options(2),
-        },
-      ],
-    };
-
-    it('renders confirm, free text, hints and tabs in the supplied language', () => {
-      const host = setup(labelled);
-      const out = host.text(140);
-      expect(out).toContain('Sí');
-      expect(out).toContain('0/2 respondidas');
-      expect(out).toContain('(obligatoria)');
-      expect(out).toContain('Enter elegir');
-      expect(out).toContain('Esc cancelar');
-      expect(out).toContain('Revisión');
-      expect(out).not.toContain('Yes');
-      host.send(KEY.tab);
-      expect(host.text(140)).toContain('Escribe algo.');
-      expect(host.text(140)).not.toContain('Type something.');
-    });
-
-    it('localizes collapse controls and recommended preview headers', () => {
-      const host = setup(labelled);
-      expect(host.text()).toContain('Ctrl+] replegar');
-      host.send(KEY.collapse);
-      expect(host.component.render(80)).toEqual([
-        ' Ask user · Ctrl+] desplegar',
-      ]);
-      host.send(KEY.collapse, KEY.tab, KEY.down, 'p');
-      expect(host.text()).toContain('Preview · ★ Recomendado');
-      expect(host.text()).not.toContain('Option 2 ★');
-    });
-
-    it('localizes review warnings for unanswered required questions', () => {
-      const host = setup(labelled);
-      host.send(KEY.tab, KEY.tab);
-      const out = host.text(140);
-      expect(out).toContain('⚠ obligatoria — sin responder');
-      expect(out).toContain('1 pregunta(s) obligatoria(s)');
-      expect(out).not.toContain('unanswered');
-    });
-
-    it('localizes the review tab while confirm values stay yes/no', () => {
-      const host = setup(labelled);
-      host.send('1');
-      expect(host.session.state.answers.c).toMatchObject({
-        values: ['yes'],
-        labels: ['Sí'],
-      });
-      host.send(KEY.tab);
-      const out = host.text(140);
-      expect(out).toContain('Revisa tus respuestas');
-      expect(out).toContain('Enviar respuestas');
-      expect(out).toContain('Volver a editar');
-      expect(out).toContain('Cancelar');
-    });
-  });
-});
-
-it('renders question context markdown and tables above the plain-text prompt', () => {
-  const host = setup(
-    {
-      questions: [
-        {
-          id: 'context',
-          header: 'Proposal',
-          type: 'single',
-          context:
-            '## Shared proposal\n\n| Plan | Cost |\n| --- | --- |\n| Safe | Low |',
-          prompt: 'Which plan should we use?',
-          options: options(2),
-        },
-      ],
-    },
-    80,
-  );
-  const frames = [host.text()];
-  for (let i = 0; i < 10; i++) {
-    host.send(KEY.altDown);
-    frames.push(host.text());
-  }
-  const text = stripTerminalSequences(frames.join('\n'));
-  expect(text).toContain('Shared proposal');
-  expect(text).not.toContain('## Shared proposal');
-  expect(text).toContain('Safe');
-  expect(text).toContain('Low');
-  expect(text).not.toContain('| --- | --- |');
-  expect(text.indexOf('Shared proposal')).toBeLessThan(
-    text.indexOf('Which plan'),
-  );
-  expect(text).toContain('Option 1');
-});
-
-it.each([
-  80, 140,
-])('scrolls long context at %i columns without hiding usable options', (width) => {
-  const host = setup(
-    {
-      questions: [
-        {
-          id: 'context',
-          header: 'Proposal',
-          type: 'single',
-          context: Array.from(
-            { length: 30 },
-            (_, i) => `Context-row-${i}`,
-          ).join('\n\n'),
-          prompt: 'Choose the plan?',
-          options: options(3),
-        },
-      ],
-    },
-    16,
-  );
-  const height = host.component.render(width).length;
-  expect(height).toBe(12);
-  expect(host.text(width)).toContain('Context-row-0');
-  expect(host.text(width)).toContain('Option 1');
-  expect(host.text(width)).toContain(width < 100 ? 'Alt+↑↓' : 'Alt+↑↓ context');
-  expect(host.text(width)).toMatch(/↓ \d+ more/);
-  const frames: string[] = [];
-  for (let i = 0; i < 100; i++) {
-    const frame = host.component.render(width);
-    expect(frame).toHaveLength(height);
-    expect(frame.every((line) => visibleWidth(line) <= width)).toBe(true);
-    expect(frame.join('\n')).toContain('Option 1');
-    frames.push(stripTerminalSequences(frame.join('\n')));
-    host.send(KEY.altDown);
-  }
-  expect(frames.join('\n')).toContain('Context-row-29');
-  expect(frames.join('\n')).toContain('Choose the plan?');
-  host.send(KEY.down, KEY.enter);
-  expect(host.results[0]?.details.answers.context.values).toEqual(['v2']);
-});
-
-it.each([
-  { rows: 57, width: 200, height: 24, promptRow: 7 },
-  { rows: 47, width: 48, height: 17, promptRow: 7 },
-])('pins the prompt and all three options below a long context at $width×$rows', ({
-  rows,
-  width,
-  height,
-  promptRow,
-}) => {
-  const host = setup(
-    {
-      questions: [
-        {
-          id: 'plan',
-          header: 'Plan',
-          type: 'single',
-          context: lines(23, 'Context'),
-          prompt: 'Which plan?',
-          options: options(3).map((option) => ({
-            ...option,
-            preview: lines(6),
-          })),
-        },
-      ],
-    },
-    rows,
-  );
-  const frame = host.component.render(width).map(stripTerminalSequences);
-  expect(frame).toHaveLength(height);
-  expect(frame[promptRow]).toContain('Which plan?');
-  expect(frame[promptRow + 1]).toContain('Option 1');
-  for (const n of [1, 2, 3]) expect(frame.join('\n')).toContain(`Option ${n}`);
-  expect(frame.slice(1, promptRow).join('\n')).toMatch(/↓ \d+ more/);
-  host.send(KEY.altDown);
-  const scrolled = host.component.render(width).map(stripTerminalSequences);
-  expect(scrolled).toHaveLength(height);
-  expect(scrolled[promptRow]).toBe(frame[promptRow]);
-  expect(scrolled.join('\n')).not.toContain('Context 0');
-  if (width < 100) {
-    host.send('p');
-    const expanded = host.component.render(width).map(stripTerminalSequences);
-    expect(expanded).toHaveLength(21);
-    expect(expanded[7]).toContain('Which plan?');
-    for (const n of [1, 2, 3])
-      expect(expanded.join('\n')).toContain(`Option ${n}`);
-    expect(expanded.join('\n')).toContain('Preview 1-4/11');
-  }
-});
-
-it.each([
-  48, 200,
-])('keeps three context body rows and a counter while windowing 30 options at %i columns', (width) => {
-  const host = setup(
-    {
-      questions: [
-        {
-          id: 'many',
-          header: 'Many',
-          type: 'single',
-          context: lines(23, 'Context'),
-          prompt: 'Pick a plan',
-          options: options(30),
-        },
-      ],
-    },
-    width === 48 ? 47 : 57,
-  );
-  const frame = host.component.render(width).map(stripTerminalSequences);
-  expect(frame[1]).toContain('Context 0');
-  expect(frame[3]).toContain('Context 1');
-  expect(frame[4]).toMatch(/↓ \d+ more/);
-  expect(frame[5]).toContain('Pick a plan');
-  expect(frame.join('\n')).toContain('1/31');
-  expect(frame.join('\n')).not.toContain('Option 30');
-  for (let i = 0; i < 29; i++) host.send(KEY.down);
-  expect(host.text(width)).toContain('Option 30');
-  expect(host.component.render(width)).toHaveLength(frame.length);
-});
-
-it.each([
-  { width: 200, rows: 57, height: 16 },
-  { width: 48, rows: 47, height: 17 },
-])('fits the 19-row context example at $width×$rows without padding to the cap', ({
-  width,
-  rows,
-  height,
-}) => {
-  const host = setup(
-    {
-      questions: [
-        {
-          id: 'sample',
-          header: 'Sample',
-          type: 'single',
-          context: lines(10),
-          prompt: 'Pick',
-          options: options(3),
-        },
-      ],
-    },
-    rows,
-  );
-  const frame = host.component.render(width);
-  expect(frame).toHaveLength(height);
-  expect(frame[6]).toMatch(/↓ \d+ more/);
-  expect(frame[7]).toContain('Pick');
-  for (const n of [1, 2, 3]) expect(frame.join('\n')).toContain(`Option ${n}`);
-  if (width < 100) {
-    host.send('p');
-    expect(host.component.render(width)).toHaveLength(20);
-    expect(host.text(width)).toContain('Preview one');
-    host.send('p');
-    expect(host.component.render(width)).toHaveLength(height);
-  }
 });
 
 it('omits the compact preview row entirely when options have no preview content', () => {
@@ -2272,12 +1609,10 @@ it('omits the compact preview row entirely when options have no preview content'
     {
       questions: [
         {
-          id: 'plain',
           header: 'Plain',
-          type: 'single',
-          prompt: 'Pick',
+          question: 'Pick',
           allowCustom: false,
-          options: options(5).map(({ value, label }) => ({ value, label })),
+          options: options(5).map(({ label }) => ({ label })),
         },
       ],
     },
@@ -2295,16 +1630,13 @@ it.each([
   'text',
   'custom',
   'optionNote',
-  'questionNote',
 ] as const)('types p normally in the %s editor without expanding previews or resizing', (mode) => {
   const host = setup(
     {
       questions: [
         {
-          id: 'draft',
           header: 'Draft',
-          prompt: 'Pick',
-          type: mode === 'text' ? 'text' : 'single',
+          question: 'Pick',
           ...(mode === 'text' ? {} : { options: options(1) }),
         },
       ],
@@ -2313,20 +1645,16 @@ it.each([
   );
   const height = host.component.render(48).length;
   if (mode === 'custom') host.send(KEY.down, KEY.enter);
-  else if (mode !== 'text') host.send(mode === 'optionNote' ? 'n' : 'N');
+  else if (mode === 'optionNote') host.send('n');
   host.send('p', KEY.shiftEnter, 'p');
   expect(host.component.render(48)).toHaveLength(height);
   host.send(KEY.esc);
-  const answer = host.session.state.answers.draft;
+  const answer = host.session.state.answers[0];
   const value =
-    mode === 'optionNote'
-      ? answer.optionNotes?.v1
-      : mode === 'questionNote'
-        ? answer.note
-        : answer.customText;
+    mode === 'optionNote' ? answer.optionNotes?.[0] : answer.customText;
   expect(value).toBe('p\np');
   expect(host.component.render(48)).toHaveLength(height);
-  if (mode === 'optionNote' || mode === 'questionNote') {
+  if (mode === 'optionNote') {
     expect(host.text(48)).toContain('▸ Preview · p');
     expect(host.text(48)).not.toContain('Preview one');
   }
@@ -2337,10 +1665,8 @@ it('caps a pinned prompt at three rows with ellipsis and leaves Alt+arrows to th
     {
       questions: [
         {
-          id: 'long',
           header: 'Long',
-          type: 'single',
-          prompt: 'First\nSecond\nThird\nFourth',
+          question: 'First\nSecond\nThird\nFourth',
           options: options(3),
         },
       ],
@@ -2356,113 +1682,14 @@ it('caps a pinned prompt at three rows with ellipsis and leaves Alt+arrows to th
 });
 
 it.each([
-  { rows: 47, width: 48, words: 80, height: 21, labelRows: 11 },
-  { rows: 57, width: 200, words: 220, height: 25, labelRows: 15 },
-])('reserves readable context before an oversized selected label at $width×$rows', ({
-  rows,
-  width,
-  words,
-  height,
-  labelRows,
-}) => {
-  const host = setup(
-    {
-      questions: [
-        {
-          id: 'long-label',
-          header: 'Plan',
-          type: 'single',
-          allowCustom: false,
-          context: Array.from(
-            { length: 20 },
-            (_, i) => `Context-${String(i).padStart(2, '0')}`,
-          ).join('\n'),
-          prompt: 'Which plan?',
-          options: [
-            { value: 'short', label: 'Short' },
-            {
-              value: 'long',
-              label: `Selected choice ${'detail '.repeat(words)}`,
-            },
-          ],
-        },
-      ],
-    },
-    rows,
-  );
-  expect(host.component.render(width)).toHaveLength(height);
-  host.send(KEY.down);
-  const frame = host.component.render(width).map(stripTerminalSequences);
-  expect(frame).toHaveLength(height);
-  for (const [index, text] of [
-    'Context-00',
-    'Context-01',
-    'Context-02',
-  ].entries()) {
-    expect(frame[index + 1]).toContain(text);
-  }
-  expect(frame[4]).toContain('↓ 17 more');
-  expect(frame[5]).toContain('Which plan?');
-  expect(frame[6]).toContain('› 2. ○ Selected choice');
-  expect(frame[5 + labelRows].split('│')[1]).toContain('…');
-  host.send(KEY.altDown);
-  const scrolled = host.component.render(width).map(stripTerminalSequences);
-  expect(scrolled).toHaveLength(height);
-  expect(scrolled.join('\n')).not.toContain('Context-00');
-  expect(scrolled[3]).toContain('Context-03');
-  expect(scrolled[4]).toContain('↑ 1 more');
-  expect(scrolled[5]).toBe(frame[5]);
-});
-
-it.each([
-  { rows: 10, contextRows: 1 },
-  { rows: 11, contextRows: 4 },
-])('degrades the context floor only below the capacity for its floor and one selected-label row ($rows rows)', ({
-  rows,
-  contextRows,
-}) => {
-  const host = setup(
-    {
-      questions: [
-        {
-          id: 'tiny',
-          header: 'Tiny',
-          type: 'single',
-          context: lines(20),
-          prompt: 'Pinned',
-          options: [
-            {
-              value: 'long',
-              label: Array.from({ length: 10 }, (_, i) => `Label-${i}`).join(
-                '\n',
-              ),
-            },
-          ],
-        },
-      ],
-    },
-    rows,
-  );
-  const frame = host.component.render(80);
-  expect(frame[contextRows]).toMatch(/↓ \d+ more/);
-  if (contextRows > 1) expect(frame[1]).toContain('line 0');
-  expect(frame[contextRows + 1]).toContain('Pinned');
-  expect(frame[contextRows + 2]).toContain('Label-0');
-  expect(frame).toHaveLength(rows);
-});
-
-it.each([
   0, 1, 4, 8, 11,
 ])('never exceeds an extremely small terminal of %i rows', (rows) => {
   const host = setup(
     {
       questions: [
         {
-          id: 'tiny',
           header: 'Tiny',
-          type: 'text',
-          prompt: 'Pinned',
-          context: lines(20),
+          question: 'Pinned',
         },
       ],
     },
@@ -2477,22 +1704,19 @@ it('disables the custom-answer row and keyboard activation when allowCustom is f
   const ui = setup({
     questions: [
       {
-        id: 'approval',
         header: 'Approval',
-        prompt: 'Allow?',
-        type: 'single',
+        question: 'Allow?',
         allowCustom: false,
-        options: [
-          { value: 'allow', label: 'Allow' },
-          { value: 'deny', label: 'Decline' },
-        ],
+        options: [{ label: 'Allow' }, { label: 'Decline' }],
       },
     ],
   });
-  expect(ui.text()).not.toContain(DEFAULT_LABELS.typeSomething);
+  expect(ui.text()).not.toContain(CONTROLS.typeOwn);
   ui.send('3');
-  expect(ui.text()).not.toContain(DEFAULT_LABELS.yourAnswer);
+  expect(ui.text()).not.toContain(CONTROLS.typeOwn);
   ui.send(KEY.down, KEY.down, KEY.enter);
-  expect(ui.results[0]?.details.answers.approval.values).toEqual(['deny']);
-  expect(ui.results[0]?.details.answers.approval.customText).toBeUndefined();
+  expect(ui.results[0]?.details.questions[0].selected).toEqual([
+    { label: 'Decline' },
+  ]);
+  expect(ui.results[0]?.details.questions[0].customText).toBeUndefined();
 });

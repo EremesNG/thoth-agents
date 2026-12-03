@@ -19,31 +19,25 @@ import {
   type AnswerState,
   buildResult,
   getAnswer,
+  hasAnswer,
   markSkipped,
   type QuestionResult,
   selectOption,
   setCustomText,
   setOptionNote,
-  setQuestionNote,
+  summarizeAnswer,
   toggleOption,
 } from '../answers.js';
+import { CONTROLS as L } from '../controls.js';
 import type { QuestionUIFactory, QuestionUISession } from '../custom-ui.js';
-import { getOwn } from '../records.js';
-import type { Question } from '../schema.js';
-import {
-  LABEL_KEYS,
-  type Labels,
-  type QuestionOption,
-  resolveLabels,
-} from '../schema.js';
+import type { Question, QuestionOption } from '../schema.js';
 import { pad, renderFrame } from './frame.js';
 import { adaptiveHeight, isWide, splitColumns, windowStart } from './layout.js';
 import { MarkdownCache } from './markdown-cache.js';
 
 type EditTarget =
-  | { kind: 'custom'; id: string }
-  | { kind: 'note'; id: string }
-  | { kind: 'optionNote'; id: string; value: string };
+  | { kind: 'custom'; question: number }
+  | { kind: 'optionNote'; question: number; option: number };
 
 type ReviewRow =
   | { kind: 'question'; index: number }
@@ -51,7 +45,6 @@ type ReviewRow =
 
 const MIN_PREVIEW_BODY_ROWS = 2;
 const MAX_PROMPT_ROWS = 3;
-const MAX_CONTEXT_ROWS = 6;
 const MAX_MEASURED_PREVIEWS = 1024;
 /** Label, native editor borders and cursor row, even before an editor opens. */
 const EDITOR_ROWS = 4;
@@ -69,8 +62,6 @@ interface Geometry {
 interface Layout extends Geometry {
   promptRows: number;
   content: number;
-  contextRows: number;
-  contextOverflow: boolean;
   listRows: number;
   previewBody: number;
 }
@@ -85,9 +76,8 @@ function fixed(lines: string[], rows: number): string[] {
   return Array.from({ length: rows }, (_, i) => lines[i] ?? '');
 }
 
-/** Free-text row index for questions that accept typed answers; absent for confirm. */
 function hasFreeText(question: Question): boolean {
-  return question.type !== 'confirm' && question.allowCustom !== false;
+  return question.allowCustom !== false;
 }
 
 function rowCount(question: Question): number {
@@ -139,14 +129,12 @@ export class QuestionnaireComponent implements Component {
   private reviewStart = 0;
   private previewScroll = 0;
   private previewExpanded = false;
-  private contextScroll = 0;
   private edit?: { target: EditTarget; editor: Editor };
   private finished = false;
   private collapsed = false;
   private readonly onAbort = () => this.finish(true, 'aborted');
   private readonly markdown = new MarkdownCache();
   private readonly layouts = new Map<string, Geometry>();
-  private readonly labels: Labels;
   private lastWidth = 80;
 
   constructor(
@@ -156,10 +144,6 @@ export class QuestionnaireComponent implements Component {
     private readonly done: (result: QuestionResult | undefined) => void,
   ) {
     this.state = session.state;
-    this.labels = resolveLabels(session.state.labels);
-    // UI phrases are single-line chrome; leave the session's raw overrides intact.
-    for (const key of LABEL_KEYS)
-      this.labels[key] = singleLine(this.labels[key]);
     this.cursors = this.state.questions.map(() => 0);
     this.starts = this.state.questions.map(() => 0);
     session.signal?.addEventListener('abort', this.onAbort, { once: true });
@@ -180,7 +164,7 @@ export class QuestionnaireComponent implements Component {
   }
 
   private get chromeRows(): number {
-    // Title, note, footer divider, hint and bottom; multi adds tabs + progress.
+    // Title, spacer, footer divider, hint and bottom; multi adds tabs + progress.
     return 5 + (this.reviewIndex === undefined ? 0 : 2);
   }
 
@@ -206,7 +190,6 @@ export class QuestionnaireComponent implements Component {
     const last = this.reviewIndex ?? this.state.questions.length - 1;
     this.tab = (tab + last + 1) % (last + 1);
     this.previewScroll = 0;
-    this.contextScroll = 0;
     this.enterTab();
   }
 
@@ -214,11 +197,12 @@ export class QuestionnaireComponent implements Component {
   private enterTab(): void {
     const question = this.question;
     if (
-      question?.type === 'text' &&
+      question &&
+      !question.options?.length &&
       hasFreeText(question) &&
-      getAnswer(this.state, question.id).status !== 'answered'
+      !hasAnswer(getAnswer(this.state, this.tab))
     ) {
-      this.openEditor({ kind: 'custom', id: question.id });
+      this.openEditor({ kind: 'custom', question: this.tab });
     }
   }
 
@@ -241,25 +225,23 @@ export class QuestionnaireComponent implements Component {
     this.previewScroll = 0;
   }
 
-  private focusedValue(question: Question): string | undefined {
-    return question.options?.[this.cursors[this.tab]]?.value;
-  }
-
   // --- answering -----------------------------------------------------------
 
   private choose(question: Question, index: number, activate: boolean): void {
     const option = question.options?.[index];
     if (!option) {
       if (hasFreeText(question)) {
-        this.openEditor({ kind: 'custom', id: question.id });
+        this.openEditor({ kind: 'custom', question: this.tab });
+      } else if (activate && !question.options?.length) {
+        this.advance();
       }
       return;
     }
-    if (question.type === 'multi') {
-      this.apply(toggleOption(this.state, question.id, option.value));
+    if (question.multiple) {
+      this.apply(toggleOption(this.state, this.tab, index));
       return;
     }
-    this.apply(selectOption(this.state, question.id, option.value));
+    this.apply(selectOption(this.state, this.tab, index));
     if (activate) this.advance();
   }
 
@@ -268,7 +250,7 @@ export class QuestionnaireComponent implements Component {
     if (!question) return;
     const index = this.cursors[this.tab];
     const isOption = index < (question.options?.length ?? 0);
-    if (question.type === 'multi' && isOption) {
+    if (question.multiple && isOption) {
       // Enter confirms a multi question; Space toggles.
       this.advance();
       return;
@@ -277,13 +259,11 @@ export class QuestionnaireComponent implements Component {
   }
 
   private openEditor(target: EditTarget): void {
-    const answer = getAnswer(this.state, target.id);
+    const answer = getAnswer(this.state, target.question);
     const initial =
       target.kind === 'custom'
         ? (answer.customText ?? '')
-        : target.kind === 'note'
-          ? (answer.note ?? '')
-          : (getOwn(answer.optionNotes, target.value) ?? '');
+        : (answer.optionNotes?.[target.option] ?? '');
     const editor = new Editor(
       this.tui,
       {
@@ -307,19 +287,19 @@ export class QuestionnaireComponent implements Component {
     const text = submittedText ?? edit.editor.getText();
     const { target } = edit;
     if (target.kind === 'custom') {
-      this.apply(setCustomText(this.state, target.id, text));
-      const question = this.state.questions.find((q) => q.id === target.id);
+      this.apply(setCustomText(this.state, target.question, text));
+      const question = this.state.questions[target.question];
       if (
         submitted &&
-        question?.type !== 'multi' &&
-        getAnswer(this.state, target.id).status === 'answered'
+        (!question.multiple || !question.options?.length) &&
+        hasAnswer(getAnswer(this.state, target.question))
       ) {
         this.advance();
       }
-    } else if (target.kind === 'note') {
-      this.apply(setQuestionNote(this.state, target.id, text));
     } else {
-      this.apply(setOptionNote(this.state, target.id, target.value, text));
+      this.apply(
+        setOptionNote(this.state, target.question, target.option, text),
+      );
     }
   }
 
@@ -335,9 +315,6 @@ export class QuestionnaireComponent implements Component {
       return;
     }
     if (this.collapsed) return;
-    if (matchesKey(data, 'alt+up') || matchesKey(data, 'alt+down')) {
-      if (this.scrollContext(matchesKey(data, 'alt+up') ? -1 : 1)) return;
-    }
     if (this.edit) {
       this.handleEditorInput(data);
       return;
@@ -431,23 +408,19 @@ export class QuestionnaireComponent implements Component {
       if (index < (question.options?.length ?? 0)) {
         this.cursors[this.tab] = index;
         this.previewScroll = 0;
-        this.choose(question, index, question.type !== 'multi');
+        this.choose(question, index, !question.multiple);
       }
       return;
     }
-    if (data === 'N' || matchesKey(data, 'shift+n')) {
-      this.openEditor({ kind: 'note', id: question.id });
-      return;
-    }
     if (data === 'n') {
-      const value = this.focusedValue(question);
-      if (value !== undefined) {
-        this.openEditor({ kind: 'optionNote', id: question.id, value });
+      const option = this.cursors[this.tab];
+      if (question.options?.[option]) {
+        this.openEditor({ kind: 'optionNote', question: this.tab, option });
       }
       return;
     }
     if (data === 'x' || matchesKey(data, 'delete')) {
-      this.apply(markSkipped(this.state, question.id));
+      this.apply(markSkipped(this.state, this.tab));
     }
   }
 
@@ -462,13 +435,11 @@ export class QuestionnaireComponent implements Component {
     ];
   }
 
-  /** First unanswered required question, else first unanswered, else the first. */
   private firstUnanswered(): number {
-    const questions = this.state.questions;
-    const open = (q: Question) =>
-      getAnswer(this.state, q.id).status !== 'answered';
-    const index = questions.findIndex((q) => q.required && open(q));
-    return index >= 0 ? index : Math.max(questions.findIndex(open), 0);
+    return Math.max(
+      this.state.answers.findIndex((answer) => !hasAnswer(answer)),
+      0,
+    );
   }
 
   private handleReviewInput(data: string): void {
@@ -504,21 +475,6 @@ export class QuestionnaireComponent implements Component {
     );
   }
 
-  private scrollContext(direction: number): boolean {
-    const question = this.question;
-    if (!question) return false;
-    const layout = this.currentLayout(this.lastWidth);
-    const total = this.contextLines(question, layout.inner).length;
-    if (total <= layout.contextRows) return false;
-    const body = Math.max(1, layout.contextRows - 1);
-    this.contextScroll = Math.min(
-      Math.max(0, this.contextScroll + direction),
-      Math.max(0, total - body),
-    );
-    this.tui.requestRender();
-    return true;
-  }
-
   // --- rendering -----------------------------------------------------------
 
   invalidate(): void {
@@ -547,13 +503,7 @@ export class QuestionnaireComponent implements Component {
         Math.min(MAX_PROMPT_ROWS, this.promptLines(q, inner).length),
       ),
     );
-    const contextNeed = Math.max(
-      0,
-      ...questions.map((q) =>
-        Math.min(MAX_CONTEXT_ROWS, this.contextLines(q, inner).length),
-      ),
-    );
-    const interactive = questions.filter((q) => q.type !== 'text');
+    const interactive = questions.filter((q) => q.options?.length);
     const lists = interactive.map((q) =>
       this.listLabels(q, wide ? left : inner),
     );
@@ -595,7 +545,7 @@ export class QuestionnaireComponent implements Component {
     );
     const height = adaptiveHeight(
       rows,
-      this.chromeRows + contextNeed + promptNeed + contentNeed,
+      this.chromeRows + promptNeed + contentNeed,
     );
     layout = {
       inner,
@@ -608,24 +558,20 @@ export class QuestionnaireComponent implements Component {
     return layout;
   }
 
-  /** Pin the prompt, fit options first, then give context its bounded viewport. */
+  /** Pin the prompt above the active options and preview. */
   private currentLayout(width: number): Layout {
     const reserved = this.layout(width);
     const question = this.question;
     const promptNeed = question
       ? this.promptLines(question, reserved.inner).length
       : 1;
-    const contextNeed = question
-      ? this.contextLines(question, reserved.inner).length
-      : 0;
-    const items =
-      question && question.type !== 'text'
-        ? this.listLabels(
-            question,
-            reserved.wide ? reserved.left : reserved.inner,
-            true,
-          )
-        : [];
+    const items = question?.options?.length
+      ? this.listLabels(
+          question,
+          reserved.wide ? reserved.left : reserved.inner,
+          true,
+        )
+      : [];
     const cursor = this.cursors[this.tab] ?? 0;
     const listNeed = listHeight(items);
     const selectedMinimum = Math.min(
@@ -636,7 +582,7 @@ export class QuestionnaireComponent implements Component {
     const previewHeader =
       showPreview || (question && this.hasFocusedPreview(question)) ? 1 : 0;
     const previewMinimum =
-      showPreview && question && question.type !== 'text'
+      showPreview && question?.options?.length
         ? Math.min(
             MIN_PREVIEW_BODY_ROWS,
             this.markdown.render(
@@ -645,44 +591,13 @@ export class QuestionnaireComponent implements Component {
             ).length,
           )
         : 0;
-    // On extremely small terminals, the editor borders/cursor and selected label
-    // still take priority over a complete prompt or the context's usual floor.
+    // On extremely small terminals, retain space for the editor or selected label.
     const promptRows = Math.min(
       MAX_PROMPT_ROWS,
       promptNeed,
-      Math.max(
-        0,
-        reserved.available - (this.edit ? 3 : 1) - (contextNeed ? 1 : 0),
-      ),
+      Math.max(0, reserved.available - (this.edit ? 3 : 1)),
     );
-    const remaining = Math.max(0, reserved.available - promptRows);
-    const minimumContent = this.edit ? 3 : Math.max(1, selectedMinimum);
-    const contextMinimum = Math.min(contextNeed, 3) + (contextNeed > 3 ? 1 : 0);
-    const contextCounter =
-      contextNeed && remaining > (this.edit ? 3 : 1) ? 1 : 0;
-    // After the pinned prompt, the full context floor needs one label row (or
-    // three native editor rows) beside it. Only below that capacity may it yield
-    // to the selected label; otherwise oversized labels clip, not the context.
-    const contextFloor =
-      remaining >= contextMinimum + (this.edit ? 3 : 1)
-        ? contextMinimum
-        : Math.min(
-            contextMinimum,
-            Math.max(contextCounter, remaining - minimumContent),
-          );
-    let contentNeed = EDITOR_ROWS;
-    if (!question) contentNeed = this.reviewRows().length + 2;
-    else if (!this.edit && question.type !== 'text') {
-      contentNeed = reserved.wide
-        ? Math.max(listNeed, previewMinimum + 1)
-        : listNeed + previewHeader + previewMinimum;
-    }
-    const contextRows = Math.min(
-      contextNeed,
-      MAX_CONTEXT_ROWS,
-      Math.max(contextFloor, remaining - contentNeed),
-    );
-    const content = remaining - contextRows;
+    const content = Math.max(0, reserved.available - promptRows);
     const listRows = reserved.wide
       ? content
       : listWindow(
@@ -702,8 +617,6 @@ export class QuestionnaireComponent implements Component {
     return {
       ...reserved,
       promptRows,
-      contextRows,
-      contextOverflow: contextNeed > contextRows,
       content,
       listRows,
       previewBody,
@@ -714,46 +627,33 @@ export class QuestionnaireComponent implements Component {
     return this.currentLayout(this.lastWidth).previewBody;
   }
 
-  /** The question stays directly above the options, independent of context scroll. */
   private promptLines(question: Question, width: number): string[] {
-    return wrapTextWithAnsi(
-      `${question.prompt}${question.required ? this.theme.fg('warning', ` (${this.labels.required})`) : ''}`,
-      width,
-    );
-  }
-
-  private contextLines(question: Question, width: number): readonly string[] {
-    return question.context?.trim()
-      ? this.markdown.render(question.context, width)
-      : [];
+    return wrapTextWithAnsi(question.question, width);
   }
 
   render(width: number): string[] {
     if (width <= 0 || this.tui.terminal.rows <= 0) return [];
     this.lastWidth = width;
-    const title = singleLine(this.state.title ?? this.labels.askUser);
+    const title = L.askUser;
     if (this.collapsed) {
       return [
         this.theme.fg(
           'dim',
-          truncateToWidth(` ${title} · Ctrl+] ${this.labels.expand}`, width),
+          truncateToWidth(` ${title} · Ctrl+] ${L.expand}`, width),
         ),
       ];
     }
     const layout = this.currentLayout(width);
     const t = this.theme;
     const onReview = this.tab === this.reviewIndex;
-    const answered = this.state.questions.filter(
-      (q) => getAnswer(this.state, q.id).status === 'answered',
-    ).length;
+    const answered = this.state.answers.filter(hasAnswer).length;
     const body = [
-      ...this.renderContext(layout),
       ...this.renderPrompt(layout),
       ...fixed(
         onReview ? this.renderReview(layout) : this.renderQuestion(layout),
         layout.content,
       ),
-      this.noteRow(),
+      '',
     ];
     const multi = this.reviewIndex !== undefined;
     const frame = renderFrame(
@@ -765,7 +665,7 @@ export class QuestionnaireComponent implements Component {
           ...(multi
             ? [
                 {
-                  title: `${answered}/${this.state.questions.length} ${this.labels.answered}`,
+                  title: `${answered}/${this.state.questions.length} ${L.answered}`,
                   rows: body,
                 },
               ]
@@ -783,7 +683,7 @@ export class QuestionnaireComponent implements Component {
   private renderPrompt(layout: Layout): string[] {
     const lines = this.question
       ? this.promptLines(this.question, layout.inner)
-      : [this.theme.bold(this.labels.reviewHeading)];
+      : [this.theme.bold(L.reviewHeading)];
     const visible = lines.slice(0, layout.promptRows);
     if (lines.length > layout.promptRows && visible.length) {
       visible[visible.length - 1] =
@@ -792,42 +692,10 @@ export class QuestionnaireComponent implements Component {
     return fixed(visible, layout.promptRows);
   }
 
-  private renderContext(layout: Layout): readonly string[] {
-    const lines = this.question
-      ? this.contextLines(this.question, layout.inner)
-      : [];
-    if (!layout.contextRows) return [];
-    if (!layout.contextOverflow) return lines;
-    const body = Math.max(0, layout.contextRows - 1);
-    this.contextScroll = Math.min(
-      this.contextScroll,
-      Math.max(0, lines.length - Math.max(1, body)),
-    );
-    const visible = lines.slice(this.contextScroll, this.contextScroll + body);
-    const below = lines.length - this.contextScroll - visible.length;
-    const indicators = [
-      this.contextScroll > 0
-        ? `↑ ${this.contextScroll} ${this.labels.more}`
-        : '',
-      below > 0 ? `↓ ${below} ${this.labels.more}` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
-    return [...visible, this.theme.fg('muted', indicators)];
-  }
-
-  private noteRow(): string {
-    const question = this.question;
-    const note = question ? getAnswer(this.state, question.id).note : undefined;
-    return note && !this.edit
-      ? this.theme.fg('muted', `✎ ${this.labels.note}: ${singleLine(note)}`)
-      : '';
-  }
-
   private renderTabs(width: number): string {
     const t = this.theme;
     const labels = this.state.questions.map((question, index) => {
-      const answered = getAnswer(this.state, question.id).status === 'answered';
+      const answered = hasAnswer(getAnswer(this.state, index));
       const text = `${answered ? '✓' : '○'} ${singleLine(question.header)}`;
       return index === this.tab
         ? t.bold(t.fg('accent', `[${text}]`))
@@ -836,8 +704,8 @@ export class QuestionnaireComponent implements Component {
     if (this.reviewIndex !== undefined) {
       labels.push(
         this.tab === this.reviewIndex
-          ? t.bold(t.fg('accent', `[${this.labels.review}]`))
-          : ` ${this.labels.review} `,
+          ? t.bold(t.fg('accent', `[${L.review}]`))
+          : ` ${L.review} `,
       );
     }
     // Drop leading tabs until the active one fits.
@@ -855,14 +723,16 @@ export class QuestionnaireComponent implements Component {
     if (!question) return [];
     const t = this.theme;
     if (this.edit) return this.renderEditor(layout);
-    const answer = getAnswer(this.state, question.id);
-    if (question.type === 'text') {
+    const answer = getAnswer(this.state, this.tab);
+    if (!question.options?.length) {
       return answer.customText
         ? wrapTextWithAnsi(
             `${t.fg('success', '✓')} ${answer.customText}`,
             layout.inner,
           )
-        : [t.fg('muted', this.labels.noTextYet)];
+        : hasFreeText(question)
+          ? [t.fg('muted', L.noTextYet)]
+          : [];
     }
     const preview = this.focusPreview(question);
     if (layout.wide) {
@@ -885,7 +755,7 @@ export class QuestionnaireComponent implements Component {
         this.hasFocusedPreview(question) &&
         layout.listRows < layout.content
       ) {
-        list.push(t.fg('muted', `▸ ${this.labels.preview} · p`));
+        list.push(t.fg('muted', `▸ ${L.preview} · p`));
       }
       return list;
     }
@@ -919,19 +789,11 @@ export class QuestionnaireComponent implements Component {
     const edit = this.edit;
     if (!edit) return [];
     const { target } = edit;
-    const question = this.state.questions.find((q) => q.id === target.id);
-    let label: string;
-    if (target.kind === 'custom') {
-      label =
-        question?.type === 'text'
-          ? this.labels.yourAnswer
-          : this.labels.typeSomething;
-    } else if (target.kind === 'note') {
-      label = this.labels.noteForQuestion;
-    } else {
-      const option = question?.options?.find((o) => o.value === target.value);
-      label = `${this.labels.noteFor} “${option?.label ?? target.value}”`;
-    }
+    const question = this.state.questions[target.question];
+    const label =
+      target.kind === 'custom'
+        ? L.typeOwn
+        : `${L.noteFor} “${question.options?.[target.option]?.label ?? ''}”`;
     const lines = edit.editor.render(layout.inner);
     // In tiny terminals the label yields to the native borders and cursor row.
     const heading =
@@ -975,12 +837,12 @@ export class QuestionnaireComponent implements Component {
     width: number,
     withDrafts = false,
   ): string[][] {
-    const answer = withDrafts ? getAnswer(this.state, question.id) : undefined;
+    const answer = withDrafts ? getAnswer(this.state, this.tab) : undefined;
     const labelWidth = Math.max(1, width - this.listIndent(question));
     return Array.from({ length: rowCount(question) }, (_, i) => {
       const option = question.options?.[i];
-      let label = option?.label ?? this.labels.typeSomething;
-      if (option && getOwn(answer?.optionNotes, option.value)) {
+      let label = option?.label ?? L.typeOwn;
+      if (option && answer?.optionNotes?.[i]) {
         label += this.theme.fg('muted', ' ✎');
       }
       if (!option && answer?.customText) {
@@ -996,7 +858,7 @@ export class QuestionnaireComponent implements Component {
     size: number,
   ): string[] {
     const t = this.theme;
-    const answer = getAnswer(this.state, question.id);
+    const answer = getAnswer(this.state, this.tab);
     const items = this.listLabels(question, width, true);
     const total = items.length;
     const cursor = this.cursors[this.tab];
@@ -1007,7 +869,7 @@ export class QuestionnaireComponent implements Component {
       this.starts[this.tab],
     );
     this.starts[this.tab] = start;
-    const multi = question.type === 'multi';
+    const multi = question.multiple;
     const indent = this.listIndent(question);
     const lines: string[] = [];
     for (let i = start; i < end; i++) {
@@ -1015,7 +877,7 @@ export class QuestionnaireComponent implements Component {
       const focused = i === cursor;
       const option = question.options?.[i];
       const checked = option
-        ? answer.values.includes(option.value)
+        ? answer.selected.includes(i)
         : Boolean(answer.customText);
       const mark = multi ? (checked ? '☑' : '☐') : checked ? '◉' : '○';
       const number = i < 9 ? `${i + 1}.` : '  ';
@@ -1049,16 +911,14 @@ export class QuestionnaireComponent implements Component {
 
   private previewTitle(question: Question): string {
     const option = question.options?.[this.cursors[this.tab]];
-    const recommended = this.labels.recommended;
+    const recommended = L.recommended;
     return option?.recommended
-      ? `${this.labels.preview} · ${this.theme.fg('success', `★ ${recommended.charAt(0).toUpperCase()}${recommended.slice(1)}`)}`
-      : this.labels.preview;
+      ? `${L.preview} · ${this.theme.fg('success', `★ ${recommended.charAt(0).toUpperCase()}${recommended.slice(1)}`)}`
+      : L.preview;
   }
 
   private previewSource(option: QuestionOption): string {
-    return (
-      option.preview ?? option.description ?? `*${this.labels.noDescription}*`
-    );
+    return option.preview ?? option.description ?? `*${L.noDescription}*`;
   }
 
   private hasFocusedPreview(question: Question): boolean {
@@ -1067,20 +927,19 @@ export class QuestionnaireComponent implements Component {
       option &&
         (option.preview?.trim() ||
           option.description?.trim() ||
-          getOwn(
-            getAnswer(this.state, question.id).optionNotes,
-            option.value,
-          )?.trim()),
+          getAnswer(this.state, this.tab).optionNotes?.[
+            this.cursors[this.tab]
+          ]?.trim()),
     );
   }
 
   private focusPreview(question: Question): string {
-    const answer = getAnswer(this.state, question.id);
+    const answer = getAnswer(this.state, this.tab);
     const option = question.options?.[this.cursors[this.tab]];
-    if (!option) return answer.customText ?? this.labels.typeOwn;
+    if (!option) return answer.customText ?? L.pressEnterToType;
     const body = this.previewSource(option);
-    const note = getOwn(answer.optionNotes, option.value);
-    return note ? `${body}\n\n**${this.labels.note}:** ${note}` : body;
+    const note = answer.optionNotes?.[this.cursors[this.tab]];
+    return note ? `${body}\n\n**${L.note}:** ${note}` : body;
   }
 
   /** Header row followed by exactly `height` rows, scrolled internally. */
@@ -1101,7 +960,7 @@ export class QuestionnaireComponent implements Component {
     const header = this.theme.fg(
       'muted',
       all.length > height
-        ? `${title} ${above + 1}-${above + visible.length}/${all.length}${above > 0 ? ` · ↑ ${above} ${this.labels.more}` : ''}${below > 0 ? ` · ↓ ${below} ${this.labels.more}` : ''}`
+        ? `${title} ${above + 1}-${above + visible.length}/${all.length}${above > 0 ? ` · ↑ ${above} ${L.more}` : ''}${below > 0 ? ` · ↓ ${below} ${L.more}` : ''}`
         : title,
     );
     return [header, ...fixed(visible, height)].map((line) =>
@@ -1121,9 +980,9 @@ export class QuestionnaireComponent implements Component {
     );
     this.reviewStart = start;
     const actions = {
-      submit: this.labels.submit,
-      back: this.labels.backToEdit,
-      cancel: this.labels.cancel,
+      submit: L.submit,
+      back: L.backToEdit,
+      cancel: L.cancel,
     };
     const lines: string[] = [];
     for (const [offset, row] of rows.slice(start, start + size).entries()) {
@@ -1132,52 +991,36 @@ export class QuestionnaireComponent implements Component {
       let text: string;
       if (row.kind === 'question') {
         const question = this.state.questions[row.index];
-        const answer = getAnswer(this.state, question.id);
-        let summary: string;
-        if (answer.status === 'answered') {
-          summary = [...answer.labels, answer.customText]
-            .filter(Boolean)
-            .join(', ')
-            .replace(/\s+/g, ' ');
-        } else if (question.required) {
-          summary = t.fg(
-            'warning',
-            `⚠ ${this.labels.required} — ${this.labels.unanswered}`,
-          );
-        } else {
-          summary = t.fg('muted', this.labels.skipped);
-        }
+        const answer = getAnswer(this.state, row.index);
+        const summary = hasAnswer(answer)
+          ? [
+              ...summarizeAnswer(question, answer).selected.map(
+                ({ label }) => label,
+              ),
+              answer.customText,
+            ]
+              .filter(Boolean)
+              .join(', ')
+              .replace(/\s+/g, ' ')
+          : t.fg('muted', L.skipped);
         text = `${prefix} ${singleLine(question.header)}: ${summary}`;
       } else {
         text = `${prefix} ▸ ${actions[row.action]}`;
       }
       lines.push(focused ? t.fg('accent', text) : text);
     }
-    const missing = this.state.questions.filter(
-      (q) => q.required && getAnswer(this.state, q.id).status !== 'answered',
-    ).length;
-    return [
-      ...fixed(lines, size),
-      '',
-      missing
-        ? t.fg('warning', `${missing} ${this.labels.requiredPending}`)
-        : '',
-    ];
+    return [...fixed(lines, size), '', ''];
   }
 
   /** One clipped row; action, navigation and cancellation survive narrow widths. */
   private renderHints(layout: Layout): string[] {
     const width = layout.inner;
-    const l = this.labels;
-    const contextHint = layout.contextOverflow
-      ? [`Alt+↑↓ ${l.scrollContext}`]
-      : [];
+    const l = L;
     let items: string[];
     if (this.edit) {
       items = [
         `Enter ${l.save}`,
         `Esc ${l.keepDraft}`,
-        ...contextHint,
         `Ctrl+] ${l.collapse}`,
         `Shift+Enter ${l.newline}`,
         `Tab ${l.switchTab}`,
@@ -1189,13 +1032,10 @@ export class QuestionnaireComponent implements Component {
         `Esc ${l.cancel.toLowerCase()}`,
         `Tab/←→ ${l.switchTab}`,
         `Ctrl+] ${l.collapse}`,
-        ...contextHint,
       ];
     } else {
       items = [
-        this.question?.type === 'multi'
-          ? `Enter ${l.next}`
-          : `Enter ${l.select}`,
+        this.question?.multiple ? `Enter ${l.next}` : `Enter ${l.select}`,
         `↑↓ ${l.move}`,
         `Esc ${l.cancel.toLowerCase()}`,
         `1-9 ${l.pick}`,
@@ -1204,10 +1044,9 @@ export class QuestionnaireComponent implements Component {
         (this.previewExpanded || this.hasFocusedPreview(this.question))
           ? [`p ${l.preview.toLowerCase()}`]
           : []),
-        ...contextHint,
         `Ctrl+] ${l.collapse}`,
-        ...(this.question?.type === 'multi' ? [`Space ${l.toggle}`] : []),
-        `n/N ${l.note.toLowerCase()}`,
+        ...(this.question?.multiple ? [`Space ${l.toggle}`] : []),
+        `n ${l.note.toLowerCase()}`,
         `x ${l.clear}`,
         ...(layout.wide || this.previewExpanded
           ? [`⇧↑↓/[ ] ${l.scrollPreview}`]

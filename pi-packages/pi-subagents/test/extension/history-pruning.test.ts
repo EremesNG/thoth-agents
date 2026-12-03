@@ -25,15 +25,28 @@ vi.mock('../../src/runner.js', async (importOriginal) => ({
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
 const env = installSubagentTestEnv();
+const pruningKey = Symbol.for('pi.subagents.historyPruning.v1');
+const originalPruningState = pruningState();
+// Reloads evaluate the extension's dependency graph again.
+const LEGACY_RELOAD_TIMEOUT = 30_000;
+let legacyReloadSettled: Promise<void> | undefined;
 let day = 0;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   vi.setSystemTime(Date.UTC(2030, 0, ++day));
 });
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
+afterEach(async () => {
+  // A test timeout does not cancel its body. Drain the reload before Vitest can
+  // retry and before the other hooks restore timers or remove the test DB.
+  try {
+    await legacyReloadSettled;
+    expect(pruningState()).toBe(originalPruningState);
+  } finally {
+    legacyReloadSettled = undefined;
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  }
+}, 0); // Do not let a second timeout release the teardown barrier.
 
 function host(extension = subagentsExtension) {
   const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
@@ -144,80 +157,95 @@ async function runDeferred() {
 }
 
 function pruningState(): { pending: boolean; idleWaiters: Set<() => void> } {
-  return Reflect.get(globalThis, Symbol.for('pi.subagents.historyPruning.v1'));
+  return Reflect.get(globalThis, pruningKey);
+}
+
+async function shutdownReload(emit: ReturnType<typeof host>) {
+  const results = await Promise.allSettled([
+    emit('session_shutdown'),
+    vi.runAllTimersAsync(),
+  ]);
+  const failure = results.find((result) => result.status === 'rejected');
+  if (failure) throw failure.reason;
+}
+
+function withLegacyReload(
+  legacy: { lastRunAt: number; pending: boolean },
+  exercise: (emit: ReturnType<typeof host>) => Promise<void>,
+) {
+  const operation = (async () => {
+    expect(pruningState()).toBe(originalPruningState);
+    let emit: ReturnType<typeof host> | undefined;
+    Reflect.set(globalThis, pruningKey, legacy);
+    try {
+      vi.resetModules();
+      emit = host(
+        (await import('../../src/extension/subagents-extension.js')).default,
+      );
+      await exercise(emit);
+    } finally {
+      try {
+        if (emit) await shutdownReload(emit);
+      } finally {
+        Reflect.set(globalThis, pruningKey, originalPruningState);
+        vi.resetModules();
+      }
+    }
+  })();
+  // The test awaits the rejecting promise; teardown only needs settlement.
+  legacyReloadSettled = operation.catch(() => {});
+  return operation;
 }
 
 describe('deferred session-start history maintenance', () => {
-  it.each([
-    false,
-    true,
-  ])('hydrates legacy reload state without changing pending=%s or the hourly throttle', async (pending) => {
-    const key = Symbol.for('pi.subagents.historyPruning.v1');
-    const previous = Reflect.get(globalThis, key);
-    const lastRunAt = Date.now() - 12345;
-    const legacy = { lastRunAt, pending };
-    let emit: ReturnType<typeof host> | undefined;
-    Reflect.set(globalThis, key, legacy);
-    try {
-      vi.resetModules();
-      emit = host(
-        (await import('../../src/extension/subagents-extension.js')).default,
-      );
-      expect(Reflect.get(globalThis, key)).toBe(legacy);
-      expect(Reflect.get(legacy, 'managers')).toBeInstanceOf(Set);
-      expect(Reflect.get(legacy, 'idleWaiters')).toBeInstanceOf(Set);
-      await emit('session_start');
-      await runDeferred();
-      expect(legacy.lastRunAt).toBe(lastRunAt);
+  it.each([false, true])(
+    'hydrates legacy reload state without changing pending=%s or the hourly throttle',
+    { timeout: LEGACY_RELOAD_TIMEOUT },
+    async (pending) => {
+      const lastRunAt = Date.now() - 12345;
+      const legacy = { lastRunAt, pending };
+      await withLegacyReload(legacy, async (emit) => {
+        expect(pruningState()).toBe(legacy);
+        expect(Reflect.get(legacy, 'managers')).toBeInstanceOf(Set);
+        expect(Reflect.get(legacy, 'idleWaiters')).toBeInstanceOf(Set);
+        await emit('session_start');
+        await runDeferred();
+        expect(legacy.lastRunAt).toBe(lastRunAt);
+        expect(legacy.pending).toBe(pending);
+      });
       expect(legacy.pending).toBe(pending);
-      await emit('session_shutdown');
-      expect(legacy.pending).toBe(pending);
-    } finally {
-      await emit?.('session_shutdown');
-      Reflect.set(globalThis, key, previous);
-      vi.resetModules();
-    }
-  });
+    },
+  );
 
-  it('schedules and gates maintenance after reloading over eligible legacy state', async () => {
-    env.writeAgent('worker');
-    const finishers = holdRuns();
-    const history = seed();
-    const key = Symbol.for('pi.subagents.historyPruning.v1');
-    const previous = Reflect.get(globalThis, key);
-    const legacy = { lastRunAt: -Infinity, pending: false };
-    let emit: ReturnType<typeof host> | undefined;
-    Reflect.set(globalThis, key, legacy);
-    try {
-      vi.resetModules();
-      emit = host(
-        (await import('../../src/extension/subagents-extension.js')).default,
-      );
-      expect(legacy).toMatchObject({ lastRunAt: -Infinity, pending: false });
-      await emit('session_start');
-      await emit.manager.run(
-        { agent: 'worker', task: 'keep reload busy', mode: 'background' },
-        emit.ctx,
-      );
-      await vi.advanceTimersByTimeAsync(30000);
-      expect(legacy.pending).toBe(true);
-      expect(pruningState().idleWaiters.size).toBe(1);
-      expect(history.getTask(env.tmp, 'old')?.transcript).toBe(
-        'execution detail',
-      );
-      finishers[0]?.();
-      await vi.runAllTimersAsync();
-      expect(history.getTask(env.tmp, 'old')?.transcript).toBeUndefined();
-      expect(legacy.pending).toBe(false);
-      expect(pruningState().idleWaiters.size).toBe(0);
-    } finally {
-      const closing = emit?.('session_shutdown');
-      await vi.runAllTimersAsync();
-      await closing;
-      Reflect.set(globalThis, key, previous);
-      vi.resetModules();
-    }
-  });
+  it(
+    'schedules and gates maintenance after reloading over eligible legacy state',
+    { timeout: LEGACY_RELOAD_TIMEOUT },
+    async () => {
+      env.writeAgent('worker');
+      const finishers = holdRuns();
+      const history = seed();
+      const legacy = { lastRunAt: -Infinity, pending: false };
+      await withLegacyReload(legacy, async (emit) => {
+        expect(legacy).toMatchObject({ lastRunAt: -Infinity, pending: false });
+        await emit('session_start');
+        await emit.manager.run(
+          { agent: 'worker', task: 'keep reload busy', mode: 'background' },
+          emit.ctx,
+        );
+        await vi.advanceTimersByTimeAsync(30000);
+        expect(legacy.pending).toBe(true);
+        expect(pruningState().idleWaiters.size).toBe(1);
+        expect(history.getTask(env.tmp, 'old')?.transcript).toBe(
+          'execution detail',
+        );
+        finishers[0]?.();
+        await vi.runAllTimersAsync();
+        expect(history.getTask(env.tmp, 'old')?.transcript).toBeUndefined();
+        expect(legacy.pending).toBe(false);
+        expect(pruningState().idleWaiters.size).toBe(0);
+      });
+    },
+  );
 
   it('cancels and detaches an owner shutdown wait while another manager stays active, allowing a later request', async () => {
     env.writeAgent('worker');

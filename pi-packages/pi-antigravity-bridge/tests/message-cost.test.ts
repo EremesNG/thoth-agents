@@ -100,20 +100,23 @@ test.each([
 });
 
 test("normalized Gemini Argon usage reports catalog API-equivalent cost", () => {
+	const catalogModel = getModels("google").find((model) => model.id === "gemini-4-argon");
+	expect(catalogModel).toBeDefined();
+	const expectedCost = calculateCost(catalogModel!, {
+		...emptyUsage(),
+		input: 1_000_000,
+		output: 1_000_000,
+		cacheRead: 1_000_000,
+		totalTokens: 3_000_000,
+	});
 	const usage = emptyUsage();
 	toPiUsage(
 		{ input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_tokens: 1_000_000 },
 		usage,
 		"gemini-4-argon",
 	);
-	expect(usage.cost).toEqual({
-		input: 2,
-		output: 10,
-		cacheRead: 0.1,
-		cacheWrite: 0,
-		total: 12.1,
-		totalFromProvider: false,
-	});
+	expect(usage.cost).toEqual({ ...expectedCost, totalFromProvider: false });
+	expect(usage.cost.total).toBeGreaterThan(0);
 	expect(usage.totalTokens).toBe(3_000_000);
 });
 

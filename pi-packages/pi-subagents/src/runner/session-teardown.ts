@@ -21,10 +21,21 @@ export type ChildShutdownHandler = (
 const SHUTDOWN_TIMEOUT_MS = 5_000;
 const BACKGROUND_SHUTDOWN_TIMEOUT_MS = 10_000;
 const teardowns = new WeakMap<ChildSession, Promise<void>>();
+const adapterShutdownHandlers = new WeakMap<
+  ChildSession,
+  ChildShutdownHandler
+>();
 const backgroundShutdownHandlers = new WeakMap<
   ChildSession,
   readonly ChildShutdownHandler[]
 >();
+
+export function registerChildAdapterShutdown(
+  session: ChildSession,
+  handler: ChildShutdownHandler,
+): void {
+  adapterShutdownHandlers.set(session, handler);
+}
 
 /** Handlers removed from ordinary emission during lean extension isolation. */
 export function registerChildBackgroundShutdown(
@@ -64,6 +75,14 @@ export function teardownSubagentSession(
     try {
       const runner = session.extensionRunner;
       const event = { type: 'session_shutdown', reason: 'quit' } as const;
+      const adapterShutdown = adapterShutdownHandlers.get(session);
+      adapterShutdownHandlers.delete(session);
+      if (adapterShutdown) {
+        await boundedCleanup(
+          () => adapterShutdown(event, runner?.createContext?.()),
+          SHUTDOWN_TIMEOUT_MS,
+        );
+      }
       const handlers = backgroundShutdownHandlers.get(session) ?? [];
       backgroundShutdownHandlers.delete(session);
       for (const handler of handlers) {

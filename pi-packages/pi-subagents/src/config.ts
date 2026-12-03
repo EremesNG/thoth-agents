@@ -43,6 +43,7 @@ export const DEFAULT_TIMEOUT_WARNING_MS = 180000;
 export const DEFAULT_MAX_TOTAL_TIMEOUT_MS = 3600000;
 export const DEFAULT_MAX_TIMEOUT_EXTENSIONS = 3;
 const DEFAULT_STALL_TIMEOUT_MS = 4 * 60 * 1000;
+export const DEFAULT_MCP_DISCOVERY_TIMEOUT_MS = 15_000;
 export const DEFAULT_TOOL_STALL_TIMEOUT_MS = 900000;
 export const DEFAULT_STALL_SUSPEND_MAX_MS = 15 * 60 * 1000;
 export const DEFAULT_ASK_TIMEOUT_MS = 10 * 60 * 1000;
@@ -531,6 +532,10 @@ export function readSubagentsConfig(cwd: string): SubagentsConfig {
     ),
     timeout_ms: positiveInteger(raw.timeout_ms, DEFAULT_TIMEOUT_MS),
     stall_timeout_ms: stallTimeoutMs,
+    mcp_discovery_timeout_ms: positiveInteger(
+      raw.mcp_discovery_timeout_ms,
+      DEFAULT_MCP_DISCOVERY_TIMEOUT_MS,
+    ),
     tool_stall_timeout_ms: Math.max(
       stallTimeoutMs,
       positiveInteger(raw.tool_stall_timeout_ms, DEFAULT_TOOL_STALL_TIMEOUT_MS),

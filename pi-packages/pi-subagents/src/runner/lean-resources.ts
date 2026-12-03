@@ -7,17 +7,13 @@ import type {
 } from '@earendil-works/pi-coding-agent';
 import { excludeOrcaManagedExtensions } from './orca-managed-extensions.js';
 
-/** Resolve once with a skip handler, then give reload a package-free snapshot. */
-export async function leanResources(
+export function childProjectTrusted(
   sdk: any,
   cwd: string,
   agentDir: string,
   ctx: any,
-  enabled: boolean,
-  filter: string[] | undefined,
   diagnostic: (message: string) => void,
-) {
-  const SettingsManager = sdk.SettingsManager;
+): boolean {
   const parentCwd = ctx?.sessionManager?.getCwd?.() ?? ctx?.cwd;
   // Lexical containment is not a trust boundary: a nested junction can point
   // outside the parent's project. Use the same canonical decision for all
@@ -68,6 +64,21 @@ export async function leanResources(
     );
   }
 
+  return trusted;
+}
+
+/** Resolve once with a skip handler, then give reload a package-free snapshot. */
+export async function leanResources(
+  sdk: any,
+  cwd: string,
+  agentDir: string,
+  ctx: any,
+  enabled: boolean,
+  filter: string[] | undefined,
+  diagnostic: (message: string) => void,
+) {
+  const SettingsManager = sdk.SettingsManager;
+  let trusted = childProjectTrusted(sdk, cwd, agentDir, ctx, diagnostic);
   // Never change the parent's manager. Trust is explicit, not create()'s default.
   let settingsManager: any;
   if (typeof SettingsManager?.create === 'function') {

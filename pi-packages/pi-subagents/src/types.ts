@@ -115,6 +115,7 @@ export type SubagentsConfig = {
   session_resources?: SubagentSessionResources;
   lean_skills?: boolean;
   lifecycle_passthrough?: string[];
+  mcp_discovery_timeout_ms?: number;
   background_handoff_shortcut?: string;
   history_panel_shortcut?: string;
   /** subagents.json: terminal execution detail retention in days (default 14; 0 disables pruning).

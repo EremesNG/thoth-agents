@@ -1,8 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ResolvedPaths } from '@earendil-works/pi-coding-agent';
+import type {
+  EventBus,
+  LoadExtensionsResult,
+  ResolvedPaths,
+  SettingsManager,
+} from '@earendil-works/pi-coding-agent';
 import {
   DEFAULT_LIFECYCLE_PASSTHROUGH,
+  DEFAULT_MCP_DISCOVERY_TIMEOUT_MS,
   OPENAI_FAST_PACKAGE,
 } from '../config.js';
 import { SubagentStructuredError } from '../error-metadata.js';
@@ -10,6 +16,7 @@ import { resolveSubagentsHistoryHome } from '../history.js';
 import { resolveEffectiveSubagentProfile } from '../profile-resolver.js';
 import {
   hasToolGlob,
+  matchesToolPattern,
   resolveEffectiveToolSelection,
 } from '../tool-patterns.js';
 import type {
@@ -28,16 +35,29 @@ import {
   structuredMetadataFromError,
 } from './event-processing.js';
 import { getInteractionSessionRegistry } from './interaction-session-registry.js';
-import { leanResources } from './lean-resources.js';
+import { childProjectTrusted, leanResources } from './lean-resources.js';
+import {
+  discoverMcpTools,
+  isExcludedSelector,
+  isMcpSelector,
+  MCP_ADAPTER_PACKAGE,
+  mcpToolExclusions,
+  probeMcpProtocol,
+} from './mcp-discovery.js';
 import { excludeOrcaManagedExtensions } from './orca-managed-extensions.js';
 import {
   createAskOrchestratorTool,
   createNotifyOrchestratorTool,
 } from './orchestrator-tool.js';
-import { detectPiRuntimeSupport, loadPiSdkModule } from './pi-sdk-module.js';
+import {
+  detectPiRuntimeSupport,
+  loadPiSdkModule,
+  supportsMcpDiscovery,
+} from './pi-sdk-module.js';
 import { buildPrompt } from './prompt.js';
 import {
   type ChildShutdownHandler,
+  registerChildAdapterShutdown,
   registerChildBackgroundShutdown,
   teardownSubagentSession,
 } from './session-teardown.js';
@@ -95,13 +115,15 @@ function resolveConfiguredTools(
   enableAskOrchestrator: boolean,
   enableNotifyOrchestrator: boolean,
   overlay?: SubagentToolOverlay,
+  allowEmpty = false,
 ): string[] {
   const registered = [...patterns, ...(overlay?.add ?? [])].some(hasToolGlob)
     ? readToolNames(context, ['getAllTools'])
     : undefined;
 
+  let permitted: string[];
   try {
-    const permitted = resolveEffectiveToolSelection(
+    permitted = resolveEffectiveToolSelection(
       patterns,
       registered,
       disallowedTools,
@@ -109,19 +131,25 @@ function resolveConfiguredTools(
       enableNotifyOrchestrator,
       overlay,
     );
-    if (!permitted.length)
-      throw new Error(
-        'The effective permitted tool selection is empty. Check tools, disallowed_tools and orchestrator tool flags.',
-      );
-    return permitted;
   } catch (error) {
     throw new NonRetryableSubagentError((error as Error).message);
+  }
+  if (!allowEmpty) requireTools(permitted);
+  return permitted;
+}
+
+function requireTools(tools: readonly string[]) {
+  if (tools.length === 0) {
+    throw new NonRetryableSubagentError(
+      'The effective permitted tool selection is empty. Check tools, disallowed_tools and orchestrator tool flags.',
+    );
   }
 }
 
 function verifyChildToolSelection(
   session: any,
   selectedToolNames: readonly string[],
+  mcpDiscovery = false,
 ): string[] {
   const registered = readToolNames(session, ['getAllTools']);
   if (!registered)
@@ -131,13 +159,31 @@ function verifyChildToolSelection(
 
   const registeredNames = new Set(registered);
   const selectedNames = new Set(selectedToolNames);
+  const globs = mcpDiscovery
+    ? selectedToolNames.filter(
+        (selector) => isMcpSelector(selector) && hasToolGlob(selector),
+      )
+    : [];
   const missing = selectedToolNames.filter(
-    (name) => !registeredNames.has(name),
+    (selector) =>
+      !registeredNames.has(selector) &&
+      !(
+        mcpDiscovery &&
+        isMcpSelector(selector) &&
+        hasToolGlob(selector) &&
+        registered.some((name) => matchesToolPattern(name, selector))
+      ),
   );
-  const unexpected = registered.filter((name) => !selectedNames.has(name));
+  const unexpected = registered.filter(
+    (name) =>
+      !selectedNames.has(name) &&
+      !globs.some((selector) => matchesToolPattern(name, selector)),
+  );
   if (
     unexpected.length ||
-    (missing.length && missing.length === selectedToolNames.length)
+    (!mcpDiscovery &&
+      missing.length &&
+      missing.length === selectedToolNames.length)
   ) {
     const details = [
       missing.length ? `missing implementation: ${missing.join(', ')}` : '',
@@ -288,6 +334,7 @@ function isolateSubagentExtensions(
   base: any,
   packages: readonly string[],
   backgroundShutdown: ChildShutdownHandler[],
+  adapterPath?: string,
 ): any {
   const listedPackages = new Set(packages);
   const packageNames = new Map<string, string | undefined>();
@@ -300,6 +347,15 @@ function isolateSubagentExtensions(
   return {
     ...base,
     extensions: (base?.extensions ?? []).map((extension: any) => {
+      if (adapterPath !== undefined && extension.resolvedPath === adapterPath) {
+        // This adapter already has only its guarded session_start handler.
+        return {
+          ...extension,
+          commands: new Map(),
+          flags: new Map(),
+          shortcuts: new Map(),
+        };
+      }
       const name = extensionPackageName(extension.resolvedPath, packageNames);
       // Never permit the adaptive-root injector, even with a programmatic config.
       const passthrough =
@@ -510,6 +566,7 @@ async function createSession(
   onActivity?: Parameters<SubagentRunner>[0]['onActivity'],
   orchestratorChannel?: SubagentOrchestratorChannel,
   skillFilter?: string[],
+  mcpSelection?: { tools: string[]; exclusions: string[] },
 ) {
   const piSdk = await loadPiSdkModule();
   const { createAgentSession, SessionManager } = piSdk;
@@ -545,6 +602,75 @@ async function createSession(
   options.modelRuntime = modelRuntime;
   if (ctx?.settingsManager) options.settingsManager = ctx.settingsManager;
   const backgroundShutdown: ChildShutdownHandler[] = [];
+  const diagnostic = (message: string) =>
+    onActivity?.({ diagnostic: true, message });
+  const mcpSupported =
+    mcpSelection && supportsMcpDiscovery(versionFromPiSdk(piSdk));
+  const events: EventBus | undefined = mcpSupported
+    ? piSdk.createEventBus?.()
+    : undefined;
+  let adapter:
+    | {
+        path: string;
+        events: EventBus;
+        protocol: NonNullable<ReturnType<typeof probeMcpProtocol>>;
+        shutdown: ChildShutdownHandler;
+      }
+    | undefined;
+  let startAdapter = true;
+  const prepareExtensions = (
+    base: LoadExtensionsResult,
+  ): LoadExtensionsResult => {
+    if (!events) return base;
+    const packageNames = new Map<string, string | undefined>();
+    const candidates = base.extensions.filter(
+      (extension) =>
+        extensionPackageName(extension.resolvedPath, packageNames) ===
+        MCP_ADAPTER_PACKAGE,
+    );
+    if (candidates.length !== 1) return base;
+    const extension = candidates[0];
+    const startup = extension.handlers.get('session_start') ?? [];
+    const shutdown = extension.handlers.get('session_shutdown') ?? [];
+    if (startup.length === 0 || shutdown.length === 0) return base;
+    const protocol = probeMcpProtocol(events);
+    if (!protocol) return base;
+    adapter = {
+      path: extension.resolvedPath,
+      events,
+      protocol,
+      async shutdown(event, context) {
+        startAdapter = false;
+        try {
+          await Promise.all(
+            shutdown.map(async (handler) => handler(event, context)),
+          );
+        } finally {
+          protocol.dispose();
+        }
+      },
+    };
+    return {
+      ...base,
+      extensions: base.extensions.map((entry) =>
+        entry !== extension
+          ? entry
+          : {
+              ...extension,
+              handlers: new Map([
+                [
+                  'session_start',
+                  startup.map(
+                    (handler): typeof handler =>
+                      async (event, context) =>
+                        startAdapter ? handler(event, context) : undefined,
+                  ),
+                ],
+              ]),
+            },
+      ),
+    };
+  };
   const DefaultResourceLoader = piSdk.DefaultResourceLoader;
   const agentDir =
     typeof piSdk.getAgentDir === 'function' ? piSdk.getAgentDir() : undefined;
@@ -553,11 +679,6 @@ async function createSession(
       throw new Error(
         'Subagent lean session resources require DefaultResourceLoader from Pi SDK.',
       );
-    const diagnostic = (message: string) =>
-      onActivity?.({
-        diagnostic: true,
-        message,
-      });
     const resources = await leanResources(
       piSdk,
       cwd,
@@ -591,12 +712,16 @@ async function createSession(
       noContextFiles: true,
       systemPromptOverride: () => systemPrompt,
       appendSystemPromptOverride: () => [],
-      extensionsOverride: (base: any) =>
-        isolateSubagentExtensions(
-          base,
+      ...(events ? { eventBus: events } : {}),
+      extensionsOverride: (base: LoadExtensionsResult) => {
+        const prepared = prepareExtensions(base);
+        return isolateSubagentExtensions(
+          prepared,
           lifecyclePassthrough,
           backgroundShutdown,
-        ),
+          adapter?.path,
+        );
+      },
     });
     await resourceLoader.reload();
     for (const entry of resourceLoader.getSkills?.().diagnostics ?? [])
@@ -623,6 +748,9 @@ async function createSession(
       settingsManager,
       noExtensions: true,
       extensionFactories: selectedBuiltinExtensionFactories(piSdk, tools),
+      ...(events
+        ? { eventBus: events, extensionsOverride: prepareExtensions }
+        : {}),
       additionalExtensionPaths: excludeOrcaManagedExtensions(
         resolved.extensions
           .filter((entry) => entry.enabled)
@@ -635,8 +763,43 @@ async function createSession(
     options.agentDir = agentDir;
     options.resourceLoader = resourceLoader;
   }
-  const created = await createAgentSession(options);
+  if (mcpSelection && adapter) {
+    options.tools = mcpSelection.tools;
+    options.excludeTools = mcpSelection.exclusions;
+    if (config.session_resources !== 'lean') {
+      const trusted = childProjectTrusted(
+        piSdk,
+        cwd,
+        agentDir,
+        ctx,
+        diagnostic,
+      );
+      if (
+        (options.settingsManager as SettingsManager).isProjectTrusted?.() !==
+        trusted
+      ) {
+        options.settingsManager = piSdk.SettingsManager.create(cwd, agentDir, {
+          projectTrusted: trusted,
+        });
+      }
+    }
+  } else if (mcpSelection) {
+    diagnostic(
+      `MCP discovery unavailable (${mcpSupported ? 'no compatible pi-mcp-adapter protocol' : 'requires Pi SDK >= 1.8.0'}); using legacy tool selection.`,
+    );
+    requireTools(tools);
+  }
+  let created: Awaited<ReturnType<typeof createAgentSession>>;
+  try {
+    created = await createAgentSession(options);
+  } catch (error) {
+    try {
+      adapter?.protocol.dispose();
+    } catch {}
+    throw error;
+  }
   registerChildBackgroundShutdown(created.session, backgroundShutdown);
+  if (adapter) registerChildAdapterShutdown(created.session, adapter.shutdown);
   let droppedTools: string[];
   try {
     if (!ctx?.modelRuntime) {
@@ -661,8 +824,34 @@ async function createSession(
       }
       await modelRuntime.refresh({ allowNetwork: false });
     }
-    droppedTools = verifyChildToolSelection(created.session, tools);
-    await emitChildSessionStart(created.session, onActivity);
+    if (mcpSelection && adapter) {
+      const outcome = await discoverMcpTools({
+        events: adapter.events,
+        protocol: adapter.protocol,
+        adapterPath: adapter.path,
+        cwd,
+        selectors: mcpSelection.tools.filter(isMcpSelector),
+        timeoutMs:
+          config.mcp_discovery_timeout_ms ?? DEFAULT_MCP_DISCOVERY_TIMEOUT_MS,
+        start: () => emitChildSessionStart(created.session, onActivity),
+        expire: () => {
+          startAdapter = false;
+        },
+        diagnostic,
+      });
+      droppedTools = verifyChildToolSelection(
+        created.session,
+        mcpSelection.tools,
+        true,
+      );
+      for (const name of droppedTools) {
+        const details = outcome(name);
+        if (details) diagnostic(`Dropped tool ${name} (${details}).`);
+      }
+    } else {
+      droppedTools = verifyChildToolSelection(created.session, tools);
+      await emitChildSessionStart(created.session, onActivity);
+    }
   } catch (error) {
     await teardownSubagentSession(created.session);
     throw error;
@@ -783,14 +972,52 @@ export const sdkSubagentRunner: SubagentRunner = async ({
   const configuredTools = definition.tools?.length
     ? definition.tools
     : config.default_tools;
+  const disallowed = definition.disallowed_tools ?? [];
+  const ask = config.enable_ask_orchestrator !== false;
+  const notify = config.enable_notify_orchestrator !== false;
+  const overlay = definition.toolOverlay;
+  const exclusions = [
+    ...new Set([
+      ...disallowed,
+      'subagent_*',
+      ...(!ask ? ['ask_orchestrator'] : []),
+      ...(!notify ? ['notify_orchestrator'] : []),
+      ...mcpToolExclusions(overlay?.remove ?? []),
+    ]),
+  ];
+  const rawMcp = [...configuredTools, ...(overlay?.add ?? [])].filter(
+    (selector) =>
+      isMcpSelector(selector) && !isExcludedSelector(selector, exclusions),
+  );
   const tools = resolveConfiguredTools(
     configuredTools,
     ctx,
-    definition.disallowed_tools ?? [],
-    config.enable_ask_orchestrator !== false,
-    config.enable_notify_orchestrator !== false,
-    definition.toolOverlay,
+    disallowed,
+    ask,
+    notify,
+    overlay,
+    rawMcp.length > 0,
   );
+  const mcpTools = [
+    ...new Set([
+      ...tools.filter(
+        (name) =>
+          !isMcpSelector(name) ||
+          !rawMcp.some((selector) => matchesToolPattern(name, selector)),
+      ),
+      ...rawMcp,
+    ]),
+  ].filter(
+    (selector) =>
+      !exclusions.some(
+        (pattern) =>
+          pattern === selector ||
+          (!hasToolGlob(selector) && matchesToolPattern(selector, pattern)),
+      ),
+  );
+  const mcpSelection = mcpTools.some(isMcpSelector)
+    ? { tools: mcpTools, exclusions }
+    : undefined;
   const systemPrompt = definition.instructions;
   const prompt =
     continuation?.prompt ?? buildPrompt(definition, task, context, tools);
@@ -831,6 +1058,7 @@ export const sdkSubagentRunner: SubagentRunner = async ({
       onActivity,
       orchestratorChannel,
       definition.skills,
+      mcpSelection,
     );
     const abortBridge = createSessionAbortBridge(session, signal);
     let unregisterInteractionSession = () => {};

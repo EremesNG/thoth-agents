@@ -24,6 +24,13 @@ function versionGte(version: number[], minimum: readonly number[]): boolean {
   return true;
 }
 
+export function supportsMcpDiscovery(version: unknown): boolean {
+  const parsed = parseVersion(
+    typeof version === 'string' ? version : undefined,
+  );
+  return Boolean(parsed && versionGte(parsed, [1, 8, 0]));
+}
+
 export function detectPiRuntimeSupport(version: unknown): {
   detected_pi_version: string | 'unknown';
   supported: boolean;

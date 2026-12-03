@@ -127,10 +127,16 @@ export default function openAiFast(pi: ExtensionAPI) {
     boundRequest = undefined;
     const base = ctx.modelRegistry.find(marker.provider, marker.baseId);
     if (!base) return;
+    // Codex can report "default" even when it serves a priority request.
+    const useRequestedTier =
+      reportedTier === undefined ||
+      (reportedTier === 'default' &&
+        marker.api === 'openai-codex-responses' &&
+        marker.serviceTier === 'priority');
     const replacement = withTierPricing(
       message,
       base,
-      reportedTier === undefined ? marker.serviceTier : reportedTier,
+      useRequestedTier ? marker.serviceTier : reportedTier,
     );
     if (replacement) return { message: replacement };
   });

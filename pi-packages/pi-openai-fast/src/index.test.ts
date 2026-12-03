@@ -353,23 +353,27 @@ describe('openai fast extension', () => {
   });
 
   it.each([
-    ['default', undefined],
-    ['unrecognized', undefined],
-    [undefined, 20],
-  ])('prices Codex -fast with reported tier %s (explicit Standard vs absent Fast)', async (serviceTier, total) => {
-    const base = pricedModel(
-      'openai-codex',
-      'gpt-6-astra',
-      'openai-codex-responses',
-    );
-    const h = await prioritizedRequest(base);
-    h.response(base, {
-      type: 'response.done',
-      response: { id: 'resp_foreground', service_tier: serviceTier },
+    ['default', 'openai-codex-responses', 'fast', 'priority', 20],
+    ['default', 'openai-codex-responses', 'ultrafast', 'ultrafast', 10],
+    ['default', 'openai-responses', 'fast', 'priority', 10],
+    ['unrecognized', 'openai-codex-responses', 'fast', 'priority', 10],
+    [undefined, 'openai-codex-responses', 'fast', 'priority', 20],
+  ] as const)('prices reported tier %s on %s for -%s (requested %s) at %s', async (serviceTier, api, variant, requestedTier, total) => {
+    const base = pricedModel('custom-openai', 'gpt-6-astra', api);
+    const h = setup([base]);
+    await h.start();
+    await h.route(`${base.provider}/${base.id}-${variant}`, 'user');
+    expect(h.request({ model: base.id })).toMatchObject({
+      service_tier: requestedTier,
     });
-    const result = h.end(assistantMessage(base));
-    if (total === undefined) expect(result).toBeUndefined();
-    else expect(result?.message).toMatchObject({ usage: { cost: { total } } });
+    const message = assistantMessage(base);
+    h.response(base, {
+      type: 'response.completed',
+      response: { id: message.responseId, service_tier: serviceTier },
+    });
+    const replacement = h.end(message)?.message as AssistantMessage | undefined;
+    if (total === 10) expect(replacement).toBeUndefined();
+    expect((replacement ?? message).usage.cost.total).toBe(total);
   });
 
   it.each([

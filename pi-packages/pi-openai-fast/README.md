@@ -66,9 +66,11 @@ A fix requires an upstream request-scoped hook.
 
 For variant requests, the displayed cost uses the response's reported tier:
 `priority` or `fast` uses Fast pricing, `ultrafast` uses Ultrafast pricing, and
-any other explicit value uses Standard. If no tier is reported, the extension
-uses the requested tier. Provider-reported totals are left unchanged. Codex
-subscription costs are API-equivalent estimates, not charges or credit usage.
+any other explicit value uses Standard, except that `openai-codex-responses`
+reports of `default` use Fast pricing when the requested tier was `priority`.
+If no tier is reported, the extension uses the requested tier. Provider-reported
+totals are left unchanged. Codex subscription costs are API-equivalent
+estimates, not charges or credit usage.
 
 Fast is ×2 Standard (×2.5 for `gpt-5.5`). For `gpt-6.2-astra` and `gpt-6.2-sol`,
 Ultrafast is ×3 Standard before March 1, 2027 at midnight Pacific time, and ×6

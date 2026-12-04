@@ -2596,6 +2596,13 @@ export function createStreamSimple(
 	};
 }
 
+export function noLiveOwnerStream(model: Model<Api>): AssistantMessageEventStream {
+	const stream = createAssistantMessageEventStream();
+	const blocks: BlockState = { partial: newAssistant(model), textIdx: null, thinkingIdx: null, started: false };
+	finalize(stream, blocks, "error", "Antigravity bridge: no live owner session found for this request.");
+	return stream;
+}
+
 /** Signal the start of the assistant turn exactly once. `start` is
  *  turn-level (analogous to Anthropic's message_start), not per-block  -  the
  *  per-block signals are text_start / thinking_start. */

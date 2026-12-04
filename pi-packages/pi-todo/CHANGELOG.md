@@ -4,6 +4,12 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-03
+
+### Changed
+
+- Updated the development SDK to Pi 1.8.0 and rebuilt with the current pi-core; the runtime peer floor is unchanged.
+
 ## [0.6.4] - 2026-11-27
 
 ### Changed

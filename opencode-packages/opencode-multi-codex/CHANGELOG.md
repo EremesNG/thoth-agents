@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
+### Changed
+
+- **Breaking:** Require OpenCode 2.3.0 or newer and update the development plugin SDK to 2.3.0.
+
 ## [0.1.1] - 2026-11-08
 
 ### Changed

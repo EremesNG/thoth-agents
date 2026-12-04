@@ -4,6 +4,8 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-03
+
 ### Changed
 
 - **Breaking:** Slim `ask_user_question` to `questions` with `header`, `question`, optional `multiple`, and optional `options` with `label`, `description?`, `preview?`, and `recommended?`. Recommendations are flags, never preselected, and several can be marked in multi-select.
@@ -12,6 +14,10 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 - Render previews below options at every width; remove the `p` toggle and side-by-side preview. Scroll overflowing previews with `[` / `]`, `PgUp` / `PgDn`, or `Shift+↑` / `Shift+↓`.
 - Add header tabs and a final **Submit** review for several questions or any multi-select, with compact navigation on narrow terminals. `Enter` submits, `Esc` dismisses, and `Tab` / `Shift+Tab` return to editing.
 - Add notes with `n`; saving one on an unpicked option picks it. Use `x` to clear an answer. Recommendations show a `★ recommended` badge without preselecting anything. `Ctrl+]` hide/dock is unchanged.
+
+### Fixed
+
+- Keep questionnaire height and spacing stable across tabs. Prioritize options over previews in small terminals and improve tabs, footer, and transcript cards.
 
 ## [0.6.3] - 2026-11-27
 

@@ -4,6 +4,21 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
+### Added
+
+- Add `-ultrafast` virtual models for eligible OpenAI Responses models.
+
+### Changed
+
+- Price usage by the reported service tier when available, without changing provider charges.
+
+### Fixed
+
+- Keep the selected service tier bound across direct routes.
+- Price Codex priority requests reported as `default` at Fast rates.
+
 ## [0.3.0] - 2026-11-03
 
 ### Changed

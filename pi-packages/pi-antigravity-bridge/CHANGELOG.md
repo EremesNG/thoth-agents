@@ -5,6 +5,12 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-03
+
+### Fixed
+
+- Route requests from hosts that freeze an unbound provider stream, such as pi-web, to the live session that owns the request’s abort signal. Reject stale or aborted signals rather than dispatching to a reopened or unrelated session (#17).
+
 ## [0.10.1] - 2026-11-27
 
 ### Changed

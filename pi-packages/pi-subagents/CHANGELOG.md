@@ -5,10 +5,16 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-03
+
 ### Added
 
 - Discover selected MCP tools in child sessions on Pi 1.8+ with a compatible pi-mcp-adapter. Discovery is bounded by `mcp_discovery_timeout_ms` (15 seconds by default), respects headless project trust and approvals, and reports unavailable tools after discovery.
 - Record child assistant tokens and cost in the parent session on Pi versions with native usage reporting, without double-counting legacy or replayed spend. Older Pi retains custom-ledger accounting. Upgrade Thoth Pi packages together; a new pi-subagents producer with an older pi-thoth-theme or pi-sidebar is unsupported.
+
+### Fixed
+
+- Honor explicit distrust of a nested child working directory even when its parent is trusted.
 
 ## [0.17.1] - 2026-11-27
 

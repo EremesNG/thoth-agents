@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-03
+
+### Changed
+
+- Updated the development SDK to Pi 1.8.0 and rebuilt with the current pi-core.
+
 ## [0.1.1] - 2026-11-15
 
 ### Fixed

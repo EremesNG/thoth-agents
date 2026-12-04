@@ -4,6 +4,8 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-03
+
 ### Fixed
 
 - Count native subagent spend only once in Session Cost while keeping the Cost panel's full subagent total and per-task amounts. Upgrade Thoth Pi packages together.

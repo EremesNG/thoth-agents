@@ -5,6 +5,12 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-03
+
+### Changed
+
+- Updated the development SDK to Pi 1.8.0 and rebuilt with the current pi-core.
+
 ## [0.6.1] - 2026-11-27
 
 ### Fixed

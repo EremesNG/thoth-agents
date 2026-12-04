@@ -2599,7 +2599,9 @@ export function createStreamSimple(
 export function noLiveOwnerStream(model: Model<Api>): AssistantMessageEventStream {
 	const stream = createAssistantMessageEventStream();
 	const blocks: BlockState = { partial: newAssistant(model), textIdx: null, thinkingIdx: null, started: false };
-	finalize(stream, blocks, "error", "Antigravity bridge: no live owner session found for this request.");
+	finalize(stream, blocks, "error",
+		"Antigravity bridge: no live owner session found for this request. " +
+		"If another extension made this request in a session_before_compact or session_before_tree handler, load the bridge before that extension.");
 	return stream;
 }
 

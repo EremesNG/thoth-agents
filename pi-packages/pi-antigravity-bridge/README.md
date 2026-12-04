@@ -158,6 +158,12 @@ Successful Pi compaction starts a fresh Antigravity conversation on the next reg
 
 Pi's summary helpers use independent, tool-denying connections, so they do not wait for or change the current conversation. They stage and verify their own private home even when `AGY_AGENTS_ROOT` selects legacy behavior for ordinary turns. Helpers refuse to dispatch if isolation or deny-hook verification fails. Ordinary gated ACP turns still refuse the legacy override.
 
+### Known limitations
+
+On multi-session hosts that share a model runtime (such as pi-web's `sessiond`), an extension loaded before the bridge can get a `no live owner session found` error if its `session_before_compact` or `session_before_tree` handler calls an Antigravity model with `event.signal`. Pi runs handlers in load order, so the bridge has not yet associated the fresh signal with the session. Handlers running after the bridge, ordinary turns, Pi's built-in compaction and branch summaries, and sessions with a bound bridge are unaffected.
+
+Load the bridge before the calling extension. In Pi 1.8.0, packages load in the order listed in `settings.json` → `packages`, with trusted project packages before user packages. Put `npm:@thoth-agents/pi-antigravity-bridge` before the calling package in the same list. Pi loads standalone extension files before packages, so reordering `packages` alone cannot move the bridge ahead of one. If both are loaded by file path instead, list the bridge entry point first in the same `extensions` array.
+
 ### Bridge surface
 
 `config.json` selects the bridge surface. Boolean keys use JSON `true`/`false`; the matching slash commands accept `on`/`off`:

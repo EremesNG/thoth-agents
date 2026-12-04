@@ -168,6 +168,7 @@ async function expectNoOwner(config: Provider, signal?: AbortSignal, staleOwner?
 	expect(events).toEqual([{ type: "error", reason: "error", error: result }]);
 	expect(result.stopReason).toBe("error");
 	expect(result.errorMessage).toMatch(/antigravity.*no live owner session/i);
+	expect(result.errorMessage).toMatch(/session_before_compact or session_before_tree handler, load the bridge before that extension/i);
 }
 
 test.each(hooks)("routes both live sessions through the frozen bootstrap stream via %s", async (hook) => {

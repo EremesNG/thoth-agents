@@ -114,8 +114,10 @@ appear below the options at every width. Several questions or any multi-select
 show header tabs and a final **Submit** tab. Narrow terminals show only
 `‹ Question N of M · Header ›` or `‹ Review ›` instead. The review lists
 `Header: answer` rows and shows `(not answered)` for missing answers. A lone
-single-choice question submits on selection. Each tab is sized to its own content
-under the 45% height cap. The whole option list takes priority over the preview,
+single-choice question submits on selection. The panel keeps one height and one
+blank-line rhythm across all tabs, set by the tallest unanswered question (a
+preview counts for at most eight rows) under the 45% cap; only a terminal resize
+changes it. The whole option list takes priority over the preview,
 which shrinks or collapses to its title rule; narrow panels also shorten the
 recommended badge to `★` and drop the multi-select reminder when rows are short.
 

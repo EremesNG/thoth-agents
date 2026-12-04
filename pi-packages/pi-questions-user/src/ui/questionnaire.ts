@@ -58,8 +58,10 @@ const ROOMY_PANE = 6;
 const EDITOR_ROWS = 4;
 /** Below this inner width the footer keeps only the essential keys. */
 const NARROW = 64;
-/** Tabs this close to the tallest one share its height instead of jittering. */
-const HEIGHT_SNAP = 2;
+/** Preview pane rows (rule and body) that count towards the panel height. */
+const PREVIEW_ROWS = 8;
+/** Preview body rows a panel must still offer before it spends rows on blanks. */
+const SPACED_PANE_BODY = 2;
 /** Top border, footer divider, footer row and bottom border. */
 const FRAME_ROWS = 4;
 
@@ -71,10 +73,14 @@ interface Body {
   hidden?: boolean;
 }
 
-/** Rows a tab wants, and the answers it was measured against. */
-interface Need {
-  of: unknown;
-  rows: number;
+/** Fixed for one terminal size, so no tab, cursor move or answer shifts it. */
+interface Layout {
+  key: string;
+  height: number;
+  /** Blank row under the tab bar. */
+  lead: string[];
+  /** Blank row under the question or review heading. */
+  gap: string[];
 }
 
 /** Exactly `rows` lines: clipped, or padded with blanks. */
@@ -97,8 +103,7 @@ export class QuestionnaireComponent implements Component {
   private view?: 'preview' | 'help';
   private readonly onAbort = () => this.finish(true, 'aborted');
   private readonly markdown = new MarkdownCache();
-  private readonly needs: (Need | undefined)[] = [];
-  private measured = '';
+  private layout: Layout = { key: '', height: 0, lead: [], gap: [] };
 
   constructor(
     private readonly session: QuestionUISession,
@@ -394,7 +399,7 @@ export class QuestionnaireComponent implements Component {
 
   invalidate(): void {
     this.markdown.clear();
-    this.needs.length = 0;
+    this.layout.key = '';
     this.edit?.editor.invalidate();
   }
 
@@ -413,7 +418,8 @@ export class QuestionnaireComponent implements Component {
     const inner = Math.max(1, width - 4);
     const tabbed = this.reviewIndex !== undefined;
     const chrome = FRAME_ROWS + (tabbed ? 1 : 0);
-    const content = Math.max(0, this.height(width, inner) - chrome);
+    this.layout = this.plan(width, inner);
+    const content = Math.max(0, this.layout.height - chrome);
     const body = this.renderBody(inner, content);
     const tabs = tabbed
       ? [
@@ -468,66 +474,123 @@ export class QuestionnaireComponent implements Component {
   }
 
   /**
-   * Each tab fits its own content under the height cap. A tab keeps one height
-   * across cursor moves and editors, and only grows when its answers add rows.
+   * One height and one vertical rhythm for the whole questionnaire. Both come
+   * from the questions alone, as if unanswered, and change only on resize.
    */
-  private height(width: number, inner: number): number {
+  private plan(width: number, inner: number): Layout {
     const rows = this.tui.terminal.rows;
     const key = `${width}x${rows}`;
-    if (key !== this.measured) {
-      this.measured = key;
-      this.needs.length = 0;
-    }
+    if (key === this.layout.key) return this.layout;
     const cap = adaptiveHeight(rows, Number.POSITIVE_INFINITY);
-    const review = this.reviewIndex;
-    const count = this.state.questions.length + (review === undefined ? 0 : 1);
-    let tallest = 0;
-    for (let tab = 0; tab < count; tab++) {
-      const of = tab === review ? this.state : getAnswer(this.state, tab);
-      let need = this.needs[tab];
-      // Off-screen tabs cannot have changed in a way the user is looking at.
-      if (!need || (tab === this.tab && need.of !== of && !this.edit)) {
-        const measured = this.measure(tab, inner, cap);
-        need = { of, rows: Math.max(measured, need?.rows ?? 0) };
-        this.needs[tab] = need;
-      }
-      tallest = Math.max(tallest, need.rows);
+    const tabbed = this.reviewIndex !== undefined;
+    const chrome = FRAME_ROWS + (tabbed ? 1 : 0);
+    const blankRows = tabbed ? 2 : 1;
+    let wanted = tabbed ? 1 + this.reviewEstimate(inner, cap) : 0;
+    for (const question of this.state.questions) {
+      if (chrome + blankRows + wanted >= cap) break;
+      wanted = Math.max(wanted, this.wantedRows(question, inner, cap));
     }
-    const own = this.needs[this.tab]?.rows ?? tallest;
-    return adaptiveHeight(rows, tallest - own <= HEIGHT_SNAP ? tallest : own);
+    const height = adaptiveHeight(rows, chrome + blankRows + wanted);
+    let blanks = blankRows;
+    for (const question of this.state.questions) {
+      if (blanks <= 0) break;
+      const content = height - chrome;
+      blanks = Math.min(
+        blanks,
+        content - this.essentialRows(question, inner, content),
+      );
+    }
+    return {
+      key,
+      height,
+      lead: tabbed && blanks > 0 ? [''] : [],
+      gap: blanks >= blankRows ? [''] : [],
+    };
   }
 
-  /** Total rows a tab wants. Measuring stops at the height cap. */
-  private measure(tab: number, inner: number, cap: number): number {
-    const tabbed = this.reviewIndex !== undefined;
-    // Frame, plus the tab row and the blank line under it.
-    const chrome = FRAME_ROWS + (tabbed ? 2 : 0);
-    const question = this.state.questions[tab];
-    // Heading, blank line and the answers.
-    if (!question) return chrome + 2 + this.reviewLines(inner).length;
-    const above = chrome + this.questionLines(question, inner).length + 1;
+  /** Question, every option with its description, and a bounded preview. */
+  private wantedRows(question: Question, width: number, cap: number): number {
+    const prompt = this.questionLines(question, width).length;
+    const blank = { selected: [] };
     let list = 0;
-    for (let i = 0; i < rowCount(question) && above + list < cap; i++) {
+    for (let i = 0; i < rowCount(question) && prompt + list < cap; i++) {
+      const item = optionItem(this.theme, question, blank, i, false, width);
+      list += item.head.length + item.extra.length;
+    }
+    const pane =
+      prompt + list < cap ? this.paneRows(question, width, PREVIEW_ROWS) : 0;
+    return prompt + Math.max(list + pane, EDITOR_ROWS);
+  }
+
+  /** What a tab cannot give up for blank rows: every label and some preview. */
+  private essentialRows(
+    question: Question,
+    width: number,
+    limit: number,
+  ): number {
+    const prompt = this.questionLines(question, width, true).length;
+    if (!question.options?.length) return prompt + EDITOR_ROWS;
+    // Measured as if everything were picked, so a later ✓ cannot overflow.
+    const picked = { selected: question.options.map((_, i) => i) };
+    let heads = 0;
+    let extra = 0;
+    for (let i = 0; i < rowCount(question) && prompt + heads < limit; i++) {
       const item = optionItem(
         this.theme,
         question,
-        getAnswer(this.state, tab),
+        picked,
         i,
         false,
-        inner,
+        width,
+        true,
       );
-      list += item.head.length + item.extra.length;
+      heads += item.head.length;
+      extra = Math.max(extra, item.extra.length);
     }
-    let pane = 0;
+    if (prompt + heads >= limit) return limit;
+    return (
+      prompt +
+      heads +
+      extra +
+      this.paneRows(question, width, 1 + SPACED_PANE_BODY)
+    );
+  }
+
+  /** Rows of the largest preview pane, counted up to `limit`. */
+  private paneRows(question: Question, width: number, limit: number): number {
+    let rows = 0;
     for (const option of question.options ?? []) {
-      if (above + list + pane >= cap) break;
+      if (rows >= limit) break;
       if (option.preview?.trim())
-        pane = Math.max(
-          pane,
-          1 + this.markdown.render(option.preview, inner).length,
+        rows = Math.max(
+          rows,
+          1 + this.markdown.render(option.preview, width).length,
         );
     }
-    return above + Math.max(list + pane, EDITOR_ROWS);
+    return Math.min(rows, limit);
+  }
+
+  /**
+   * Review heading plus the longest likely answers (all picks of a multi, the
+   * longest label otherwise), so answering never has to grow the panel.
+   */
+  private reviewEstimate(width: number, cap: number): number {
+    let rows = 1;
+    for (const question of this.state.questions) {
+      if (rows >= cap) break;
+      let value: string = L.notAnswered;
+      for (const { label } of question.options ?? []) {
+        if (value.length >= width * cap) break;
+        if (question.multiple)
+          value = value === L.notAnswered ? label : `${value}, ${label}`;
+        else if (label.length > value.length) value = label;
+      }
+      rows += wrap(
+        `${singleLine(question.header)}: ${singleLine(value)}`,
+        width - 2,
+      ).length;
+    }
+    return rows;
   }
   private questionLines(
     question: Question,
@@ -576,6 +639,8 @@ export class QuestionnaireComponent implements Component {
   ): Body {
     const t = this.theme;
     const cursor = this.cursors[this.tab];
+    const { lead, gap } = this.layout;
+    const available = content - lead.length - gap.length;
     const preview = this.previewLines(question, width);
     const previewRule = preview.length ? 1 : 0;
     const headRows = (list: OptionItem[]) =>
@@ -592,7 +657,7 @@ export class QuestionnaireComponent implements Component {
       (question.options?.some((option) => option.preview?.trim())
         ? ROOMY_PANE
         : 0);
-    if (wanted > content) {
+    if (wanted > available) {
       items = this.optionItems(question, width, true);
       prompt = this.questionLines(question, width, true);
     }
@@ -600,16 +665,16 @@ export class QuestionnaireComponent implements Component {
     const heads = headRows(items);
     // The whole list outranks all but one question line; a list that has to
     // scroll anyway leaves the question two.
-    const listMax = content - previewRule - Math.min(2, prompt.length);
+    const listMax = available - previewRule - Math.min(2, prompt.length);
     const listWant = Math.max(
       focused.head.length,
-      heads < content - previewRule ? heads : Math.min(heads, listMax),
+      heads < available - previewRule ? heads : Math.min(heads, listMax),
     );
     const promptRows = Math.max(
-      Math.min(1, content),
-      Math.min(prompt.length, content - previewRule - listWant),
+      Math.min(1, available),
+      Math.min(prompt.length, available - previewRule - listWant),
     );
-    const room = content - promptRows;
+    const room = available - promptRows;
     // A rule never costs the focused label its rows.
     const ruleFor = (lines: number) =>
       lines && room > focused.head.length ? 1 : 0;
@@ -643,17 +708,8 @@ export class QuestionnaireComponent implements Component {
         : item.head,
     );
     const list = this.renderList(shown, width, Math.max(0, room - rule));
-    let spare = room - list.length - rule - minBody;
-    const gap = spare-- > 0 ? [''] : [];
-    const lead = this.reviewIndex !== undefined && spare > 0 ? [''] : [];
     const paneBody = rule
-      ? Math.max(
-          0,
-          Math.min(
-            pane.length,
-            room - list.length - 1 - gap.length - lead.length,
-          ),
-        )
+      ? Math.max(0, Math.min(pane.length, room - list.length - rule))
       : 0;
     const promptOverflow = prompt.length - promptRows;
     const overflow = promptOverflow + (paneBody ? pane.length - paneBody : 0);
@@ -702,12 +758,15 @@ export class QuestionnaireComponent implements Component {
       ...(details.length && preview.length ? [''] : []),
       ...preview,
     ];
-    const head = item?.head.slice(0, Math.max(0, content - 2)) ?? [];
-    const size = Math.max(0, content - head.length - 1);
+    const { lead } = this.layout;
+    const room = content - lead.length;
+    const head = item?.head.slice(0, Math.max(0, room - 2)) ?? [];
+    const size = Math.max(0, room - head.length - 1);
     this.scroll = Math.min(this.scroll, Math.max(0, lines.length - size));
     this.page = Math.max(1, size >> 1);
     return {
       rows: [
+        ...lead,
         ...head,
         ...this.renderPane(
           lines,
@@ -729,15 +788,13 @@ export class QuestionnaireComponent implements Component {
     const t = this.theme;
     const keys = hints.filter(({ key }) => key !== '?');
     const column = Math.max(...keys.map(({ key }) => visibleWidth(key))) + 2;
-    const heading = t.bold(truncateToWidth(L.keys, width));
-    if (keys.length >= content)
-      return [
-        heading,
-        ...footerLines(t, keys, width, Math.max(0, content - 1)),
-      ];
+    const { lead, gap } = this.layout;
+    const above = [...lead, t.bold(truncateToWidth(L.keys, width)), ...gap];
+    const room = Math.max(0, content - above.length);
+    if (keys.length > room)
+      return [...above, ...footerLines(t, keys, width, room)];
     return [
-      heading,
-      ...(keys.length + 1 < content ? [''] : []),
+      ...above,
       ...keys.map(({ key, label }) =>
         truncateToWidth(
           `${t.fg('text', key)}${' '.repeat(column - visibleWidth(key))}${t.fg('dim', label)}`,
@@ -822,17 +879,18 @@ export class QuestionnaireComponent implements Component {
             ),
           ]
         : [];
+    const { lead, gap } = this.layout;
     const prompt = this.questionLines(question, width);
     const promptRows = Math.max(
       0,
-      Math.min(prompt.length, content - heading.length - needed),
+      Math.min(
+        prompt.length,
+        content - lead.length - gap.length - heading.length - needed,
+      ),
     );
     const visible = prompt.slice(0, promptRows);
     if (prompt.length > promptRows && visible.length)
       visible[visible.length - 1] += this.theme.fg('muted', ' …');
-    const spare = content - promptRows - heading.length - lines.length;
-    const gap = spare > 0 && promptRows ? [''] : [];
-    const lead = this.reviewIndex !== undefined && spare > 1 ? [''] : [];
     const above = [...lead, ...visible, ...gap, ...heading];
     const rows = content - above.length;
     if (lines.length <= rows) return { rows: [...above, ...lines] };
@@ -884,9 +942,7 @@ export class QuestionnaireComponent implements Component {
   private renderReview(width: number, content: number): Body {
     const answers = this.reviewLines(width);
     const heading = [this.theme.bold(truncateToWidth(L.reviewHeading, width))];
-    const spare = content - heading.length - answers.length;
-    const gap = spare > 0 ? [''] : [];
-    const lead = spare > 1 ? [''] : [];
+    const { lead, gap } = this.layout;
     const above = [...lead, ...heading, ...gap];
     const size = Math.max(0, content - above.length);
     const clipped = answers.length > size;

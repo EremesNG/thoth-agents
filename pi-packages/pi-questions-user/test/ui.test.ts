@@ -94,6 +94,7 @@ function setup(
     handleInput(d: string): void;
     render(w: number): string[];
     dispose?(): void;
+    invalidate(): void;
   };
   dispose = () => component.dispose?.();
   mounted = results.length === 0;
@@ -1142,7 +1143,7 @@ describe('questionnaire UI', () => {
 
     it.each([
       80, 140,
-    ])('keeps one height per tab across cursor moves and editors at %i columns', (width) => {
+    ])('keeps one height across tabs, cursor moves and editors at %i columns', (width) => {
       for (const kit of [false, true]) {
         if (kit) kitToken = registerRenderKit(createTestRenderKit(), {});
         const host = setup(uneven, 40);
@@ -1159,12 +1160,7 @@ describe('questionnaire UI', () => {
         host.send(KEY.esc);
         for (let i = 0; i < 5; i++) {
           host.send(KEY.tab);
-          const tab = height();
-          expect(tab).toBeLessThanOrEqual(18);
-          host.send(KEY.shiftTab);
-          height();
-          host.send(KEY.tab);
-          expect(height()).toBe(tab);
+          expect(height()).toBe(first);
         }
         if (kit) {
           withdrawRenderKit(kitToken as symbol);
@@ -1221,7 +1217,9 @@ describe('questionnaire UI', () => {
         setup(uneven, rows).component.render(140).length;
       expect(height(40)).toBe(18);
       expect(height(60)).toBe(27);
-      expect(height(100)).toBe(45);
+      // Only a bounded part of the long preview counts towards the height.
+      expect(height(100)).toBeGreaterThan(27);
+      expect(height(100)).toBeLessThanOrEqual(45);
     });
   });
 });
@@ -1253,8 +1251,7 @@ it.each([
   const value =
     mode === 'optionNote' ? answer.optionNotes?.[0] : answer.customText;
   expect(value).toBe('p\np');
-  // Saved text may add rows beneath its option; it never shrinks the tab.
-  expect(host.component.render(48).length).toBeGreaterThanOrEqual(height);
+  expect(host.component.render(48)).toHaveLength(height);
 });
 
 it.each([
@@ -1610,61 +1607,86 @@ const marked = {
 const inner = (frame: string[]) =>
   frame.map((line) => stripTerminalSequences(line).slice(2, -2).trimEnd());
 
-/** Blank rows directly above the footer divider. */
-const trailingBlanks = (frame: string[]) => {
-  const rows = inner(frame).slice(1, -3);
-  return rows.length - rows.join('\n').trimEnd().split('\n').length;
-};
+/** Every tab of `live` in order: both questions and Submit. */
+function eachTab(host: ReturnType<typeof setup>, width: number) {
+  return [0, 1, 2].map(() => {
+    const frame = host.component.render(width);
+    host.send(KEY.tab);
+    return inner(frame);
+  });
+}
 
-describe('content-sized height', () => {
+describe('one height for the whole questionnaire', () => {
   it.each([
-    40, 120,
-  ])('sizes short tabs and Submit to their content at %i columns', (width) => {
-    const host = setup(live, 40);
-    const first = host.component.render(width);
-    expect(first.length).toBeLessThan(18);
-    expect(trailingBlanks(first)).toBe(0);
-    host.send(KEY.tab);
-    const features = host.component.render(width);
-    expect(features.length).toBeLessThanOrEqual(18);
-    for (let i = 0; i < 5; i++) {
-      host.send(KEY.down);
-      expect(host.component.render(width)).toHaveLength(features.length);
+    { width: 40, rows: 30 },
+    { width: 40, rows: 40 },
+    { width: 145, rows: 40 },
+    { width: 145, rows: 80 },
+  ])('never changes across tabs, cursor moves, views or answers at $width×$rows', ({
+    width,
+    rows,
+  }) => {
+    const host = setup(live, rows);
+    const height = host.component.render(width).length;
+    const same = () =>
+      expect(host.component.render(width)).toHaveLength(height);
+    for (let tab = 0; tab < 3; tab++) {
+      for (let i = 0; i < 6; i++) {
+        host.send(KEY.down);
+        same();
+      }
+      host.send(KEY.tab);
+      same();
     }
-    host.send(KEY.tab);
-    const review = host.component.render(width);
-    expect(review.length).toBeLessThanOrEqual(12);
-    expect(trailingBlanks(review)).toBe(0);
+    host.send('1', KEY.shiftTab, 'n', 'a', KEY.shiftEnter, 'b', KEY.shiftEnter);
+    same();
+    host.send('c', KEY.esc);
+    same();
+    host.send('p');
+    same();
+    host.send('?');
+    same();
+    host.send(KEY.esc, KEY.tab, ' ', KEY.down, ' ', KEY.tab);
+    same();
+    host.component.invalidate();
+    same();
   });
 
-  it('keeps one height between tabs that differ by only a row or two', () => {
-    const host = setup(
-      {
-        questions: [
-          { header: 'A', question: 'p', options: options(3).slice(1) },
-          { header: 'B', question: 'p', options: options(4).slice(1) },
-        ],
-      },
-      60,
-    );
-    const first = host.component.render(80).length;
-    host.send(KEY.tab);
-    expect(host.component.render(80)).toHaveLength(first);
+  it('counts only a bounded part of a long preview', () => {
+    const height = (preview: string) =>
+      setup(
+        {
+          questions: [
+            { header: 'A', question: 'p', options: [{ label: 'x', preview }] },
+            { header: 'B', question: 'p', options: [{ label: 'y' }] },
+          ],
+        },
+        100,
+      ).component.render(80).length;
+    expect(height(lines(40))).toBe(height(lines(8)));
+    expect(height(lines(40))).toBeLessThanOrEqual(18);
   });
 
-  it('grows to fit a saved note instead of hiding descriptions', () => {
-    const host = setup(
-      { questions: [live.questions[0], live.questions[1]] },
-      60,
-    );
-    const before = host.component.render(80).length;
-    host.send('n', 'one', KEY.shiftEnter, 'two', KEY.esc);
-    const after = host.component.render(80);
-    expect(after.length).toBeGreaterThan(before);
-    expect(after.join('\n')).toContain('Tests, then demo');
+  it.each([
+    { width: 40, rows: 30, blank: false },
+    { width: 40, rows: 40, blank: true },
+    { width: 145, rows: 40, blank: true },
+  ])('spaces every tab by the same rule at $width×$rows', ({
+    width,
+    rows,
+    blank,
+  }) => {
+    const [first, features, review] = eachTab(setup(live, rows), width);
+    for (const frame of [first, features, review])
+      expect(frame[2] === '').toBe(blank);
+    for (const frame of [first, features]) {
+      const option = frame.findIndex((row) => /^[› ] +1\. /.test(row));
+      expect(frame[option - 1] === '').toBe(blank);
+    }
+    const heading = review.indexOf(CONTROLS.reviewHeading);
+    expect(review[heading + 1] === '').toBe(blank);
   });
 });
-
 describe('tabs and rhythm', () => {
   it('highlights the active tab without bracket markers, spaced from the question and options', () => {
     const host = setup(live, 40, undefined, createState(live), marked);

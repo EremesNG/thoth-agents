@@ -838,10 +838,10 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 		}
 	};
 	const owner = new SignalOwner(streamSimple, () => !stopped && canUseRuntime());
-	pi.on("agent_start", (_event, ctx) => mapSignal(() => ctx.signal, owner));
-	pi.on("turn_start", (_event, ctx) => mapSignal(() => ctx.signal, owner));
-	pi.on("session_before_compact", (event) => mapSignal(() => event.signal, owner));
-	pi.on("session_before_tree", (event) => mapSignal(() => event.signal, owner));
+	pi.on("agent_start", (_event, ctx) => mapSignal(ctx, () => ctx.signal, owner));
+	pi.on("turn_start", (_event, ctx) => mapSignal(ctx, () => ctx.signal, owner));
+	pi.on("session_before_compact", (event, ctx) => mapSignal(ctx, () => event.signal, owner));
+	pi.on("session_before_tree", (event, ctx) => mapSignal(ctx, () => event.signal, owner));
 
 	pi.registerProvider("antigravity", {
 		name: "Antigravity (agy)",
@@ -930,7 +930,7 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 	pi.on("session_start", async (event, ctx) => {
 		// Open synchronously so a later shutdown can close this generation even
 		// while startup awaits teardown. The owner is unusable until stopped clears.
-		owner.open();
+		owner.open(ctx.modelRegistry);
 		sessionMode = ctx.mode;
 		if (shutdownFlight) await shutdownFlight;
 		stopped = false;

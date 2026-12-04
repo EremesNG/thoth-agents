@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   cpSync,
   mkdirSync,
@@ -185,6 +185,24 @@ afterAll(() => {
   vi.unstubAllEnvs();
 });
 
+function runMarketplaceCli(fixture: Fixture) {
+  const scripts = join(fixture.pluginWork, 'scripts');
+  mkdirSync(scripts);
+  const script = join(scripts, 'publish-marketplace.mjs');
+  cpSync(join(process.cwd(), 'scripts', 'publish-marketplace.mjs'), script);
+  return spawnSync(process.execPath, [script], {
+    cwd: fixture.pluginWork,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      THOTH_MARKETPLACE_REPOSITORY: fixture.centralRemote,
+      THOTH_PLUGIN_REPOSITORY: fixture.pluginRemote,
+    },
+    timeout: 30_000,
+    windowsHide: true,
+  });
+}
+
 afterEach(() => {
   for (const root of temporaryRoots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
@@ -307,6 +325,9 @@ describe('thoth-agents marketplace publication', () => {
         pluginName: 'thoth-agents',
         centralRepository: fixture.centralRemote,
         pluginRepository: fixture.pluginRemote,
+        beforePush: async () => {
+          throw new Error('An already-current catalog must not push');
+        },
       }),
     ).toMatchObject({ status: 'current', version: '0.3.12' });
     const retry = cloneCentral(fixture, 'retry-checkout');
@@ -315,6 +336,61 @@ describe('thoth-agents marketplace publication', () => {
       packageBefore,
     );
   }, 60_000);
+
+  test('reports bounded, redacted git diagnostics after a CLI push rejection', () => {
+    const fixture = createFixture();
+    const secrets = [
+      'url-credential-fixture',
+      'ghs_' + 'appfixture123',
+      'gho_' + 'oauthfixture456',
+      'github_pat_' + 'finegrainedfixture789',
+      'encoded-header-fixture',
+    ];
+    writeFileSync(
+      join(fixture.centralRemote, 'hooks', 'pre-receive'),
+      [
+        '#!/bin/sh',
+        "echo 'old diagnostic' >&2",
+        ...Array.from({ length: 50 }, () => "echo 'padding line' >&2"),
+        `echo '${'x'.repeat(6_000)}' >&2`,
+        `echo 'https://x-access-token:${secrets[0]}@example.invalid/catalog' >&2`,
+        `echo '${secrets.slice(1, 4).join(' ')}' >&2`,
+        `echo 'Authorization: Basic ${secrets[4]}' >&2`,
+        "echo 'fixture: catalog rules rejected the update' >&2",
+        'exit 1',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+
+    const result = runMarketplaceCli(fixture);
+    expect(result.status).toBe(1);
+    expect(result.stderr.split('\n')[0]).toContain(
+      'Marketplace publication failed: Marketplace push was rejected;',
+    );
+    expect(result.stderr).toContain(
+      'fixture: catalog rules rejected the update',
+    );
+    expect(result.stderr).toContain('example.invalid/catalog');
+    expect(result.stderr).not.toContain('old diagnostic');
+    expect(Buffer.byteLength(result.stderr)).toBeLessThan(5_000);
+    for (const secret of secrets) expect(result.stderr).not.toContain(secret);
+  }, 45_000);
+
+  test('reports a failing git clone without leaking credentials from its command', () => {
+    const fixture = createFixture();
+    const secret = 'invalid-clone-credential';
+    const result = runMarketplaceCli({
+      ...fixture,
+      centralRemote: `file:///nonexistent/x-access-token:${secret}@invalid-repository`,
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(
+      /^Marketplace publication failed: git clone /u,
+    );
+    expect(result.stderr).toContain('stderr:');
+    expect(result.stderr).not.toContain(secret);
+  }, 45_000);
 
   test('fails clearly when the package tag is not visible', async () => {
     const fixture = createFixture('0.3.13', false);

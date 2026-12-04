@@ -430,6 +430,105 @@ describe('release workflow OpenCode packages', () => {
   });
 });
 
+describe('release workflow root publication', () => {
+  test('guards the original publish commands with exact-version and release lookups', () => {
+    const publish = byName('Publish to npm');
+    expect(publish.if).toContain("steps.wait-ci.outcome == 'success'");
+    expect(publish.run).toContain(`npm view "\${name}@\${version}" version`);
+    expect(publish.run).toContain('npm publish --ignore-scripts');
+
+    const release = byName('Create GitHub release');
+    expect(release.if).toContain("steps.wait-ci.outcome == 'success'");
+    expect(release.run).toContain('if gh release view "$GITHUB_REF_NAME"');
+    expect(release.run).toContain('gh release create "$GITHUB_REF_NAME"');
+    expect(release.run).toContain('--verify-tag');
+    expect(release.run).toContain('--notes-file release-notes.md');
+  });
+
+  test.skipIf(!hasGnuTimeout)(
+    'skips npm publish only on an exact successful lookup',
+    () => {
+      const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as {
+        version: string;
+      };
+      for (const lookup of [
+        {
+          reply: `echo '${version}'; echo 'npm warn fixture' >&2`,
+          skip: true,
+          warn: false,
+          status: 0,
+        },
+        { reply: 'echo 0.0.0-fixture', skip: false, warn: false, status: 0 },
+        {
+          reply: 'echo "npm error code E404" >&2; return 1',
+          skip: false,
+          warn: false,
+          status: 0,
+        },
+        {
+          reply: `echo '${version}'; echo 'npm error code E401' >&2; return 1`,
+          skip: false,
+          warn: true,
+          status: 23,
+        },
+      ]) {
+        const result = spawnSync('bash', ['--noprofile', '--norc'], {
+          encoding: 'utf8',
+          timeout: 30_000,
+          input: `npm() {
+  if [[ "$1" == view ]]; then
+    ${lookup.reply}
+  else
+    echo "npm $*"
+    return ${lookup.status}
+  fi
+}
+${byName('Publish to npm').run}`,
+        });
+        expect(result.error).toBeUndefined();
+        expect(result.status).toBe(lookup.status);
+        expect(result.stdout.includes('::notice::')).toBe(lookup.skip);
+        expect(result.stdout.includes('npm publish --ignore-scripts')).toBe(
+          !lookup.skip,
+        );
+        expect(result.stdout.includes('::warning::')).toBe(lookup.warn);
+        if (lookup.warn) expect(result.stdout).toContain('npm error code E401');
+      }
+    },
+    30_000,
+  );
+
+  test.skipIf(!hasGnuTimeout)(
+    'does not create an existing GitHub release',
+    () => {
+      for (const { found, status } of [
+        { found: true, status: 0 },
+        { found: false, status: 0 },
+        { found: false, status: 23 },
+      ]) {
+        const result = spawnSync('bash', ['--noprofile', '--norc'], {
+          encoding: 'utf8',
+          timeout: 30_000,
+          input: `export GITHUB_REF_NAME=v1.2.3
+gh() {
+  if [[ "$1 $2 $3" == 'release view v1.2.3' ]]; then return ${found ? 0 : 1}; fi
+  echo "gh $*"
+  return ${status}
+}
+${byName('Create GitHub release').run}`,
+        });
+        expect(result.error).toBeUndefined();
+        expect(result.status).toBe(status);
+        expect(result.stdout.includes('::notice::')).toBe(found);
+        expect(
+          result.stdout.includes('gh release create v1.2.3 --verify-tag'),
+        ).toBe(!found);
+      }
+    },
+    30_000,
+  );
+});
+
 describe('release workflow Pi packages', () => {
   test('publishes Pi packages before root npm publish', () => {
     const pi = byName('Publish Pi packages');

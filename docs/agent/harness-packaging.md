@@ -827,7 +827,11 @@ After the gate:
    `--exclude-path`, `--package-tags`).
 4. Root `npm publish`, GitHub release, then marketplace publication.
 
-A Pi publish failure blocks the root publish.
+A Pi publish failure blocks the root publish. After a partial failure, rerun the
+workflow for the same tag: it skips an exact root version already on npm and an
+existing GitHub release, and the marketplace step succeeds if the catalog is
+already current. Marketplace failures log bounded Git diagnostics, including
+stderr, with credentials redacted.
 
 ### Bumping
 

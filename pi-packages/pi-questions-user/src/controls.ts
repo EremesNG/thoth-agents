@@ -40,4 +40,11 @@ export const CONTROLS = {
   dismiss: 'dismiss',
   hide: 'hide',
   expand: 'expand',
+  full: 'full',
+  open: 'to open',
+  previewKey: 'preview',
+  back: 'back',
+  anyKey: 'any key',
+  keys: 'Keys',
+  waiting: 'Waiting for your answer',
 } as const;

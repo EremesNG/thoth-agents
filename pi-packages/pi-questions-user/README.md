@@ -114,7 +114,10 @@ appear below the options at every width. Several questions or any multi-select
 show header tabs and a final **Submit** tab. Narrow terminals show only
 `‹ Question N of M · Header ›` or `‹ Review ›` instead. The review lists
 `Header: answer` rows and shows `(not answered)` for missing answers. A lone
-single-choice question submits on selection.
+single-choice question submits on selection. Each tab is sized to its own content
+under the 45% height cap. The whole option list takes priority over the preview,
+which shrinks or collapses to its title rule; narrow panels also shorten the
+recommended badge to `★` and drop the multi-select reminder when rows are short.
 
 The expanded questionnaire replaces the editor through pi-core's shared editor
 slot; it is not an overlay and does not cover the chat. Native scrollback works in
@@ -163,7 +166,10 @@ operator's explicit tool loadout.
 - In **Submit**, `Enter` submits, `Esc` dismisses, and `Tab` / `Shift+Tab`
   return to editing.
 - Scroll an overflowing preview with `[` / `]`, `PgUp` / `PgDn`, or
-  `Shift+↑` / `Shift+↓`.
+  `Shift+↑` / `Shift+↓`. Press `p` to read the focused option's description and
+  preview over the whole panel; `p`, `Enter` or `Esc` returns.
+- Narrow footers show only the essential keys. Press `?` for the full list; any
+  key closes it.
 - Press `n` to add a note to the focused option. Saving a note on an unpicked
   option picks it. Press `x` to clear the answer.
 - `Ctrl+]` collapses or expands the questionnaire. While collapsed, other

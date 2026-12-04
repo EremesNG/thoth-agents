@@ -101,7 +101,7 @@ interface SummaryOptions {
   expanded?: boolean;
 }
 
-const COLLAPSED_ROWS = 10;
+const COLLAPSED_ROWS = 24;
 const plain: Paint = (_role, text) => text;
 
 function renderState(context: RenderContext | undefined): RenderState {
@@ -150,9 +150,8 @@ function pendingRows(headers: string[], paint: Paint, width: number): string[] {
 }
 
 /**
- * The Submit tab's `Header: answer` rows, with notes beneath. Expanded adds each
- * prompt above its row and wraps everything in full. Never reads plain content
- * when details exist.
+ * The Submit tab's `Header: answer` rows, wrapped, with notes beneath. Expanded
+ * adds each prompt above its row. Never reads plain content when details exist.
  */
 export function summarizeResult(
   details: QuestionDetails | undefined,
@@ -176,9 +175,10 @@ export function summarizeResult(
   const expanded = options.expanded === true;
   const g = glyphs();
   const rows: string[] = [];
+  // Answers and notes are the record of the exchange: always shown in full.
   const add = (first: string, rest: string, text: string) => {
-    if (expanded) rows.push(...hang(text, first, rest, width));
-    else rows.push(truncateToWidth(`${first}${text}`, width, g.ellipsis));
+    if (Number.isFinite(width)) rows.push(...hang(text, first, rest, width));
+    else rows.push(`${first}${text}`);
   };
   if (details.error) {
     rows.push(paint('error', `${g.fail} ${L.error}: ${details.error}`));
@@ -232,6 +232,22 @@ export function summarizeResult(
     // An error-only outcome is just its error; cancellation adds nothing.
     ...(details.cancelled && !details.error ? { cancelled: L.cancelled } : {}),
   };
+}
+
+/**
+ * Words instead of the running spinner, whose triangle frames read as a warning
+ * while the tool is only waiting on the user.
+ */
+function waitingFooter(
+  kit: ThothRenderKit,
+  theme: Theme,
+  context: RenderContext | undefined,
+): string {
+  const options = { status: 'running' as const, context };
+  // The kit footer owns the ticker that keeps the elapsed time moving.
+  renderToolFooter(kit, theme, options);
+  const plain = renderToolFooter(undefined, theme, options);
+  return kit.fg(theme, 'muted', plain.replace(/^running/, L.waiting));
 }
 
 /** Looks up the kit on every render; without it, draws the native padded box. */
@@ -295,6 +311,7 @@ export function createQuestionRenderers(
               ...pendingRows(headers, paint, width),
               ...(state.collapsed ? [`collapsed · Ctrl+] ${L.expand}`] : []),
             ];
+      const waiting = () => !state.hasResult && context?.executionStarted;
       return component(
         theme,
         state,
@@ -303,6 +320,7 @@ export function createQuestionRenderers(
           [
             theme.fg('toolTitle', theme.bold(title)),
             ...rows((role, text) => theme.fg(role, text), width),
+            ...(waiting() ? [theme.fg('muted', L.waiting)] : []),
           ].join('\n'),
         (kit, width) => {
           const status: RenderStatus = state.hasResult
@@ -324,7 +342,9 @@ export function createQuestionRenderers(
               context,
               footer: state.hasResult
                 ? undefined
-                : renderToolFooter(kit, theme, { status, context }),
+                : waiting()
+                  ? waitingFooter(kit, theme, context)
+                  : renderToolFooter(kit, theme, { status, context }),
             },
             width,
           );

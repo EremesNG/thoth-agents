@@ -248,7 +248,7 @@ describe('questionnaire UI', () => {
           header: i === 0 ? 'First\nDetails' : 'Second\r\n\t  Details',
         })),
       });
-      for (const header of ['[First Details]', '[Second Details]']) {
+      for (const header of ['First Details', 'Second Details']) {
         const frame = host.component.render(width);
         expect(frame).toHaveLength(18);
         expect(physicalRows(frame)).toHaveLength(18);
@@ -905,7 +905,7 @@ describe('questionnaire UI', () => {
     const { send, text, results } = setup(two);
     send(KEY.tab, KEY.tab);
     const out = text();
-    expect(out).toContain('[Submit]');
+    expect(out).toContain('Review your answers');
     expect(out).toContain('First: (not answered)');
     expect(out).toContain('Second: (not answered)');
     expect(out).toContain('⇆ tab  enter submit  esc dismiss');
@@ -1124,7 +1124,7 @@ describe('questionnaire UI', () => {
         const frame = setup(two)
           .component.render(width)
           .map(stripTerminalSequences);
-        const separator = frame.at(width - 4 < 64 ? -4 : -3);
+        const separator = frame.at(-3);
         expect(separator).toMatch(/^├─+┤$/);
         expect(visibleWidth(separator ?? '')).toBe(width);
         expect(separator?.length).toBe(frame.at(-1)?.length);
@@ -1142,30 +1142,30 @@ describe('questionnaire UI', () => {
 
     it.each([
       80, 140,
-    ])('keeps one height across options, tabs and editors at %i columns', (width) => {
+    ])('keeps one height per tab across cursor moves and editors at %i columns', (width) => {
       for (const kit of [false, true]) {
         if (kit) kitToken = registerRenderKit(createTestRenderKit(), {});
         const host = setup(uneven, 40);
-        const heights = new Set<number>();
-        const seen = () => heights.add(host.component.render(width).length);
-        seen();
+        const height = () => host.component.render(width).length;
+        const first = height();
         for (let i = 0; i < 14; i++) {
           host.send(KEY.down);
-          seen();
+          expect(height()).toBe(first);
         }
         host.send(KEY.pageDown);
-        seen();
+        expect(height()).toBe(first);
         host.send('n');
-        seen();
-        host.send('a', 'b', KEY.enter, 'N', 'c', KEY.esc);
-        seen();
+        expect(height()).toBe(first);
+        host.send(KEY.esc);
         for (let i = 0; i < 5; i++) {
           host.send(KEY.tab);
-          seen();
+          const tab = height();
+          expect(tab).toBeLessThanOrEqual(18);
+          host.send(KEY.shiftTab);
+          height();
+          host.send(KEY.tab);
+          expect(height()).toBe(tab);
         }
-        expect(heights.size).toBe(1);
-        expect([...heights][0]).toBeGreaterThanOrEqual(16);
-        expect([...heights][0]).toBeLessThanOrEqual(18);
         if (kit) {
           withdrawRenderKit(kitToken as symbol);
           kitToken = undefined;
@@ -1207,8 +1207,8 @@ describe('questionnaire UI', () => {
 
     it('keeps whole key hints, dropping the least important when narrow', () => {
       const host = setup(two);
-      const narrow = host.component.render(40).slice(-3, -1).join('\n');
-      for (const hint of ['⇆ tab', '↑↓ move', 'enter select', 'esc dismiss'])
+      const narrow = host.component.render(40).at(-2);
+      for (const hint of ['↑↓', 'enter select', 'esc', '?'])
         expect(narrow).toContain(hint);
       const wide = host.component.render(200).at(-2);
       expect(wide).toContain('1-9 pick');
@@ -1253,7 +1253,8 @@ it.each([
   const value =
     mode === 'optionNote' ? answer.optionNotes?.[0] : answer.customText;
   expect(value).toBe('p\np');
-  expect(host.component.render(48)).toHaveLength(height);
+  // Saved text may add rows beneath its option; it never shrinks the tab.
+  expect(host.component.render(48).length).toBeGreaterThanOrEqual(height);
 });
 
 it.each([
@@ -1348,7 +1349,7 @@ describe('narrow-first layout', () => {
     expect(flat).toContain('Publish to the next tag first, then promote.');
     expect(flat).toContain('── Preview');
     expect(flat).toContain('npm publish --tag next');
-    for (const hint of ['↑↓ move', 'enter select', 'esc dismiss'])
+    for (const hint of ['↑↓', 'enter select', 'esc'])
       expect(flat).toContain(hint);
     // One layout: the preview always sits under the options.
     expect(out.findIndex((l) => l.includes('── Preview'))).toBeGreaterThan(
@@ -1379,7 +1380,7 @@ describe('narrow-first layout', () => {
       40,
     );
     expect(host.text(40)).toContain('‹ Question 1 of 3');
-    expect(host.text(120)).toContain('[Long header number 0]');
+    expect(host.text(120)).toContain('Long header number 0');
     host.send(KEY.left);
     expect(host.text(40)).toContain('‹ Review ›');
   });
@@ -1515,7 +1516,7 @@ describe('option notes reach the model', () => {
     host.send(KEY.down, 'n', 'blog only', KEY.enter);
     expect(host.session.state.answers[0].selected).toEqual([0, 1, 2]);
     host.send(KEY.enter);
-    expect(host.text(80)).toContain('[Submit]');
+    expect(host.text(80)).toContain('Review your answers');
     host.send(KEY.enter);
     expect(host.results[0]?.content[0].text).toContain(
       '="Changelog (note: keep short), Migration guide (note: with examples), Announcement (note: blog only)"',
@@ -1567,5 +1568,203 @@ describe('Submit tab', () => {
     const host = setup({ questions: [release.questions[0]] });
     host.send('3', 'canary', KEY.enter);
     expect(host.results[0]?.details.questions[0].customText).toBe('canary');
+  });
+});
+
+/** The questionnaire the user tried live: short choices, then previews. */
+const live: Questionnaire = {
+  questions: [
+    {
+      header: 'Test type',
+      question: 'Which kind of test do you want?',
+      options: [
+        { label: 'Live', description: 'Real questions', recommended: true },
+        { label: 'Automated', description: 'Vitest' },
+        { label: 'Both', description: 'Tests, then demo' },
+      ],
+    },
+    {
+      header: 'Features',
+      question: 'Which features do you want to exercise?',
+      multiple: true,
+      options: [
+        { label: 'Single choice', recommended: true },
+        { label: 'Multi choice', recommended: true },
+        {
+          label: 'Markdown preview',
+          description: 'Detail pane per option',
+          preview:
+            '### Sample\n\n- Item **one**\n- Item two\n\n```ts\nconst x = 1;\n```',
+        },
+        { label: 'Free text', description: 'Question without options' },
+      ],
+    },
+  ],
+};
+
+const marked = {
+  ...theme,
+  bg: (_c: string, t: string) => `\x1b[7m${t}\x1b[27m`,
+} as Theme;
+
+const inner = (frame: string[]) =>
+  frame.map((line) => stripTerminalSequences(line).slice(2, -2).trimEnd());
+
+/** Blank rows directly above the footer divider. */
+const trailingBlanks = (frame: string[]) => {
+  const rows = inner(frame).slice(1, -3);
+  return rows.length - rows.join('\n').trimEnd().split('\n').length;
+};
+
+describe('content-sized height', () => {
+  it.each([
+    40, 120,
+  ])('sizes short tabs and Submit to their content at %i columns', (width) => {
+    const host = setup(live, 40);
+    const first = host.component.render(width);
+    expect(first.length).toBeLessThan(18);
+    expect(trailingBlanks(first)).toBe(0);
+    host.send(KEY.tab);
+    const features = host.component.render(width);
+    expect(features.length).toBeLessThanOrEqual(18);
+    for (let i = 0; i < 5; i++) {
+      host.send(KEY.down);
+      expect(host.component.render(width)).toHaveLength(features.length);
+    }
+    host.send(KEY.tab);
+    const review = host.component.render(width);
+    expect(review.length).toBeLessThanOrEqual(12);
+    expect(trailingBlanks(review)).toBe(0);
+  });
+
+  it('keeps one height between tabs that differ by only a row or two', () => {
+    const host = setup(
+      {
+        questions: [
+          { header: 'A', question: 'p', options: options(3).slice(1) },
+          { header: 'B', question: 'p', options: options(4).slice(1) },
+        ],
+      },
+      60,
+    );
+    const first = host.component.render(80).length;
+    host.send(KEY.tab);
+    expect(host.component.render(80)).toHaveLength(first);
+  });
+
+  it('grows to fit a saved note instead of hiding descriptions', () => {
+    const host = setup(
+      { questions: [live.questions[0], live.questions[1]] },
+      60,
+    );
+    const before = host.component.render(80).length;
+    host.send('n', 'one', KEY.shiftEnter, 'two', KEY.esc);
+    const after = host.component.render(80);
+    expect(after.length).toBeGreaterThan(before);
+    expect(after.join('\n')).toContain('Tests, then demo');
+  });
+});
+
+describe('tabs and rhythm', () => {
+  it('highlights the active tab without bracket markers, spaced from the question and options', () => {
+    const host = setup(live, 40, undefined, createState(live), marked);
+    const frame = host.component.render(120);
+    expect(frame[1]).toContain('\x1b[7m Test type \x1b[27m');
+    expect(frame.join('\n')).not.toContain('[Test type]');
+    expect(inner(frame).slice(2, 5)).toEqual([
+      '',
+      'Which kind of test do you want?',
+      '',
+    ]);
+  });
+});
+
+describe('options before preview', () => {
+  it.each([
+    { width: 40, rows: 30 },
+    { width: 40, rows: 40 },
+    { width: 120, rows: 30 },
+  ])('shows all five rows on every cursor position at $width×$rows', ({
+    width,
+    rows,
+  }) => {
+    const host = setup(live, rows);
+    host.send(KEY.tab);
+    for (let i = 0; i < 5; i++) {
+      const out = host.text(width);
+      for (const label of [
+        'Single choice',
+        'Multi choice',
+        'Markdown preview',
+        'Free text',
+        'Type your own answer',
+      ])
+        expect(out).toContain(label);
+      expect(out).not.toMatch(/[↑↓ ]{2} \d\/5/);
+      host.send(KEY.down);
+    }
+  });
+
+  it('collapses a preview with no room and opens it in full with p', () => {
+    const host = setup(live, 24);
+    host.send(KEY.tab, KEY.down, KEY.down);
+    const closed = host.component.render(40);
+    expect(closed.join('\n')).toContain('Type your own answer');
+    expect(closed.join('\n')).toMatch(/── (Preview|Details) ▸ p to open/);
+    host.send('p');
+    const open = host.component.render(40);
+    expect(open).toHaveLength(closed.length);
+    expect(open.join('\n')).toContain('› 3. [ ] Markdown preview');
+    expect(stripTerminalSequences(open.join('\n'))).toContain('### Sample');
+    for (let i = 0; i < 20; i++) {
+      host.component.render(40);
+      host.send(KEY.down);
+    }
+    expect(stripTerminalSequences(host.text(40))).toContain('const x = 1;');
+    host.send(KEY.esc);
+    expect(host.results).toEqual([]);
+    expect(host.component.render(40)).toEqual(closed);
+    host.send('p', KEY.enter);
+    expect(host.session.state.answers[1].selected).toEqual([]);
+    expect(host.component.render(40)).toEqual(closed);
+  });
+});
+
+describe('narrow footer', () => {
+  const footer = (frame: string[]) => inner(frame).at(-2);
+
+  it('shows one line of essentials with a contextual key at 40 columns', () => {
+    const host = setup(live, 40);
+    expect(footer(host.component.render(40))).toBe(
+      '↑↓  enter select  n note  esc  ?',
+    );
+    host.send(KEY.tab);
+    const multi = host.component.render(40);
+    expect(footer(multi)).toBe('↑↓  space toggle  enter next  esc  ?');
+    expect(multi.at(-3)).toMatch(/^├─+┤$/);
+    host.send(KEY.tab);
+    expect(footer(host.component.render(40))).toBe(
+      '⇆ tab  enter submit  esc  ?',
+    );
+  });
+
+  it('lists every key behind ?, and the next key only closes the list', () => {
+    const host = setup(live, 40);
+    const before = host.component.render(40);
+    host.send('?');
+    const help = host.component.render(40);
+    expect(help).toHaveLength(before.length);
+    for (const key of ['↑↓', 'enter', 'esc', '⇆', '1-9', 'x', 'n', 'ctrl+]'])
+      expect(help.join('\n')).toContain(key);
+    expect(footer(help)).toBe('any key back');
+    host.send(KEY.esc);
+    expect(host.results).toEqual([]);
+    expect(host.component.render(40)).toEqual(before);
+  });
+
+  it('keeps the full hint row on wide panels', () => {
+    expect(footer(setup(live, 40).component.render(120))).toContain(
+      'ctrl+] hide',
+    );
   });
 });

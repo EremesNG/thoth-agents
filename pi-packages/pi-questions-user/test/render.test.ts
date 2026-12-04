@@ -1,6 +1,6 @@
 import { validateToolArguments } from '@earendil-works/pi-ai';
 import type { Theme } from '@earendil-works/pi-coding-agent';
-import { visibleWidth } from '@earendil-works/pi-tui';
+import { stripTerminalSequences, visibleWidth } from '@earendil-works/pi-tui';
 import type { RenderCardOptions } from '@thoth-agents/pi-core';
 import { registerRenderKit, withdrawRenderKit } from '@thoth-agents/pi-core';
 import { createTestRenderKit } from '@thoth-agents/pi-core/testing';
@@ -9,6 +9,7 @@ import {
   assertCollected,
   renderChain,
 } from '../../pi-core/test/helpers/render-chain.js';
+import { createRenderKit } from '../../pi-thoth-theme/src/render-kit/index.ts';
 import {
   buildResult,
   createState,
@@ -245,7 +246,7 @@ describe('question renderers', () => {
     expect(frame?.join(' ')).toContain('missing');
   });
 
-  it('truncates a long note when collapsed and wraps it with prompts when expanded', () => {
+  it('wraps a long note collapsed, adding prompts when expanded', () => {
     const state = setOptionNote(
       selectOption(
         createState({
@@ -266,7 +267,12 @@ describe('question renderers', () => {
     );
     const details = buildResult(state).details;
     const collapsed = summarize(details, { width: 24 }).rows;
-    expect(collapsed).toEqual(['✓ Approach: Safe', '  ✎ Safe: one two three…']);
+    expect(collapsed).toEqual([
+      '✓ Approach: Safe',
+      '  ✎ Safe: one two three',
+      '    four five six seven',
+      '    eight',
+    ]);
     const expanded = summarize(details, { width: 24, expanded: true }).rows;
     expect(expanded[0]).toBe('Which approach should we');
     expect(expanded[1]).toBe('take?');
@@ -398,7 +404,7 @@ describe('question renderers', () => {
   ])('resolves the KIT expansion hint for $name', ({ key, expected }) => {
     token = registerRenderKit(createTestRenderKit(), {});
     const state = createState({
-      questions: Array.from({ length: 12 }, (_, index) => ({
+      questions: Array.from({ length: 26 }, (_, index) => ({
         header: `Q${index}`,
         question: 'Answer?',
       })),
@@ -414,7 +420,7 @@ describe('question renderers', () => {
         }),
       )
       .render(100);
-    expect(result?.slice(10)).toEqual([expected, '╰─ ✓']);
+    expect(result?.slice(24)).toEqual([expected, '╰─ ✓']);
   });
 
   it('marks error results', () => {
@@ -511,7 +517,7 @@ describe('question renderers', () => {
     ]);
   });
 
-  describe('one-line collapsed rows', () => {
+  describe('collapsed rows', () => {
     const blank = () => createState(questionnaire);
     const issues = [
       {
@@ -599,7 +605,7 @@ describe('question renderers', () => {
       ]);
     });
 
-    it('truncates answer and note rows to one line at width 24', () => {
+    it('keeps whole answers and notes within width 24', () => {
       let state = createState({
         questions: [
           {
@@ -616,13 +622,12 @@ describe('question renderers', () => {
       state = setOptionNote(state, 0, 0, 'a rather long note here');
       const details = buildResult(state).details;
       const collapsed = summarize(details, { width: 24 }).rows;
-      expect(collapsed).toHaveLength(2);
+      expect(collapsed.length).toBeGreaterThan(2);
       for (const row of collapsed) {
         expect(visibleWidth(row)).toBeLessThanOrEqual(24);
-        expect(row).toContain('…');
+        expect(row).not.toContain('…');
       }
-      const expanded = summarize(details, { width: 24, expanded: true }).rows;
-      expect(expanded.length).toBeGreaterThan(2);
+      expect(collapsed.join(' ').replace(/\s+/g, ' ')).toContain('“custom”');
     });
 
     it('renders one error row through the native path', () => {
@@ -643,5 +648,79 @@ describe('question renderers', () => {
       expect(lines).toHaveLength(1);
       expect(lines[0]).toContain('✗ Error: invalid_questions');
     });
+  });
+});
+
+describe('transcript card', () => {
+  const long = () => {
+    const state = createState({
+      questions: [
+        {
+          header: 'Features',
+          question: 'p',
+          multiple: true,
+          options: [
+            { label: 'Single choice' },
+            { label: 'Multi choice' },
+            { label: 'Markdown preview' },
+            { label: 'Free text' },
+          ],
+        },
+      ],
+    });
+    return buildResult(
+      setOptionNote(
+        [0, 1, 2, 3].reduce((s, i) => toggleOption(s, 0, i), state),
+        0,
+        1,
+        'a note that is long enough to wrap onto another line',
+      ),
+    );
+  };
+
+  it.each([40, 120])('wraps full answers and notes at %i columns', (width) => {
+    for (const kit of [false, true]) {
+      if (kit) token = registerRenderKit(createTestRenderKit(), {});
+      const out =
+        createQuestionRenderers()
+          .renderResult?.(
+            long(),
+            { expanded: false, isPartial: false },
+            theme,
+            context(),
+          )
+          ?.render(width)
+          .map(strip) ?? [];
+      const flat = out
+        .join(' ')
+        .replace(/[│╰╮╯╭]/g, '')
+        .replace(/\s+/g, ' ');
+      expect(flat).toContain(
+        'Features: Single choice, Multi choice, Markdown preview, Free text',
+      );
+      expect(flat).toContain(
+        'Multi choice: a note that is long enough to wrap onto another line',
+      );
+      expect(flat).not.toContain('…');
+    }
+  });
+
+  it.each([
+    false,
+    true,
+  ])('says it is waiting for the answer while the call is open (kit: %s)', (kit) => {
+    if (kit) token = registerRenderKit(createRenderKit({}), {});
+    const out =
+      createQuestionRenderers()
+        .renderCall?.(
+          questionnaire as never,
+          theme,
+          context({ isPartial: true }),
+        )
+        ?.render(40)
+        .map((line) => stripTerminalSequences(line))
+        .join('\n') ?? '';
+    expect(out).toContain('Waiting for your answer');
+    expect(out).not.toMatch(/[△▲◭◮⚠]|running/);
   });
 });

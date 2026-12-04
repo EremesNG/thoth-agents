@@ -43,6 +43,7 @@ export function optionItem(
   index: number,
   focused: boolean,
   width: number,
+  compact = false,
 ): OptionItem {
   const option = question.options?.[index];
   const checked = option
@@ -60,22 +61,23 @@ export function optionItem(
     (line, row) => `${row ? indent : paint(prefix)}${paint(line)}`,
   );
   let used = visibleWidth(labels[labels.length - 1] ?? '');
-  const badges = [
-    ...(checked && !question.multiple
-      ? [{ text: '✓', gap: ' ', role: 'success' as const }]
-      : []),
+  const badges: { text: string; gap: string; short?: string }[] = [
+    ...(checked && !question.multiple ? [{ text: '✓', gap: ' ' }] : []),
     ...(option?.recommended
-      ? [{ text: `★ ${L.recommended}`, gap: '  ', role: 'success' as const }]
+      ? [{ text: `★ ${L.recommended}`, gap: '  ', short: '★' }]
       : []),
   ];
-  for (const badge of badges) {
+  for (const full of badges) {
+    const fits = used + full.gap.length + visibleWidth(full.text) <= room;
+    const badge =
+      compact && !fits && full.short ? { text: full.short, gap: ' ' } : full;
     const size = badge.gap.length + visibleWidth(badge.text);
     if (used + size <= room) {
-      head[head.length - 1] += badge.gap + theme.fg(badge.role, badge.text);
+      head[head.length - 1] += badge.gap + theme.fg('success', badge.text);
       used += size;
     } else {
       head.push(
-        indent + theme.fg(badge.role, truncateToWidth(badge.text, room)),
+        indent + theme.fg('success', truncateToWidth(badge.text, room)),
       );
       used = visibleWidth(badge.text);
     }
@@ -114,7 +116,7 @@ export function tabLine(
   const full = labels
     .map((label, index) =>
       index === active
-        ? theme.bg('selectedBg', paint(`[${label}]`))
+        ? theme.bg('selectedBg', paint(` ${label} `))
         : theme.fg('muted', ` ${label} `),
     )
     .join('');
@@ -137,6 +139,11 @@ export interface Hint {
   priority: number;
 }
 
+/** Universally understood keys go bare on narrow panels. */
+function hintText(key: string, label: string): string {
+  return label ? `${key} ${label}` : key;
+}
+
 /** Whole hints only: pack in display order, dropping the least important first. */
 export function footerLines(
   theme: Theme,
@@ -148,7 +155,7 @@ export function footerLines(
     const lines: Hint[][] = [];
     let used = 0;
     for (const hint of kept) {
-      const size = visibleWidth(`${hint.key} ${hint.label}`);
+      const size = visibleWidth(hintText(hint.key, hint.label));
       if (lines.length && used + 2 + size <= width) {
         lines[lines.length - 1].push(hint);
         used += 2 + size;
@@ -169,9 +176,8 @@ export function footerLines(
   return Array.from({ length: rows }, (_, row) =>
     truncateToWidth(
       (lines[row] ?? [])
-        .map(
-          ({ key, label }) =>
-            `${theme.fg('text', key)} ${theme.fg('dim', label)}`,
+        .map(({ key, label }) =>
+          hintText(theme.fg('text', key), label && theme.fg('dim', label)),
         )
         .join('  '),
       width,

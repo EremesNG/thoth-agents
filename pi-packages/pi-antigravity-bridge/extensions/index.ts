@@ -55,6 +55,7 @@ import {
 	defaultEscalateAfterMs,
 	formatEscalatedAck,
 	formatPollAnswer,
+	noLiveOwnerStream,
 	rotateAgySession,
 	type NativeDisplayEvent,
 } from "../src/provider.js";
@@ -151,9 +152,10 @@ import {
 import { Type } from "typebox";
 import { withDialogLock } from "../src/dialog-lock.js";
 import { createPublishedToolRegistrar } from "../src/tool-publication.js";
+import { mapSignal, resolveOwner, SignalOwner } from "../src/signal-owner-registry.js";
 
-// Only the process-wide tool-claim marker is shared. Drivers, UI and bridge
-// endpoints belong to an extension factory, including in-process children.
+// The tool-claim marker is process-wide. Drivers, UI and bridge endpoints
+// belong to an extension factory, including in-process children.
 const activeInstances = new Set<string>();
 const ACTIVE_BRIDGE = Symbol.for("pi-antigravity-bridge:active");
 
@@ -177,6 +179,9 @@ function setDimStatus(ui: ExtensionUIContext | null, key: string, text: string |
 }
 
 export default async function (pi: ExtensionAPI): Promise<void> {
+	// Fence dispatch before any shutdown work, including tool publication and
+	// ACP status cleanup, whose hooks run before the main teardown handler.
+	pi.on("session_shutdown", () => owner.close());
 	const { registerTool, registerAdaptiveTool } = createPublishedToolRegistrar(pi);
 	// Claim the AskAntigravity tool for this process. pi-ask-antigravity (if also
 	// installed) checks this in-process flag OR the bridge's package.json on disk
@@ -824,6 +829,19 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 		createHelper,
 		log: fileLog.log.bind(fileLog),
 	});
+	const canUseRuntime = (): boolean => {
+		try {
+			pi.getActiveTools();
+			return true;
+		} catch {
+			return false;
+		}
+	};
+	const owner = new SignalOwner(streamSimple, () => !stopped && canUseRuntime());
+	pi.on("agent_start", (_event, ctx) => mapSignal(ctx, () => ctx.signal, owner));
+	pi.on("turn_start", (_event, ctx) => mapSignal(ctx, () => ctx.signal, owner));
+	pi.on("session_before_compact", (event, ctx) => mapSignal(ctx, () => event.signal, owner));
+	pi.on("session_before_tree", (event, ctx) => mapSignal(ctx, () => event.signal, owner));
 
 	pi.registerProvider("antigravity", {
 		name: "Antigravity (agy)",
@@ -841,7 +859,13 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 			contextWindow: m.contextWindow,
 			maxTokens: m.maxTokens,
 		})),
-		streamSimple,
+		streamSimple(model, context, options) {
+			// A shared host can freeze this registration before binding this pi.
+			// A bound registration always keeps its original stream and routing.
+			if (canUseRuntime()) return streamSimple(model, context, options);
+			const requestOwner = resolveOwner(options?.signal);
+			return requestOwner ? requestOwner.stream(model, context, options) : noLiveOwnerStream(model);
+		},
 	});
 
 	registerAgyCommand(pi, {
@@ -904,6 +928,9 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 	// normal toolUse loop (native cards, permissions, hooks) - no patch, no
 	// privileged API. Started on first Antigravity use, torn down on session_shutdown.
 	pi.on("session_start", async (event, ctx) => {
+		// Open synchronously so a later shutdown can close this generation even
+		// while startup awaits teardown. The owner is unusable until stopped clears.
+		owner.open(ctx.modelRegistry);
 		sessionMode = ctx.mode;
 		if (shutdownFlight) await shutdownFlight;
 		stopped = false;

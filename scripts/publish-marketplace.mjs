@@ -14,6 +14,43 @@ const CATALOG_PATHS = [
   'catalog/plugins.json',
 ];
 const SEMVER = /^\d+\.\d+\.\d+$/u;
+const DIAGNOSTIC_LINES = 40;
+const DIAGNOSTIC_BYTES = 2048;
+
+function redactCredentials(text) {
+  return text
+    .replace(
+      /\b(?:proxy-)?authorization:[^\r\n]*/giu,
+      'Authorization: [redacted]',
+    )
+    .replace(/\bx-access-token:[^\s@]+@/giu, 'x-access-token:[redacted]@')
+    .replace(/(https?:\/\/)[^\s/?#]+@/giu, '$1[redacted]@')
+    .replace(/\b(?:gh[pousr]_|github_pat_)[\w-]+/giu, '[redacted]');
+}
+
+function diagnosticTail(output) {
+  // Redact before taking the tail so a cut never exposes part of a credential.
+  const lines = redactCredentials(output)
+    .trim()
+    .split(/\r\n?|\n/u);
+  const bytes = Buffer.from(lines.slice(-DIAGNOSTIC_LINES).join('\n'));
+  return bytes.subarray(-DIAGNOSTIC_BYTES).toString('utf8');
+}
+
+function printFailure(error) {
+  process.stderr.write(
+    `Marketplace publication failed: ${redactCredentials(error.message)}\n`,
+  );
+  for (let cause = error.cause; cause; cause = cause.cause) {
+    for (const stream of ['stderr', 'stdout']) {
+      const detail = diagnosticTail(cause[stream] ?? '');
+      if (detail) {
+        const lines = detail.split('\n').map((line) => `  | ${line}`);
+        process.stderr.write(`  ${stream}:\n${lines.join('\n')}\n`);
+      }
+    }
+  }
+}
 
 async function run(command, args, options = {}) {
   try {
@@ -24,7 +61,9 @@ async function run(command, args, options = {}) {
       windowsHide: true,
     });
   } catch (error) {
-    const detail = String(error.stderr ?? error.message ?? error)
+    const detail = redactCredentials(
+      String(error.stderr ?? error.message ?? error),
+    )
       .trim()
       .replace(/\s+/gu, ' ')
       .slice(0, 600);
@@ -247,7 +286,7 @@ if (isMain) {
         : `${result.pluginName}@${result.version} is already current in thoth-plugins.\n`,
     );
   } catch (error) {
-    process.stderr.write(`Marketplace publication failed: ${error.message}\n`);
+    printFailure(error);
     process.exitCode = 1;
   }
 }

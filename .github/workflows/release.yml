@@ -264,17 +264,44 @@ jobs:
 
       - name: Publish to npm
         if: ${{ steps.wait-ci.outcome == 'success' }}
-        run: npm publish --ignore-scripts
+        run: |
+          set -euo pipefail
+          name="$(node -p 'require("./package.json").name')"
+          version="$(node -p 'require("./package.json").version')"
+          lookup_stderr="$(mktemp)"
+          trap 'rm -f -- "$lookup_stderr"' EXIT
+
+          if published="$(npm view "${name}@${version}" version --prefer-online --fetch-retries=0 --fetch-timeout=10000 2>"$lookup_stderr")"; then
+            if [[ "$published" == "$version" ]]; then
+              echo "::notice::${name}@${version} is already published to npm."
+              exit 0
+            fi
+          else
+            lookup_status=$?
+            if ! grep -Eq '^npm (error|ERR!) code E404[[:space:]]*$' "$lookup_stderr"; then
+              diagnostic="$(<"$lookup_stderr")"
+              diagnostic="${diagnostic//%/%25}"
+              diagnostic="${diagnostic//$'\r'/%0D}"
+              diagnostic="${diagnostic//$'\n'/%0A}"
+              echo "::warning::npm lookup for ${name}@${version} failed (exit ${lookup_status}); attempting npm publish. ${diagnostic}"
+            fi
+          fi
+          npm publish --ignore-scripts
 
       - name: Create GitHub release
         if: ${{ steps.wait-ci.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "${GITHUB_REF_NAME}"
-          --verify-tag
-          --title "${GITHUB_REF_NAME}"
-          --notes-file release-notes.md
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::notice::GitHub release ${GITHUB_REF_NAME} already exists."
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --verify-tag \
+              --title "$GITHUB_REF_NAME" \
+              --notes-file release-notes.md
+          fi
 
       - name: Create marketplace token
         id: marketplace-token

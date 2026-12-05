@@ -79,7 +79,8 @@ export type Request =
 
 export type Command =
   | (Request & { id: number })
-  | { op: 'answer'; questionId: number; text: string; error?: boolean };
+  | { op: 'answer'; questionId: number; text: string; error?: boolean }
+  | { op: 'pending-questions'; count: number };
 
 export type Ready = { type: 'ready'; pid: number; descendant?: number };
 export type Frame =
@@ -94,6 +95,8 @@ export type Frame =
     }
   | { type: 'queue-consumed'; runId: number }
   | { type: 'ask'; runId: number; questionId: number; message: string }
+  | { type: 'cancel-question'; runId: number; questionId: number }
+  | { type: 'close-questions'; runId: number; reason: string }
   | { type: 'notify'; runId: number; message: string }
   | { type: 'reply'; id: number; result?: Reply }
   | {

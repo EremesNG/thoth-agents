@@ -98,7 +98,7 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Return milestone: tests + typecheck green
   - Stop / reassessment: config schema conflicts with existing keys
   - Commit: 8c5f699b
-- [ ] S-3: Protocol v1 and host running the existing SDK runner with activity/result/structured-error proxying, plus parent `processSubagentRunner` implementing `SubagentRunner` (activity, final envelope, continuation, profiles, MCP selectors, lifecycle passthrough, provider-limit observations)
+- [x] S-3: Protocol v1 and host running the existing SDK runner with activity/result/structured-error proxying, plus parent `processSubagentRunner` implementing `SubagentRunner` (activity, final envelope, continuation, profiles, MCP selectors, lifecycle passthrough, provider-limit observations)
   - Outcome: process runner passes contract-parity tests for activity, final envelope, structured errors/fallback and continuation
   - Known entrypoints: pi-packages/pi-subagents/src/process-host/{host,client,protocol,fixture}.ts (spike); src/runner/sdk-runner.ts; src/runner/event-processing.ts; src/types.ts:182–205,430–434,485–492,548–583; src/manager.ts:2223,2264–2351; src/model-fallback.ts:27–38; src/ui/provider-limit-cache.ts:24–34; test/manager.test.ts (injected runners); test/runner/process-host.test.ts
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest — C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md; systematic-debugging — C:\Users\EremesNG\.pi\agent\skills\systematic-debugging\SKILL.md
@@ -111,7 +111,7 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: parity tests green in both runners; pi-subagents full vitest green; tsc clean
   - Return milestone: parity suite green
   - Stop / reassessment: a contract field that cannot be serialized or reconstructed parent-side
-  - Commit: PENDING
+  - Commit: 3c6c3fd5
 - [ ] S-4: Steering, ask/notify with timeout/abort/pending parity, inactivity watchdog and cooperative-then-hard cancellation across the boundary
   - Outcome: steer/ask/notify/cancel tests pass identically for both runners
   - Known entrypoints: src/manager.ts:748–930,1224–1615,1853,2029–2052,2367–2403; src/runner/orchestrator-tool.ts:12–49; src/runner/sdk-runner.ts:856–911; src/interaction-channel.ts; src/process-host/**

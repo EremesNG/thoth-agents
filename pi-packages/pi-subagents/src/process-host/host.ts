@@ -27,6 +27,8 @@ const describe = (error: unknown) =>
 const cancellation = new AbortController();
 const questions = new Map<number, (text: string, error?: boolean) => void>();
 let questionId = 0;
+let pendingQuestionCount = 0;
+const pendingListeners = new Set<(pending: boolean, count: number) => void>();
 let started = false;
 let failed = false;
 let bridge: LiveSteeringBridge | undefined;
@@ -68,16 +70,27 @@ function makeChannel(id: number): SubagentOrchestratorChannel {
           if (error) reject(new Error(text));
           else resolve(text);
         };
-        const abort = () => finish('Orchestrator question cancelled', true);
-        if (signal?.aborted) return abort();
+        const abort = () => {
+          send({ type: 'cancel-question', runId: id, questionId: question });
+          finish('ask_orchestrator question cancelled.', true);
+        };
+        if (signal?.aborted)
+          return reject(new Error('ask_orchestrator question cancelled.'));
         signal?.addEventListener('abort', abort, { once: true });
         questions.set(question, finish);
         send({ type: 'ask', runId: id, questionId: question, message });
       });
     },
     reportProgress: (message) => send({ type: 'notify', runId: id, message }),
-    onPendingChange: () => () => {},
+    onPendingChange(listener) {
+      pendingListeners.add(listener);
+      listener(pendingQuestionCount > 0, pendingQuestionCount);
+      return () => {
+        pendingListeners.delete(listener);
+      };
+    },
     close(reason) {
+      send({ type: 'close-questions', runId: id, reason });
       for (const finish of questions.values()) finish(reason, true);
     },
   };
@@ -156,6 +169,12 @@ async function handle(command: Command): Promise<void> {
     questions.get(command.questionId)?.(command.text, command.error);
     return;
   }
+  if (command.op === 'pending-questions') {
+    pendingQuestionCount = command.count;
+    for (const listener of pendingListeners)
+      listener(command.count > 0, command.count);
+    return;
+  }
   try {
     let result: Reply | undefined;
     switch (command.op) {
@@ -215,7 +234,11 @@ readFrames(
       !command ||
       typeof command.op !== 'string' ||
       !Number.isSafeInteger(
-        command.op === 'answer' ? command.questionId : command.id,
+        command.op === 'answer'
+          ? command.questionId
+          : command.op === 'pending-questions'
+            ? command.count
+            : command.id,
       )
     )
       throw new Error('Invalid process host command');

@@ -13,6 +13,8 @@ import type { SubagentRunner } from '../types.js';
 import { launchProcessHost } from './client.js';
 import type { RunInput } from './protocol.js';
 
+const ABORT_GRACE_MS = 1_000;
+
 // The manager publishes an interaction answer before retrying with the same
 // task signal. Copy only that answer, never the parent's global registry.
 const interactionRequests = new WeakMap<
@@ -123,7 +125,16 @@ export const processSubagentRunner: SubagentRunner = async (input) => {
     },
     ask:
       orchestratorChannel &&
-      ((message) => orchestratorChannel.askQuestion(message, signal)),
+      ((message, questionSignal) =>
+        orchestratorChannel.askQuestion(
+          message,
+          AbortSignal.any([signal, questionSignal]),
+        )),
+    onPendingChange:
+      orchestratorChannel &&
+      ((listener) => orchestratorChannel.onPendingChange(listener)),
+    closeQuestions:
+      orchestratorChannel && ((reason) => orchestratorChannel.close(reason)),
   });
   let abortTimer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
@@ -134,9 +145,12 @@ export const processSubagentRunner: SubagentRunner = async (input) => {
       return;
     }
     void host.abort().catch(() => {});
-    // Keep the spike's cooperative abort, with a hard stop if the host cannot
-    // receive it. Full cancellation/pending semantics are added separately.
-    abortTimer = setTimeout(() => void host.close().catch(() => {}), 1000);
+    // Acknowledging the abort is not settlement: the host may still be
+    // blocked in a tool or in session teardown. Bound the wait for both.
+    abortTimer = setTimeout(
+      () => void host.close().catch(() => {}),
+      ABORT_GRACE_MS,
+    );
   };
   signal.addEventListener('abort', abort, { once: true });
   if (signal.aborted) abort();
@@ -171,6 +185,11 @@ export const processSubagentRunner: SubagentRunner = async (input) => {
       });
     settled = true;
     return result;
+  } catch (error) {
+    // A hard stop closes IPC without a runner reply; cancellation is not a
+    // host failure or a signal to try another model.
+    if (signal.aborted) throw new Error('Subagent was aborted');
+    throw error;
   } finally {
     signal.removeEventListener('abort', abort);
     if (abortTimer) clearTimeout(abortTimer);

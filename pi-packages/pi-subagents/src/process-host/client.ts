@@ -4,7 +4,11 @@ import { fileURLToPath } from 'node:url';
 import type { ProviderLimitEntry } from '@thoth-agents/pi-core';
 import { launchInJob } from '@thoth-agents/pi-core/windows-job';
 import { SubagentStructuredError } from '../error-metadata.js';
-import type { LiveSteeringBridge, SubagentActivity } from '../types.js';
+import type {
+  LiveSteeringBridge,
+  SubagentActivity,
+  SubagentOrchestratorChannel,
+} from '../types.js';
 import { readFrames, writeFrame } from './framing.js';
 import type {
   Command,
@@ -21,7 +25,9 @@ import type {
 
 interface Options {
   env?: NodeJS.ProcessEnv;
-  ask?: (message: string) => string | Promise<string>;
+  ask?: (message: string, signal: AbortSignal) => string | Promise<string>;
+  onPendingChange?: SubagentOrchestratorChannel['onPendingChange'];
+  closeQuestions?: SubagentOrchestratorChannel['close'];
   probeTree?: boolean;
 }
 type HostEvents = {
@@ -69,6 +75,15 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
   void ready.promise.catch(() => {});
   let sequence = 0;
   let activeRun: number | undefined;
+  let unsubscribePending: (() => void) | undefined;
+  const questions = new Map<number, AbortController>();
+  const endRun = () => {
+    activeRun = undefined;
+    unsubscribePending?.();
+    unsubscribePending = undefined;
+    for (const question of questions.values()) question.abort();
+    questions.clear();
+  };
   let failure: Error | undefined;
   let diagnostics = '';
   const log = (value: unknown) => {
@@ -76,6 +91,7 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
   };
   const fail = (error: Error) => {
     failure ??= error;
+    endRun();
     ready.reject(error);
     for (const request of pending.values()) request.reject(error);
     pending.clear();
@@ -134,7 +150,7 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
         case 'reply': {
           const request = pending.get(frame.id);
           pending.delete(frame.id);
-          if (frame.id === activeRun) activeRun = undefined;
+          if (frame.id === activeRun) endRun();
           if ('error' in frame)
             request?.reject(
               frame.metadata
@@ -146,29 +162,43 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
         }
         case 'ask': {
           if (frame.runId !== activeRun) break;
+          const { questionId, message } = frame;
+          const controller = new AbortController();
+          questions.set(questionId, controller);
           const answer = (text: string, error?: boolean) => {
-            if (!failure && activeRun === frame.runId)
-              write({
-                op: 'answer',
-                questionId: frame.questionId,
-                text,
-                error,
-              });
+            if (questions.get(questionId) !== controller) return;
+            questions.delete(questionId);
+            write({ op: 'answer', questionId, text, error });
           };
-          void Promise.resolve()
-            .then(() => {
-              events.emit('ask', frame.message);
-              if (!options.ask)
-                throw new Error('No parent orchestrator handler');
-              return options.ask(frame.message);
-            })
+          // Register with the parent before processing a later cancel or
+          // close frame, even when the frames arrive in one stream chunk.
+          const ask = async () => {
+            events.emit('ask', message);
+            if (!options.ask) throw new Error('No parent orchestrator handler');
+            return options.ask(message, controller.signal);
+          };
+          void ask()
             .then(
               (text) => answer(text),
-              (error) => answer(String(error), true),
+              (error) =>
+                answer(
+                  error instanceof Error ? error.message : String(error),
+                  true,
+                ),
             )
             .catch(fail);
           break;
         }
+        case 'cancel-question': {
+          if (frame.runId !== activeRun) break;
+          const question = questions.get(frame.questionId);
+          questions.delete(frame.questionId);
+          question?.abort();
+          break;
+        }
+        case 'close-questions':
+          if (frame.runId === activeRun) options.closeQuestions?.(frame.reason);
+          break;
         default:
           throw new Error('Unknown process host frame');
       }
@@ -178,19 +208,35 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
   async function request(command: Request) {
     if (failure) throw failure;
     const id = ++sequence;
-    if (
+    const startsRun =
       (command.op === 'start' || command.op === 'probe') &&
-      activeRun === undefined
-    )
-      activeRun = id;
+      activeRun === undefined;
+    if (startsRun) activeRun = id;
     const result = deferred<Reply | undefined>();
     pending.set(id, result);
     try {
       write({ ...command, id });
     } catch (error) {
       pending.delete(id);
-      if (activeRun === id) activeRun = undefined;
+      if (startsRun) endRun();
       throw error;
+    }
+    if (startsRun) {
+      try {
+        unsubscribePending = options.onPendingChange?.((isPending, count) => {
+          try {
+            write({
+              op: 'pending-questions',
+              count: count ?? Number(isPending),
+            });
+          } catch (error) {
+            fail(error instanceof Error ? error : new Error(String(error)));
+          }
+        });
+        if (failure) endRun();
+      } catch (error) {
+        fail(error instanceof Error ? error : new Error(String(error)));
+      }
     }
     return result.promise;
   }

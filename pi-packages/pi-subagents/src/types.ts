@@ -92,6 +92,7 @@ export type SubagentDefinition = {
   scope?: SubagentDefinitionScope;
 };
 
+export type SubagentIsolation = 'process' | 'inline';
 export type SubagentSessionResources = 'full' | 'lean';
 
 export type SubagentsRenderDebugConfig = {
@@ -112,6 +113,7 @@ export type SubagentsConfig = {
   stall_suspend_max_ms?: number;
   max_concurrency: number;
   default_tools: string[];
+  isolation?: SubagentIsolation;
   session_resources?: SubagentSessionResources;
   lean_skills?: boolean;
   lifecycle_passthrough?: string[];

@@ -11,6 +11,7 @@ import {
 } from './atelier-metadata.js';
 import {
   DEFAULT_ASK_TIMEOUT_MS,
+  DEFAULT_ISOLATION,
   DEFAULT_MAX_TIMEOUT_EXTENSIONS,
   DEFAULT_MAX_TOTAL_TIMEOUT_MS,
   DEFAULT_TIMEOUT_WARNING_MS,
@@ -62,6 +63,7 @@ import type {
   SubagentDefinition,
   SubagentErrorMetadata,
   SubagentFallbackAttempt,
+  SubagentIsolation,
   SubagentQuestion,
   SubagentRunInput,
   SubagentRunner,
@@ -70,6 +72,14 @@ import type {
   SubagentTask,
 } from './types.js';
 import { isTerminalStatus } from './types.js';
+
+type IsolationRunners = Record<SubagentIsolation, SubagentRunner>;
+
+const defaultRunners: IsolationRunners = {
+  inline: sdkSubagentRunner,
+  // Until the process host implements SubagentRunner, both modes use the SDK.
+  process: (input) => sdkSubagentRunner(input),
+};
 
 type StopDisposition = {
   status: Extract<
@@ -593,9 +603,10 @@ export class SubagentManager {
   private closePromise?: Promise<void>;
   private closing = false;
   private atelierRuns = new Map<string, AtelierMetadataRun>();
+  private readonly runner: SubagentRunner;
 
   constructor(
-    private runner: SubagentRunner = sdkSubagentRunner,
+    runner: SubagentRunner | IsolationRunners = defaultRunners,
     private history = new SubagentHistoryStore(),
     private onTerminalBackgroundTask?: (
       task: SubagentTask,
@@ -616,7 +627,12 @@ export class SubagentManager {
       generation: number,
     ) => void,
     private onTimeoutBackgroundHandoff?: (taskId: string) => Promise<unknown>,
-  ) {}
+  ) {
+    this.runner =
+      typeof runner === 'function'
+        ? runner
+        : (input) => runner[input.config.isolation ?? DEFAULT_ISOLATION](input);
+  }
 
   private atelierRun(
     taskId: string,

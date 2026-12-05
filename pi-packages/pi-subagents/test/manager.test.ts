@@ -250,6 +250,32 @@ function readJsonl(file: string): any[] {
 }
 
 describe('manager and history integration', () => {
+  it('selects the runner from the effective isolation for each launch', async () => {
+    writeAgent('analyst');
+    const manager = createManager({
+      inline: async () => ({ result: 'ran inline' }),
+      process: async () => ({ result: 'ran in process mode' }),
+    });
+    const run = () =>
+      manager.run(
+        { agent: 'analyst', task: 'check isolation', mode: 'task' },
+        { cwd: tmp },
+      );
+    const configPath = path.join(tmp, '.pi', 'subagents.json');
+
+    fs.writeFileSync(configPath, JSON.stringify({ isolation: 'process' }));
+    expect((await run()).results?.[0]).toMatchObject({
+      status: 'completed',
+      result: 'ran in process mode',
+    });
+
+    fs.writeFileSync(configPath, JSON.stringify({ isolation: 'inline' }));
+    expect((await run()).results?.[0]).toMatchObject({
+      status: 'completed',
+      result: 'ran inline',
+    });
+  });
+
   it('persists startup diagnostics immediately before later activity', async () => {
     writeAgent('analyst');
     const history = createHistoryStore();

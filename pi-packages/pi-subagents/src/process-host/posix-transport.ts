@@ -1,6 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { fileURLToPath } from 'node:url';
+import { processHostArguments } from './launch-arguments.js';
 
 /** Bounded report from the supervisor. Candidates are never counted as killed. */
 export type HostCleanupReport = {
@@ -14,18 +14,9 @@ export function launchPosixProcessHost(
   cwd: string,
   env: NodeJS.ProcessEnv,
 ) {
-  const entry = fileURLToPath(
-    new URL('./posix-supervisor.ts', import.meta.url),
-  );
   const supervisor = spawn(
     process.execPath,
-    [
-      '--import',
-      import.meta.resolve('tsx'),
-      entry,
-      String(process.pid),
-      ...args,
-    ],
+    processHostArguments('posix-supervisor', String(process.pid), ...args),
     {
       cwd,
       env,

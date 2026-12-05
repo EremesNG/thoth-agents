@@ -6,7 +6,17 @@ import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const packages = {
-  'pi-subagents': { entry: 'index.ts' },
+  'pi-subagents': {
+    entry: 'index.ts',
+    nodeEntries: {
+      'process-host': 'src/process-host/entry.ts',
+      'posix-supervisor': 'src/process-host/posix-supervisor.ts',
+    },
+    assets: [
+      '../pi-core/src/windows-job/launcher.cs',
+      '../pi-core/src/windows-job/launcher.ps1',
+    ],
+  },
   'pi-todo': { entry: 'index.ts' },
   'pi-questions-user': { entry: 'src/index.ts' },
   'pi-background-tasks': {
@@ -65,21 +75,35 @@ for (const name of selected) {
   const dist = join(packageRoot, 'dist');
   await rm(dist, { recursive: true, force: true });
   await mkdir(dist, { recursive: true });
-  await build({
+  const bundleOptions = {
     absWorkingDir: packageRoot,
-    entryPoints: [config.entry],
-    // Pi must transpile the bundle via jiti to apply its host SDK aliases.
-    // A .js entry would use native imports and load duplicate SDK instances.
-    outfile: join(dist, 'index.ts'),
     bundle: true,
-    // This is generated JavaScript with a loader-required .ts suffix, not TS
-    // source. Some package typechecks include every .ts file, including dist.
-    banner: { js: '// @ts-nocheck' },
     format: 'esm',
     platform: 'node',
     target: 'node22',
     external: ['@earendil-works/*', 'typebox', ...(config.external ?? [])],
+  };
+  await build({
+    ...bundleOptions,
+    entryPoints: [config.entry],
+    // Pi must transpile the bundle via jiti to apply its host SDK aliases.
+    // A .js entry would use native imports and load duplicate SDK instances.
+    outfile: join(dist, 'index.ts'),
+    // This is generated JavaScript with a loader-required .ts suffix, not TS
+    // source. Some package typechecks include every .ts file, including dist.
+    banner: { js: '// @ts-nocheck' },
   });
+  if (config.nodeEntries) {
+    await build({
+      ...bundleOptions,
+      entryPoints: config.nodeEntries,
+      outdir: dist,
+      outExtension: { '.js': '.mjs' },
+      // Load Pi dependencies only after the native host entry has installed
+      // its resolver for external SDK imports.
+      splitting: true,
+    });
+  }
   for (const asset of config.assets ?? []) {
     await copyFile(join(packageRoot, asset), join(dist, basename(asset)));
   }

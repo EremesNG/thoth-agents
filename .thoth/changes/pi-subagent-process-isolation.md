@@ -154,8 +154,8 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: orphan + concurrency tests green on Windows locally and POSIX in CI; pi-antigravity-bridge, pi-background-tasks, pi-askcodex test suites green
   - Return milestone: orphan tests green
   - Stop / reassessment: pi-core job API cannot carry interactive stdio without a launcher change
-  - Commit: COMMIT_S5B
-- [ ] S-9: Packaged host entry, runtime resolution without tsx, and consumer-local Windows launcher assets, with packed-install smoke
+  - Commit: b3b9471d
+- [x] S-9: Packaged host entry, runtime resolution without tsx, and consumer-local Windows launcher assets, with packed-install smoke
   - Outcome: `npm pack` of pi-subagents installed into a temp dir runs a subagent in a distinct child PID with no inline fallback (Windows locally; POSIX in CI)
   - Known entrypoints: scripts/build-pi-extensions.mjs:9,68–85; pi-packages/pi-subagents/package.json:25–40; pi-packages/pi-subagents/src/process-host/client.ts:31–45; pi-packages/pi-core/src/windows-job/client.ts:90–98; pi-antigravity-bridge/pi-junie-bridge packaging of windows-job assets (existing consumer precedent)
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest — C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -168,7 +168,7 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: `pnpm run build:pi-extensions` then packed-install smoke prints child PID ≠ parent PID and no fallback diagnostic; release/packaging tooling tests green
   - Return milestone: smoke green on Windows
   - Stop / reassessment: Pi extension loading cannot resolve sibling package files at runtime
-  - Commit: PENDING
+  - Commit: COMMIT_S9
 - [ ] S-6: One prewarmed host per Pi process, consumed on next attempt and replenished in background, disposed with the session
   - Outcome: warm start faster than cold (measured in test/bench); prewarmed host covered by orphan tests
   - Known entrypoints: src/process-host/**; src/extension/subagents-extension.ts

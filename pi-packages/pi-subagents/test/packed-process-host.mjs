@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const packageRoot = resolve(import.meta.dirname, '..');
+const cli = fileURLToPath(
+  new URL(
+    './bundle/cli.js',
+    import.meta.resolve('@earendil-works/pi-coding-agent'),
+  ),
+);
+
+function runNpm(args, cwd, env) {
+  const windows = process.platform === 'win32';
+  return execFileSync(
+    windows ? 'cmd.exe' : 'npm',
+    windows ? ['/d', '/s', '/c', 'npm', ...args] : args,
+    { cwd, env, encoding: 'utf8', timeout: 20_000, stdio: 'pipe' },
+  );
+}
+
+function installPack(temp) {
+  const env = {
+    ...process.env,
+    npm_config_cache: join(temp, 'npm-cache'),
+    npm_config_pack_destination: temp,
+  };
+  const listing = JSON.parse(
+    runNpm(
+      ['pack', '--json', '--offline', '--ignore-scripts'],
+      packageRoot,
+      env,
+    ),
+  );
+  const [archive] = Object.values(listing);
+  writeFileSync(join(temp, 'package.json'), '{"private":true}');
+  runNpm(
+    [
+      'install',
+      `./${archive.filename}`,
+      '--offline',
+      '--global=false',
+      '--no-audit',
+      '--no-fund',
+      '--ignore-scripts',
+      '--legacy-peer-deps',
+    ],
+    temp,
+    env,
+  );
+  const moduleDir = join(temp, 'node_modules');
+  const installed = join(moduleDir, '@thoth-agents/pi-subagents');
+  for (const devOnly of ['@earendil-works', '@thoth-agents/pi-core', 'tsx'])
+    assert.ok(
+      !existsSync(join(moduleDir, devOnly)),
+      `Unexpected neighboring package: ${devOnly}`,
+    );
+  assert.throws(
+    () => createRequire(join(installed, 'package.json')).resolve('tsx'),
+    { code: 'MODULE_NOT_FOUND' },
+  );
+  assert.equal(existsSync(join(installed, 'src')), false);
+  return installed;
+}
+
+function smoke(temp, extension, label) {
+  const cwd = join(temp, label, 'project');
+  const agent = join(temp, label, 'agent');
+  const fixture = join(agent, 'provider.ts');
+  mkdirSync(cwd, { recursive: true });
+  mkdirSync(join(agent, 'subagents'), { recursive: true });
+  copyFileSync(
+    new URL('./fixtures/packed-process-provider.ts', import.meta.url),
+    fixture,
+  );
+  writeFileSync(
+    join(agent, 'settings.json'),
+    JSON.stringify({
+      extensions: [fixture, extension],
+      retry: { enabled: false },
+    }),
+  );
+  writeFileSync(
+    join(agent, 'subagents.json'),
+    JSON.stringify({ isolation: 'process', session_resources: 'lean' }),
+  );
+  writeFileSync(
+    join(agent, 'subagents/worker.md'),
+    '---\nname: worker\ndescription: Offline PID probe\nmodel: packed-process-fixture/fixture\ntools: [read]\n---\nReturn the fixture identity.',
+  );
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !/^(?:PI_|NODE_OPTIONS$|NODE_PATH$)/i.test(key),
+    ),
+  );
+  const run = spawnSync(
+    process.execPath,
+    [
+      cli,
+      '--mode',
+      'json',
+      '--no-session',
+      '--no-mcp',
+      '--no-builtin-tools',
+      '--offline',
+      '--model',
+      'packed-process-fixture/fixture',
+      'Delegate to the PID probe.',
+    ],
+    {
+      cwd,
+      env: {
+        ...env,
+        HOME: agent,
+        USERPROFILE: agent,
+        XDG_CONFIG_HOME: agent,
+        XDG_CACHE_HOME: agent,
+        XDG_DATA_HOME: agent,
+        PI_CODING_AGENT_DIR: agent,
+        PI_SUBAGENTS_HISTORY_HOME: join(agent, 'history'),
+        PI_SUBAGENTS_HISTORY_DB_PATH: join(agent, 'history.sqlite'),
+      },
+      encoding: 'utf8',
+      timeout: 30_000,
+    },
+  );
+  assert.equal(
+    run.status,
+    0,
+    `${run.error ?? ''}\n${run.stderr}\n${run.stdout}`,
+  );
+  assert.doesNotMatch(
+    `${run.stdout}\n${run.stderr}`,
+    /(?:fall(?:ing)? back to|inline fallback|running inline)/i,
+  );
+  const events = run.stdout
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => JSON.parse(line));
+  const done = events.find(
+    (event) =>
+      event.type === 'tool_execution_end' && event.toolName === 'subagent_run',
+  );
+  assert.ok(
+    done && !done.isError,
+    JSON.stringify(done) ?? `Missing subagent tool result: ${run.stderr}`,
+  );
+  const result = done.result.details.results[0];
+  assert.equal(result.status, 'completed', JSON.stringify(done.result));
+  const child = JSON.parse(result.result);
+  assert.ok(Number.isSafeInteger(child.pid) && child.pid > 0, result.result);
+  assert.notEqual(child.pid, run.pid, `${label}: subagent ran in the parent`);
+  assert.equal(
+    realpathSync(child.entry),
+    realpathSync(join(dirname(extension), 'process-host.mjs')),
+  );
+  assert.deepEqual(child.nodeArgs, [], 'Child must start without Node loaders');
+  console.log(
+    `${label}: child PID ${child.pid} != parent PID ${run.pid}, no inline fallback, host ${child.entry}`,
+  );
+}
+
+test('packed and local Pi bundles run the subagent in a native child', (t) => {
+  const temp = mkdtempSync(join(tmpdir(), 'pi-subagents pack-'));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const installed = installPack(temp);
+  smoke(temp, join(installed, 'dist/index.ts'), 'packed');
+  smoke(temp, join(packageRoot, 'dist/index.ts'), 'local-dist');
+});

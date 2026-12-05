@@ -1,5 +1,4 @@
 import { EventEmitter } from 'node:events';
-import { fileURLToPath } from 'node:url';
 import type { ProviderLimitEntry } from '@thoth-agents/pi-core';
 import { launchInJob } from '@thoth-agents/pi-core/windows-job';
 import { SubagentStructuredError } from '../error-metadata.js';
@@ -9,6 +8,7 @@ import type {
   SubagentOrchestratorChannel,
 } from '../types.js';
 import { readFrames, writeFrame } from './framing.js';
+import { processHostArguments } from './launch-arguments.js';
 import {
   type HostCleanupReport,
   launchPosixProcessHost,
@@ -54,15 +54,12 @@ function deferred<T>() {
 }
 
 export async function launchProcessHost(cwd: string, options: Options = {}) {
-  const entry = fileURLToPath(new URL('./host.ts', import.meta.url));
-  const args = [
-    '--import',
-    import.meta.resolve('tsx'),
-    entry,
+  const args = processHostArguments(
+    'process-host',
     ...(process.platform === 'win32' && options.probeTree
       ? ['--probe-tree']
       : []),
-  ];
+  );
   const env = options.env ?? process.env;
   const transport =
     process.platform === 'win32'

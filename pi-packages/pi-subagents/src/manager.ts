@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import { measureLagSpan } from '@thoth-agents/pi-core';
 import {
   type AtelierAttemptStatus,
   type AtelierMetadataRun,
@@ -2303,15 +2304,20 @@ export class SubagentManager {
                 task.system_prompt = sanitizeInteractionTransportText(
                   activity.system_prompt,
                 );
-              if (activity.transcript)
-                task.transcript = sanitizeInteractionTransportText(
-                  activity.transcript,
+              if (activity.transcript) {
+                const transcript = activity.transcript;
+                task.transcript = measureLagSpan(
+                  'subagents.manager.sanitizeTranscript',
+                  () => sanitizeInteractionTransportText(transcript),
+                  { chars: transcript.length },
                 );
+              }
               if (activity.usage) task.usage = activity.usage;
               if (activity.effort) task.effort = activity.effort;
               if (activity.thread_snapshot)
-                task.thread_snapshot = sanitizeUnknown(
-                  activity.thread_snapshot,
+                task.thread_snapshot = measureLagSpan(
+                  'subagents.manager.sanitizeSnapshot',
+                  () => sanitizeUnknown(activity.thread_snapshot),
                 );
               if (activity.interaction_request)
                 task.interaction_request = activity.interaction_request;
@@ -2781,7 +2787,9 @@ export class SubagentManager {
   private record(cwd: string, task: SubagentTask, activity: string): boolean {
     try {
       this.invalidateSessionTaskCache(cwd, task);
-      this.history.upsertTask(cwd, task);
+      measureLagSpan('subagents.manager.record', () =>
+        this.history.upsertTask(cwd, task),
+      );
       const retention = this.attemptRetention.get(task);
       if (retention && isTerminalStatus(task.status)) retention.durable = true;
       return true;

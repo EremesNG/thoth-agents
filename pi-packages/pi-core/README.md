@@ -929,6 +929,15 @@ a legacy additive number (`combineSessionAndSubagentCost(1, 0.25)` returns
 reset it when changing sessions. These helpers do not format output or
 subscribe to lifecycle events.
 
+## Event-loop lag diagnostics
+
+Opt-in stall tracing for chasing UI freezes. Off by default (no timer, no I/O).
+
+- `PI_LAG_DEBUG=1` enables one process-wide monitor (shared via a versioned `globalThis` slot).
+- `PI_LAG_DEBUG_THRESHOLD_MS` overrides the 200 ms threshold; `PI_LAG_DEBUG_FILE` overrides the log path.
+- Log: `~/.pi/agent/diagnostics/event-loop-lag.jsonl` (rotated to `.1` past ~5 MB). One JSON line per stall (`event: "stall"`, `stallMs`, `pid`, `ts`, `spans[]`) or per single span at/over the threshold (`event: "slow-span"`).
+- `measureLagSpan(name, fn, detail?)` times a synchronous section; `detail` holds only counts/sizes, never content. A stall with no overlapping span happened outside instrumented code.
+
 ## Shared path formatting
 
 Root export `formatCwd(cwd: string, home?: string): string` abbreviates home as

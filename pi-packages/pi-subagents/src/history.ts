@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { measureLagSpan } from '@thoth-agents/pi-core';
 import {
   parseErrorMetadata,
   serializeErrorMetadata,
@@ -134,8 +135,14 @@ function value(text: string | undefined): string | null {
 function snapshotJson(
   snapshot: SubagentTask['thread_snapshot'],
 ): string | null {
-  const bounded = boundThreadSnapshot(snapshot);
-  return bounded ? JSON.stringify(bounded) : null;
+  return measureLagSpan(
+    'subagents.history.snapshotJson',
+    () => {
+      const bounded = boundThreadSnapshot(snapshot);
+      return bounded ? JSON.stringify(bounded) : null;
+    },
+    (json?: string | null) => ({ bytes: json?.length ?? 0 }),
+  );
 }
 function parseSnapshotJson(text: unknown): SubagentThreadSnapshot | undefined {
   if (typeof text !== 'string' || !text.trim()) return undefined;
@@ -774,8 +781,12 @@ export class SubagentHistoryStore {
 
   upsertTask(cwd: string, task: SubagentTask): void {
     const db = this.db(cwd);
-    upsertTaskRecord(db, 'subagent_tasks', cwd, task);
-    upsertTaskRecord(db, 'subagent_task_attempts', cwd, task);
+    measureLagSpan('subagents.history.upsert.tasks', () =>
+      upsertTaskRecord(db, 'subagent_tasks', cwd, task),
+    );
+    measureLagSpan('subagents.history.upsert.attempts', () =>
+      upsertTaskRecord(db, 'subagent_task_attempts', cwd, task),
+    );
   }
 
   /** Clear heavy columns, never task outcomes. olderThanMs is an epoch-ms cutoff. */

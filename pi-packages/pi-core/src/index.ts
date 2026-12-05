@@ -50,6 +50,15 @@ export {
   registerDecorativeOverlay,
 } from './decorative-overlay.js';
 export { formatDuration } from './duration.js';
+export type {
+  EventLoopLagMonitor,
+  LagDetail,
+  LagDetailInput,
+} from './event-loop-lag.js';
+export {
+  installEventLoopLagMonitor,
+  measureLagSpan,
+} from './event-loop-lag.js';
 export type { NativeToolActivity } from './native-tool-activity.js';
 export {
   beginNativeTool,

@@ -1,5 +1,6 @@
 import { createAssistantMessageEventStream, parseStreamingJson, type AssistantMessage, type AssistantMessageEvent, type AssistantMessageEventStream, type Context, type ImageContent, type Model, type SimpleStreamOptions, type TextContent, type Tool, type UserMessage } from "@earendil-works/pi-ai";
 import { getModels } from "@earendil-works/pi-ai/compat";
+import { measureLagSpan } from "@thoth-agents/pi-core";
 import { isToolCallEventType, VERSION as PI_VERSION, type ExtensionAPI, type ExtensionContext, type ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { query, type EffortLevel, type SDKMessage, type SDKRateLimitInfo, type SettingSource, type ThinkingConfig } from "@anthropic-ai/claude-agent-sdk";
 import type { Base64ImageSource, ContentBlockParam, ToolResultBlockParam } from "@anthropic-ai/sdk/resources";
@@ -2765,7 +2766,9 @@ function streamClaudeAgentSdk(model: Model<any>, context: Context, options?: Sim
 	// a rewrite event; compare the live prefix before feeding this query a result.
 	let divergence: ReturnType<LiveRecording["divergence"]>;
 	try {
-		divergence = resultCtx && !resultCtx.historyStale ? resultCtx.recording.divergence(nonSystemMessages(context.messages)) : undefined;
+		divergence = resultCtx && !resultCtx.historyStale
+			? measureLagSpan("claude-bridge.divergence", () => resultCtx!.recording.divergence(nonSystemMessages(context.messages)), { messages: context.messages.length })
+			: undefined;
 	} catch (error) {
 		// A history that can't be checked can't continue the query either.
 		traceEvent("route", { callId: traceCallId, route: "discard-rewritten", queryId: resultCtx!.traceQueryId, reason: "digest-error" });

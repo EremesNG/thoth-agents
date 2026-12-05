@@ -1,6 +1,7 @@
 import {
   getPublishedToolDefinition,
   getRenderKit,
+  measureLagSpan,
   openOwnedOverlay,
 } from '@thoth-agents/pi-core';
 import { readSubagentsConfig } from '../config.js';
@@ -329,7 +330,9 @@ export async function showSubagentsPanel(input: {
               },
             });
             const startedAt = process.hrtime.bigint();
-            const lines = panel.render(width);
+            const lines = measureLagSpan('subagents.panel.render', () =>
+              panel.render(width),
+            );
             const durationMs =
               Number(process.hrtime.bigint() - startedAt) / 1_000_000;
             renderLogger.log({

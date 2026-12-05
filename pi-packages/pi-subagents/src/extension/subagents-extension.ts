@@ -2,6 +2,7 @@ import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
 import {
   bindWorkPanelLifecycle,
   ensureWorkPanel,
+  installEventLoopLagMonitor,
   publishToolDefinitions,
   registerSessionLivenessProvider,
   registerWorkPanelProvider,
@@ -122,6 +123,8 @@ function currentSessionId(ctx: any): string | undefined {
 }
 
 export default function subagentsExtension(pi: any): void {
+  // Opt-in (PI_LAG_DEBUG=1): detect stalls from load, not only after the first span.
+  installEventLoopLagMonitor();
   // Capture is extension-owned, never gated by UI readiness or row subscriptions.
   const providerLimits = new SubagentProviderLimitCache();
   const definitions: ToolDefinitionLike[] = [];

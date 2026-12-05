@@ -43,3 +43,15 @@ test("AGY_AGENTS_ROOT wins over a supported probe", () => {
  assert.equal(resolveStreamHomeMode({ engine: "stream-json", agentsRootOverride: false, probe: undefined }), "legacy");
  assert.equal(resolveStreamHomeMode({ engine: "acp", agentsRootOverride: false, probe: undefined }), "legacy");
 });
+test("gemini probe preserves the inherited host marker over an explicit override", async () => {
+ const marker = "4bf96d45-efe9-4b30-aa5f-945741ac22b6";
+ const before = process.env.PI_SUBAGENT_HOST;
+ process.env.PI_SUBAGENT_HOST = marker;
+ try {
+  const bin = binary(`if (process.env.PI_SUBAGENT_HOST === '${marker}') console.log('1.5.8'); else process.exit(2);`);
+  assert.equal((await probeGeminiDirFlag(bin, { env: { PI_SUBAGENT_HOST: "wrong" } })).supported, true);
+ } finally {
+  if (before === undefined) delete process.env.PI_SUBAGENT_HOST;
+  else process.env.PI_SUBAGENT_HOST = before;
+ }
+});

@@ -81,3 +81,18 @@ windows("awaited job termination includes exit, drained close and releases cwd",
   await fs.promises.rm(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
  }
 }, 30_000);
+
+test("owned launcher preserves the host marker with an explicit env", async () => {
+ const marker = "4bf96d45-efe9-4b30-aa5f-945741ac22b6";
+ vi.stubEnv("PI_SUBAGENT_HOST", marker);
+ const child = spawnOwnedProcess(process.execPath, ["-e", "console.log(process.env.PI_SUBAGENT_HOST)"], { env: { SystemRoot: process.env.SystemRoot, CUSTOM: "value" } });
+ try {
+  let output = "";
+  child.stdout.on("data", (chunk) => { output += String(chunk); });
+  await once(child, "close");
+  assert.equal(output.trim(), marker);
+ } finally {
+  vi.unstubAllEnvs();
+  await terminateProcessTree(child);
+ }
+}, 30_000);

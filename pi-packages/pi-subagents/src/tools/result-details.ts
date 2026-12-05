@@ -3,7 +3,7 @@ import {
   TIMEOUT_PREVIEW_LIMIT,
   timeoutPartialContext,
 } from '../render/timeout-context.js';
-import type { SubagentTask } from '../types.js';
+import { boundCleanupDiagnostics, type SubagentTask } from '../types.js';
 
 export { totalTimeoutResult } from '../render/timeout-context.js';
 
@@ -58,6 +58,7 @@ export function compactTaskForToolResult(
   options: { includeResult?: boolean; includeError?: boolean } = {},
 ): Record<string, any> {
   const error_metadata = compactErrorMetadataForDetails(task);
+  const cleanup_diagnostics = boundCleanupDiagnostics(task.cleanup_diagnostics);
   // Labels normalize whitespace before clipping. Normalize long task previews
   // too, so even a long whitespace prefix cannot change the rendered label.
   const taskPreview =
@@ -84,6 +85,7 @@ export function compactTaskForToolResult(
     session_id: task.session_id,
     nested_session_path: task.nested_session_path,
     dropped_tools: task.dropped_tools,
+    ...(cleanup_diagnostics ? { cleanup_diagnostics } : {}),
     notify_orchestrator_available: task.notify_orchestrator_available,
     started_at: task.started_at,
     ended_at: task.ended_at,

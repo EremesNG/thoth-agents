@@ -95,3 +95,11 @@ it('continues rejecting stdin/WSL transport rather than starting a shell', () =>
   expect(spawn).not.toHaveBeenCalled();
   expect(createJob).not.toHaveBeenCalled();
 });
+
+it('passes the inherited host marker even when an explicit POSIX command env overrides it', () => {
+  const marker = '4bf96d45-efe9-4b30-aa5f-945741ac22b6';
+  vi.stubEnv('PI_SUBAGENT_HOST', marker);
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
+  spawnCommand({ shell: 'none', argv: ['node', '-v'], env: { PI_SUBAGENT_HOST: 'wrong' } }, log, true);
+  expect(spawn.mock.calls[0]?.[2].env.PI_SUBAGENT_HOST).toBe(marker);
+});

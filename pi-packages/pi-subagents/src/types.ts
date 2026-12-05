@@ -187,6 +187,8 @@ export type SubagentActivity = {
   persist?: boolean;
   /** Persist a non-fatal diagnostic immediately, without activity coalescing. */
   diagnostic?: boolean;
+  /** Containment report; may arrive while the task is stopping. */
+  cleanupDiagnostic?: boolean;
   output?: string;
   prompt?: string;
   system_prompt?: string;
@@ -493,6 +495,18 @@ export type SubagentOrchestratorChannel = {
   close(reason: string): void;
 };
 
+export function boundCleanupDiagnostics(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const entries = value
+    .slice(-5)
+    .filter(
+      (message): message is string =>
+        typeof message === 'string' && message.length > 0,
+    )
+    .map((message) => message.slice(0, 2000));
+  return entries.length > 0 ? entries : undefined;
+}
+
 export type SubagentTask = {
   id: string;
   display_name?: string;
@@ -507,6 +521,8 @@ export type SubagentTask = {
   session_id?: string;
   nested_session_path?: string;
   dropped_tools?: string[];
+  /** Non-fatal process-containment warnings for this attempt. */
+  cleanup_diagnostics?: string[];
   /** Current-attempt registry verification; unknown means unavailable. */
   notify_orchestrator_available?: boolean;
   started_at?: string;

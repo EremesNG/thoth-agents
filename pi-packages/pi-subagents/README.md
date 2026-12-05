@@ -485,7 +485,7 @@ The same JSON shape is valid globally or project-locally; place it only in the s
 | `max_concurrency` | `5` | Max concurrent subagent tasks per cwd/config pair. |
 | `debug` | `false` | Enable bounded runtime/interaction diagnostics in the executing project's `.pi/subagents-debug.log`. Use temporarily and disable after diagnosis. |
 | `render_debug` / `renderDebug` | disabled | `{ enabled: boolean, path?: string }` configuration for render diagnostics; default path is `pi-subagents-render.jsonl` in the OS temporary directory. Project `enabled` and `path` fields override global fields independently. |
-| `isolation` | `inline` | `inline` runs subagents in the parent Pi process. `process` is accepted but currently uses the same in-process runner; it does not yet provide process isolation. Project `.pi/subagents.json` overrides global `subagents.json` (`$PI_CODING_AGENT_DIR` or `~/.pi/agent`). An invalid value warns and uses the built-in default. |
+| `isolation` | `inline` | `inline` runs subagents in the parent Pi process. `process` runs each attempt in a separate OS process. See [Process cleanup](#process-cleanup). Project `.pi/subagents.json` overrides global `subagents.json` (`$PI_CODING_AGENT_DIR` or `~/.pi/agent`). An invalid value warns and uses the built-in default. |
 | `session_resources` | `lean` | SDK resource loading mode. `lean` uses the subagent markdown body as the nested session system prompt, adds a metadata-only skill catalog, skips prompt templates, themes, and context files, and loads extensions in tools-only/safety-hook mode so allowlisted extension tools remain available without startup context injection. Use explicit `full` only when a subagent intentionally needs the full Pi resource set. Also accepts camelCase `sessionResources`. |
 | `lean_skills` | `true` | Enable the lean child skill catalog. Project boolean overrides global; `false` disables it. |
 | `lifecycle_passthrough` | `["@thoth-agents/pi-claude-bridge", "@thoth-agents/pi-antigravity-bridge", "@thoth-agents/pi-junie-bridge", "@thoth-agents/pi-background-tasks", "@thoth-agents/pi-openai-fast"]` | Trust list: in lean mode, packages with an exact matching nearest `package.json` name retain their full event lifecycle, including startup, shutdown, and model selection. Prompt-shaping events are observe-only as defense in depth, except that a `before_provider_request` return may replace the provider payload (see isolation below); not a sandbox. Project arrays replace global arrays; `[]` disables passthrough. Non-string entries and the adaptive-root package `thoth-agents` are rejected with a warning. `@thoth-agents/pi-openai-fast` keeps passthrough only for children whose runner-selected model is a virtual model (`api: "pi-virtual"`, such as a `-fast` variant); physical-model children skip its startup variant registration. |
@@ -520,6 +520,16 @@ subagent_list_tasks
 subagent_cancel
 any tool starting with subagent_
 ```
+
+## Process cleanup
+
+With `isolation: "process"`, Pi cleans up the host when the attempt settles or is cancelled, on session switch or shutdown, and when Pi exits or dies abruptly. This works even when the host is blocked in synchronous code. Process isolation is not a sandbox.
+
+- **Windows:** A kill-on-close Job Object with a parent watcher contains the host and its descendants, including detached children.
+- **Linux:** An independent supervisor terminates the host's process group (TERM, then KILL after a short grace). It also makes a best-effort sweep for descendants outside that group. It only signals processes with the exact per-host `PI_SUBAGENT_HOST` entry in `/proc/<pid>/environ` and rechecks process start time immediately before signaling. The recheck and signal are not atomic.
+- **macOS:** The supervisor terminates the host's process group. It can report outside-group candidates, but never signals them because macOS `ps` text cannot prove which processes inherited the marker.
+
+A process outside the group can escape if it starts with a cleared or rewritten environment, or if the environment cannot be read. Processes that leave no discoverable evidence may not be reported. When Pi is still running, ambiguous or unreadable candidates are recorded as **unverified**, not as cleaned, in the task's `cleanup_diagnostics` (available in `subagent_result` details).
 
 ## Model profile resolution
 

@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import type { ProviderLimitEntry } from '@thoth-agents/pi-core';
@@ -10,6 +9,10 @@ import type {
   SubagentOrchestratorChannel,
 } from '../types.js';
 import { readFrames, writeFrame } from './framing.js';
+import {
+  type HostCleanupReport,
+  launchPosixProcessHost,
+} from './posix-transport.js';
 import type {
   Command,
   Frame,
@@ -64,7 +67,7 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
   const transport =
     process.platform === 'win32'
       ? await launchInJob({ file: process.execPath, args, cwd, env })
-      : spawn(process.execPath, args, { cwd, env, windowsHide: true });
+      : launchPosixProcessHost(args, cwd, env);
   const { stdin, stdout, stderr } = transport;
   const events = new EventEmitter<HostEvents>();
   const pending = new Map<
@@ -96,13 +99,7 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
     for (const request of pending.values()) request.reject(error);
     pending.clear();
   };
-  const exited =
-    'exited' in transport
-      ? transport.exited
-      : new Promise<{ code: number | null }>((resolve, reject) => {
-          transport.once('error', reject);
-          transport.once('exit', (code) => resolve({ code }));
-        });
+  const { exited } = transport;
   void exited.then(
     ({ code }) =>
       fail(
@@ -240,15 +237,15 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
     }
     return result.promise;
   }
-  let closing: Promise<void> | undefined;
+  let closing: Promise<HostCleanupReport | undefined> | undefined;
   async function close() {
     try {
       if ('terminate' in transport) {
-        await transport.terminate(5000);
         // Job accounting can reach zero before the target releases its cwd.
         // Keep the loop alive for the helper's separate, native exit signal.
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
+          await transport.terminate(5000);
           await Promise.race([
             exited,
             new Promise<never>((_, reject) => {
@@ -265,10 +262,7 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
           clearTimeout(timer);
           await transport.release();
         }
-      } else {
-        transport.kill('SIGKILL');
-        await exited;
-      }
+      } else return await transport.close();
     } finally {
       fail(new Error('Process host closed'));
       stopReading();

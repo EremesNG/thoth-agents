@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
+import { SUBAGENT_HOST_MARKER_ENV } from '@thoth-agents/pi-core';
 import {
   JobLauncherUnavailable,
   launchInJob,
@@ -102,13 +103,18 @@ export class AppServerClient {
       '--stdio',
       ...(options.extraArgs ?? []),
     ];
+    const marker = process.env[SUBAGENT_HOST_MARKER_ENV];
+    const env =
+      options.env && marker !== undefined
+        ? { ...options.env, [SUBAGENT_HOST_MARKER_ENV]: marker }
+        : options.env;
     if (process.platform === 'win32') {
       try {
         const job = await (options.launchInJob ?? launchInJob)({
           file: options.binaryPath,
           args,
           cwd: options.cwd ?? process.cwd(),
-          env: options.env ?? process.env,
+          env: env ?? process.env,
         });
         this.child = {
           ...job,
@@ -129,9 +135,9 @@ export class AppServerClient {
         } catch {
           /* diagnostics cannot break startup */
         }
-        this.child = this.spawn(args);
+        this.child = this.spawn(args, env);
       }
-    } else this.child = this.spawn(args);
+    } else this.child = this.spawn(args, env);
     this.exited = this.child.exited.then(
       ({ code, signal }) => {
         this.fail(
@@ -180,13 +186,13 @@ export class AppServerClient {
       }
     });
   }
-  private spawn(args: string[]): ServerProcess {
+  private spawn(args: string[], env?: NodeJS.ProcessEnv): ServerProcess {
     const child = spawn(this.options.binaryPath, args, {
       shell: false,
       windowsHide: true,
       detached: process.platform !== 'win32',
       cwd: this.options.cwd,
-      env: this.options.env,
+      env,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     const exited = new Promise<{

@@ -9,7 +9,7 @@ import {
 } from './error-metadata.js';
 import { boundThreadSnapshot } from './thread-view.js';
 import type { SubagentTask, SubagentThreadSnapshot } from './types.js';
-import { TERMINAL_STATUSES } from './types.js';
+import { boundCleanupDiagnostics, TERMINAL_STATUSES } from './types.js';
 
 export type PruneExecutionDetailResult = {
   tasksCleared: number;
@@ -225,6 +225,7 @@ const SESSION_TASK_METADATA_COLUMNS = `
         pending_message_count,
         undelivered_message_count,
         dropped_tools_json,
+        cleanup_diagnostics_json,
         ${TIMEOUT_HISTORY_COLUMNS}
 `;
 
@@ -368,7 +369,7 @@ function upsertTaskRecord(
     table === 'subagent_tasks'
       ? 'id, display_name, cwd, agent, mode, status, task, context, created_at, attempt, session_id, nested_session_path, started_at, ended_at, last_activity_at, last_activity, output_preview, prompt, continuation_prompt, system_prompt, transcript, usage_input, usage_output, usage_cache_read, usage_cache_write, usage_cost, usage_context_tokens, usage_turns, generation_output_tokens, generation_ms, model, effort, model_source, effort_source, fallback_used, error, error_metadata_json, error_category, result, thread_snapshot_json, pi_retry_attempts, pending_message_count, undelivered_message_count, dropped_tools_json'
       : 'task_id, attempt, display_name, cwd, agent, mode, status, task, context, created_at, session_id, nested_session_path, started_at, ended_at, last_activity_at, last_activity, output_preview, prompt, continuation_prompt, system_prompt, transcript, usage_input, usage_output, usage_cache_read, usage_cache_write, usage_cost, usage_context_tokens, usage_turns, generation_output_tokens, generation_ms, model, effort, model_source, effort_source, fallback_used, error, error_metadata_json, error_category, result, thread_snapshot_json, pi_retry_attempts, pending_message_count, undelivered_message_count, dropped_tools_json';
-  const columns = `${baseColumns}, ${TIMEOUT_HISTORY_COLUMNS}, ${RUNTIME_HISTORY_COLUMNS}`;
+  const columns = `${baseColumns}, cleanup_diagnostics_json, ${TIMEOUT_HISTORY_COLUMNS}, ${RUNTIME_HISTORY_COLUMNS}`;
   const placeholders = new Array(columns.split(',').length)
     .fill('?')
     .join(', ');
@@ -452,6 +453,7 @@ function upsertTaskRecord(
   db.prepare(`
     INSERT INTO ${table} (${columns}) VALUES (${placeholders})
     ON CONFLICT(${identity}) DO UPDATE SET ${update},
+      cleanup_diagnostics_json=excluded.cleanup_diagnostics_json,
       progress_updates_json=excluded.progress_updates_json,
       ${TIMEOUT_COLUMNS.map((column) => `${column}=excluded.${column}`).join(', ')},
       ${RUNTIME_HISTORY_FIELDS.map(([column]) => `${column}=excluded.${column}`).join(', ')}
@@ -502,6 +504,7 @@ function upsertTaskRecord(
     task.dropped_tools === undefined
       ? null
       : JSON.stringify(task.dropped_tools),
+    JSON.stringify(boundCleanupDiagnostics(task.cleanup_diagnostics)) ?? null,
     task.progress_updates === undefined
       ? null
       : JSON.stringify(task.progress_updates.slice(-5)),
@@ -643,6 +646,7 @@ function initializeHistorySchema(db: Db): void {
     for (const [column] of RUNTIME_HISTORY_FIELDS)
       ensureColumn(db, table, column, 'REAL');
     ensureColumn(db, table, 'progress_updates_json', 'TEXT');
+    ensureColumn(db, table, 'cleanup_diagnostics_json', 'TEXT');
     for (const column of TIMEOUT_COLUMNS)
       ensureColumn(db, table, column, 'INTEGER');
   }
@@ -1200,6 +1204,7 @@ export class SubagentHistoryStore {
         pending_message_count,
         undelivered_message_count,
         dropped_tools_json,
+        cleanup_diagnostics_json,
         ${TIMEOUT_HISTORY_COLUMNS}
       FROM subagent_task_attempts
       WHERE cwd = ? AND task_id = ?
@@ -1207,6 +1212,15 @@ export class SubagentHistoryStore {
     `)
       .all(cwd, taskId)
       .map((row) => rowToTask(row, options));
+  }
+}
+
+function parseCleanupDiagnostics(raw: unknown): string[] | undefined {
+  if (typeof raw !== 'string') return undefined;
+  try {
+    return boundCleanupDiagnostics(JSON.parse(raw));
+  } catch {
+    return undefined;
   }
 }
 
@@ -1313,6 +1327,7 @@ function rowToTask(row: any, options: HistoryReadOptions = {}): SubagentTask {
         : parseSnapshotJson(row.thread_snapshot_json),
     pi_retry_attempts: row.pi_retry_attempts ?? undefined,
     dropped_tools: parseDroppedTools(row.dropped_tools_json),
+    cleanup_diagnostics: parseCleanupDiagnostics(row.cleanup_diagnostics_json),
     progress_updates: parseProgressUpdates(row.progress_updates_json),
     timeout_started_at: row.timeout_started_at ?? undefined,
     timeout_deadline_at: row.timeout_deadline_at ?? undefined,

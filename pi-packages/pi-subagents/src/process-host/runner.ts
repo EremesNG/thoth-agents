@@ -172,6 +172,9 @@ export const processSubagentRunner: SubagentRunner = async (input) => {
   host.events.on('notify', (message) =>
     orchestratorChannel?.reportProgress(message),
   );
+  function cleanupDiagnostic(message: string) {
+    input.onActivity?.({ message, diagnostic: true, cleanupDiagnostic: true });
+  }
   let settled = false;
   try {
     await host.ready;
@@ -197,9 +200,20 @@ export const processSubagentRunner: SubagentRunner = async (input) => {
       if (hasBridge) input.clearLiveBridge?.();
     } finally {
       // Do not mask a classified provider failure (the manager may fall back).
-      await host.close().catch((error) => {
+      const cleanup = await host.close().catch((error) => {
+        cleanupDiagnostic(
+          `Process host cleanup could not be confirmed: ${String(error)}`,
+        );
         if (settled) throw error;
       });
+      if (cleanup && (cleanup.unverifiedCount || cleanup.errors.length)) {
+        const candidates = cleanup.unverifiedCount
+          ? `${cleanup.unverifiedCount} unverified process candidates (PIDs: ${cleanup.unverified.join(', ')}${cleanup.unverifiedCount > cleanup.unverified.length ? ', ...' : ''}).`
+          : '';
+        cleanupDiagnostic(
+          `Process host cleanup: ${[candidates, ...cleanup.errors].filter(Boolean).join(' ')}`,
+        );
+      }
     }
   }
 };

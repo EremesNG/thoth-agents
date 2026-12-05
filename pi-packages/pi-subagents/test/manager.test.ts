@@ -1837,6 +1837,12 @@ tools: read
               message: 'late activity after cancel',
               output: 'should not persist',
             });
+            onActivity?.({
+              message: 'Process host cleanup: unverified PID 123',
+              diagnostic: true,
+              cleanupDiagnostic: true,
+              output: 'diagnostics must not restore late output',
+            });
             const finish = () => {
               if (!allowCleanup) return setTimeout(finish, 5);
               reject(new Error('Subagent was aborted'));
@@ -1869,6 +1875,13 @@ tools: read
       status: 'cancelled',
       error: 'Subagent cancelled: user request',
     });
+    const reopened = createHistoryStore();
+    const expected = ['Process host cleanup: unverified PID 123'];
+    expect(reopened.getTask(tmp, id)?.cleanup_diagnostics).toEqual(expected);
+    expect(reopened.getTask(tmp, id)?.output_preview).toBeUndefined();
+    expect(reopened.listTaskAttempts(tmp, id)[0]?.cleanup_diagnostics).toEqual(
+      expected,
+    );
     expect(manager.getTask(id)?.error_metadata).toMatchObject({
       category: 'cancelled',
       phase: 'user',
@@ -2366,6 +2379,13 @@ tools: read
     ).run('legacy-attempt-task', 1, tmp, 'completed', 'legacy attempt result');
 
     const store = createHistoryStore();
+    expect(
+      store.getTask(tmp, 'legacy-attempt-task')?.cleanup_diagnostics,
+    ).toBeUndefined();
+    expect(
+      store.listTaskAttempts(tmp, 'legacy-attempt-task')[0]
+        ?.cleanup_diagnostics,
+    ).toBeUndefined();
     expect(
       store.listTaskAttempts(tmp, 'legacy-attempt-task').map((attempt) => ({
         attempt: attempt.attempt,

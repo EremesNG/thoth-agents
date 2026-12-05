@@ -72,7 +72,7 @@ import type {
   SubagentsConfig,
   SubagentTask,
 } from './types.js';
-import { isTerminalStatus } from './types.js';
+import { boundCleanupDiagnostics, isTerminalStatus } from './types.js';
 
 type IsolationRunners = Record<SubagentIsolation, SubagentRunner>;
 
@@ -1812,6 +1812,7 @@ export class SubagentManager {
       timeout_max_extensions: undefined,
       timeout_continue_enabled: undefined,
       progress_updates: undefined,
+      cleanup_diagnostics: undefined,
       started_at: undefined,
       ended_at: undefined,
       output_preview: undefined,
@@ -2218,6 +2219,7 @@ export class SubagentManager {
             fallbackAttempts.push(transition.failedAttemptRecord);
             task.fallback_attempts = [...fallbackAttempts];
             task.attempt = transition.nextAttempt;
+            delete task.cleanup_diagnostics;
             retention.attempt = transition.nextAttempt;
             const liveState = this.liveStates.get(id);
             if (liveState) {
@@ -2236,6 +2238,7 @@ export class SubagentManager {
             task.last_activity = transition.activity;
             task.last_activity_at = nowIso();
           }
+          const runnerAttempt = task.attempt;
           const runnerPromise = this.runner({
             definition,
             task: taskText,
@@ -2278,6 +2281,20 @@ export class SubagentManager {
                   }
                 : undefined,
             onActivity: (activity) => {
+              if (activity.diagnostic && activity.cleanupDiagnostic) {
+                // A stale runner must not overwrite a subsequent or released attempt.
+                if (
+                  this.tasks.get(id) !== task ||
+                  task.attempt !== runnerAttempt
+                )
+                  return;
+                task.cleanup_diagnostics = boundCleanupDiagnostics([
+                  ...(task.cleanup_diagnostics ?? []),
+                  sanitizeInteractionTransportText(activity.message),
+                ]);
+                this.record(cwd, task, activity.message);
+                return;
+              }
               if (
                 activity.assistant_message &&
                 atelierRun &&

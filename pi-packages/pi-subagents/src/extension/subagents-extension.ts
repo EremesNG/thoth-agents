@@ -531,6 +531,8 @@ export default function subagentsExtension(pi: any): void {
     clearWorkPanel();
     taskStateEvents?.dispose();
     try {
+      // Pi emits session_shutdown for replacement and quit. Wait for runner
+      // settlement (including job/supervisor cleanup) before releasing history.
       await manager.close();
     } catch (error) {
       console.error(

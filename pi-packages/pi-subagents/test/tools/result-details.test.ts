@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { compactTaskForToolResult } from '../../src/tools/result-details.js';
 import { createSubagentCancelTool } from '../../src/tools/subagent-cancel.js';
 import { createSubagentContinueTool } from '../../src/tools/subagent-continue.js';
 import { createSubagentListTasksTool } from '../../src/tools/subagent-list-tasks.js';
@@ -446,4 +447,30 @@ describe('bounded subagent tool details', () => {
     expect(task.transcript).toBe('SECRET_TRANSCRIPT');
     expect(task.prompt?.length).toBeGreaterThan(2000);
   });
+});
+
+it('exposes bounded cleanup diagnostics only when present', () => {
+  const task = detailedTask();
+  expect(compactTaskForToolResult(task, false)).not.toHaveProperty(
+    'cleanup_diagnostics',
+  );
+  task.cleanup_diagnostics = [];
+  expect(compactTaskForToolResult(task, false)).not.toHaveProperty(
+    'cleanup_diagnostics',
+  );
+  task.cleanup_diagnostics = [
+    'old',
+    'one',
+    'two',
+    'three',
+    'four',
+    'x'.repeat(3000),
+  ];
+  expect(compactTaskForToolResult(task, false).cleanup_diagnostics).toEqual([
+    'one',
+    'two',
+    'three',
+    'four',
+    'x'.repeat(2000),
+  ]);
 });

@@ -68,7 +68,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     return send({
       id: m.id,
       result: {
-        userAgent: 'fake',
+        userAgent: process.env.FAKE_REPORT_HOST_MARKER
+          ? (process.env.PI_SUBAGENT_HOST ?? 'missing')
+          : 'fake',
         codexHome: '/fake',
         platformFamily: 'unix',
         platformOs: 'linux',

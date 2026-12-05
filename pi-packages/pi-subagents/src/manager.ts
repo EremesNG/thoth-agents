@@ -48,6 +48,7 @@ import {
   fallbackContinuationPrompt,
 } from './model-fallback.js';
 import { ModelProfileStore } from './model-profiles/store.js';
+import { processSubagentRunner } from './process-host/runner.js';
 import {
   profileSourceLabel,
   resolveEffectiveSubagentProfile,
@@ -77,8 +78,7 @@ type IsolationRunners = Record<SubagentIsolation, SubagentRunner>;
 
 const defaultRunners: IsolationRunners = {
   inline: sdkSubagentRunner,
-  // Until the process host implements SubagentRunner, both modes use the SDK.
-  process: (input) => sdkSubagentRunner(input),
+  process: processSubagentRunner,
 };
 
 type StopDisposition = {

@@ -1,0 +1,239 @@
+import { spawn } from 'node:child_process';
+import type { AgentSession } from '@earendil-works/pi-coding-agent';
+import { subscribeProviderLimits } from '@thoth-agents/pi-core';
+import { SubagentStructuredError } from '../error-metadata.js';
+import { publishInteractionResponse } from '../interaction-channel.js';
+import { getInteractionSessionRegistry } from '../runner/interaction-session-registry.js';
+import { loadPiSdkModule } from '../runner/pi-sdk-module.js';
+import { runSdkSubagent } from '../runner/sdk-runner.js';
+import type {
+  LiveSteeringBridge,
+  SubagentOrchestratorChannel,
+} from '../types.js';
+import { readFrames, writeFrame } from './framing.js';
+import type { Command, Frame, Reply, RunInput, RunResult } from './protocol.js';
+
+// Reserve stdout for framed messages. SDK/extension logging is diagnostic only.
+const stdout = process.stdout;
+const transport = {
+  write: stdout.write.bind(stdout),
+  get writableLength() {
+    return stdout.writableLength;
+  },
+};
+stdout.write = process.stderr.write.bind(process.stderr);
+const describe = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+const cancellation = new AbortController();
+const questions = new Map<number, (text: string, error?: boolean) => void>();
+let questionId = 0;
+let started = false;
+let failed = false;
+let bridge: LiveSteeringBridge | undefined;
+let probeSession: AgentSession | undefined;
+
+function fatal(error: Error) {
+  if (failed) return;
+  failed = true;
+  try {
+    writeFrame(transport, {
+      type: 'fatal',
+      error: error.message,
+    } satisfies Frame);
+  } catch {
+    // If even the fatal frame cannot be written, end the channel rather than
+    // let the parent accept a run after silently losing part of its output.
+    stdout.destroy(error);
+  }
+  cancellation.abort(error);
+}
+
+function send(frame: Frame) {
+  if (failed) return;
+  try {
+    writeFrame(transport, frame);
+  } catch (error) {
+    fatal(error instanceof Error ? error : new Error(String(error)));
+  }
+}
+
+function makeChannel(id: number): SubagentOrchestratorChannel {
+  return {
+    askQuestion(message, signal) {
+      return new Promise((resolve, reject) => {
+        const question = ++questionId;
+        const finish = (text: string, error?: boolean) => {
+          questions.delete(question);
+          signal?.removeEventListener('abort', abort);
+          if (error) reject(new Error(text));
+          else resolve(text);
+        };
+        const abort = () => finish('Orchestrator question cancelled', true);
+        if (signal?.aborted) return abort();
+        signal?.addEventListener('abort', abort, { once: true });
+        questions.set(question, finish);
+        send({ type: 'ask', runId: id, questionId: question, message });
+      });
+    },
+    reportProgress: (message) => send({ type: 'notify', runId: id, message }),
+    onPendingChange: () => () => {},
+    close(reason) {
+      for (const finish of questions.values()) finish(reason, true);
+    },
+  };
+}
+
+async function run(id: number, input: RunInput): Promise<RunResult> {
+  const {
+    parentCwd,
+    parentProjectTrusted,
+    parentGlobalSettings,
+    registeredToolNames,
+    hasOrchestratorChannel,
+    virtualModel,
+    interactionResponse,
+    ...runnerInput
+  } = input;
+  process.chdir(input.cwd);
+  const sdk = await loadPiSdkModule();
+  const modelRuntime = await sdk.ModelRuntime.create({
+    allowModelNetwork: false,
+  });
+  const ctx = {
+    cwd: parentCwd,
+    // Reuse the SDK runner's canonical containment and persisted trust rules.
+    // This callback represents the live parent's decision, not the child cwd.
+    isProjectTrusted: () => parentProjectTrusted,
+    settingsManager: parentGlobalSettings && {
+      getGlobalSettings: () => parentGlobalSettings,
+    },
+    getAllTools: () => registeredToolNames,
+    modelRuntime,
+  };
+  if (interactionResponse) publishInteractionResponse(interactionResponse);
+  const unsubscribe = subscribeProviderLimits((entry) => {
+    const meta = getInteractionSessionRegistry().get(entry.sessionId);
+    if (meta?.origin === 'subagent' && meta.requester?.taskId === input.taskId)
+      send({ type: 'provider-limit', runId: id, entry });
+  });
+  try {
+    return await runSdkSubagent(
+      {
+        ...runnerInput,
+        ctx,
+        signal: cancellation.signal,
+        orchestratorChannel: hasOrchestratorChannel
+          ? makeChannel(id)
+          : undefined,
+        // The runner constructs these snapshots at the same SDK boundaries as
+        // inline execution; IPC just forwards their already-bounded data.
+        onActivity: (activity) =>
+          send({ type: 'activity', runId: id, activity }),
+        registerLiveBridge(value) {
+          bridge = value;
+          const { supported, detected_pi_version } = value;
+          send({
+            type: 'bridge',
+            runId: id,
+            bridge: { supported, detected_pi_version },
+          });
+        },
+        clearLiveBridge() {
+          bridge = undefined;
+          send({ type: 'bridge', runId: id });
+        },
+        onQueuedMessageStart: () => send({ type: 'queue-consumed', runId: id }),
+      },
+      { virtualModel },
+    );
+  } finally {
+    unsubscribe();
+  }
+}
+
+async function handle(command: Command): Promise<void> {
+  if (command.op === 'answer') {
+    questions.get(command.questionId)?.(command.text, command.error);
+    return;
+  }
+  try {
+    let result: Reply | undefined;
+    switch (command.op) {
+      case 'start':
+      case 'probe':
+        if (started) throw new Error('Process host accepts only one run');
+        started = true;
+        cancellation.signal.throwIfAborted();
+        if (command.op === 'start')
+          result = await run(command.id, command.input);
+        else {
+          const { runProbe } = await import('./probe.js');
+          result = await runProbe(
+            command.input,
+            makeChannel(command.id),
+            cancellation.signal,
+            (event) => send({ type: 'event', runId: command.id, event }),
+            (session) => {
+              probeSession = session;
+            },
+          );
+        }
+        break;
+      case 'abort':
+        cancellation.abort(new Error('Process host run aborted'));
+        await probeSession?.abort();
+        break;
+      case 'steer':
+        if (bridge?.supported) result = await bridge.steer(command.text);
+        else if (probeSession?.isStreaming)
+          result = await probeSession.steer(command.text);
+        else throw new Error('No streaming session to steer');
+        break;
+      default:
+        throw new Error('Unknown process host command');
+    }
+    send({ type: 'reply', id: command.id, result });
+  } catch (error) {
+    send({
+      type: 'reply',
+      id: command.id,
+      error: describe(error),
+      metadata:
+        error instanceof SubagentStructuredError
+          ? error.error_metadata
+          : undefined,
+    });
+  }
+}
+
+await loadPiSdkModule();
+readFrames(
+  process.stdin,
+  (raw) => {
+    const command = raw as Command;
+    if (
+      !command ||
+      typeof command.op !== 'string' ||
+      !Number.isSafeInteger(
+        command.op === 'answer' ? command.questionId : command.id,
+      )
+    )
+      throw new Error('Invalid process host command');
+    void handle(command).catch(fatal);
+  },
+  fatal,
+);
+process.stdin.on('end', () => {
+  cancellation.abort(new Error('Parent channel closed'));
+  void probeSession?.abort().catch(() => {});
+});
+
+// Probe-only stand-in for a bridge subprocess; exits on its own as a fallback.
+const descendant = process.argv.includes('--probe-tree')
+  ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    })
+  : undefined;
+descendant?.unref();
+send({ type: 'ready', pid: process.pid, descendant: descendant?.pid });

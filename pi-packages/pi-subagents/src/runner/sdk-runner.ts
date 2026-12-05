@@ -3,7 +3,9 @@ import path from 'node:path';
 import type {
   EventBus,
   LoadExtensionsResult,
+  SessionManager as PiSessionManager,
   ResolvedPaths,
+  ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import {
   DEFAULT_LIFECYCLE_PASSTHROUGH,
@@ -90,7 +92,7 @@ function namesFromTools(value: unknown): string[] | undefined {
     );
 }
 
-function readToolNames(
+export function readToolNames(
   context: any,
   methodNames: readonly string[],
 ): string[] | undefined {
@@ -553,12 +555,19 @@ function selectedBuiltinExtensionFactories(
   ];
 }
 
-async function createSession(
+// The opt-in standalone host shares this construction path, but owns no history.
+export async function createSession(
   model: any,
   cwd: string,
   tools: string[],
   effort: ThinkingEffort | undefined,
-  config: SubagentsConfig,
+  config: Pick<
+    SubagentsConfig,
+    | 'session_resources'
+    | 'lean_skills'
+    | 'lifecycle_passthrough'
+    | 'mcp_discovery_timeout_ms'
+  >,
   ctx: any,
   systemPrompt: string,
   nestedSessionPath?: string,
@@ -566,15 +575,22 @@ async function createSession(
   orchestratorChannel?: SubagentOrchestratorChannel,
   skillFilter?: string[],
   mcpSelection?: { tools: string[]; exclusions: string[] },
+  standalone?: { extensionPaths: string[]; customTools: ToolDefinition[] },
+  deferredModel?: { ref: ModelRef; virtual?: boolean },
 ) {
   const piSdk = await loadPiSdkModule();
   const { createAgentSession, SessionManager } = piSdk;
-  const sessionDir = resolveNestedSessionsHome();
-  const sessionManager = nestedSessionPath
-    ? await SessionManager.open(nestedSessionPath, sessionDir, cwd)
-    : typeof SessionManager.create === 'function'
-      ? await SessionManager.create(cwd, sessionDir, { cwd })
-      : SessionManager.inMemory(cwd);
+  let sessionManager: PiSessionManager;
+  if (standalone) {
+    sessionManager = SessionManager.inMemory(cwd);
+  } else {
+    const sessionDir = resolveNestedSessionsHome();
+    sessionManager = nestedSessionPath
+      ? await SessionManager.open(nestedSessionPath, sessionDir, cwd)
+      : typeof SessionManager.create === 'function'
+        ? await SessionManager.create(cwd, sessionDir, { cwd })
+        : SessionManager.inMemory(cwd);
+  }
   const resolvedSessionPath = sessionPathFromManager(
     sessionManager,
     nestedSessionPath,
@@ -592,6 +608,7 @@ async function createSession(
       ...(tools.includes('notify_orchestrator')
         ? [createNotifyOrchestratorTool(orchestratorChannel)]
         : []),
+      ...(standalone?.customTools ?? []),
     ],
     sessionManager,
   };
@@ -694,7 +711,10 @@ async function createSession(
     const lifecyclePassthrough = (
       config.lifecycle_passthrough ?? DEFAULT_LIFECYCLE_PASSTHROUGH
     ).filter(
-      (name) => model?.api === 'pi-virtual' || name !== OPENAI_FAST_PACKAGE,
+      (name) =>
+        model?.api === 'pi-virtual' ||
+        deferredModel?.virtual ||
+        name !== OPENAI_FAST_PACKAGE,
     );
     const resourceLoader = new DefaultResourceLoader({
       cwd,
@@ -702,7 +722,8 @@ async function createSession(
       settingsManager: resources.loaderSettings,
       noExtensions: true,
       extensionFactories: selectedBuiltinExtensionFactories(piSdk, tools),
-      additionalExtensionPaths: resources.additionalExtensionPaths,
+      additionalExtensionPaths:
+        standalone?.extensionPaths ?? resources.additionalExtensionPaths,
       additionalSkillPaths: resources.additionalSkillPaths,
       skillsOverride: resources.skillsOverride,
       noSkills: true,
@@ -841,6 +862,27 @@ async function createSession(
       droppedTools = verifyChildToolSelection(created.session, tools);
       await emitChildSessionStart(created.session, onActivity);
     }
+    if (deferredModel) {
+      // A fresh host has neither the parent's registered model objects nor its
+      // provider closures. Load-time and session_start registrations are now
+      // available in the runtime that actually owns this session.
+      const { ref } = deferredModel;
+      await modelRuntime.refresh({ allowNetwork: false });
+      const selected = modelRuntime.getModel(ref.provider, ref.id);
+      if (!selected) {
+        throw new SubagentStructuredError({
+          version: 1,
+          category: 'provider_api_error',
+          message: `Subagent host could not resolve ${modelRefLabel(ref)} from child-local providers.`,
+          phase: 'runner_session',
+          source: { provider: ref.provider, model: modelRefLabel(ref) },
+          retryable: true,
+          partial_result_available: false,
+        });
+      }
+      await created.session.setModel(selected);
+      if (effort) created.session.setThinkingLevel(effort);
+    }
   } catch (error) {
     await teardownSubagentSession(created.session);
     throw error;
@@ -913,25 +955,31 @@ function createLiveSteeringBridge(session: any, piVersion: unknown) {
   };
 }
 
-export const sdkSubagentRunner: SubagentRunner = async ({
-  definition,
-  task,
-  taskId,
-  parentPiSessionId,
-  context,
-  cwd,
-  ctx,
-  config,
-  signal,
-  effectiveProfile,
-  nested_session_path,
-  continuation,
-  registerLiveBridge,
-  clearLiveBridge,
-  onQueuedMessageStart,
-  orchestratorChannel,
-  onActivity,
-}) => {
+export const sdkSubagentRunner: SubagentRunner = (input) =>
+  runSdkSubagent(input);
+
+export async function runSdkSubagent(
+  {
+    definition,
+    task,
+    taskId,
+    parentPiSessionId,
+    context,
+    cwd,
+    ctx,
+    config,
+    signal,
+    effectiveProfile,
+    nested_session_path,
+    continuation,
+    registerLiveBridge,
+    clearLiveBridge,
+    onQueuedMessageStart,
+    orchestratorChannel,
+    onActivity,
+  }: Parameters<SubagentRunner>[0],
+  host?: { virtualModel?: boolean },
+): ReturnType<SubagentRunner> {
   // Event processing emits cumulative transcript snapshots. Keep diagnostics in
   // each snapshot so later execution updates cannot overwrite their evidence.
   if (config.session_resources === 'lean') {
@@ -956,7 +1004,13 @@ export const sdkSubagentRunner: SubagentRunner = async ({
     });
   for (const warning of profile.warnings ?? [])
     onActivity?.({ message: warning, diagnostic: true });
-  const preferred = selectedModel({ ctx, definition, profile });
+  const ref = profile.model.value;
+  const preferred =
+    host && ref
+      ? resolveModel(ctx, ref)
+      : selectedModel({ ctx, definition, profile });
+  const deferredModel =
+    host && ref && !preferred ? { ref, virtual: host.virtualModel } : undefined;
   const effort = profile.effort.value;
   const configuredTools = definition.tools?.length
     ? definition.tools
@@ -1025,7 +1079,7 @@ export const sdkSubagentRunner: SubagentRunner = async ({
     onActivity?.({
       persist: true,
       notify_orchestrator_available: false,
-      message: `starting ${definition.name} with model ${modelLabel(model) ?? 'unknown'}${effort ? ` effort ${effort}` : ''}`,
+      message: `starting ${definition.name} with model ${modelLabel(model) ?? modelRefLabel(deferredModel?.ref) ?? 'unknown'}${effort ? ` effort ${effort}` : ''}`,
       prompt,
       system_prompt: systemPrompt,
       effort,
@@ -1048,6 +1102,8 @@ export const sdkSubagentRunner: SubagentRunner = async ({
       orchestratorChannel,
       definition.skills,
       mcpSelection,
+      undefined,
+      deferredModel,
     );
     const abortBridge = createSessionAbortBridge(session, signal);
     let unregisterInteractionSession = () => {};
@@ -1126,8 +1182,8 @@ export const sdkSubagentRunner: SubagentRunner = async ({
         : new SubagentStructuredError(
             structuredMetadataFromError(error, {
               phase: 'runner_invoke',
-              provider: providerFromModel(model),
-              model: modelLabel(model),
+              provider: providerFromModel(model) ?? deferredModel?.ref.provider,
+              model: modelLabel(model) ?? modelRefLabel(deferredModel?.ref),
               operation: 'session.prompt',
             }),
           );
@@ -1175,10 +1231,10 @@ export const sdkSubagentRunner: SubagentRunner = async ({
       phase: isNonRetryableSubagentError(error)
         ? 'runner_session'
         : 'runner_invoke',
-      provider: providerFromModel(preferred),
+      provider: providerFromModel(preferred) ?? deferredModel?.ref.provider,
       model: preferredLabel,
       operation: 'session.prompt',
     });
     throw new SubagentStructuredError(primaryFailure);
   }
-};
+}

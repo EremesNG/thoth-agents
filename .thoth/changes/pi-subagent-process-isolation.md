@@ -112,7 +112,7 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Return milestone: parity suite green
   - Stop / reassessment: a contract field that cannot be serialized or reconstructed parent-side
   - Commit: 3c6c3fd5
-- [ ] S-4: Steering, ask/notify with timeout/abort/pending parity, inactivity watchdog and cooperative-then-hard cancellation across the boundary
+- [x] S-4: Steering, ask/notify with timeout/abort/pending parity, inactivity watchdog and cooperative-then-hard cancellation across the boundary
   - Outcome: steer/ask/notify/cancel tests pass identically for both runners
   - Known entrypoints: src/manager.ts:748–930,1224–1615,1853,2029–2052,2367–2403; src/runner/orchestrator-tool.ts:12–49; src/runner/sdk-runner.ts:856–911; src/interaction-channel.ts; src/process-host/**
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest — C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -125,7 +125,7 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: steer/ask/notify/cancel tests green in both runners
   - Return milestone: control-plane tests green
   - Stop / reassessment: semantics that require shared memory between parent and child
-  - Commit: PENDING
+  - Commit: 7e91cc23
 - [ ] S-5: pi-core POSIX ownership-marker sweep (marker generation; Linux structured `/proc/<pid>/environ` exact-entry match; macOS report-only candidate detection (never signals); start-time recheck before signal; `unverified` reporting for unreadable/ambiguous candidates; convergence loop) as a reusable module with deterministic tests
   - Outcome: sweep module exported from pi-core; tests prove only exact-marker processes die and start-time mismatches survive (POSIX in CI; Windows unaffected)
   - Known entrypoints: pi-packages/pi-core/src/index.ts; pi-packages/pi-core/src/windows-job/client.ts (existing launch API shape); pi-packages/pi-background-tasks/src/process-termination.ts:1 (existing POSIX termination style)

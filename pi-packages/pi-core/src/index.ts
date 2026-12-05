@@ -71,6 +71,15 @@ export type {
 } from './owned-overlay.js';
 export { openOwnedOverlay, settleOwnedOverlays } from './owned-overlay.js';
 export type {
+  ProcessMarkerSweepResult,
+  ProcessMarkerSweepSystem,
+} from './process-marker-sweep.js';
+export {
+  createSubagentHostMarker,
+  SUBAGENT_HOST_MARKER_ENV,
+  sweepSubagentHostMarker,
+} from './process-marker-sweep.js';
+export type {
   ProviderLimitEntry,
   ProviderLimitListener,
 } from './provider-limits.js';

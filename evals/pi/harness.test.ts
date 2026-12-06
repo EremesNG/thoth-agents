@@ -288,6 +288,8 @@ it('terminates a running real thoth-worker child on a cap and leaves operator se
     const result = await runEvaluation({
       prompt: 'Launch a child.',
       offline: true,
+      // The parent-registered child provider closes over the abort probes.
+      isolation: 'inline',
       authSource,
       model: { provider: 'eval-fixture', id: 'fixture' },
       provider,
@@ -367,6 +369,8 @@ it('records real completed child usage/runtime metrics and child writes outside 
   const result = await runEvaluation({
     prompt: 'Delegate.',
     offline: true,
+    // The parent-registered child provider scripts the write and $0.02 usage.
+    isolation: 'inline',
     caps: { timeMs: 10000, cleanupMs: 2000 },
     budget,
     provider,
@@ -453,6 +457,8 @@ it('awaits background child completion and its terminal parent follow-up before 
   const result = await runEvaluation({
     prompt: 'Delegate in background.',
     offline: true,
+    // The child provider waits on a Promise released by the parent session.
+    isolation: 'inline',
     caps: { timeMs: 10000, cleanupMs: 2000 },
     model: { provider: 'eval-fixture', id: 'fixture' },
     provider: withWorkerProvider(parent, child),

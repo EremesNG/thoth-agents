@@ -38,6 +38,8 @@ it('real SDK children see only trusted project skills and read the forwarded pat
     const result = await runEvaluation({
       prompt: 'Delegate the welcome card design. MEMORY: none.',
       offline: true,
+      // Catalog and read assertions observe the parent-registered provider's prompt.
+      isolation: 'inline',
       model: { provider: 'eval-fixture', id: 'fixture' },
       projectTrusted: trusted,
       fixture: fileURLToPath(new URL('./fixtures/designer/', import.meta.url)),

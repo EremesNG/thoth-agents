@@ -162,6 +162,8 @@ function fixtureDigest() {
 async function trace(id: string, steps: ScriptStep[], text?: string) {
   return evaluateCase(findCase(id), {
     offline: true,
+    // Oracle/explorer responses are scripted by the parent-registered provider.
+    isolation: 'inline',
     caps: { timeMs: 20000, cleanupMs: 2000 },
     model: { provider: 'eval-fixture', id: 'fixture' },
     provider: providerWithChild(

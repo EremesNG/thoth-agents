@@ -82,7 +82,7 @@ function readIdentity(
   try {
     stat = system.readProcFile(pid, 'stat');
   } catch (error) {
-    if (isGone(error)) return;
+    if (isGone(error)) return undefined;
     throw error;
   }
   // comm (field 2) is parenthesized and can itself contain spaces and ')'.
@@ -95,7 +95,8 @@ function readIdentity(
   if (end < 0 || !/^\d+$/.test(start ?? '')) {
     throw new Error('Invalid /proc stat start time');
   }
-  if (fields[0] === 'Z' || fields[0] === 'X' || fields[0] === 'x') return;
+  if (fields[0] === 'Z' || fields[0] === 'X' || fields[0] === 'x')
+    return undefined;
   return { pid, start };
 }
 

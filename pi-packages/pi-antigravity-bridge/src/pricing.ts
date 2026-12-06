@@ -1,59 +1,75 @@
 import { type Api, calculateCost, type Model, type Usage } from "@earendil-works/pi-ai";
 import { getModels } from "@earendil-works/pi-ai/compat";
+import { getModelsDevRates } from "./models-dev-pricing.js";
 
-// Keys are normalized Pi model ids, NOT AgyModelEntry.full CLI slugs.
-const PRICE_MAPPING = {
-	"gemini-4-argon": ["google", "gemini-4-argon"],
-	"gemini-4-argon-low": ["google", "gemini-4-argon"],
-	"gemini-4-argon-medium": ["google", "gemini-4-argon"],
-	"gemini-4-argon-high": ["google", "gemini-4-argon"],
-	"gemini-3-6-flash": ["google", "gemini-3.6-flash"],
-	"gemini-3-7-flash": ["google", "gemini-3.7-flash"],
-	"gemini-3-8-flash": ["google", "gemini-3.8-flash"],
-	"gemini-3-8-flash-low": ["google", "gemini-3.8-flash"],
-	"gemini-3-8-flash-medium": ["google", "gemini-3.8-flash"],
-	"gemini-3-8-flash-high": ["google", "gemini-3.8-flash"],
-	"gemini-3-1-pro": ["google", "gemini-3.1-pro-preview"],
-	"claude-sonnet-4-6": ["anthropic", "claude-sonnet-4-6"],
-	"claude-sonnet-5-5": ["anthropic", "claude-sonnet-5-5"],
-	"claude-sonnet-5-5-low": ["anthropic", "claude-sonnet-5-5"],
-	"claude-sonnet-5-5-medium": ["anthropic", "claude-sonnet-5-5"],
-	"claude-sonnet-5-5-high": ["anthropic", "claude-sonnet-5-5"],
-	"claude-opus-5-5": ["anthropic", "claude-opus-5-5"],
-	"claude-opus-5-5-low": ["anthropic", "claude-opus-5-5"],
-	"claude-opus-5-5-medium": ["anthropic", "claude-opus-5-5"],
-	"claude-opus-5-5-high": ["anthropic", "claude-opus-5-5"],
-	"gpt-oss-120b": ["groq", "openai/gpt-oss-120b"],
-	"gpt-oss-120b-low": ["groq", "openai/gpt-oss-120b"],
-	"gpt-oss-120b-medium": ["groq", "openai/gpt-oss-120b"],
-	"gpt-oss-120b-high": ["groq", "openai/gpt-oss-120b"],
-} as const;
-// Use the public catalog entrypoint (also used by pi-claude-bridge). Pi's host
-// SDK aliases resolve compat imports, but not provider-factory subpaths.
+// Pi's host resolves compat imports, but not provider-factory subpaths.
 const catalogs = {
-	google: getModels("google"),
-	anthropic: getModels("anthropic"),
-	groq: getModels("groq"),
+	google: new Map(getModels("google").map((model) => [model.id, model])),
+	anthropic: new Map(getModels("anthropic").map((model) => [model.id, model])),
+	groq: new Map(getModels("groq").map((model) => [model.id, model])),
 };
-const prices = new Map<string, Model<Api> | undefined>(
-	Object.entries(PRICE_MAPPING).map(([id, [provider, catalogId]]) => [
-		id,
-		catalogs[provider].find((model) => model.id === catalogId),
-	]),
-);
+type CatalogProvider = keyof typeof catalogs;
 
-export type PricingLog = (event: string, data: unknown, level: "warn") => void;
-const unpriced = new Set<string>();
+function findPiModel(provider: CatalogProvider, ids: readonly string[]): Model<Api> | undefined {
+	for (const id of ids) {
+		const model = catalogs[provider].get(id);
+		if (model) return model;
+	}
+	return undefined;
+}
 
-export function priceUsage(modelId: string, usage: Usage, log?: PricingLog): void {
-	const model = prices.get(modelId);
+const orchestratorProxies = new Map([
+	["gemini-pro-orchestrator-neon", "gemini-4-neon"],
+	["gemini-pro-orchestrator", "gemini-4-carbon"],
+	["gemini-pro-orchestrator-argon", "gemini-4-argon"],
+]);
+
+// The last candidates ship in the minimum supported pi-ai (1.5.0).
+const claudeProxies = ["claude-sonnet-5-5", "claude-sonnet-4-6"];
+const defaultProxies = ["gemini-4-carbon", "gemini-3.1-pro-preview"];
+
+function catalogMatch(slug: string): readonly [CatalogProvider, readonly string[]] | undefined {
+	if (slug.startsWith("claude-")) return ["anthropic", [slug]];
+	if (slug.startsWith("gemini-")) {
+		// Pi normalizes agy's dotted version numbers to hyphens in its model ids.
+		const canonicalId = slug === "gemini-3-1-pro" ? "gemini-3.1-pro-preview"
+			: slug.replace(/^gemini-(\d+)-(\d+)(?=-)/, "gemini-$1.$2");
+		return ["google", canonicalId === slug ? [slug] : [slug, canonicalId]];
+	}
+	if (slug === "gpt-oss-120b") return ["groq", ["openai/gpt-oss-120b"]];
+	return undefined;
+}
+
+function applyCatalogPrices(provider: CatalogProvider, ids: readonly string[], usage: Usage): boolean {
+	const model = findPiModel(provider, ids);
 	if (model) {
 		calculateCost(model, usage);
-		return;
+		return true;
 	}
-	usage.cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
-	if (log && !unpriced.has(modelId)) {
-		unpriced.add(modelId);
-		log("usage-unpriced", { modelId }, "warn");
+	for (const id of ids) {
+		const rates = getModelsDevRates(provider, id);
+		if (!rates) continue;
+		const input = (rates.input * usage.input) / 1_000_000;
+		const output = (rates.output * usage.output) / 1_000_000;
+		const cacheRead = (rates.cacheRead * usage.cacheRead) / 1_000_000;
+		const cacheWrite = (rates.cacheWrite * usage.cacheWrite) / 1_000_000;
+		usage.cost = { input, output, cacheRead, cacheWrite, total: input + output + cacheRead + cacheWrite, totalFromProvider: false };
+		return true;
 	}
+	return false;
+}
+
+export type PricingLog = (event: string, data: unknown, level: "warn") => void;
+
+export function priceUsage(modelId: string, usage: Usage, _log?: PricingLog): void {
+	const slug = modelId.replace(/-(low|medium|high|xhigh)$/, "");
+	const match = catalogMatch(slug);
+	if (match && applyCatalogPrices(...match, usage)) return;
+	const namedProxy = orchestratorProxies.get(slug);
+	if (namedProxy && applyCatalogPrices("google", [namedProxy], usage)) return;
+	const terminalProxy = slug.startsWith("claude-")
+		? findPiModel("anthropic", claudeProxies)
+		: findPiModel("google", defaultProxies);
+	if (!terminalProxy) throw new Error("The installed Pi catalog is missing the Antigravity pricing proxies");
+	calculateCost(terminalProxy, usage);
 }

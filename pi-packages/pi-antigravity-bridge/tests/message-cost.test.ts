@@ -120,18 +120,15 @@ test("normalized Gemini Argon usage reports catalog API-equivalent cost", () => 
 	expect(usage.totalTokens).toBe(3_000_000);
 });
 
-test("unmapped ids stay unpriced and log once, without guessing from CLI names", () => {
-	const events: unknown[][] = [];
-	const log = (...args: unknown[]) => events.push(args);
+test("unmapped ids use the family proxy and do not warn", () => {
+	const log = vi.fn();
 	const usage = emptyUsage();
-	toPiUsage({ input_tokens: 1_000_000 }, usage, "gemini-3-6-flash");
-	toPiUsage({ output_tokens: 1_000_000 }, usage, "unmapped-cost-test", log);
-	toPiUsage({ output_tokens: 2_000_000 }, usage, "unmapped-cost-test", log);
-	expect(usage.cost).toEqual(emptyUsage().cost);
-	expect(events).toEqual([["usage-unpriced", { modelId: "unmapped-cost-test" }, "warn"]]);
-	toPiUsage({ input_tokens: 1_000_000 }, usage, "gemini-3.6-flash", log);
-	expect(usage.cost.total).toBe(0);
-	expect(events).toHaveLength(2);
+	const proxy = getModels("google").find((model) => model.id === "gemini-4-carbon")!;
+	const expected = calculateCost(proxy, { ...emptyUsage(), output: 100 });
+	toPiUsage({ output_tokens: 100 }, usage, "unmapped-cost-test", log);
+	expect(usage.cost).toEqual(expected);
+	expect(usage.cost.total).toBeGreaterThan(0);
+	expect(log).not.toHaveBeenCalled();
 });
 
 async function finalUsage(driver: TurnDriver, entry: AgyModelEntry, engine: "stream-json" | "acp", contextWindow?: number) {

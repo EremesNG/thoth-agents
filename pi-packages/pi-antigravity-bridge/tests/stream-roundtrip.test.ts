@@ -38,7 +38,7 @@ test("parser: root-shorthand init still binds conversation", () => {
 	if (e.kind === "init") assert.equal(e.conversationId, "root-id");
 });
 
-test("toPiUsage: maps reported counts, leaves cost zero", () => {
+test("toPiUsage: maps reported counts and prices a missing model ID with the terminal proxy", async () => {
 	const u: AgyUsage = { input_tokens: 10, output_tokens: 5, total_tokens: 15 };
 	const usage = {
 		input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
@@ -48,7 +48,11 @@ test("toPiUsage: maps reported counts, leaves cost zero", () => {
 	assert.equal(usage.input, 10);
 	assert.equal(usage.output, 5);
 	assert.equal(usage.totalTokens, 15);
-	assert.equal(usage.cost.total, 0);
+	const { getModels } = await import("@earendil-works/pi-ai/compat");
+	const { calculateCost } = await import("@earendil-works/pi-ai");
+	const proxy = getModels("google").find((model) => model.id === "gemini-4-carbon");
+	assert.ok(proxy);
+	assert.equal(usage.cost.total, calculateCost(proxy, { ...usage, cost: { ...usage.cost } }).total);
 });
 
 test("toPiUsage: includes cached prompt tokens when total_tokens is omitted", () => {

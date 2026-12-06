@@ -257,28 +257,54 @@ Verdict: `PASS`; Reviewed record SHA-256: 64 lowercase hex characters hashing
 exact UTF-8 bytes before the case-sensitive `## Authorization` heading. Use
 exactly one SHA field line; put notes on separate lines below the fields.
 
-**Reviewer**: PENDING
-**Independent from implementer**: PENDING
-**Verdict**: PENDING
-**Reviewed record SHA-256**: PENDING
+**Reviewer**: oracle
+**Independent from implementer**: Yes
+**Verdict**: PASS
+**Reviewed record SHA-256**: edb4fb289c6a1ada196b0afe1a174bee347fd21b7af831a95ef7d1265d2e3e7b
+Final verification: Oracle subtask_thoth-oracle_1796519821812_6e790161, round 3 PASS (validated thoth-gate-verdict valid:true, recordDigest match) after rounds 1–2 FAIL repaired (F1–F5 in Log).
 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. F4 and F5 are closed. The repaired writer bounds queued output and preserves large-result ordering; legacy launches receive the restart diagnostic before readiness and fall back inline. No regression found in F1–F3.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/pi-subagent-process-isolation.md",
+    "reviewedRecordSha256": "edb4fb289c6a1ada196b0afe1a174bee347fd21b7af831a95ef7d1265d2e3e7b"
+  },
+  "evidence": [
+    {"id":"E1","kind":"git and digest","locator":"2a333975; aacf62eb; .thoth/changes/pi-subagent-process-isolation.md","claim":"Exact record-prefix digest matches. Only the record changed after aacf62eb.","basis":"observed","uncertainty":"None."},
+    {"id":"E2","kind":"focused tests and code trace","locator":"process-host/framing.ts:85–126; runner/event-processing.ts:638–717; manager.ts:2136–2154; process-host/runner.ts:231–240","claim":"51 tests passed, with one POSIX-only skip on Windows. A stalled reader paused the real SDK producer and then received 12 results in order with matching hashes. The writer counts in-flight bytes toward its 32 MiB cap; pipe waits do not disable the parent deadline or hard stop.","basis":"observed","uncertainty":"The never-draining deadline was traced in code, not exercised end to end."},
+    {"id":"E3","kind":"native smoke and legacy code trace","locator":"process-host/host.ts:266–281; historical client.ts at 6d5c02aa and d383e7c0","claim":"Packed and local hosts passed. Eight legacy Windows job launches received the restart fatal frame before exit or EOF. Both historical clients reject readiness on that frame, then select inline fallback.","basis":"observed","uncertainty":"Historical fallback traced in source; current fallback exercised in tests."},
+    {"id":"E4","kind":"CI","locator":"GitHub Actions 47603253751 @ aacf62eb","claim":"All jobs succeeded, including native macOS, Linux and Windows subagent lanes, packed bundles, and ci-ok.","basis":"observed","uncertainty":"None."}
+  ],
+  "verification": [
+    {"check":"F4 queue bounds, ordering and timeout path","method":"Focused Vitest and control-flow inspection","outcome":"pass","evidenceIds":["E2"],"reason":"The producer pauses at 4 MiB pending, overflow is explicit, and the parent deadline remains independent."},
+    {"check":"F5 mixed-build fallback","method":"Native legacy launches, historical client inspection and packed smoke","outcome":"pass","evidenceIds":["E3"],"reason":"Legacy and mismatched launches are refused before ready; matching builds run out of process."},
+    {"check":"F1–F3 regression checks","method":"Focused large-payload tests and frozen-implementation CI","outcome":"pass","evidenceIds":["E1","E2","E4"],"reason":"Large payload fidelity and native containment checks remain green."}
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root → gate validation and archive."
+}
 ```
 
 After PASS, root pastes the Oracle's unchanged final-verification envelope here.
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
-- S-4: PENDING | check | evidence
-- S-5: PENDING | check | evidence
-- S-6: PENDING | check | evidence
-- S-7: PENDING | check | evidence
-- S-8: PENDING | check | evidence
-- S-9: PENDING | check | evidence
+- S-1: PASS | focused tests + CI | process-host-responsiveness.test.ts (3 s sync child tool, parent drift <100 ms, distinct PID; inline baseline 3,210 ms); live built-dist smoke Codex 18.31 ms / Claude 10.20 ms; default isolation=process (5f3770d4)
+- S-2: PASS | focused tests + CI | config + per-attempt runner tests; inline escape hatch (8c5f699b)
+- S-3: PASS | focused tests + CI | process-host-parity.test.ts activity/usage/result/errors parity, live trust + MCP (3c6c3fd5); CI 47603253751 all lanes green
+- S-4: PASS | focused tests + CI | process-host-control.test.ts steer/ask/notify/watchdog/cancel (7e91cc23); native macOS/Linux/Windows CI
+- S-5: PASS | focused tests + CI | process-marker-sweep unit+integration, process-host-containment.test.ts native on Windows, Linux and macOS (CI packages-macos 47596279944, 47603253751); bounded POSIX close (4a8ad491)
+- S-6: PASS | focused tests + CI | process-host-prewarm.test.ts; idle host never keeps Pi alive; cold 1,589 ms → warm 80 ms (3d1e872d)
+- S-7: PASS | focused tests + CI | process-host-rendering.test.ts inline/process parity + generic fallback (49da0be6)
+- S-8: PASS | focused tests + CI | process-host-fallback.test.ts spawn failure, readiness timeout, build mismatch and legacy parent → inline with visible diagnostic (d383e7c0, dc302538, aacf62eb)
+- S-9: PASS | focused tests + CI | test/packed-process-host.mjs packed + local dist smoke with build identity; bundles jobs green on ubuntu/windows (98daec73)
 - Source: .thoth/specs/pi-ecosystem/spec.md | sha256:d2b3c1342504c359bd5d2f0e77a8267bb6bdf6fe30a5cd3bf5be00cf6cf53ad6
 
-**Archive**: PENDING
+**Archive**: READY

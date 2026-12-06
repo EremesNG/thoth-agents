@@ -10,7 +10,7 @@ import type {
   LiveSteeringBridge,
   SubagentOrchestratorChannel,
 } from '../types.js';
-import { readFrames, writeFrame } from './framing.js';
+import { createFrameWriter, readFrames, writeFrame } from './framing.js';
 import {
   type Command,
   type Frame,
@@ -19,6 +19,7 @@ import {
   type RunInput,
   type RunResult,
 } from './protocol.js';
+import { createSnapshotEncoder } from './snapshot-wire.js';
 
 Reflect.set(globalThis, PROCESS_HOST_SCOPE, true);
 
@@ -42,10 +43,14 @@ let started = false;
 let failed = false;
 let bridge: LiveSteeringBridge | undefined;
 let probeSession: AgentSession | undefined;
+const encode = createSnapshotEncoder();
+const writer = createFrameWriter(transport, fatal);
+stdout.on('error', fatal);
 
 function fatal(error: Error) {
   if (failed) return;
   failed = true;
+  writer.close();
   try {
     writeFrame(transport, {
       type: 'fatal',
@@ -62,7 +67,8 @@ function fatal(error: Error) {
 function send(frame: Frame) {
   if (failed) return;
   try {
-    writeFrame(transport, frame);
+    // Queue deltas, not cumulative object graphs, while the pipe drains.
+    writer.send([...encode(frame)]);
   } catch (error) {
     fatal(error instanceof Error ? error : new Error(String(error)));
   }
@@ -147,8 +153,8 @@ async function run(id: number, input: RunInput): Promise<RunResult> {
         orchestratorChannel: hasOrchestratorChannel
           ? makeChannel(id)
           : undefined,
-        // The runner constructs these snapshots at the same SDK boundaries as
-        // inline execution; IPC just forwards their already-bounded data.
+        // The same SDK boundaries produce the same snapshots as inline. The
+        // wire encoder sends only changed items, followed by their order.
         onActivity: (activity) =>
           send({ type: 'activity', runId: id, activity }),
         registerLiveBridge(value) {

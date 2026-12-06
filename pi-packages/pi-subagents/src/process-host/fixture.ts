@@ -11,7 +11,10 @@ import { Type } from 'typebox';
 export const fixtureProviderId = 'process-spike';
 const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
-export function fixtureProvider(tools: string[]): ProviderConfig {
+export function fixtureProvider(
+  tools: string[],
+  busyCalls = 1,
+): ProviderConfig {
   return {
     api: 'openai-completions',
     apiKey: 'offline-fixture',
@@ -47,9 +50,10 @@ export function fixtureProvider(tools: string[]): ProviderConfig {
         },
       };
       stream.push({ type: 'start', partial: message });
-      const prior = context.messages
-        .filter((entry) => entry.role === 'toolResult')
-        .at(-1);
+      const results = context.messages.filter(
+        (entry) => entry.role === 'toolResult',
+      );
+      const prior = results.at(-1);
       const userText = context.messages
         .filter((entry) => entry.role === 'user')
         .map((entry) =>
@@ -71,7 +75,7 @@ export function fixtureProvider(tools: string[]): ProviderConfig {
         return stream;
       }
       const tool =
-        !prior && tools.includes('spike_busy')
+        results.length < busyCalls && tools.includes('spike_busy')
           ? 'spike_busy'
           : !prior && tools.includes('fetch_content')
             ? 'fetch_content'
@@ -85,6 +89,7 @@ export function fixtureProvider(tools: string[]): ProviderConfig {
           AssistantMessage['content'][number],
           { type: 'toolCall' }
         >['arguments'] = {};
+        if (tool === 'spike_busy' && busyCalls > 1) args.index = results.length;
         if (tool === 'ask_orchestrator') args.message = 'fixture question';
         if (tool === 'fetch_content') {
           args.url =
@@ -92,7 +97,12 @@ export function fixtureProvider(tools: string[]): ProviderConfig {
           args.mode = 'readable';
         }
         message.content = [
-          { type: 'toolCall', id: `call-${tool}`, name: tool, arguments: args },
+          {
+            type: 'toolCall',
+            id: `call-${tool}${busyCalls > 1 ? `-${results.length}` : ''}`,
+            name: tool,
+            arguments: args,
+          },
         ];
       } else {
         const answer =

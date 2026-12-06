@@ -16,7 +16,6 @@ import {
 } from './posix-transport.js';
 import type {
   Command,
-  Frame,
   HostEvent,
   HostResult,
   Ready,
@@ -26,6 +25,7 @@ import type {
   RunResult,
   StartInput,
 } from './protocol.js';
+import { createSnapshotDecoder, type WireFrame } from './snapshot-wire.js';
 
 interface InteractionHandlers {
   ask?: (message: string, signal: AbortSignal) => string | Promise<string>;
@@ -82,7 +82,9 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
   let activeHandlers: InteractionHandlers | undefined;
   let unsubscribePending: (() => void) | undefined;
   const questions = new Map<number, AbortController>();
+  const snapshots = createSnapshotDecoder();
   const endRun = () => {
+    snapshots.clear();
     activeRun = undefined;
     activeHandlers = undefined;
     unsubscribePending?.();
@@ -121,7 +123,10 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
   const stopReading = readFrames(
     stdout,
     (raw) => {
-      const frame = raw as Frame;
+      const wire = raw as WireFrame;
+      if (wire.type === 'snapshot-item' && activeRun === undefined) return;
+      const frame = snapshots.decode(wire);
+      if (!frame) return;
       switch (frame.type) {
         case 'ready':
           ready.resolve(frame);

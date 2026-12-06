@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -5,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { ModelRuntime, SettingsManager } from '@earendil-works/pi-coding-agent';
 import { expect, it } from 'vitest';
 import { getSubagent, readSubagentsConfig } from '../../src/config.js';
+import { fixtureProvider as toolProvider } from '../../src/process-host/fixture.js';
 import { processSubagentRunner } from '../../src/process-host/runner.js';
+import { sdkSubagentRunner } from '../../src/runner/sdk-runner.js';
+import type { SubagentThreadSnapshot } from '../../src/types.js';
 import { installSubagentTestEnv } from '../helpers/subagent-test-helpers.js';
 import { fixtureProvider } from './fixtures/provider-fixture.js';
 
@@ -31,7 +35,7 @@ function startSampling() {
   };
 }
 
-async function setup(execute: string) {
+async function setup(execute: string, busyCalls = 1, inline = false) {
   const cwd = env.tmp;
   const agentDir = process.env.PI_CODING_AGENT_DIR;
   if (!agentDir) throw new Error('Missing fixture agent dir');
@@ -44,11 +48,11 @@ async function setup(execute: string) {
     extension,
     `import { fixtureProvider } from ${JSON.stringify(provider)};
     export default pi => {
-      pi.registerProvider('process-spike', fixtureProvider(['spike_busy']));
+      pi.registerProvider('process-spike', fixtureProvider(['spike_busy'], ${busyCalls}));
       pi.registerTool({
         name: 'spike_busy', label: 'Child fixture', description: 'Run the test workload',
-        parameters: { type: 'object', properties: {} },
-        async execute() { ${execute} },
+        parameters: { type: 'object', properties: { index: { type: 'number' } } },
+        async execute(_id, { index }) { ${execute} },
       });
     };`,
   );
@@ -63,7 +67,9 @@ async function setup(execute: string) {
   const modelRuntime = await ModelRuntime.create({ allowModelNetwork: false });
   modelRuntime.registerProvider(
     'process-spike',
-    fixtureProvider('Parent only'),
+    inline
+      ? toolProvider(['spike_busy'], busyCalls)
+      : fixtureProvider('Parent only'),
   );
   await modelRuntime.refresh({ allowNetwork: false });
   return {
@@ -124,6 +130,87 @@ const makeBlocks = () =>
       (_, row) => `${block}:${row} café 🚀\n${'x'.repeat(3900)}`,
     ),
   );
+
+it.each([
+  { count: 8, groups: 1 },
+  { count: 1, groups: 8 },
+])('delivers $count × $groups large result groups with inline snapshot fidelity and order', async ({
+  count,
+  groups,
+}) => {
+  const text = 'Repeated tool completed';
+  const ctx = await setup(
+    `
+    return {
+      content: [{ type: 'text', text: ${JSON.stringify(text)} }],
+      details: { index, blocks: Array.from({ length: ${groups} }, ${makeBlocks}), long: 'z'.repeat(4001) },
+    };
+  `,
+    count,
+    true,
+  );
+  const definition = getSubagent(ctx.cwd, 'worker');
+  if (!definition) throw new Error('Missing worker fixture');
+  const input = {
+    definition,
+    task: 'Call the tools in order',
+    ctx,
+    cwd: ctx.cwd,
+    config: readSubagentsConfig(ctx.cwd),
+  };
+  const tools = (snapshot?: SubagentThreadSnapshot) =>
+    snapshot?.items.filter((item) => item.type === 'tool') ?? [];
+  const trace =
+    (states: string[]) =>
+    ({ thread_snapshot }: { thread_snapshot?: SubagentThreadSnapshot }) => {
+      const state = tools(thread_snapshot)
+        .map(({ id, status }) => `${id}:${status}`)
+        .join(',');
+      if (state && state !== states.at(-1)) states.push(state);
+    };
+  const expectedStates: string[] = [];
+  const inline = await sdkSubagentRunner({
+    ...input,
+    signal: AbortSignal.timeout(30_000),
+    onActivity: trace(expectedStates),
+  });
+  expect(inline.result).toBe(text);
+  const expectedTools = tools(inline.thread_snapshot);
+  expect(expectedTools).toHaveLength(count);
+  expect(
+    Buffer.byteLength(JSON.stringify(inline.thread_snapshot)),
+  ).toBeGreaterThan(16 * 1024 * 1024);
+
+  const actualStates: string[] = [];
+  const sampling = startSampling();
+  try {
+    const started = performance.timeOrigin + performance.now();
+    const isolated = await processSubagentRunner({
+      ...input,
+      signal: AbortSignal.timeout(30_000),
+      onActivity: trace(actualStates),
+    });
+    const settled = performance.timeOrigin + performance.now();
+    await delay(intervalMs * 2);
+    expect(isolated.result).toBe(text);
+    expect(sampling.maxDelay(started, settled)).toBeLessThan(100);
+    expect(actualStates).toEqual(expectedStates);
+    const digest = (items: typeof expectedTools) =>
+      createHash('sha256')
+        .update(
+          JSON.stringify(
+            items.map(({ started_at, ended_at, ...item }) => item),
+          ),
+        )
+        .digest('hex');
+    expect(digest(tools(isolated.thread_snapshot))).toBe(digest(expectedTools));
+    expect(isolated.thread_snapshot?.items.map(({ type }) => type)).toEqual(
+      inline.thread_snapshot?.items.map(({ type }) => type),
+    );
+  } finally {
+    sampling.stop();
+  }
+}, 60_000);
 
 it('keeps bounded multi-MiB tool snapshots ordered and responsive over IPC', async () => {
   const text = 'Large tool completed';

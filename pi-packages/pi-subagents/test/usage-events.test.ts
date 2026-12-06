@@ -977,7 +977,7 @@ describe('subagent usage accounting integration', () => {
     );
     fs.writeFileSync(
       path.join(directory, '.pi', 'subagents.json'),
-      JSON.stringify({ enable_continue: true }),
+      JSON.stringify({ enable_continue: true, isolation: 'inline' }),
     );
   });
 

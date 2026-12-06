@@ -481,20 +481,20 @@ describe('config and workflow loading', () => {
   });
 
   it('inherits global isolation unless the project explicitly sets it', () => {
-    expect(readSubagentsConfig(tmp).isolation).toBe('inline');
+    expect(readSubagentsConfig(tmp).isolation).toBe('process');
     const agentDir = path.join(tmp, 'global-agent');
     fs.mkdirSync(agentDir, { recursive: true });
     fs.writeFileSync(
       path.join(agentDir, 'subagents.json'),
-      JSON.stringify({ isolation: 'process' }),
+      JSON.stringify({ isolation: 'inline' }),
     );
     withAgentDir(agentDir, () => {
-      expect(readSubagentsConfig(tmp).isolation).toBe('process');
+      expect(readSubagentsConfig(tmp).isolation).toBe('inline');
       fs.writeFileSync(
         path.join(tmp, '.pi', 'subagents.json'),
-        JSON.stringify({ isolation: 'inline' }),
+        JSON.stringify({ isolation: 'process' }),
       );
-      expect(readSubagentsConfig(tmp).isolation).toBe('inline');
+      expect(readSubagentsConfig(tmp).isolation).toBe('process');
     });
   });
 
@@ -511,7 +511,7 @@ describe('config and workflow loading', () => {
         path.join(tmp, '.pi', 'subagents.json'),
         JSON.stringify({ isolation }),
       );
-      expect(readSubagentsConfig(tmp).isolation).toBe('inline');
+      expect(readSubagentsConfig(tmp).isolation).toBe('process');
       expect(warning).toHaveBeenCalledWith(
         expect.stringMatching(/^subagents: isolation.*process.*inline/),
       );

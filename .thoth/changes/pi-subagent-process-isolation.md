@@ -25,6 +25,7 @@ Context (verbatim, prior turns): "A veces Pi se congela unos segundos y quiero i
 - 2026-12-05 plan review round 7 (same Oracle): REJECT, 1 blocker — removing the `ps -o args` prefix does not restore macOS environment-entry boundaries (`NOTE=x` + marker renders like one `NOTE` value containing the marker), so the macOS matcher cannot prove ownership (S-5, R-8). Repair within the user's "best-effort honesto" narrowing, using the Oracle's offered option: macOS cleanup is group-only; the sweep is report-only there (candidates `unverified`, never signaled); Linux keeps the structured `/proc` sweep. S-5, delta, approach, R-8 and S-5 unit checks updated.
 - Implementation S-5 containment unit: root approved three worker-requested write-scope extensions (S-5 reporting needs): pi-subagents `src/manager.ts` (persist diagnostic activity after stopping/terminal), `src/history.ts` + `src/types.ts` (optional bounded `cleanup_diagnostics` per task/attempt, backward-compatible reads), `src/tools/result-details.ts` (expose optional `cleanup_diagnostics` in `subagent_result` details). Marker preservation needed only in Antigravity `owned-process.ts`/`gemini-dir-probe.ts`, background-tasks `process.ts`, AskCodex `app-server-client.ts`; other inventoried launchers inherit env unchanged. Evidence: Windows containment 4/4 (abrupt Pi death, normal exit, concurrent isolation, session switch, blocked host); WSL standalone Linux smoke incl. setsid grandchild; macOS not run locally.
 - Implementation S-6: root reproduced a non-exiting Vitest shard; the worker found (a) a test-only import bypassing the mocked runner in history-pruning tests and (b) a real product leak: idle prewarmed host pipes kept the parent event loop alive (would block Pi exit). Fix unrefs idle transport handles (incl. POSIX supervisor/IPC) and re-refs on lease/cleanup; regression subprocess test proves natural exit with no surviving host. Root re-verified shard 2 clean exit (881 passed) and prewarm tests (8). Windows bench: 1,648 ms cold → 82 ms warm to child session-start.
+- Implementation S-1: default flipped to process. TDD red reproduced 3,210 ms parent drift under inline default; process default keeps drift <100 ms during a 3 s sync child tool (distinct PID). R-5 IPC-seam test passes (>2 MiB snapshot, ordering/fidelity, <100 ms). Manager-level large-payload test once measured 218.57 ms under shard load (not instrumented); diagnostic rerun 51.95 ms process vs 322.67 ms inline, IPC parses 2.88–8.81 ms, stall overlapped a 41.2 ms parent SQLite upsert — points to pre-existing parent persistence, unproven. Legacy fixtures needing parent-local providers pinned to inline; approved test-only change: history-compaction test deadline 30 s + guaranteed spy restore. Built-dist live smoke: openai-codex/gpt-6-luna 49580→45012 OK 18.31 ms; claude-bridge/claude-opus-5-5 49580→38024 OK 10.20 ms; no inline fallback. Shards 700+1skip/858/1,353 exit clean (--maxWorkers=4). Cold/warm 1,589/80 ms.
 
 ## Specs
 
@@ -211,8 +212,8 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: fallback tests green
   - Return milestone: tests green
   - Stop / reassessment: diagnostics surface absent for this case
-  - Commit: COMMIT_S8
-- [ ] S-1: Default flipped to `process`; responsiveness test (3 s sync child tool → parent drift < 100 ms); spike script kept as `scripts/process-host-bench.ts`; README/docs updated; live smoke with Codex and claude-bridge models
+  - Commit: d383e7c0
+- [x] S-1: Default flipped to `process`; responsiveness test (3 s sync child tool → parent drift < 100 ms); spike script kept as `scripts/process-host-bench.ts`; README/docs updated; live smoke with Codex and claude-bridge models
   - Outcome: default process mode verified responsive and live models work
   - Known entrypoints: src/config.ts default; scripts/process-host-spike.ts; pi-packages/pi-subagents/README.md
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest — C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -225,7 +226,7 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: responsiveness test green; full pi-subagents vitest green; root check:ci + typecheck; `pnpm run build:pi-extensions`; live bench output
   - Return milestone: all checks + live smoke
   - Stop / reassessment: any live provider failing only in process mode
-  - Commit: PENDING
+  - Commit: COMMIT_S1
 
 ## Authorization
 

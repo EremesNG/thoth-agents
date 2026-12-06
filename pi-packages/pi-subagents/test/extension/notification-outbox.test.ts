@@ -19,7 +19,7 @@ vi.mock('../../src/tools.js', async (importOriginal) => ({
     captured.manager = manager;
   },
 }));
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 afterEach(() => vi.useRealTimers());
 
 async function fixture() {

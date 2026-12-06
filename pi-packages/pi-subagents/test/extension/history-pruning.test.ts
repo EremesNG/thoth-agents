@@ -24,7 +24,7 @@ vi.mock('../../src/runner.js', async (importOriginal) => ({
 
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 const pruningKey = Symbol.for('pi.subagents.historyPruning.v1');
 const originalPruningState = pruningState();
 // Reloads evaluate the extension's dependency graph again.

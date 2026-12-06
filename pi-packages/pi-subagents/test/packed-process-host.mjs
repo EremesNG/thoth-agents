@@ -94,10 +94,6 @@ function smoke(temp, extension, label) {
     }),
   );
   writeFileSync(
-    join(agent, 'subagents.json'),
-    JSON.stringify({ isolation: 'process', session_resources: 'lean' }),
-  );
-  writeFileSync(
     join(agent, 'subagents/worker.md'),
     '---\nname: worker\ndescription: Offline PID probe\nmodel: packed-process-fixture/fixture\ntools: [read]\n---\nReturn the fixture identity.',
   );

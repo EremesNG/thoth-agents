@@ -191,9 +191,13 @@ compliance.
 
 Pi delegation runs through `@thoth-agents/pi-subagents`, with native task
 notifications, results, cancellation, and root/child messaging. Its registry
-filters child tools; instruction-level role boundaries and lean lifecycle
-resources do not provide an OS sandbox. The tools panel and user-question UI
-are separate runtime surfaces, described in
+filters child tools. Each attempt runs in a separate OS process by default
+so synchronous child work does not block Pi's event loop. Set `isolation` to
+`inline` in global `subagents.json` or project `.pi/subagents.json` (project
+wins) to run child sessions in the parent. If the process host fails to
+start, the attempt runs inline and records a diagnostic. Neither process
+isolation nor lean resources provide an OS sandbox. The tools panel and
+user-question UI are separate runtime surfaces, described in
 [harness packaging](harness-packaging.md).
 
 Owners: `pi-packages/pi-subagents/src/`, `src/agents/prompt-dialects.ts`,

@@ -19,7 +19,7 @@ import {
 import { registerSubagentTools } from '../../src/tools/registry.js';
 import { installSubagentTestEnv } from '../helpers/subagent-test-helpers.js';
 
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 beforeEach(resetPiComponentCacheForTests);
 afterEach(resetPiComponentCacheForTests);
 

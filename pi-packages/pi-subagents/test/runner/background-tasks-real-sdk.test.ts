@@ -412,7 +412,8 @@ async function fixture(hanging = false) {
       );
       fs.writeFileSync(
         path.join(cwd, '.pi', 'subagents.json'),
-        JSON.stringify(config),
+        // The readiness signal comes from the parent-local fixture provider.
+        JSON.stringify({ ...config, isolation: 'inline' }),
       );
       const manager = new SubagentManager();
       managers.push(manager);

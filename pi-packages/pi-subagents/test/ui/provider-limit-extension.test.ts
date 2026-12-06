@@ -6,7 +6,7 @@ import { getInteractionSessionRegistry } from '../../src/runner/interaction-sess
 import { installSubagentTestEnv } from '../helpers/subagent-test-helpers.js';
 import { workPanelSession } from '../helpers/work-panel-fixture.js';
 
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 
 it('captures before tools can launch children and passes retained warnings to detail after teardown, refreshing at reset', async () => {
   const now = Date.now();

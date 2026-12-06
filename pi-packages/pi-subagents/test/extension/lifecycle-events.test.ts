@@ -29,7 +29,7 @@ afterEach(async () => {
   for (const shutdown of shutdowns.splice(0)) await shutdown();
   vi.useRealTimers();
 });
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

@@ -100,6 +100,7 @@ it('cancels a real SDK bash task, kills its node parent and grandchild, and pers
   fs.writeFileSync(
     path.join(env.tmp, '.pi', 'subagents.json'),
     JSON.stringify({
+      isolation: 'inline', // Exercise the SDK's own cleanup with the in-memory provider.
       timeout_ms: 60_000,
       stall_timeout_ms: 60_000,
       session_resources: 'lean',

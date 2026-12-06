@@ -1,12 +1,29 @@
-// From the repo root: pnpm exec tsx pi-packages/pi-subagents/scripts/process-host-spike.ts [--prewarm | --live] [--web]
-// No live model or web calls unless explicitly requested. --live uses local Pi auth.
+// From the repo root: pnpm exec tsx pi-packages/pi-subagents/scripts/process-host-bench.ts [--prewarm | --live | --web]
+// --live uses built Pi extensions and local Pi auth. No live calls by default.
+import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import {
+  createAgentSession,
+  DefaultResourceLoader,
+  getAgentDir,
+  ModelRuntime,
+  SessionManager,
+  SettingsManager,
+} from '@earendil-works/pi-coding-agent';
 import {
   launchProcessHost,
   type ProcessHost,
@@ -17,6 +34,7 @@ import type {
   Ready,
   StartInput,
 } from '../src/process-host/protocol.js';
+import type { SubagentTask } from '../src/types.js';
 
 const flags = process.argv.slice(2);
 const cwd = process.cwd();
@@ -231,7 +249,7 @@ function alive(pid: number) {
 async function treeObservation(
   label: string,
   ready: Ready,
-  terminate: () => Promise<void>,
+  terminate: () => Promise<unknown>,
 ) {
   if (!ready.descendant || !alive(ready.pid) || !alive(ready.descendant))
     throw new Error('Tree was not live before cancellation');
@@ -306,7 +324,224 @@ async function windowsTree(env: NodeJS.ProcessEnv) {
   }
 }
 
+function liveModel(flag: string, fallback: string) {
+  const model =
+    flags.find((arg) => arg.startsWith(`--${flag}=`))?.slice(flag.length + 3) ??
+    fallback;
+  assert.match(model, /^[\w.-]+\/[\w./-]+$/);
+  return model;
+}
+
+async function measureLive(model: string, isolation: 'process' | 'inline') {
+  const agentDir = getAgentDir();
+  const project = await mkdtemp(join(tmpdir(), 'pi-process-host-live-'));
+  const distEntry = fileURLToPath(new URL('../dist/index.ts', import.meta.url));
+  const distHost = fileURLToPath(
+    new URL('../dist/process-host.mjs', import.meta.url),
+  );
+  const observer = join(project, 'observer.ts');
+  const identity = join(project, 'identity.json');
+  const historyEnv = {
+    PI_SUBAGENTS_HISTORY_HOME: join(project, 'history'),
+    PI_SUBAGENTS_HISTORY_DB_PATH: join(project, 'history.sqlite'),
+  };
+  const previousEnv = Object.keys(historyEnv).map(
+    (key) => [key, process.env[key]] as const,
+  );
+  try {
+    const configDir = join(project, '.pi');
+    await mkdir(join(configDir, 'subagents'), { recursive: true });
+    await writeFile(
+      join(configDir, 'subagents', 'process-host-bench.md'),
+      `---\nname: process-host-bench\nmodel: ${model}\neffort: low\ntools: [read]\n---\nReply exactly OK. Do not use tools.\n`,
+    );
+    await writeFile(
+      join(project, 'package.json'),
+      '{"name":"process-host-bench"}',
+    );
+    await writeFile(
+      observer,
+      `
+      import { writeFileSync } from 'node:fs';
+      export default pi => pi.on('session_start', () =>
+        writeFileSync(${JSON.stringify(identity)}, JSON.stringify({ pid: process.pid, entry: process.argv[1] })));
+    `,
+    );
+    const lifecycle = ['process-host-bench'];
+    const extensions = [observer];
+    if (model.startsWith('claude-bridge/')) {
+      lifecycle.push('@thoth-agents/pi-claude-bridge');
+      extensions.push(
+        fileURLToPath(
+          new URL('../../pi-claude-bridge/dist/index.ts', import.meta.url),
+        ),
+      );
+    } else if (model.startsWith('openai-codex-')) {
+      lifecycle.push('@henryqw/pi-multi-codex');
+      extensions.push(
+        join(
+          agentDir,
+          'npm/node_modules/@henryqw/pi-multi-codex/extensions/multi-codex.ts',
+        ),
+      );
+    }
+    await writeFile(
+      join(configDir, 'subagents.json'),
+      JSON.stringify({
+        isolation,
+        lean_skills: false,
+        lifecycle_passthrough: lifecycle,
+        timeout_ms: 60_000,
+        timeout_warning_ms: 0,
+      }),
+    );
+    Object.assign(process.env, historyEnv);
+    // Leave process.cwd() stable: on Windows the shared job helper inherits it.
+    const settingsManager = SettingsManager.inMemory(
+      {
+        retry: { enabled: false },
+        packages: [],
+        extensions,
+      },
+      { projectTrusted: false },
+    );
+    const resourceLoader = new DefaultResourceLoader({
+      cwd: project,
+      agentDir,
+      settingsManager,
+      noExtensions: true,
+      additionalExtensionPaths: [
+        distEntry,
+        ...extensions.filter((entry) => entry !== observer),
+      ],
+      noSkills: true,
+      noPromptTemplates: true,
+      noThemes: true,
+      noContextFiles: true,
+    });
+    await resourceLoader.reload();
+    const modelRuntime = await ModelRuntime.create({
+      allowModelNetwork: false,
+    });
+    const { session, extensionsResult } = await createAgentSession({
+      cwd: project,
+      agentDir,
+      settingsManager,
+      modelRuntime,
+      resourceLoader,
+      sessionManager: SessionManager.inMemory(project),
+    });
+    const runner = session.extensionRunner;
+    try {
+      assert.deepEqual(extensionsResult.errors, []);
+      assert.ok(runner);
+      await runner.emit({ type: 'session_start', reason: 'startup' });
+      const tool = runner.getToolDefinition('subagent_run');
+      assert.ok(tool, 'Built extension did not register subagent_run');
+      const signal = AbortSignal.timeout(65_000);
+      const callId = 'process-host-bench';
+      const ctx = Object.assign(runner.createToolContext(callId, signal), {
+        settingsManager,
+        modelRuntime,
+      });
+      let last = performance.now();
+      let maxDrift = 0;
+      const sample = () => {
+        const now = performance.now();
+        maxDrift = Math.max(maxDrift, now - last - 10);
+        last = now;
+      };
+      const timer = setInterval(sample, 10);
+      try {
+        const response = await tool.execute(
+          callId,
+          {
+            agent: 'process-host-bench',
+            task: 'Reply exactly OK.',
+            mode: 'task',
+          },
+          signal,
+          undefined,
+          ctx,
+        );
+        sample();
+        const task = (response.details as { results?: SubagentTask[] })
+          ?.results?.[0];
+        const child = await readFile(identity, 'utf8').then(
+          (value) => JSON.parse(value) as { pid: number; entry: string },
+          (error: NodeJS.ErrnoException) => {
+            if (error.code !== 'ENOENT') throw error;
+          },
+        );
+        const nativeHost =
+          isolation === 'process' &&
+          child !== undefined &&
+          child.pid !== process.pid &&
+          (await realpath(child.entry)) === (await realpath(distHost));
+        const fallback = (task?.cleanup_diagnostics ?? []).some((line) =>
+          /running inline/i.test(line),
+        );
+        const ok =
+          task?.status === 'completed' &&
+          task.model === model &&
+          task.result?.trim() === 'OK' &&
+          !fallback &&
+          (isolation === 'process' ? nativeHost : child?.pid === process.pid);
+        output({
+          label: 'live',
+          model,
+          isolation,
+          parentPid: process.pid,
+          childPid: child?.pid,
+          childEntry: child?.entry,
+          nativeHost,
+          fallback,
+          status: task?.status,
+          answer: task?.result?.slice(0, 100),
+          error: task?.error ?? (!task ? response.content : undefined),
+          diagnostics: task?.cleanup_diagnostics,
+          parentMaxDriftMs: Number(maxDrift.toFixed(2)),
+          ok,
+        });
+        return {
+          ok,
+          providerFailed: nativeHost && !fallback && task?.status === 'failed',
+        };
+      } finally {
+        clearInterval(timer);
+      }
+    } finally {
+      try {
+        await runner?.emit({ type: 'session_shutdown', reason: 'quit' });
+      } finally {
+        session.dispose();
+      }
+    }
+  } finally {
+    for (const [key, value] of previousEnv) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await rm(project, { recursive: true, force: true });
+  }
+}
+
 async function run() {
+  if (flags.includes('--live')) {
+    for (const model of [
+      liveModel('codex', 'openai-codex/gpt-6-luna'),
+      liveModel('claude', 'claude-bridge/claude-opus-5-5'),
+    ]) {
+      const result = await measureLive(model, 'process');
+      if (result.ok) continue;
+      if (result.providerFailed && (await measureLive(model, 'inline')).ok)
+        throw new Error(
+          `${model} failed only in process mode; stopping for reassessment`,
+        );
+      throw new Error(`${model} did not pass the built process host smoke`);
+    }
+    return;
+  }
   if (flags.includes('--supervisor')) {
     const host = await launchProcessHost(cwd, { probeTree: true });
     output(await deadline(host.ready, 30_000));
@@ -335,67 +570,8 @@ async function run() {
   } finally {
     await rm(sandbox, { recursive: true, force: true });
   }
-  if (!flags.includes('--live') && !flags.includes('--web')) return;
-
-  const { getAgentDir, SettingsManager } = await import(
-    '@earendil-works/pi-coding-agent'
-  );
-  const agentDir = getAgentDir();
-  if (flags.includes('--live')) {
-    const { getSubagent } = await import('../src/config.js');
-    const explorer = getSubagent(cwd, 'thoth-explorer');
-    if (!explorer?.model) throw new Error('No configured thoth-explorer model');
-    const agent = { name: explorer.name, instructions: explorer.instructions };
-    const codexOverride = flags
-      .find((item) => item.startsWith('--codex='))
-      ?.slice('--codex='.length);
-    const [provider, id] = codexOverride?.split('/') ?? [];
-    const model = provider && id ? { provider, id } : explorer.model;
-    const codexExtension = model.provider.startsWith('openai-codex-')
-      ? [
-          join(
-            agentDir,
-            'npm/node_modules/@henryqw/pi-multi-codex/extensions/multi-codex.ts',
-          ),
-        ]
-      : [];
-    const live = {
-      ...probeInput,
-      agent,
-      tools: ['read'],
-      busyMs: undefined,
-      prompt: 'Reply exactly OK. Do not use tools.',
-    };
-    // Use low effort deliberately for this smoke test, not the configured max.
-    await measure('codex-live', {
-      ...live,
-      model,
-      extensions: codexExtension,
-      effort: 'low',
-    });
-    const settings = SettingsManager.create(cwd, agentDir, {
-      projectTrusted: false,
-    });
-    const claudeId = settings.getDefaultModel();
-    if (settings.getDefaultProvider() === 'claude-bridge' && claudeId) {
-      const claudeEntry = new URL(
-        '../../pi-claude-bridge/dist/index.ts',
-        import.meta.url,
-      );
-      const { fileURLToPath } = await import('node:url');
-      await measure('claude-live', {
-        ...live,
-        model: { provider: 'claude-bridge', id: claudeId },
-        extensions: [fileURLToPath(claudeEntry)],
-        effort: 'low',
-      });
-    } else
-      output({
-        label: 'claude-live',
-        skipped: 'No default claude-bridge model configured',
-      });
-  }
   if (flags.includes('--web')) {
+    const agentDir = getAgentDir();
     await measure('mdn-readable', {
       ...probeInput,
       tools: ['fetch_content'],

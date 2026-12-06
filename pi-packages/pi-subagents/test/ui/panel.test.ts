@@ -2116,6 +2116,11 @@ describe('subagents panel and extension ui', () => {
   });
 
   it('notifies duplicate agents/subagents names at session startup', async () => {
+    // This UI-only fixture changes the parent cwd to a disposable directory.
+    fs.writeFileSync(
+      path.join(tmp, '.pi', 'subagents.json'),
+      JSON.stringify({ isolation: 'inline' }),
+    );
     const agentDir = path.join(tmp, 'global-agent');
     fs.mkdirSync(path.join(agentDir, 'agents'), { recursive: true });
     fs.mkdirSync(path.join(agentDir, 'subagents'), { recursive: true });

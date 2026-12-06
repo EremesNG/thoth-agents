@@ -179,6 +179,11 @@ it('accounts a background child during parent streaming without changing parent 
     path.join(definitions, 'analyst.md'),
     '---\nname: analyst\ndescription: Analyst fixture\nmodel: fixture-child/fixture\n---\nComplete the fixture.\n',
   );
+  // The scripted child provider closes over this process's timing gate.
+  fs.writeFileSync(
+    path.join(cwd, '.pi', 'subagents.json'),
+    JSON.stringify({ isolation: 'inline' }),
+  );
   const childGate = deferred<void>();
   const parentGate = deferred<void>();
   const parentResumed = deferred<Message[]>();

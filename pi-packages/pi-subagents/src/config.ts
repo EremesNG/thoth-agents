@@ -39,7 +39,7 @@ export const DEFAULT_LIFECYCLE_PASSTHROUGH = [
   OPENAI_FAST_PACKAGE,
 ];
 const DEFAULT_MAX_CONCURRENCY = 5;
-export const DEFAULT_ISOLATION: SubagentIsolation = 'inline';
+export const DEFAULT_ISOLATION: SubagentIsolation = 'process';
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 export const DEFAULT_TIMEOUT_WARNING_MS = 180000;
 export const DEFAULT_MAX_TOTAL_TIMEOUT_MS = 3600000;

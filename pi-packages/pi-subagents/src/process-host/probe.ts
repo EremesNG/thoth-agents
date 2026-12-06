@@ -1,4 +1,4 @@
-// Temporary compatibility with scripts/process-host-spike.ts (the S-1 bench).
+// Offline fixture support for scripts/process-host-bench.ts.
 import type { AgentSession } from '@earendil-works/pi-coding-agent';
 import { loadPiSdkModule } from '../runner/pi-sdk-module.js';
 import { createSession } from '../runner/sdk-runner.js';

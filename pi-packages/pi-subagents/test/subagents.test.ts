@@ -72,7 +72,7 @@ function extensionEventBus() {
   };
 }
 
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 let managerInstance: ReturnType<typeof createExtensionManagerFake>;
 let onTerminalBackgroundTask: ((task: any, cwd?: string) => void) | undefined;
 

@@ -85,9 +85,9 @@ export type Command =
   | { op: 'answer'; questionId: number; text: string; error?: boolean }
   | { op: 'pending-questions'; count: number };
 
-// Version-agnostic handshake: always the first stdout frame, sent as one
-// `pi-host-v1\t` JSON line, never as parts or snapshot records. Preserve this
-// shape across protocol changes so peers can reject mismatched builds safely.
+// Version-agnostic handshake: ready or a startup fatal is always the first
+// stdout frame, sent as one `pi-host-v1\t` JSON line, never as parts or
+// snapshot records. Preserve these shapes so older clients can fall back.
 export type Ready = {
   type: 'ready';
   pid: number;
@@ -116,6 +116,11 @@ export type Frame =
       error: string;
       metadata?: SubagentErrorMetadata;
     }
-  | { type: 'fatal'; error: string };
+  | {
+      type: 'fatal';
+      error: string;
+      buildMismatch?: true;
+      metadata?: SubagentErrorMetadata;
+    };
 
 export type Reply = HostResult | RunResult | 'queued' | 'handled';

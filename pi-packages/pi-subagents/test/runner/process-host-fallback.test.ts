@@ -23,6 +23,7 @@ vi.mock('../../src/process-host/client.js', () => ({
 }));
 const launch = vi.mocked(launchProcessHost);
 let hostEntrypoint: string | undefined;
+let parentArguments: string[] | undefined;
 vi.mock(
   '../../src/process-host/launch-arguments.js',
   async (importOriginal) => {
@@ -37,7 +38,10 @@ vi.mock(
       ) {
         return entry === 'process-host' && hostEntrypoint
           ? [hostEntrypoint]
-          : real.processHostArguments(entry, ...args);
+          : real.processHostArguments(
+              entry,
+              ...(entry === 'process-host' ? (parentArguments ?? args) : args),
+            );
       },
     };
   },
@@ -46,6 +50,7 @@ const env = installSubagentTestEnv();
 afterEach(() => {
   launch.mockReset();
   hostEntrypoint = undefined;
+  parentArguments = undefined;
   vi.useRealTimers();
 });
 
@@ -147,10 +152,37 @@ it('runs the same attempt inline after a spawn error and reports the error code 
   expect(launch).toHaveBeenCalledTimes(1);
 });
 
-async function useWireHost(buildId?: string, nextFrame?: string) {
+async function useRealClient() {
   const { launchProcessHost: launchReal } = await vi.importActual<
     typeof import('../../src/process-host/client.js')
   >('../../src/process-host/client.js');
+  launch.mockImplementation(launchReal);
+}
+
+it.each([
+  { parent: 'unreported', args: [] },
+  { parent: 'older-build', args: ['--parent-build-id=older-build'] },
+])('falls back inline when the new host rejects the launching parent ($parent) before readiness', async ({
+  parent,
+  args,
+}) => {
+  const { start, result } = await fixture();
+  parentArguments = args;
+  await useRealClient();
+
+  expect(await result(await start())).toMatchObject({
+    status: 'completed',
+    attempt: 1,
+    result: 'ran inline',
+    cleanup_diagnostics: expect.arrayContaining([
+      expect.stringContaining(
+        `process host build mismatch (parent ${parent}, host source); restart Pi`,
+      ),
+    ]),
+  });
+}, 20_000);
+
+async function useWireHost(buildId?: string, nextFrame?: string) {
   hostEntrypoint = path.join(env.tmp, 'wire-host.cjs');
   fs.writeFileSync(
     hostEntrypoint,
@@ -165,7 +197,7 @@ async function useWireHost(buildId?: string, nextFrame?: string) {
     setInterval(() => {}, 1000);
     `,
   );
-  launch.mockImplementation(launchReal);
+  await useRealClient();
 }
 
 function expectWireHostGone() {
@@ -186,11 +218,11 @@ it.each([
     status: 'completed',
     attempt: 1,
     result: 'ran inline',
-    cleanup_diagnostics: [
+    cleanup_diagnostics: expect.arrayContaining([
       expect.stringContaining(
         `process host build mismatch (parent source, host ${buildId ?? 'unreported'}); restart Pi`,
       ),
-    ],
+    ]),
   });
   expect(launch).toHaveBeenCalledTimes(1);
   expectWireHostGone();
@@ -209,11 +241,11 @@ it('reaps a mismatched prewarm and falls back without retrying a cold host', asy
         status: 'completed',
         attempt: 1,
         result: 'ran inline',
-        cleanup_diagnostics: [
+        cleanup_diagnostics: expect.arrayContaining([
           expect.stringMatching(
             /process host build mismatch.*host fixture-other-build.*restart Pi/i,
           ),
-        ],
+        ]),
       });
     }
     expect(launch).toHaveBeenCalledTimes(1);

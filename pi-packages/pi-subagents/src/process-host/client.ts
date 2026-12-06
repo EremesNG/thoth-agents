@@ -9,6 +9,8 @@ import type {
   SubagentOrchestratorChannel,
 } from '../types.js';
 import {
+  describeBuildMismatch,
+  PARENT_BUILD_ID_ARG,
   PROCESS_HOST_BUILD_ID,
   ProcessHostBuildMismatch,
 } from './build-identity.js';
@@ -76,9 +78,17 @@ function unknownFrame(kind: unknown): SubagentStructuredError {
   });
 }
 
+function fatalError(frame: Extract<WireFrame, { type: 'fatal' }>): Error {
+  if (frame.buildMismatch) return new ProcessHostBuildMismatch(frame.error);
+  return frame.metadata
+    ? new SubagentStructuredError(frame.metadata)
+    : new Error(frame.error);
+}
+
 export async function launchProcessHost(cwd: string, options: Options = {}) {
   const args = processHostArguments(
     'process-host',
+    `${PARENT_BUILD_ID_ARG}${PROCESS_HOST_BUILD_ID}`,
     ...(process.platform === 'win32' && options.probeTree
       ? ['--probe-tree']
       : []),
@@ -146,10 +156,13 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
       const wire = raw as WireFrame;
       if (!receivedReady) {
         // Do not dispatch version-dependent frames until the build agrees.
+        if (wire?.type === 'fatal') throw fatalError(wire);
         if (wire?.type !== 'ready')
           throw new Error('Expected the process host ready handshake first');
         if (wire.buildId !== PROCESS_HOST_BUILD_ID)
-          throw new ProcessHostBuildMismatch(wire.buildId);
+          throw new ProcessHostBuildMismatch(
+            describeBuildMismatch(PROCESS_HOST_BUILD_ID, wire.buildId),
+          );
         receivedReady = true;
         ready.resolve(wire);
         return;
@@ -181,7 +194,7 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
           if (frame.runId === activeRun) events.emit('notify', frame.message);
           break;
         case 'fatal':
-          fail(new Error(frame.error));
+          fail(fatalError(frame));
           break;
         case 'reply': {
           const request = pending.get(frame.id);

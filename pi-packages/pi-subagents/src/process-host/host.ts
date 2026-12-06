@@ -10,8 +10,17 @@ import type {
   LiveSteeringBridge,
   SubagentOrchestratorChannel,
 } from '../types.js';
-import { PROCESS_HOST_BUILD_ID } from './build-identity.js';
-import { createFrameWriter, readFrames, writeFrame } from './framing.js';
+import {
+  describeBuildMismatch,
+  PARENT_BUILD_ID_ARG,
+  PROCESS_HOST_BUILD_ID,
+} from './build-identity.js';
+import {
+  createFrameWriter,
+  FrameQueueOverflow,
+  readFrames,
+  writeFrame,
+} from './framing.js';
 import {
   type Command,
   type Frame,
@@ -57,6 +66,17 @@ function fatal(error: Error) {
     writeFrame(transport, {
       type: 'fatal',
       error: error.message,
+      ...(error instanceof FrameQueueOverflow && {
+        metadata: {
+          version: 1,
+          category: 'unknown',
+          code: 'PROCESS_HOST_OUTPUT_QUEUE_LIMIT',
+          message: error.message,
+          phase: 'runner_session',
+          retryable: false,
+          partial_result_available: false,
+        },
+      }),
     } satisfies Frame);
   } catch {
     // If even the fatal frame cannot be written, end the channel rather than
@@ -70,7 +90,7 @@ function send(frame: Frame) {
   if (failed) return;
   try {
     // Queue deltas, not cumulative object graphs, while the pipe drains.
-    writer.send([...encode(frame)]);
+    writer.send(encode(frame));
   } catch (error) {
     fatal(error instanceof Error ? error : new Error(String(error)));
   }
@@ -174,7 +194,7 @@ async function run(id: number, input: RunInput): Promise<RunResult> {
         },
         onQueuedMessageStart: () => send({ type: 'queue-consumed', runId: id }),
       },
-      { virtualModel },
+      { virtualModel, waitForEventCapacity: writer.waitForCapacity },
     );
   } finally {
     unsubscribe();
@@ -212,6 +232,7 @@ async function handle(command: Command): Promise<void> {
             (session) => {
               probeSession = session;
             },
+            writer.waitForCapacity,
           );
         }
         break;
@@ -242,43 +263,61 @@ async function handle(command: Command): Promise<void> {
   }
 }
 
-await loadPiSdkModule();
-// Probe-only stand-in for a bridge subprocess; exits on its own as a fallback.
-const descendant = process.argv.includes('--probe-tree')
-  ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], {
-      stdio: 'ignore',
-      windowsHide: true,
-    })
-  : undefined;
-descendant?.unref();
-// The first frame deliberately bypasses the version-dependent encoder.
-writeFrame(transport, {
-  type: 'ready',
-  pid: process.pid,
-  buildId: PROCESS_HOST_BUILD_ID,
-  descendant: descendant?.pid,
-} satisfies Ready);
-readFrames(
-  process.stdin,
-  (raw) => {
-    const command = raw as Command;
-    if (
-      !command ||
-      typeof command.op !== 'string' ||
-      !Number.isSafeInteger(
-        command.op === 'answer'
-          ? command.questionId
-          : command.op === 'pending-questions'
-            ? command.count
-            : command.id,
+const parentBuild = process.argv
+  .find((arg) => arg.startsWith(PARENT_BUILD_ID_ARG))
+  ?.slice(PARENT_BUILD_ID_ARG.length);
+if (parentBuild !== PROCESS_HOST_BUILD_ID) {
+  // A legacy client already treats fatal as a readiness rejection, but can
+  // lose an stderr/exit-only diagnostic if stdout closes first.
+  writeFrame(transport, {
+    type: 'fatal',
+    buildMismatch: true,
+    error: describeBuildMismatch(parentBuild, PROCESS_HOST_BUILD_ID),
+  } satisfies Frame);
+  process.exitCode = 1;
+} else {
+  await serve();
+}
+
+async function serve() {
+  await loadPiSdkModule();
+  // Probe-only stand-in for a bridge subprocess; exits on its own as a fallback.
+  const descendant = process.argv.includes('--probe-tree')
+    ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      })
+    : undefined;
+  descendant?.unref();
+  // The first frame deliberately bypasses the version-dependent encoder.
+  writeFrame(transport, {
+    type: 'ready',
+    pid: process.pid,
+    buildId: PROCESS_HOST_BUILD_ID,
+    descendant: descendant?.pid,
+  } satisfies Ready);
+  readFrames(
+    process.stdin,
+    (raw) => {
+      const command = raw as Command;
+      if (
+        !command ||
+        typeof command.op !== 'string' ||
+        !Number.isSafeInteger(
+          command.op === 'answer'
+            ? command.questionId
+            : command.op === 'pending-questions'
+              ? command.count
+              : command.id,
+        )
       )
-    )
-      throw new Error('Invalid process host command');
-    void handle(command).catch(fatal);
-  },
-  fatal,
-);
-process.stdin.on('end', () => {
-  cancellation.abort(new Error('Parent channel closed'));
-  void probeSession?.abort().catch(() => {});
-});
+        throw new Error('Invalid process host command');
+      void handle(command).catch(fatal);
+    },
+    fatal,
+  );
+  process.stdin.on('end', () => {
+    cancellation.abort(new Error('Parent channel closed'));
+    void probeSession?.abort().catch(() => {});
+  });
+}

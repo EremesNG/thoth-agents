@@ -1,3 +1,4 @@
+import type { AgentSession } from '@earendil-works/pi-coding-agent';
 import { listNativeTools, measureLagSpan } from '@thoth-agents/pi-core';
 import {
   DEFAULT_MAX_TOTAL_TIMEOUT_MS,
@@ -342,6 +343,7 @@ export async function promptWithInactivity(
   toolStallTimeoutMs = DEFAULT_TOOL_STALL_TIMEOUT_MS,
   maxTotalTimeoutMs = DEFAULT_MAX_TOTAL_TIMEOUT_MS,
   sessionId?: string,
+  waitForEventCapacity?: () => Promise<void> | undefined,
 ): Promise<{
   result: string;
   usage: UsageStats;
@@ -633,6 +635,43 @@ export async function promptWithInactivity(
         type: String(event?.type ?? 'unknown'),
       }),
     ) ?? (() => {});
+  let pipeWait: Promise<void> | undefined;
+  let nativePipeWait:
+    | Map<string, { since: number; excluded: number }>
+    | undefined;
+  // AgentSession publishes activity synchronously. The core agent awaits its
+  // subscribers, including AgentSession, in order before producing more events.
+  const unsubscribePipeFlow = waitForEventCapacity
+    ? (session as AgentSession).agent.subscribe(() => {
+        if (pipeWait) return pipeWait;
+        const capacity = waitForEventCapacity();
+        if (!capacity) return;
+        const began = Date.now();
+        pipeWait = capacity.finally(() => {
+          pipeWait = undefined;
+          const ended = Date.now();
+          const excluded = (since: number) =>
+            Math.max(0, ended - Math.max(began, since));
+          lastActivity += excluded(lastActivity);
+          for (const tool of activeToolCalls.values())
+            tool.lastUpdate += excluded(tool.lastUpdate);
+          if (sessionId) {
+            const next = new Map<string, { since: number; excluded: number }>();
+            for (const { key, since } of listNativeTools(sessionId)) {
+              const prior = nativePipeWait?.get(key);
+              next.set(key, {
+                since,
+                excluded:
+                  (prior?.since === since ? prior.excluded : 0) +
+                  excluded(since),
+              });
+            }
+            nativePipeWait = next;
+          }
+        });
+        return pipeWait;
+      })
+    : undefined;
   let questionPending = false;
   let outstandingQuestions = 0;
   const unsubscribePending = onQuestionPendingChange?.((pending, count) => {
@@ -664,16 +703,18 @@ export async function promptWithInactivity(
       if (suspension) {
         if (stalledAt - suspension.startedAt <= stallSuspendMaxMs) return;
       } else {
-        if (questionPending) return;
+        if (questionPending || pipeWait) return;
         if (activeToolCalls.size === 0 && nativeTools.length === 0) {
           if (stalledAt - lastActivity <= stallTimeoutMs) return;
         } else {
           const expiredTool = [...activeToolCalls.values()].find(
             (tool) => stalledAt - tool.lastUpdate > tool.budgetMs,
           );
-          const expiredNativeTool = nativeTools.find(
-            (tool) => stalledAt - tool.since > nativeBudgetMs,
-          );
+          const expiredNativeTool = nativeTools.find((tool) => {
+            const wait = nativePipeWait?.get(tool.key);
+            const excluded = wait?.since === tool.since ? wait.excluded : 0;
+            return stalledAt - tool.since - excluded > nativeBudgetMs;
+          });
           if (!expiredTool && !expiredNativeTool) return;
           budgetKind = 'tool';
           budgetMs = expiredTool?.budgetMs ?? nativeBudgetMs;
@@ -932,6 +973,7 @@ export async function promptWithInactivity(
   } finally {
     clearInterval(interval);
     unsubscribePending?.();
+    unsubscribePipeFlow?.();
     unsubscribe();
     await teardownSubagentSession(session);
   }

@@ -90,16 +90,35 @@ function assertBuildIdentity(dist) {
   ])
     assert.equal(identity(entry), parent, `${entry} is from a different build`);
 
-  const host = spawnSync(
-    process.execPath,
-    [join(dist, 'process-host.mjs'), fileURLToPath(new URL('../', sdk))],
-    { input: '', encoding: 'utf8', timeout: 15_000 },
-  );
+  const launch = (...args) =>
+    spawnSync(
+      process.execPath,
+      [
+        join(dist, 'process-host.mjs'),
+        fileURLToPath(new URL('../', sdk)),
+        ...args,
+      ],
+      { input: '', encoding: 'utf8', timeout: 15_000 },
+    );
+  const firstFrame = (host) => {
+    const first = host.stdout.split(/\r?\n/, 1)[0];
+    const prefix = 'pi-host-v1\t';
+    assert.ok(first.startsWith(prefix), `Invalid first host frame: ${first}`);
+    return JSON.parse(first.slice(prefix.length));
+  };
+
+  // Pre-handshake Pi invokes this exact legacy command and rejects readiness
+  // on a v1 fatal line. An exit-only signal could race away the diagnostic.
+  const legacy = launch();
+  assert.equal(legacy.status, 1, `${legacy.error ?? ''}\n${legacy.stderr}`);
+  const refusal = firstFrame(legacy);
+  assert.equal(refusal.type, 'fatal');
+  assert.match(refusal.error, /parent unreported.*restart Pi/);
+  assert.equal(legacy.stdout.trim().split(/\r?\n/).length, 1);
+
+  const host = launch(`--parent-build-id=${parent}`);
   assert.equal(host.status, 0, `${host.error ?? ''}\n${host.stderr}`);
-  const first = host.stdout.split(/\r?\n/, 1)[0];
-  const prefix = 'pi-host-v1\t';
-  assert.ok(first.startsWith(prefix), `Invalid first host frame: ${first}`);
-  const ready = JSON.parse(first.slice(prefix.length));
+  const ready = firstFrame(host);
   assert.equal(ready.type, 'ready');
   assert.equal(ready.buildId, parent);
 }

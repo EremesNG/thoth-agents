@@ -6,14 +6,12 @@ export const PROCESS_HOST_BUILD_ID =
     ? __PI_SUBAGENTS_BUILD_ID__
     : 'source';
 
-export class ProcessHostBuildMismatch extends Error {
-  constructor(hostBuildId: unknown) {
-    const reported =
-      typeof hostBuildId === 'string' && /^[\w.-]{1,80}$/.test(hostBuildId)
-        ? hostBuildId
-        : 'unreported';
-    super(
-      `process host build mismatch (parent ${PROCESS_HOST_BUILD_ID}, host ${reported}); restart Pi to use process isolation`,
-    );
-  }
+export const PARENT_BUILD_ID_ARG = '--parent-build-id=';
+
+export function describeBuildMismatch(parent: unknown, host: unknown): string {
+  const reported = (id: unknown) =>
+    typeof id === 'string' && /^[\w.-]{1,80}$/.test(id) ? id : 'unreported';
+  return `process host build mismatch (parent ${reported(parent)}, host ${reported(host)}); restart Pi to use process isolation`;
 }
+
+export class ProcessHostBuildMismatch extends Error {}

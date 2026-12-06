@@ -978,7 +978,10 @@ export async function runSdkSubagent(
     orchestratorChannel,
     onActivity,
   }: Parameters<SubagentRunner>[0],
-  host?: { virtualModel?: boolean },
+  host?: {
+    virtualModel?: boolean;
+    waitForEventCapacity?: () => Promise<void> | undefined;
+  },
 ): ReturnType<SubagentRunner> {
   // Event processing emits cumulative transcript snapshots. Keep diagnostics in
   // each snapshot so later execution updates cannot overwrite their evidence.
@@ -1158,6 +1161,7 @@ export async function runSdkSubagent(
         config.tool_stall_timeout_ms,
         config.max_total_timeout_ms,
         childSessionId(session),
+        host?.waitForEventCapacity,
       );
       if (signal.aborted) {
         await abortBridge.abortSession();

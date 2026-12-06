@@ -1,4 +1,6 @@
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -6,8 +8,25 @@ import { fileURLToPath } from 'node:url';
 import { ModelRuntime, SettingsManager } from '@earendil-works/pi-coding-agent';
 import { expect, it } from 'vitest';
 import { getSubagent, readSubagentsConfig } from '../../src/config.js';
+import {
+  PARENT_BUILD_ID_ARG,
+  PROCESS_HOST_BUILD_ID,
+} from '../../src/process-host/build-identity.js';
 import { fixtureProvider as toolProvider } from '../../src/process-host/fixture.js';
+import { readFrames, writeFrame } from '../../src/process-host/framing.js';
+import { processHostArguments } from '../../src/process-host/launch-arguments.js';
+import { processHostEnvironment } from '../../src/process-host/prewarm.js';
+import type {
+  Command,
+  RunInput,
+  RunResult,
+} from '../../src/process-host/protocol.js';
 import { processSubagentRunner } from '../../src/process-host/runner.js';
+import {
+  createSnapshotDecoder,
+  type WireFrame,
+} from '../../src/process-host/snapshot-wire.js';
+import { resolveEffectiveSubagentProfile } from '../../src/profile-resolver.js';
 import { sdkSubagentRunner } from '../../src/runner/sdk-runner.js';
 import type { SubagentThreadSnapshot } from '../../src/types.js';
 import { installSubagentTestEnv } from '../helpers/subagent-test-helpers.js';
@@ -211,6 +230,124 @@ it.each([
     sampling.stop();
   }
 }, 60_000);
+
+it('pauses the real SDK producer on a stalled pipe and resumes ordered tool results', async () => {
+  const count = 12;
+  const progress = path.join(env.tmp, 'tool-starts');
+  fs.writeFileSync(progress, '');
+  const ctx = await setup(
+    `
+    const { appendFileSync } = await import('node:fs');
+    appendFileSync(${JSON.stringify(progress)}, index + '\\n');
+    return {
+      content: [{ type: 'text', text: 'All tools complete' }],
+      details: { index, blocks: (${makeBlocks})() },
+    };
+  `,
+    count,
+  );
+  const definition = getSubagent(ctx.cwd, 'worker');
+  if (!definition) throw new Error('Missing worker fixture');
+  const config = { ...readSubagentsConfig(ctx.cwd), stall_timeout_ms: 2000 };
+  const input: RunInput = {
+    definition,
+    cwd: ctx.cwd,
+    task: 'Call the tools in order',
+    config,
+    effectiveProfile: resolveEffectiveSubagentProfile({
+      agentName: definition.name,
+      definition,
+      config,
+      ctx,
+    }),
+    parentProjectTrusted: true,
+    parentGlobalSettings: ctx.settingsManager.getGlobalSettings(),
+    hasOrchestratorChannel: false,
+  };
+  const child = spawn(
+    process.execPath,
+    processHostArguments(
+      'process-host',
+      `${PARENT_BUILD_ID_ARG}${PROCESS_HOST_BUILD_ID}`,
+    ),
+    {
+      cwd: ctx.cwd,
+      env: processHostEnvironment(),
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+      signal: AbortSignal.timeout(40_000),
+    },
+  );
+  const closed = new Promise<void>((resolve) =>
+    child.once('close', () => resolve()),
+  );
+  child.stderr.resume();
+  const watcher = fs.watch(progress);
+  const firstTool = once(watcher, 'change', {
+    signal: AbortSignal.timeout(20_000),
+  });
+  const read = createSnapshotDecoder();
+  const completed = new Set<number>();
+  const outcome = new Promise<RunResult>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('exit', (code) =>
+      reject(new Error(`Host exited before reply (${code})`)),
+    );
+    readFrames(
+      child.stdout,
+      (raw) => {
+        const frame = read.decode(raw as WireFrame);
+        if (frame?.type === 'ready') {
+          child.stdout.pause();
+          writeFrame(child.stdin, {
+            op: 'start',
+            id: 1,
+            input,
+          } satisfies Command);
+        } else if (frame?.type === 'activity' && frame.activity.persist) {
+          for (const item of frame.activity.thread_snapshot?.items ?? []) {
+            if (item.type === 'tool' && item.status === 'completed')
+              completed.add((item.result?.details as { index: number }).index);
+          }
+        } else if (frame?.type === 'reply' && frame.id === 1) {
+          if ('error' in frame) reject(new Error(frame.error));
+          else resolve(frame.result as RunResult);
+        } else if (frame?.type === 'fatal') reject(new Error(frame.error));
+      },
+      reject,
+    );
+  });
+  void outcome.catch(() => {});
+  try {
+    await Promise.race([firstTool, outcome]);
+    await delay(2800); // Longer than the child's session watchdog interval and budget.
+    const produced = fs.readFileSync(progress, 'utf8').trim().split('\n');
+    expect(produced[0]).toBe('0');
+    expect(produced.length).toBeLessThanOrEqual(4);
+    child.stdout.resume();
+    const result = await outcome;
+    expect(result.result).toBe('All tools complete');
+    const expected = Array.from({ length: count }, (_, index) => index);
+    expect([...completed]).toEqual(expected);
+    const tools = result.thread_snapshot?.items.filter(
+      (item) => item.type === 'tool',
+    );
+    expect(
+      tools?.map((item) => (item.result?.details as { index: number }).index),
+    ).toEqual(expected);
+    const digest = (blocks: string[][]) =>
+      createHash('sha256').update(JSON.stringify(blocks)).digest('hex');
+    const expectedHash = digest(makeBlocks().slice(0, 50));
+    for (const item of tools ?? []) {
+      const { blocks } = item.result?.details as { blocks: string[][] };
+      expect(digest(blocks)).toBe(expectedHash);
+    }
+  } finally {
+    watcher.close();
+    child.kill();
+    await closed;
+  }
+}, 45_000);
 
 it('keeps bounded multi-MiB tool snapshots ordered and responsive over IPC', async () => {
   const text = 'Large tool completed';

@@ -14,6 +14,7 @@ export async function runProbe(
   signal: AbortSignal,
   emit: (event: HostEvent) => void,
   onSession: (session: AgentSession | undefined) => void,
+  waitForCapacity: () => Promise<void> | undefined,
 ): Promise<HostResult> {
   const sdk = await loadPiSdkModule();
   let session: AgentSession | undefined;
@@ -25,6 +26,7 @@ export async function runProbe(
   const registeredModel = () =>
     runtime.getModel(input.model.provider, input.model.id);
   let unsubscribe: (() => void) | undefined;
+  let unsubscribeFlow: (() => void) | undefined;
   try {
     const { session: child } = await createSession(
       registeredModel(),
@@ -105,6 +107,7 @@ export async function runProbe(
           break;
       }
     });
+    unsubscribeFlow = active.agent.subscribe(waitForCapacity);
     emit({ kind: 'session', model: input.model });
     await active.prompt(input.prompt);
     signal.throwIfAborted();
@@ -126,6 +129,7 @@ export async function runProbe(
       ...metrics.snapshot(),
     };
   } finally {
+    unsubscribeFlow?.();
     unsubscribe?.();
     channel.close('Child session closed');
     try {

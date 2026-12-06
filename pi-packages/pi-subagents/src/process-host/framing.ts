@@ -6,6 +6,16 @@ const PART = 'pi-host-part-v1\t';
 export const MAX_FRAME_BYTES = 16 * 1024 * 1024;
 // Keep parsing work per physical frame below the transport's hard limit.
 const JSON_BYTES_PER_FRAME = 4 * 1024 * 1024;
+const QUEUE_HIGH_WATER_BYTES = JSON_BYTES_PER_FRAME;
+const MAX_QUEUE_BYTES = 2 * MAX_FRAME_BYTES;
+
+export class FrameQueueOverflow extends Error {
+  constructor() {
+    super(
+      `Process host output queue exceeded its ${MAX_QUEUE_BYTES}-byte hard limit`,
+    );
+  }
+}
 
 type Output = Pick<Writable, 'write' | 'writableLength'>;
 
@@ -44,48 +54,76 @@ function* parts(json: string): Generator<string> {
   yield `${PART}["end"]\n`;
 }
 
-/** A FIFO for synchronous producers. At most one large physical write is in flight. */
+/** A byte-bounded FIFO. Synchronous event callbacks enqueue; their producer
+ * waits at the next awaited event boundary. One physical write is in flight.
+ */
 export function createFrameWriter(
   stream: Output,
   fail: (error: Error) => void,
 ) {
-  const queue: string[][] = [];
+  const queue = new Set<{ json: string; bytes: number }>();
+  let pendingBytes = 0;
+  let capacity: Promise<void> | undefined;
+  let resume: (() => void) | undefined;
   let pumping = false;
   let stopped = false;
+  function releaseCapacity() {
+    resume?.();
+    resume = undefined;
+    capacity = undefined;
+  }
   function close() {
     stopped = true;
-    queue.length = 0;
+    queue.clear();
+    pendingBytes = 0;
+    releaseCapacity();
+  }
+  function stop(error: unknown) {
+    close();
+    fail(error instanceof Error ? error : new Error(String(error)));
   }
   async function flush() {
     pumping = true;
-    while (!stopped) {
-      const batch = queue.shift();
-      if (!batch) break;
-      for (const json of batch) {
+    for (const item of queue) {
+      queue.delete(item);
+      const { json, bytes } = item;
+      const lines =
+        bytes - FRAME.length - 1 <= JSON_BYTES_PER_FRAME
+          ? [`${FRAME}${json}\n`]
+          : parts(json);
+      for (const line of lines) {
         if (stopped) return;
-        const lines =
-          Buffer.byteLength(json) <= JSON_BYTES_PER_FRAME
-            ? [`${FRAME}${json}\n`]
-            : parts(json);
-        for (const line of lines) {
-          if (stopped) return;
-          await new Promise<void>((resolve, reject) => {
-            stream.write(line, (error) => (error ? reject(error) : resolve()));
-          });
-        }
+        await new Promise<void>((resolve, reject) => {
+          stream.write(line, (error) => (error ? reject(error) : resolve()));
+        });
       }
+      if (stopped) return;
+      pendingBytes -= bytes;
+      if (pendingBytes < QUEUE_HIGH_WATER_BYTES) releaseCapacity();
     }
     pumping = false;
   }
   return {
-    send(batch: string[]) {
+    send(batch: Iterable<string>) {
       if (stopped) return;
-      queue.push(batch);
-      if (!pumping)
-        void flush().catch((error) => {
-          close();
-          fail(error instanceof Error ? error : new Error(String(error)));
-        });
+      for (const json of batch) {
+        const bytes = Buffer.byteLength(json) + FRAME.length + 1;
+        // Include the active logical record until its last write completes.
+        if (pendingBytes + bytes > MAX_QUEUE_BYTES) {
+          stop(new FrameQueueOverflow());
+          return;
+        }
+        pendingBytes += bytes;
+        queue.add({ json, bytes });
+      }
+      if (!pumping) void flush().catch(stop);
+    },
+    waitForCapacity() {
+      if (pendingBytes < QUEUE_HIGH_WATER_BYTES) return;
+      capacity ??= new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      return capacity;
     },
     close,
   };
@@ -198,9 +236,17 @@ export function readFrames(
         bytes = 0;
         if (line.startsWith(PART))
           fragments.read(JSON.parse(line.slice(PART.length)));
-        else if (line.startsWith(FRAME) && !fragments.pending)
-          receive(JSON.parse(line.slice(FRAME.length)));
-        else throw new Error('Unsupported or interleaved process host frame');
+        else if (line.startsWith(FRAME)) {
+          const frame = JSON.parse(line.slice(FRAME.length));
+          if (fragments.pending) {
+            // A terminal writer failure can interrupt an oversized logical
+            // record after some parts have already been written to the pipe.
+            if (frame?.type !== 'fatal')
+              throw new Error('Unsupported or interleaved process host frame');
+            fragments.clear();
+          }
+          receive(frame);
+        } else throw new Error('Unsupported or interleaved process host frame');
         start = end + 1;
       }
     } catch (error) {

@@ -472,6 +472,7 @@ export interface BlockState {
 	ended?: boolean;
 	billedUsage?: AgyUsage;
 	occupancy?: UsageOccupancy;
+	beforeEmit?: () => void;
 }
 
 export interface NativeDisplayEvent {
@@ -854,7 +855,75 @@ export class WrapperReplay {
 	}
 }
 
+interface ParkedUsageCursor {
+	billed?: AgyUsage;
+	parked?: { occupancy?: UsageOccupancy };
+	claimed?: true;
+}
+
+interface DeferredBilling {
+	model: string;
+	usage: AgyUsage;
+}
+
+/** Reconcile settled parked prompts by Pi session, not by agy binding. No
+ *  recovery path reads a stale handle's activity buffer or dispatches it. */
+class ParkedUsageLedger {
+	#cursors = new WeakMap<TurnHandle["outcome"], ParkedUsageCursor>();
+	#ready = new Map<string, Map<ParkedUsageCursor, DeferredBilling>>();
+
+	resume(key: string, handle: TurnHandle) {
+		let cursor = this.#cursors.get(handle.outcome);
+		if (!cursor) {
+			cursor = {};
+			this.#cursors.set(handle.outcome, cursor);
+		}
+		const occupancy = cursor.parked?.occupancy;
+		cursor.parked = undefined;
+		const ready = this.#ready.get(key);
+		ready?.delete(cursor);
+		if (ready?.size === 0) this.#ready.delete(key);
+		return { cursor, occupancy };
+	}
+
+	park(key: string, handle: TurnHandle, cursor: ParkedUsageCursor, occupancy: UsageOccupancy | undefined, model: string): void {
+		const parked = { occupancy };
+		cursor.parked = parked;
+		if (cursor.claimed) return;
+		const ready = this.#ready;
+		void handle.outcome.then(({ usage }: { usage?: AgyUsage }) => {
+			// A normal continuation took ownership, or the Pi session shut down.
+			if (!usage || cursor.parked !== parked || this.#ready !== ready) return;
+			const billed = cursor.billed;
+			const remaining: AgyUsage = {
+				input_tokens: Math.max(0, (usage.input_tokens ?? 0) - (billed?.input_tokens ?? 0)),
+				output_tokens: Math.max(0, (usage.output_tokens ?? 0) - (billed?.output_tokens ?? 0)),
+				cache_read_tokens: Math.max(0, (usage.cache_read_tokens ?? 0) - (billed?.cache_read_tokens ?? 0)),
+				cache_write_tokens: Math.max(0, (usage.cache_write_tokens ?? 0) - (billed?.cache_write_tokens ?? 0)),
+			};
+			if (!Object.values(remaining).some(n => n > 0)) return;
+			const pending = ready.get(key) ?? new Map<ParkedUsageCursor, DeferredBilling>();
+			pending.set(cursor, { model, usage: { ...remaining, total_tokens: usage.total_tokens } });
+			ready.set(key, pending);
+		}, () => {});
+	}
+
+	claim(key: string): Iterable<DeferredBilling> {
+		const pending = this.#ready.get(key);
+		if (!pending) return [];
+		this.#ready.delete(key);
+		for (const cursor of pending.keys()) cursor.claimed = true;
+		return pending.values();
+	}
+
+	clear(): void {
+		this.#ready = new Map();
+		this.#cursors = new WeakMap();
+	}
+}
+
 export class ToolRoundTrips {
+	readonly parkedUsage = new ParkedUsageLedger();
 	#pending = new Map<string, PendingRoundTrip>();
 	/** Failed bridge parks: the pi tool keeps running and its toolResult will
 	 *  arrive with the park already gone. Bounded; consumed by the
@@ -1041,6 +1110,7 @@ export class ToolRoundTrips {
 	clearEscalations(reason: string): void {
 		for (const id of this.#escalations.clear()) this.#fail(id, reason);
 		this.#dead.clear();
+		this.parkedUsage.clear();
 	}
 
 	/** Wire the approval park (mcp-server handle.approvals). The extension
@@ -1427,6 +1497,36 @@ function renderUsage(blocks: BlockState, feats: ActivityFeatures, preview?: AgyU
 	toPiUsage(billing, blocks.partial.usage, blocks.partial.model, feats.log, feats.contextWindow, blocks.occupancy);
 }
 
+function applyDeferredBilling(blocks: BlockState, contextWindow: number, log: ActivityFeatures["log"], pending: Iterable<DeferredBilling>): void {
+	const model = blocks.partial.model;
+	let byModel: Map<string, AgyUsage> | undefined;
+	let estimated: number | undefined;
+	for (const debt of pending) {
+		byModel ??= new Map([[model, blocks.billedUsage ?? ZERO_BILLING]]);
+		byModel.set(debt.model, addBilling(byModel.get(debt.model), debt.usage));
+		blocks.billedUsage = addBilling(blocks.billedUsage, debt.usage);
+		estimated = debt.usage.total_tokens ?? estimated;
+	}
+	if (!byModel) return;
+	// A new prompt's gauge wins. A retired prompt's total is never evidence
+	// for clamping a different prompt's input/cache-read counters.
+	blocks.occupancy ??= { estimated };
+	renderUsage(blocks, { contextWindow, log });
+	if (byModel.size === 1) return;
+	// A model switch must not retroactively change the orphan's token price.
+	const cost = zeroUsage().cost;
+	for (const [id, billing] of byModel) {
+		const priced = zeroUsage();
+		toPiUsage(billing, priced, id, log);
+		cost.input += priced.cost.input;
+		cost.output += priced.cost.output;
+		cost.cacheRead += priced.cost.cacheRead;
+		cost.cacheWrite += priced.cost.cacheWrite;
+		cost.total += priced.cost.total;
+	}
+	blocks.partial.usage.cost = cost;
+}
+
 /** ACP usage activities preview the current prompt; only its outcome bills. */
 function commitAcpBilling(blocks: BlockState, feats: ActivityFeatures, usage?: AgyUsage): void {
 	if (usage) blocks.billedUsage = addBilling(blocks.billedUsage, usage);
@@ -1444,6 +1544,7 @@ function emitToolUse(
 ): void {
 	if (blocks.ended) return;
 	blocks.ended = true;
+	blocks.beforeEmit?.();
 	const partial = blocks.partial;
 	closeThinking(stream, blocks);
 	closeText(stream, blocks);
@@ -1723,7 +1824,6 @@ class NativeTurnActivity {
 // Both drivers expose the same outcome promise on every wrapper for one turn.
 // Unlike ids, the promise also cannot collide across independent drivers.
 const nativeTurns = new WeakMap<TurnHandle["outcome"], NativeTurnActivity>();
-const parkedOccupancy = new WeakMap<TurnHandle["outcome"], UsageOccupancy>();
 /** Handles that produced any non-text, non-usage activity (tool, thought,
  *  bridge call). Keyed on the handle's outcome so it spans every drain of the
  *  same underlying turn, including parked re-entries and replay boundaries. */
@@ -1754,6 +1854,8 @@ async function runTurnDriver(
 	try {
 		const cwd = (options as { cwd?: string } | undefined)?.cwd ?? process.cwd();
 		const key = sessionKey(options, cwd, deps.engine);
+		const parkedUsage = deps.roundTrips.parkedUsage;
+		blocks.beforeEmit = () => applyDeferredBilling(blocks, model.contextWindow, deps.log, parkedUsage.claim(key));
 		const { binding: existing, origin } = store.select(key);
 		const messageCount = context.messages.length;
 		const config = loadConfig();
@@ -1947,31 +2049,42 @@ async function runTurnDriver(
 				roundTrips: deps.roundTrips, engine: deps.engine, onNativeEvent: deps.onNativeEvent,
 				roster: deps.roster, log: deps.log, contextWindow: model.contextWindow,
 			};
-			const occupancy = parkedOccupancy.get(h.outcome);
+			const ownerKey = originOf(h)?.key ?? key;
+			const { cursor, occupancy } = parkedUsage.resume(ownerKey, h);
 			if (occupancy) {
 				// A continuation starts a fresh billing slice, even when no new
 				// model step follows a park. Keep only its prior context gauge.
 				blocks.occupancy = occupancy;
 				renderUsage(blocks, feats);
-				parkedOccupancy.delete(h.outcome);
 			}
 			const outcomeFailure = h.outcome.then(() => new Promise<never>(() => {}));
 			try {
 				for (;;) {
-					const activity = await Promise.race([h.next(), outcomeFailure]);
+					let activity = await Promise.race([h.next(), outcomeFailure]);
 					if (!activity) break;
-					if (activity.type !== "text" && activity.type !== "usage") nonTextActivity.add(h.outcome);
+					if (activity.type === "usage") {
+						// A settled native replay can still drain its text after another
+						// Pi message already claimed the orphaned billing.
+						if (cursor.claimed) activity = { ...activity, usage: { total_tokens: activity.usage.total_tokens } };
+						else if (feats.engine === "stream-json") cursor.billed = addBilling(cursor.billed, activity.usage);
+					} else if (activity.type !== "text") nonTextActivity.add(h.outcome);
 					native.observe(activity, deps.engine);
 					if (consumeActivity(stream, blocks, activity, diffCtx, cwd, feats) === "parked") {
 						parked = true;
-						if (blocks.occupancy) parkedOccupancy.set(h.outcome, blocks.occupancy);
+						parkedUsage.park(ownerKey, h, cursor, blocks.occupancy, model.id);
 						return "parked";
 					}
 				}
 			} finally {
 				if (!parked) native.close();
 			}
-			if (feats.engine === "acp") commitAcpBilling(blocks, feats, (await h.outcome).usage);
+			if (feats.engine === "acp" && !cursor.claimed) {
+				const { usage } = await h.outcome;
+				if (!cursor.claimed) {
+					cursor.claimed = true;
+					commitAcpBilling(blocks, feats, usage);
+				}
+			}
 		};
 		const deliverStranded = async (): Promise<{ stopped: boolean; delivered: Set<string>; unknown: boolean }> => {
 			const delivered = new Set<string>();
@@ -2719,6 +2832,7 @@ function finalize(
 ): void {
 	if (b.ended) return;
 	b.ended = true;
+	b.beforeEmit?.();
 	closeText(stream, b);
 	closeThinking(stream, b);
 	if (reason === "stop") {

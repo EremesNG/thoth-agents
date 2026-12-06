@@ -46,9 +46,9 @@ function wireProcess(onFrame: (frame: { id: number; method: string }) => void) {
 	};
 }
 
-function bridgeFixture(driver: TurnDriver, engine: "acp" | "stream-json", contextWindow = 1_048_576) {
+function bridgeFixture(driver: TurnDriver, engine: "acp" | "stream-json", contextWindow = 1_048_576, escalateAfterMs?: number) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-usage-mapping-"));
-	const roundTrips = new ToolRoundTrips(driver);
+	const roundTrips = new ToolRoundTrips(driver, undefined, { escalateAfterMs });
 	const entry = { full: "claude-sonnet-4-6", id: "claude-sonnet-4-6" };
 	const model = { ...toPiModel(entry), contextWindow };
 	const stream = createStreamSimple({
@@ -56,7 +56,7 @@ function bridgeFixture(driver: TurnDriver, engine: "acp" | "stream-json", contex
 		store: new SessionStore(path.join(dir, "sessions.json")), roundTrips,
 	});
 	return {
-		roundTrips,
+		driver, roundTrips,
 		run: (...messages: Message[]) => stream(model, normalizeContext({ messages }), { sessionId: "usage" }),
 		async close() {
 			roundTrips.failAll("test cleanup");
@@ -79,11 +79,10 @@ async function parkAfterText(bridge: ReturnType<typeof bridgeFixture>, prompt: M
 	const parked = await stream.result();
 	if (!tool) throw new Error(parked.errorMessage ?? "missing tool park");
 	const pending = tool;
-	return { parked, async resume(finish: () => void) {
-		const continuation = bridge.run(prompt, parked, {
-			role: "toolResult", toolCallId: "park", toolName: "read", isError: false,
-			content: [{ type: "text", text: "ok" }], timestamp: 0,
-		});
+	const result: Message = { role: "toolResult", toolCallId: "park", toolName: "read", isError: false,
+		content: [{ type: "text", text: "ok" }], timestamp: 0 };
+	return { parked, pending, result, async resume(finish: () => void) {
+		const continuation = bridge.run(prompt, parked, result);
 		await pending;
 		finish();
 		return continuation.result();
@@ -100,9 +99,9 @@ const probeResponse = {
 	},
 };
 
-function acpFixture(onPrompt: (id: number, wire: { used: (used: number) => void; text: (text: string) => void; reply: (id: number, result: unknown) => void }) => void, contextWindow?: number) {
+function acpFixture(onPrompt: (id: number, wire: { used: (used: number) => void; text: (text: string) => void; reply: (id: number, result: unknown) => void }) => void, contextWindow?: number, escalateAfterMs?: number) {
 	const driver = new AcpDriver({ bin: process.execPath, binArgs: ["acp"], log: () => {} });
-	const bridge = bridgeFixture(driver, "acp", contextWindow);
+	const bridge = bridgeFixture(driver, "acp", contextWindow, escalateAfterMs);
 	const sessionId = "usage-fixture";
 	const { restore, send } = wireProcess(({ id, method }) => {
 		switch (method) {
@@ -176,9 +175,9 @@ test("ACP bills the full prompt only on the message after a parked Pi tool", asy
 	} finally { await bridge.close(); }
 });
 
-function streamFixture(onPrompt: (prompt: number, emit: (frame: unknown) => void) => void, contextWindow?: number) {
+function streamFixture(onPrompt: (prompt: number, emit: (frame: unknown) => void) => void, contextWindow?: number, escalateAfterMs?: number) {
 	let prompts = 0;
-	const bridge = bridgeFixture(new StreamDriver(), "stream-json", contextWindow);
+	const bridge = bridgeFixture(new StreamDriver(), "stream-json", contextWindow, escalateAfterMs);
 	const { spawn, restore, send } = wireProcess(() => onPrompt(++prompts, send));
 	return { ...bridge, spawn, async close() { try { await bridge.close(); } finally { restore(); } } };
 }
@@ -257,6 +256,63 @@ test.each([true, false])("stream-json park preserves the last occupancy and bill
 		expect(completed.usage).toMatchObject(anotherStep
 			? { input: 2455, output: 43, cacheRead: 12274, totalTokens: 14755 }
 			: { ...zeroBilling, totalTokens: 14681 });
+	} finally { await bridge.close(); }
+});
+
+test.each(["acp", "stream-json"] as const)("%s bills a settled escalated park's trailing usage once", async engine => {
+	let settleOriginal!: () => void;
+	let acpPrompts = 0;
+	const bridge = engine === "acp"
+		? acpFixture((id, { used, text, reply }) => {
+			const answer = (inputTokens: number, outputTokens: number) => {
+				used(inputTokens + outputTokens);
+				text(`answer ${inputTokens}`);
+				reply(id, { stopReason: "end_turn", usage: { inputTokens, outputTokens, thoughtTokens: 2, cachedReadTokens: 5, cachedWriteTokens: 3 } });
+			};
+			switch (++acpPrompts) {
+				case 1: used(10); text("before tool"); settleOriginal = () => answer(100, 3); break;
+				case 2: answer(200, 4); break;
+				case 3: answer(400, 5); break;
+			}
+		}, undefined, 1)
+		: streamFixture((prompt, emit) => {
+			switch (prompt) {
+				case 1:
+					emit(streamInit);
+					emit(streamStep(1, 10, 1, 1, 2, "before tool"));
+					settleOriginal = () => {
+						emit(streamStep(3, 100, 3, 2, 5, "old trailing text"));
+						emit(streamResult(110, 4, 3, 7));
+					};
+					break;
+				case 2: emit(streamStep(5, 200, 4, 2, 5, "late answer")); emit(streamResult(310, 8, 5, 12)); break;
+				case 3: emit(streamStep(7, 400, 5, 2, 5, "next answer")); emit(streamResult(710, 13, 7, 17)); break;
+			}
+		}, undefined, 1);
+	const prompt = user("do a tool call");
+	try {
+		const { parked, pending, result } = await parkAfterText(bridge, prompt);
+		expect(parked.stopReason).toBe("toolUse");
+		expect(parked.usage.input).toBe(engine === "acp" ? 0 : 10);
+		const original = bridge.driver.activeHandle;
+		expect(original).toBeDefined();
+		// Wait for the escalation ACK, then settle agy while Pi is still executing the tool.
+		expect(await pending).toMatchObject({ escalated: true });
+		settleOriginal();
+		expect(await original!.outcome).toMatchObject({ status: "OK", usage: { input_tokens: engine === "acp" ? 100 : 110 } });
+		expect(bridge.driver.reentry()).toBeNull();
+		const messages = [prompt, parked, result];
+		const delivered = await bridge.run(...messages).result();
+		expect(delivered.stopReason, delivered.errorMessage).toBe("stop");
+		expect(delivered.content).toMatchObject([{ type: "text", text: engine === "acp" ? "answer 200" : "late answer" }]);
+		expect(delivered.usage).toMatchObject({ input: 300, output: 11, cacheRead: 10,
+			cacheWrite: engine === "acp" ? 6 : 0, totalTokens: engine === "acp" ? 204 : 209 });
+		expect(delivered.usage.cost.total).toBeCloseTo(engine === "acp" ? 0.0010905 : 0.001068, 12);
+		expect(parked.usage.input + delivered.usage.input).toBe(engine === "acp" ? 300 : 310);
+		expect(bridge.roundTrips.poll("park")).toMatchObject({ delivered: true });
+		const next = await bridge.run(...messages, delivered, user("next question")).result();
+		expect(next.stopReason, next.errorMessage).toBe("stop");
+		expect(next.usage).toMatchObject({ input: 400, output: 7, cacheRead: 5, cacheWrite: engine === "acp" ? 3 : 0 });
 	} finally { await bridge.close(); }
 });
 

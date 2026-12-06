@@ -24,6 +24,7 @@ Context (verbatim, prior turns): "A veces Pi se congela unos segundos y quiero i
 - 2026-12-05 plan review round 6 (same Oracle): REJECT, 2 blockers — macOS `ps` flattens argv and environment so the marker text is not proof of ownership; Linux processes can retain the marker yet deny `/proc/<pid>/environ` (PR_SET_DUMPABLE=0), so a sweep could falsely report completion (S-5, R-8). The user chose to narrow POSIX explicitly (best-effort, honest reporting) after an ecosystem survey (see Decisions). S-5 now separates guaranteed (Windows all; POSIX host + group) from best-effort (POSIX marker sweep) behavior, requires structured/unambiguous matching, start-time recheck and `unverified` reporting; R-8, delta, approach and both S-5 units updated.
 - 2026-12-05 plan review round 7 (same Oracle): REJECT, 1 blocker — removing the `ps -o args` prefix does not restore macOS environment-entry boundaries (`NOTE=x` + marker renders like one `NOTE` value containing the marker), so the macOS matcher cannot prove ownership (S-5, R-8). Repair within the user's "best-effort honesto" narrowing, using the Oracle's offered option: macOS cleanup is group-only; the sweep is report-only there (candidates `unverified`, never signaled); Linux keeps the structured `/proc` sweep. S-5, delta, approach, R-8 and S-5 unit checks updated.
 - Implementation S-5 containment unit: root approved three worker-requested write-scope extensions (S-5 reporting needs): pi-subagents `src/manager.ts` (persist diagnostic activity after stopping/terminal), `src/history.ts` + `src/types.ts` (optional bounded `cleanup_diagnostics` per task/attempt, backward-compatible reads), `src/tools/result-details.ts` (expose optional `cleanup_diagnostics` in `subagent_result` details). Marker preservation needed only in Antigravity `owned-process.ts`/`gemini-dir-probe.ts`, background-tasks `process.ts`, AskCodex `app-server-client.ts`; other inventoried launchers inherit env unchanged. Evidence: Windows containment 4/4 (abrupt Pi death, normal exit, concurrent isolation, session switch, blocked host); WSL standalone Linux smoke incl. setsid grandchild; macOS not run locally.
+- Implementation S-6: root reproduced a non-exiting Vitest shard; the worker found (a) a test-only import bypassing the mocked runner in history-pruning tests and (b) a real product leak: idle prewarmed host pipes kept the parent event loop alive (would block Pi exit). Fix unrefs idle transport handles (incl. POSIX supervisor/IPC) and re-refs on lease/cleanup; regression subprocess test proves natural exit with no surviving host. Root re-verified shard 2 clean exit (881 passed) and prewarm tests (8). Windows bench: 1,648 ms cold → 82 ms warm to child session-start.
 
 ## Specs
 
@@ -168,8 +169,8 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: `pnpm run build:pi-extensions` then packed-install smoke prints child PID ≠ parent PID and no fallback diagnostic; release/packaging tooling tests green
   - Return milestone: smoke green on Windows
   - Stop / reassessment: Pi extension loading cannot resolve sibling package files at runtime
-  - Commit: COMMIT_S9
-- [ ] S-6: One prewarmed host per Pi process, consumed on next attempt and replenished in background, disposed with the session
+  - Commit: 98daec73
+- [x] S-6: One prewarmed host per Pi process, consumed on next attempt and replenished in background, disposed with the session
   - Outcome: warm start faster than cold (measured in test/bench); prewarmed host covered by orphan tests
   - Known entrypoints: src/process-host/**; src/extension/subagents-extension.ts
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest — C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -182,7 +183,7 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: prewarm tests green; bench shows warm < cold to session-start
   - Return milestone: tests + bench numbers
   - Stop / reassessment: cwd or config changes that invalidate a prewarmed host
-  - Commit: PENDING
+  - Commit: COMMIT_S6
 - [ ] S-7: Parent thread view resolves child tool renderers by tool name with generic fallback
   - Outcome: process-mode thread view renders known tools with parent renderers and unknown tools generically
   - Known entrypoints: src/thread-view.ts:410–422,874–885; src/runner/event-processing.ts:201–217,505–511; src/process-host/runner.ts

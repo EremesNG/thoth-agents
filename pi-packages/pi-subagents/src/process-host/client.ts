@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import type { Socket } from 'node:net';
 import type { ProviderLimitEntry } from '@thoth-agents/pi-core';
 import { launchInJob } from '@thoth-agents/pi-core/windows-job';
 import { SubagentStructuredError } from '../error-metadata.js';
@@ -26,13 +27,16 @@ import type {
   StartInput,
 } from './protocol.js';
 
-interface Options {
-  env?: NodeJS.ProcessEnv;
+interface InteractionHandlers {
   ask?: (message: string, signal: AbortSignal) => string | Promise<string>;
   onPendingChange?: SubagentOrchestratorChannel['onPendingChange'];
   closeQuestions?: SubagentOrchestratorChannel['close'];
+}
+interface Options extends InteractionHandlers {
+  env?: NodeJS.ProcessEnv;
   probeTree?: boolean;
 }
+export type ProcessHost = Awaited<ReturnType<typeof launchProcessHost>>;
 type HostEvents = {
   event: [HostEvent];
   activity: [SubagentActivity];
@@ -75,22 +79,26 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
   void ready.promise.catch(() => {});
   let sequence = 0;
   let activeRun: number | undefined;
+  let activeHandlers: InteractionHandlers | undefined;
   let unsubscribePending: (() => void) | undefined;
   const questions = new Map<number, AbortController>();
   const endRun = () => {
     activeRun = undefined;
+    activeHandlers = undefined;
     unsubscribePending?.();
     unsubscribePending = undefined;
     for (const question of questions.values()) question.abort();
     questions.clear();
   };
   let failure: Error | undefined;
+  const unavailable = deferred<void>();
   let diagnostics = '';
   const log = (value: unknown) => {
     diagnostics = (diagnostics + String(value)).slice(-4096);
   };
   const fail = (error: Error) => {
     failure ??= error;
+    unavailable.resolve(undefined);
     endRun();
     ready.reject(error);
     for (const request of pending.values()) request.reject(error);
@@ -168,8 +176,9 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
           // close frame, even when the frames arrive in one stream chunk.
           const ask = async () => {
             events.emit('ask', message);
-            if (!options.ask) throw new Error('No parent orchestrator handler');
-            return options.ask(message, controller.signal);
+            if (!activeHandlers?.ask)
+              throw new Error('No parent orchestrator handler');
+            return activeHandlers.ask(message, controller.signal);
           };
           void ask()
             .then(
@@ -191,7 +200,8 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
           break;
         }
         case 'close-questions':
-          if (frame.runId === activeRun) options.closeQuestions?.(frame.reason);
+          if (frame.runId === activeRun)
+            activeHandlers?.closeQuestions?.(frame.reason);
           break;
         default:
           throw new Error('Unknown process host frame');
@@ -199,13 +209,16 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
     },
     fail,
   );
-  async function request(command: Request) {
+  async function request(command: Request, handlers = options) {
     if (failure) throw failure;
     const id = ++sequence;
     const startsRun =
       (command.op === 'start' || command.op === 'probe') &&
       activeRun === undefined;
-    if (startsRun) activeRun = id;
+    if (startsRun) {
+      activeRun = id;
+      activeHandlers = handlers;
+    }
     const result = deferred<Reply | undefined>();
     pending.set(id, result);
     try {
@@ -217,7 +230,7 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
     }
     if (startsRun) {
       try {
-        unsubscribePending = options.onPendingChange?.((isPending, count) => {
+        unsubscribePending = handlers.onPendingChange?.((isPending, count) => {
           try {
             write({
               op: 'pending-questions',
@@ -234,8 +247,18 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
     }
     return result.promise;
   }
+  // Windows uses named-pipe sockets; POSIX uses sockets for its stdio pipes
+  // plus a separate supervisor process/IPC channel. None should hold Pi open
+  // while the host is idle: the job or supervisor still watches parent death.
+  function setKeepAlive(keepAlive: boolean) {
+    const method = keepAlive ? 'ref' : 'unref';
+    for (const stream of [stdin, stdout, stderr]) (stream as Socket)[method]();
+    if ('setKeepAlive' in transport) transport.setKeepAlive(keepAlive);
+  }
   let closing: Promise<HostCleanupReport | undefined> | undefined;
   async function close() {
+    // Explicit session shutdown waits for containment, even with no other work.
+    setKeepAlive(true);
     try {
       if ('terminate' in transport) {
         // Job accounting can reach zero before the target releases its cwd.
@@ -268,6 +291,11 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
   }
   return {
     ready: ready.promise,
+    get available() {
+      return !failure && !closing;
+    },
+    unavailable: unavailable.promise,
+    setKeepAlive,
     events,
     async start(input: StartInput): Promise<HostResult> {
       const result = await request({ op: 'probe', input });
@@ -275,8 +303,11 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
         throw new Error('Process host returned no probe result');
       return result;
     },
-    async run(input: RunInput): Promise<RunResult> {
-      const result = await request({ op: 'start', input });
+    async run(
+      input: RunInput,
+      handlers?: InteractionHandlers,
+    ): Promise<RunResult> {
+      const result = await request({ op: 'start', input }, handlers);
       if (
         !result ||
         typeof result !== 'object' ||

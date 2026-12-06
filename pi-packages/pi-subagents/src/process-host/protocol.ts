@@ -12,6 +12,9 @@ import type {
   UsageStats,
 } from '../types.js';
 
+// Shared by the native host and extensions loaded by Pi's separate loader.
+export const PROCESS_HOST_SCOPE = Symbol.for('pi.subagents.processHost');
+
 export type RunResult = Awaited<ReturnType<SubagentRunner>>;
 export type RunInput = Pick<
   Parameters<SubagentRunner>[0],

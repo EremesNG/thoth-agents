@@ -11,7 +11,16 @@ import type {
   SubagentOrchestratorChannel,
 } from '../types.js';
 import { readFrames, writeFrame } from './framing.js';
-import type { Command, Frame, Reply, RunInput, RunResult } from './protocol.js';
+import {
+  type Command,
+  type Frame,
+  PROCESS_HOST_SCOPE,
+  type Reply,
+  type RunInput,
+  type RunResult,
+} from './protocol.js';
+
+Reflect.set(globalThis, PROCESS_HOST_SCOPE, true);
 
 // Reserve stdout for framed messages. SDK/extension logging is diagnostic only.
 const stdout = process.stdout;

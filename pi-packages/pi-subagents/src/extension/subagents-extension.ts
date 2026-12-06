@@ -25,6 +25,8 @@ import { applyProfileOrchestrator } from '../model-profiles/orchestrator.js';
 import { SessionModelProfile } from '../model-profiles/session.js';
 import { ModelProfileStore } from '../model-profiles/store.js';
 import { runSubagentModelsCommand } from '../model-profiles-ui.js';
+import { processHostPool } from '../process-host/prewarm.js';
+import { runProcessSubagent } from '../process-host/runner.js';
 import {
   renderSubagentAttentionMessage,
   sendSubagentAttentionMessage,
@@ -37,6 +39,7 @@ import {
   renderSubagentQuestionMessage,
   sendSubagentQuestionMessage,
 } from '../render/question-message.js';
+import { sdkSubagentRunner } from '../runner.js';
 import { SubagentsStatePublisher } from '../task-state-events.js';
 import {
   preloadPiComponentsForSubagentRendering,
@@ -190,8 +193,18 @@ export default function subagentsExtension(pi: any): void {
         },
       )
     : undefined;
+  const prewarmOwner = Symbol('pi-subagents session');
+  const refreshPrewarm = (cwd: string) => {
+    void processHostPool.prepare(
+      prewarmOwner,
+      readSubagentsConfig(cwd).isolation === 'process' ? cwd : undefined,
+    );
+  };
   const manager: SubagentManager = new SubagentManager(
-    undefined,
+    {
+      inline: sdkSubagentRunner,
+      process: (input) => runProcessSubagent(input, prewarmOwner),
+    },
     undefined,
     (task, cwd) => {
       const taskSessionId =
@@ -323,7 +336,10 @@ export default function subagentsExtension(pi: any): void {
   });
 
   pi.on?.('agent_start', (_event: unknown, ctx: ExtensionContext) => {
-    if (currentSessionId(ctx) === activeSessionId) rootRunActive = true;
+    if (currentSessionId(ctx) !== activeSessionId) return;
+    rootRunActive = true;
+    // Re-read isolation at the next turn after a config edit.
+    if (notificationCtx) refreshPrewarm(ctx?.cwd ?? process.cwd());
   });
 
   pi.on?.('agent_settled', (_event: unknown, ctx: ExtensionContext) => {
@@ -397,6 +413,7 @@ export default function subagentsExtension(pi: any): void {
         [],
     );
     const cwd = ctx?.cwd ?? process.cwd();
+    refreshPrewarm(cwd);
     manager.reconcileOrphanedTasks(cwd);
     taskStateEvents?.startSession(cwd, sessionId);
     const store = new ModelProfileStore({ cwd, agentDir: ctx?.agentDir });
@@ -517,6 +534,7 @@ export default function subagentsExtension(pi: any): void {
     unregisterLiveness?.();
     unregisterLiveness = undefined;
     const canceledHistoryPruning = cancelHistoryPruning?.();
+    const prewarmDisposed = processHostPool.dispose(prewarmOwner);
     notificationOutbox.length = 0;
     rootRunActive = false;
     notificationCtx = undefined;
@@ -540,7 +558,7 @@ export default function subagentsExtension(pi: any): void {
         error,
       );
     } finally {
-      await canceledHistoryPruning;
+      await Promise.all([canceledHistoryPruning, prewarmDisposed]);
       releaseHistoryActivity();
       historyPruning.managers.delete(manager);
       notifyHistoryActivity();

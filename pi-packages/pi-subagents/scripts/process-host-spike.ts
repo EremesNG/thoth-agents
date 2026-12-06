@@ -1,4 +1,4 @@
-// From the repo root: pnpm exec tsx pi-packages/pi-subagents/scripts/process-host-spike.ts [--live] [--web]
+// From the repo root: pnpm exec tsx pi-packages/pi-subagents/scripts/process-host-spike.ts [--prewarm | --live] [--web]
 // No live model or web calls unless explicitly requested. --live uses local Pi auth.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -7,7 +7,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
-import { launchProcessHost } from '../src/process-host/client.js';
+import {
+  launchProcessHost,
+  type ProcessHost,
+} from '../src/process-host/client.js';
+import { ProcessHostPool } from '../src/process-host/prewarm.js';
 import type {
   HostEvent,
   Ready,
@@ -56,6 +60,7 @@ async function measure(
   input: StartInput,
   env?: NodeJS.ProcessEnv,
   abort = false,
+  takeWarm?: () => ProcessHost | undefined,
 ) {
   const begun = performance.now();
   const stamp = () => Math.round(performance.now() - begun);
@@ -86,13 +91,16 @@ async function measure(
   let status: object;
   let abortCommand: Promise<void> | undefined;
   try {
-    const child = await launchProcessHost(input.cwd, {
-      env,
-      ask: () => {
-        asks++;
-        return 'parent stub reply';
-      },
-    });
+    const child = takeWarm
+      ? takeWarm()
+      : await launchProcessHost(input.cwd, {
+          env,
+          ask: () => {
+            asks++;
+            return 'parent stub reply';
+          },
+        });
+    if (!child) throw new Error('Benchmark warm host unavailable');
     host = child;
     await deadline(child.ready, 30_000);
     readyMs = stamp();
@@ -162,6 +170,52 @@ async function measure(
     diagnostics,
     ...status,
   });
+  return 'error' in status ? undefined : sessionMs;
+}
+
+async function measurePrewarm(env: NodeJS.ProcessEnv) {
+  const input: StartInput = {
+    ...probeInput,
+    tools: ['read'],
+    busyMs: undefined,
+  };
+  const owner = Symbol('benchmark session');
+  const pool = new ProcessHostPool();
+  const cold: number[] = [];
+  const warm: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const coldMs = await measure('cold-session-start', input, env);
+    try {
+      await pool.prepare(owner, input.cwd, env);
+      const warmMs = await measure(
+        'warm-session-start',
+        input,
+        env,
+        false,
+        () => pool.take(owner, input.cwd, env),
+      );
+      if (coldMs === undefined || warmMs === undefined)
+        throw new Error(
+          'Benchmark did not reach the child session-start event',
+        );
+      cold.push(coldMs);
+      warm.push(warmMs);
+    } finally {
+      await pool.dispose(owner);
+    }
+  }
+  const median = (values: number[]) => [...values].sort((a, b) => a - b)[1];
+  const coldMedianMs = median(cold);
+  const warmMedianMs = median(warm);
+  output({
+    label: 'prewarm-session-start-ms',
+    cold,
+    warm,
+    coldMedianMs,
+    warmMedianMs,
+  });
+  if (warmMedianMs >= coldMedianMs)
+    throw new Error('Warm median did not improve on the cold median');
 }
 
 function alive(pid: number) {
@@ -266,6 +320,10 @@ async function run() {
   const sandbox = await mkdtemp(join(tmpdir(), 'pi-process-spike-'));
   try {
     const env = { ...process.env, PI_CODING_AGENT_DIR: sandbox };
+    if (flags.includes('--prewarm')) {
+      await measurePrewarm(env);
+      return;
+    }
     await measure('sync-3s+ask', probeInput, env);
     await measure(
       'cooperative-abort',

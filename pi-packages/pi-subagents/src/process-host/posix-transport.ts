@@ -41,6 +41,11 @@ export function launchPosixProcessHost(
     stdout: supervisor.stdout,
     stderr: supervisor.stderr,
     exited,
+    setKeepAlive(keepAlive: boolean) {
+      const method = keepAlive ? 'ref' : 'unref';
+      supervisor[method]();
+      supervisor.channel?.[method]();
+    },
     async close(): Promise<HostCleanupReport> {
       if (supervisor.connected) {
         supervisor.send('stop', (error) => {

@@ -3,7 +3,6 @@ import {
   type ProviderLimitEntry,
   reportProviderLimit,
 } from '@thoth-agents/pi-core';
-import { resolveSubagentsHistoryHome } from '../history.js';
 import { consumeInteractionResponse } from '../interaction-channel.js';
 import { resolveEffectiveSubagentProfile } from '../profile-resolver.js';
 import { getInteractionSessionRegistry } from '../runner/interaction-session-registry.js';
@@ -11,7 +10,8 @@ import { readToolNames } from '../runner/sdk-runner.js';
 import { hasToolGlob } from '../tool-patterns.js';
 import type { SubagentRunner } from '../types.js';
 import { launchProcessHost } from './client.js';
-import type { RunInput } from './protocol.js';
+import { processHostEnvironment, processHostPool } from './prewarm.js';
+import type { RunInput, RunResult } from './protocol.js';
 
 const ABORT_GRACE_MS = 1_000;
 
@@ -114,28 +114,18 @@ function relayProviderLimit(entry: ProviderLimitEntry, input: RunInput) {
   }
 }
 
-export const processSubagentRunner: SubagentRunner = async (input) => {
+export const processSubagentRunner: SubagentRunner = runProcessSubagent;
+
+export async function runProcessSubagent(
+  input: Parameters<SubagentRunner>[0],
+  owner?: symbol,
+): Promise<RunResult> {
   const { signal, orchestratorChannel } = input;
   signal.throwIfAborted();
   const payload = startInput(input);
-  const host = await launchProcessHost(payload.cwd, {
-    env: {
-      ...process.env,
-      PI_SUBAGENTS_HISTORY_HOME: path.resolve(resolveSubagentsHistoryHome()),
-    },
-    ask:
-      orchestratorChannel &&
-      ((message, questionSignal) =>
-        orchestratorChannel.askQuestion(
-          message,
-          AbortSignal.any([signal, questionSignal]),
-        )),
-    onPendingChange:
-      orchestratorChannel &&
-      ((listener) => orchestratorChannel.onPendingChange(listener)),
-    closeQuestions:
-      orchestratorChannel && ((reason) => orchestratorChannel.close(reason)),
-  });
+  const env = processHostEnvironment();
+  const warm = owner && processHostPool.take(owner, payload.cwd, env);
+  const host = warm ?? (await launchProcessHost(payload.cwd, { env }));
   let abortTimer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   let hasBridge = false;
@@ -177,10 +167,25 @@ export const processSubagentRunner: SubagentRunner = async (input) => {
   }
   let settled = false;
   try {
-    await host.ready;
+    // A warm lease is ready already. Send its start in the same turn as the
+    // availability check; an attempt must not retry after start was sent.
+    if (!warm) await host.ready;
     signal.throwIfAborted();
     running = true;
-    const result = await host.run(payload);
+    const result = await host.run(payload, {
+      ask:
+        orchestratorChannel &&
+        ((message, questionSignal) =>
+          orchestratorChannel.askQuestion(
+            message,
+            AbortSignal.any([signal, questionSignal]),
+          )),
+      onPendingChange:
+        orchestratorChannel &&
+        ((listener) => orchestratorChannel.onPendingChange(listener)),
+      closeQuestions:
+        orchestratorChannel && ((reason) => orchestratorChannel.close(reason)),
+    });
     if (result.interaction_request)
       interactionRequests.set(signal, {
         requestId: result.interaction_request.requestId,
@@ -216,4 +221,4 @@ export const processSubagentRunner: SubagentRunner = async (input) => {
       }
     }
   }
-};
+}

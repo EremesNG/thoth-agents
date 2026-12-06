@@ -61,7 +61,7 @@ function bridgeFixture(driver: TurnDriver, engine: "acp" | "stream-json", contex
 		async close() {
 			roundTrips.failAll("test cleanup");
 			await driver.close("shutdown");
-			fs.rmSync(dir, { recursive: true, force: true });
+			await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 		},
 	};
 }
@@ -317,6 +317,53 @@ test.each(["acp", "stream-json"] as const)("%s bills a settled escalated park's 
 });
 
 const WINDOW = 1_000_000;
+
+test.each([
+	{ name: "does not create overflow without a positive occupancy update", input: 200, used: 0, history: 200, gauge: 202, overflow: false, inputCost: 3.3006 },
+	{ name: "preserves genuine overflow without occupancy", input: 1_000_100, used: 0, history: 1_000_100, gauge: 1_000_102, overflow: true, inputCost: 6.3003 },
+	{ name: "preserves genuine overflow with over-window occupancy", input: 1_000_100, used: 1_000_300, history: 1_000_100, gauge: 1_000_300, overflow: true, inputCost: 6.3003 },
+])("ACP deferred billing $name", async ({ input, used: currentUsed, history, gauge, overflow, inputCost }) => {
+	let settleOriginal!: () => void;
+	let prompts = 0;
+	const bridge = acpFixture((id, { used, text, reply }) => {
+		const answer = (inputTokens: number, outputTokens: number) => {
+			text("answer");
+			reply(id, { stopReason: "end_turn", usage: { inputTokens, outputTokens } });
+		};
+		switch (++prompts) {
+			case 1:
+				used(1000);
+				text("before tool");
+				settleOriginal = () => answer(1_100_000, 0);
+				break;
+			case 2: used(currentUsed); answer(input, 2); break;
+			case 3: used(42); answer(40, 2); break;
+		}
+	}, WINDOW, 1);
+	const prompt = user("do a tool call");
+	try {
+		const { parked, pending, result } = await parkAfterText(bridge, prompt);
+		expect(parked.usage).toMatchObject({ ...zeroBilling, totalTokens: 1000 });
+		const original = bridge.driver.activeHandle!;
+		expect(await pending).toMatchObject({ escalated: true });
+		settleOriginal();
+		expect(await original.outcome).toMatchObject({ usage: { input_tokens: 1_100_000, total_tokens: 1000 } });
+		const messages = [prompt, parked, result];
+		const answer = await bridge.run(...messages).result();
+		expect(answer.stopReason, answer.errorMessage).toBe("stop");
+		expect(isContextOverflow(answer, WINDOW)).toBe(overflow);
+		expect(answer.usage.input + answer.usage.cacheRead).toBe(history);
+		const occupied = calculateContextTokens(answer.usage);
+		expect(occupied).toBe(gauge);
+		expect(shouldCompact(occupied, WINDOW, DEFAULT_COMPACTION_SETTINGS)).toBe(overflow);
+		expect(answer.usage.cost.input).toBeCloseTo(inputCost, 12);
+		expect(answer.usage.cost.total).toBeCloseTo(inputCost + 0.00003, 12);
+		const next = await bridge.run(...messages, answer, user("next question")).result();
+		expect(next.usage.cost.input).toBeCloseTo(0.00012, 12);
+		expect(next.usage.cost.total).toBeCloseTo(0.00015, 12);
+	} finally { await bridge.close(); }
+});
+
 for (const engine of ["acp", "stream-json"] as const) {
 	test.each([
 		{ name: "aggregate exceeds the window but occupancy fits", input: 1_287_726, cache: 12274, output: 26, prefix: 1_285_271, occupied: 14755, overflow: false, compact: false, history: 14729 },

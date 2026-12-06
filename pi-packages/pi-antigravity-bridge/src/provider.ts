@@ -903,7 +903,7 @@ class ParkedUsageLedger {
 			};
 			if (!Object.values(remaining).some(n => n > 0)) return;
 			const pending = ready.get(key) ?? new Map<ParkedUsageCursor, DeferredBilling>();
-			pending.set(cursor, { model, usage: { ...remaining, total_tokens: usage.total_tokens } });
+			pending.set(cursor, { model, usage: remaining });
 			ready.set(key, pending);
 		}, () => {});
 	}
@@ -1498,33 +1498,29 @@ function renderUsage(blocks: BlockState, feats: ActivityFeatures, preview?: AgyU
 }
 
 function applyDeferredBilling(blocks: BlockState, contextWindow: number, log: ActivityFeatures["log"], pending: Iterable<DeferredBilling>): void {
-	const model = blocks.partial.model;
-	let byModel: Map<string, AgyUsage> | undefined;
-	let estimated: number | undefined;
+	const { usage } = blocks.partial;
+	let { input, output, cacheRead, cacheWrite } = usage;
 	for (const debt of pending) {
-		byModel ??= new Map([[model, blocks.billedUsage ?? ZERO_BILLING]]);
-		byModel.set(debt.model, addBilling(byModel.get(debt.model), debt.usage));
-		blocks.billedUsage = addBilling(blocks.billedUsage, debt.usage);
-		estimated = debt.usage.total_tokens ?? estimated;
-	}
-	if (!byModel) return;
-	// A new prompt's gauge wins. A retired prompt's total is never evidence
-	// for clamping a different prompt's input/cache-read counters.
-	blocks.occupancy ??= { estimated };
-	renderUsage(blocks, { contextWindow, log });
-	if (byModel.size === 1) return;
-	// A model switch must not retroactively change the orphan's token price.
-	const cost = zeroUsage().cost;
-	for (const [id, billing] of byModel) {
+		// Always price the retired prompt from its raw counts and own model.
 		const priced = zeroUsage();
-		toPiUsage(billing, priced, id, log);
-		cost.input += priced.cost.input;
-		cost.output += priced.cost.output;
-		cost.cacheRead += priced.cost.cacheRead;
-		cost.cacheWrite += priced.cost.cacheWrite;
-		cost.total += priced.cost.total;
+		toPiUsage(debt.usage, priced, debt.model, log);
+		usage.cost.input += priced.cost.input;
+		usage.cost.output += priced.cost.output;
+		usage.cost.cacheRead += priced.cost.cacheRead;
+		usage.cost.cacheWrite += priced.cost.cacheWrite;
+		usage.cost.total += priced.cost.total;
+		input += priced.input;
+		output += priced.output;
+		cacheRead += priced.cacheRead;
+		cacheWrite += priced.cacheWrite;
 	}
-	blocks.partial.usage.cost = cost;
+	// The current prompt is already rendered with the S-6 clamp. Show the
+	// deferred counts only if history still fits and Pi has a nonzero gauge
+	// (otherwise Pi would infer occupancy from those counts). Leave them as
+	// cost only when either overflow classification or occupancy could change.
+	if (usage.totalTokens > 0 && Number.isFinite(contextWindow) && contextWindow > 0 && input + cacheRead <= contextWindow) {
+		Object.assign(usage, { input, output, cacheRead, cacheWrite });
+	}
 }
 
 /** ACP usage activities preview the current prompt; only its outcome bills. */

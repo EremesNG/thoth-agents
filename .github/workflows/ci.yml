@@ -226,8 +226,30 @@ jobs:
         if: ${{ !cancelled() && matrix.lane == 'utilities' }}
         run: pnpm --filter @thoth-agents/opencode-multi-codex run build
 
+  packages-macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Test process-host containment and supervisor cleanup
+        run: >-
+          pnpm --filter @thoth-agents/pi-subagents run test
+          test/runner/process-host-containment.test.ts
+          test/runner/process-host-control.test.ts
+          test/runner/process-host-fallback.test.ts
+      - name: Test report-only marker sweep on macOS
+        run: >-
+          pnpm --filter @thoth-agents/pi-core run test
+          test/process-marker-sweep.test.ts
+          test/process-marker-sweep.integration.test.ts
+      - name: Build Pi extension bundles
+        run: pnpm run build:pi-extensions
+      - name: Smoke test the packed process host
+        run: node pi-packages/pi-subagents/test/packed-process-host.mjs
+
   ci-ok:
-    needs: [static, root-tests, bundles, packages-linux, packages-windows]
+    needs: [static, root-tests, bundles, packages-linux, packages-windows, packages-macos]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

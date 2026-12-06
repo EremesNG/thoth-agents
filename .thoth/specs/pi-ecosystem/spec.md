@@ -258,13 +258,13 @@ pi-core MUST provide a process-wide, version-tolerant registry of provider rate-
 
 ### Requirement: Subscription provider cost and on-demand quota
 
-the Antigravity bridge MUST report API-equivalent message cost through an explicit model-to-catalog price mapping, the Junie bridge MUST report per-message cost from Junie usage deltas, the theme MUST treat `antigravity` and `junie` as default subscription providers, and provider quota MUST only be fetched on demand through `/agy quota`, `/claude quota` and `/junie quota`, never periodically, and `/junie quota` MUST NOT spend model inference.
+the Antigravity bridge MUST report an API-equivalent message cost from raw billing tokens for every message, resolving rates from Pi's bundled catalog, then a cached models.dev provider catalog, then a proxy model for Orchestrator slugs, then an offline-available terminal proxy model, so no slug is unpriced, without a bridge-owned numeric price table; the Junie bridge MUST report per-message cost from Junie usage deltas, the theme MUST treat `antigravity` and `junie` as default subscription providers, and provider quota MUST only be fetched on demand through `/agy quota`, `/claude quota` and `/junie quota`, never periodically, and `/junie quota` MUST NOT spend model inference.
 
 #### Scenario: Subscription provider cost and on-demand quota
 
-- **GIVEN** an Antigravity session using a mapped Gemini model and a Junie session
+- **GIVEN** an Antigravity session on a slug absent from the bridge's former mapping (e.g. gemini-4-neon or gemini-pro-orchestrator-neon) and a Junie session
 - **WHEN** turns complete and the user runs `/claude quota` and `/junie quota`
-- **THEN** the Antigravity message cost equals the catalog price for its tokens, Junie message cost equals its usage delta, the status line marks both `(sub)`, and each quota command prints without sending a model prompt
+- **THEN** each Antigravity message cost equals catalog rates for its billing tokens (proxy model for Orchestrator), Junie message cost equals its usage delta, the status line marks both `(sub)`, and each quota command prints without sending a model prompt 
 
 ### Requirement: Thoth Pi sidebar
 
@@ -934,4 +934,24 @@ When a subagent's resolved tool selection references MCP tools, `@thoth-agents/p
 
 - **GIVEN** default subagent configuration and a child whose tool blocks synchronously for 3 s
 - **WHEN** the subagent runs and the parent Pi is then killed
-- **THEN** parent event-loop delay stays below 100 ms during the tool, the task's activity, usage and result match the in-process runner, and no host process or process-group member survives the parent 
+- **THEN** parent event-loop delay stays below 100 ms during the tool, the task's activity, usage and result match the in-process runner, and no host process or process-group member survives the parent
+
+### Requirement: Antigravity bridge maps wire usage to occupancy and billing
+
+The Antigravity bridge MUST set assistant `usage.totalTokens` to wire-reported context occupancy (ACP latest positive `usage_update.used`; stream-json last step input + cacheRead + output), MUST bill each wire token exactly once across Pi messages (ACP prompt usage on the prompt-ending message; stream-json steps since the previous message) with thought tokens billed as output, MUST keep emitted input/cacheRead overflow-compatible by scaling them to in-window occupancy after pricing from raw counts, and MAY estimate only fields the wire omitted for that prompt.
+
+#### Scenario: Antigravity bridge maps wire usage to occupancy and billing
+
+- **GIVEN** an ACP prompt whose usage_update reports used 4743 and whose prompt usage reports input 6781, output 177, thought 126, cacheRead 2476
+- **WHEN** the assistant message is emitted
+- **THEN** totalTokens is 4743, billing output is 303, and the context gauge does not exceed the window 
+
+### Requirement: Subagent metrics label their scope
+
+The `/subagents` Metrics view MUST label Turns with the current attempt and token and cost rows as session totals.
+
+#### Scenario: Subagent metrics label their scope
+
+- **GIVEN** a continued subagent task on attempt 3
+- **WHEN** the user opens its Metrics tab
+- **THEN** Turns is labelled with attempt 3 and Input, Output, Cache and Cost are labelled as session totals 

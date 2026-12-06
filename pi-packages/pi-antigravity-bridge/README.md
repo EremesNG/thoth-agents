@@ -40,7 +40,7 @@ Residual limits (with or without the bridge):
 
 The bridge first looks up the model without its effort suffix in Pi's bundled catalog, then in a local [models.dev](https://models.dev/) pricing cache. If neither has a price, Orchestrator models use the corresponding Gemini 4 model: Neon, Carbon (base), or Argon. Otherwise, unresolved Claude models use Claude Sonnet 5.5 (or Sonnet 4.6 on older Pi catalogs); all other unresolved models use Gemini 4 Carbon (or Gemini 3.1 Pro Preview). Genuinely zero or omitted component rates, such as Neon's cache writes, stay zero.
 
-On first Antigravity use, the bridge checks `~/.pi/agent/antigravity-bridge/models-dev-pricing.json` in the background. A missing or 24-hour-old cache triggers a conditional refresh (ETag, five-second timeout, eight MiB streamed response limit). Registration and turns don't wait for it: Pi rates and offline proxies are available immediately, and a failed refresh keeps the last good cache.
+On first Antigravity use, a background worker checks `~/.pi/agent/antigravity-bridge/models-dev-pricing.json`. A missing or 24-hour-old cache triggers a refresh with ETag revalidation, a five-second HTTP timeout, and an eight MiB streamed response limit. The worker parses the catalog and saves only the compact rates snapshot (up to 512 KiB). Registration and turns don't wait for it: Pi rates and offline proxies are available immediately, and a failed refresh keeps the last good snapshot.
 
 ## MCP tool bridge (agy uses pi's tools)
 

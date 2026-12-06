@@ -19,6 +19,16 @@ export interface AgyUsage {
 	total_tokens?: number;
 }
 
+/** Combine raw billing counts, never context gauges or Pi's clamped counts. */
+export function addBilling(previous: AgyUsage | undefined, next: AgyUsage): AgyUsage {
+	return {
+		input_tokens: (previous?.input_tokens ?? 0) + (next.input_tokens ?? 0),
+		output_tokens: (previous?.output_tokens ?? 0) + (next.output_tokens ?? 0),
+		cache_read_tokens: (previous?.cache_read_tokens ?? 0) + (next.cache_read_tokens ?? 0),
+		cache_write_tokens: (previous?.cache_write_tokens ?? 0) + (next.cache_write_tokens ?? 0),
+	};
+}
+
 export type AgyStepState = "ACTIVE" | "DONE" | "ERROR" | string;
 export type AgyStepType = "user_input" | "checkpoint" | "agent_response" | "tool" | (string & {});
 
@@ -108,6 +118,8 @@ function isUsage(u: unknown): u is AgyUsage {
 	return typeof u === "object" && u !== null;
 }
 
+export type UsageOccupancy = { observed?: number; estimated?: number };
+
 /** Map usage and recompute API-equivalent cost before either engine emits it. */
 export function toPiUsage(
 	u: AgyUsage | undefined,
@@ -115,25 +127,29 @@ export function toPiUsage(
 	modelId: string = "",
 	log?: PricingLog,
 	contextWindow?: number,
-	observedOccupancy?: number,
+	occupancy?: UsageOccupancy,
 ): void {
 	if (!u) return;
 	piUsage.input = u.input_tokens ?? piUsage.input;
 	piUsage.output = u.output_tokens ?? piUsage.output;
 	piUsage.cacheRead = u.cache_read_tokens ?? piUsage.cacheRead;
 	piUsage.cacheWrite = u.cache_write_tokens ?? piUsage.cacheWrite;
-	// agy's total_tokens excludes cached tokens; Pi's context total must include them.
-	piUsage.totalTokens = piUsage.input + piUsage.output + piUsage.cacheRead + piUsage.cacheWrite;
+	const observed = positiveOccupancy(occupancy?.observed);
+	piUsage.totalTokens = observed ?? positiveOccupancy(occupancy?.estimated)
+		?? (piUsage.input + piUsage.output + piUsage.cacheRead + piUsage.cacheWrite);
 	priceUsage(modelId, piUsage, log);
-	// ACP occupancy is independent of aggregate billing counts. Only correct
-	// Pi's overflow inputs, after calculating total and cost from raw usage.
+	// Only wire occupancy can rule out silent overflow. Price raw counts first.
 	const { input, output, cacheRead, cacheWrite } = piUsage;
 	const history = input + cacheRead;
-	if (observedOccupancy === undefined || !Number.isFinite(observedOccupancy) || observedOccupancy <= 0
-		|| contextWindow === undefined || !Number.isFinite(contextWindow) || observedOccupancy > contextWindow
+	if (observed === undefined
+		|| contextWindow === undefined || !Number.isFinite(contextWindow) || observed > contextWindow
 		|| !Number.isFinite(history) || history <= contextWindow
 		|| ![input, output, cacheRead, cacheWrite].every(count => Number.isFinite(count) && count >= 0)) return;
-	const budget = output < observedOccupancy ? observedOccupancy - output : observedOccupancy;
+	const budget = output < observed ? observed - output : observed;
 	piUsage.input = Math.round((input / history) * budget);
 	piUsage.cacheRead = budget - piUsage.input;
+}
+
+function positiveOccupancy(count: number | undefined): number | undefined {
+	return count !== undefined && Number.isFinite(count) && count > 0 ? count : undefined;
 }

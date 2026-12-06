@@ -39,7 +39,7 @@ import { beginNativeTool } from "@thoth-agents/pi-core";
 import type { Api } from "@earendil-works/pi-ai";
 import type { DriverActivity, DriverTurnRequest, TurnDriver, TurnHandle } from "./driver-types.js";
 import { SubagentRoster } from "./subagent-roster.js";
-import { toPiUsage } from "./stream-events.js";
+import { addBilling, toPiUsage, type AgyUsage, type UsageOccupancy } from "./stream-events.js";
 import { mapAgyToolToNative } from "./native-tools.js";
 import { toAgyEffort, type AgyModelEntry } from "./models.js";
 import { SessionStore, type BindingOrigin, type CompactionCheckpoint } from "./sessions.js";
@@ -68,8 +68,7 @@ let warnedUserAgentConflict = false;
  *  each other's files. */
 const stagedAgentByConversation = new Map<string, string>();
 
-/** Zero-usage helper. agy doesn't expose token counts; pi's cost math gets
- *  zeros (we're not billing through this provider). */
+/** Fresh Pi message before any agy usage arrives. */
 function zeroUsage(): Usage {
 	return {
 		input: 0,
@@ -471,6 +470,8 @@ export interface BlockState {
 	thinkingIdx: number | null;
 	started: boolean;
 	ended?: boolean;
+	billedUsage?: AgyUsage;
+	occupancy?: UsageOccupancy;
 }
 
 export interface NativeDisplayEvent {
@@ -1418,6 +1419,20 @@ function nextRtId(kind: "nat" | "wrap"): string {
 	return `${kind}-${++RT_SEQ}`;
 }
 
+const ZERO_BILLING = addBilling(undefined, {});
+
+function renderUsage(blocks: BlockState, feats: ActivityFeatures, preview?: AgyUsage): void {
+	if (!preview && !blocks.billedUsage && !blocks.occupancy) return;
+	const billing = preview ? addBilling(blocks.billedUsage, preview) : blocks.billedUsage ?? ZERO_BILLING;
+	toPiUsage(billing, blocks.partial.usage, blocks.partial.model, feats.log, feats.contextWindow, blocks.occupancy);
+}
+
+/** ACP usage activities preview the current prompt; only its outcome bills. */
+function commitAcpBilling(blocks: BlockState, feats: ActivityFeatures, usage?: AgyUsage): void {
+	if (usage) blocks.billedUsage = addBilling(blocks.billedUsage, usage);
+	renderUsage(blocks, feats);
+}
+
 /** Emit a complete toolCall block and end the pi call with toolUse.
  *  pi 0.86 restricts ToolCall.arguments to JSON-compatible values. */
 function emitToolUse(
@@ -1490,8 +1505,15 @@ export function consumeActivity(
 			}
 			return "continue";
 		case "usage":
-			toPiUsage(activity.usage, partial.usage, partial.model, feats.log, feats.contextWindow,
-				feats.engine === "acp" ? activity.observedOccupancy : undefined);
+			blocks.occupancy = {
+				observed: activity.observedOccupancy,
+				estimated: feats.engine === "acp" ? activity.usage.total_tokens : undefined,
+			};
+			if (feats.engine === "acp") renderUsage(blocks, feats, activity.usage);
+			else {
+				blocks.billedUsage = addBilling(blocks.billedUsage, activity.usage);
+				renderUsage(blocks, feats);
+			}
 			return "continue";
 		case "tool_start":
 			// Transient status while Antigravity executes; no Pi tool call or
@@ -1596,7 +1618,8 @@ export function consumeActivity(
 			// Park the pi call: real tool name + args, toolUse stopReason. pi
 			// executes; the toolResult returns on the next stream call.
 			// Driver args are JSON-decoded off the agy wire, so the JsonValue
-			// cast is sound.
+			// cast is sound. ACP's live preview is not prompt billing.
+			if (feats.engine === "acp") renderUsage(blocks, feats);
 			feats.beforePark?.();
 			emitToolUse(stream, blocks, activity.callId, activity.name, activity.args as Record<string, JsonValue>);
 			return "parked";
@@ -1700,6 +1723,7 @@ class NativeTurnActivity {
 // Both drivers expose the same outcome promise on every wrapper for one turn.
 // Unlike ids, the promise also cannot collide across independent drivers.
 const nativeTurns = new WeakMap<TurnHandle["outcome"], NativeTurnActivity>();
+const parkedOccupancy = new WeakMap<TurnHandle["outcome"], UsageOccupancy>();
 /** Handles that produced any non-text, non-usage activity (tool, thought,
  *  bridge call). Keyed on the handle's outcome so it spans every drain of the
  *  same underlying turn, including parked re-entries and replay boundaries. */
@@ -1923,21 +1947,31 @@ async function runTurnDriver(
 				roundTrips: deps.roundTrips, engine: deps.engine, onNativeEvent: deps.onNativeEvent,
 				roster: deps.roster, log: deps.log, contextWindow: model.contextWindow,
 			};
+			const occupancy = parkedOccupancy.get(h.outcome);
+			if (occupancy) {
+				// A continuation starts a fresh billing slice, even when no new
+				// model step follows a park. Keep only its prior context gauge.
+				blocks.occupancy = occupancy;
+				renderUsage(blocks, feats);
+				parkedOccupancy.delete(h.outcome);
+			}
 			const outcomeFailure = h.outcome.then(() => new Promise<never>(() => {}));
 			try {
 				for (;;) {
 					const activity = await Promise.race([h.next(), outcomeFailure]);
-					if (!activity) return;
+					if (!activity) break;
 					if (activity.type !== "text" && activity.type !== "usage") nonTextActivity.add(h.outcome);
 					native.observe(activity, deps.engine);
 					if (consumeActivity(stream, blocks, activity, diffCtx, cwd, feats) === "parked") {
 						parked = true;
+						if (blocks.occupancy) parkedOccupancy.set(h.outcome, blocks.occupancy);
 						return "parked";
 					}
 				}
 			} finally {
 				if (!parked) native.close();
 			}
+			if (feats.engine === "acp") commitAcpBilling(blocks, feats, (await h.outcome).usage);
 		};
 		const deliverStranded = async (): Promise<{ stopped: boolean; delivered: Set<string>; unknown: boolean }> => {
 			const delivered = new Set<string>();
@@ -2504,7 +2538,9 @@ async function runHelper(
 					consumeActivity(stream, blocks, activity, diff, cwd, features);
 				}
 			}
-			return await handle.outcome;
+			const outcome = await handle.outcome;
+			if (engine === "acp") commitAcpBilling(blocks, features, outcome.usage);
+			return outcome;
 		};
 		const outcome = await waitWithDeadline(work(), deadline, "helper turn");
 		const quota = classifyQuotaOutcome(outcome, blocks.thinkingIdx !== null);

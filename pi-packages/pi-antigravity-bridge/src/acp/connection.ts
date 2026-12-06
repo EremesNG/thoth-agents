@@ -12,7 +12,7 @@
 import { onOwnedProcessSettled, spawnOwnedProcess, type OwnedProcess } from "../owned-process.js";
 import { removeStagedAgyHome, stageAcpCarrier } from "./home.js";
 import { frameCarriesUsage } from "./events.js";
-import type { AgyUsage } from "../driver-types.js";
+import type { AgyUsage } from "../stream-events.js";
 import { redactText } from "../redact.js";
 import { terminateProcessTree } from "../process-termination.js";
 import { emitLifecycle } from "../lifecycle.js";
@@ -117,10 +117,6 @@ export class AcpConnection {
 	#rpc: JsonRpcSession | undefined;
 	#stderrTail = "";
 	#usageSeen = false;
-	/** Set ONLY by a parsed PromptResponse.usage; this gates estimate
-	 *  suppression. #usageSeen stays diagnostic: any usage-shaped frame trips
-	 *  it, and the connection outlives turns. */
-	#exactUsageSeen = false;
 	#exited = false;
 	#killed = false;
 	#termination: Promise<void> = Promise.resolve();
@@ -162,11 +158,6 @@ export class AcpConnection {
 	 *  sending token counts; silent until then. */
 	get usageSeen(): boolean {
 		return this.#usageSeen;
-	}
-
-	/** True once the server sent real per-turn usage (PromptResponse.usage). */
-	get exactUsageSeen(): boolean {
-		return this.#exactUsageSeen;
 	}
 
 	/** While true, session/update notifications are dropped: they are the
@@ -353,14 +344,9 @@ export class AcpConnection {
 		if (typeof stopReason !== "string") {
 			throw new Error("ACP session/prompt returned no stopReason");
 		}
-		// Optional, unstable ACP PromptResponse.usage: absent on 1.1.1 but
-		// parsed for the day the server forwards its SDK usage_metadata. Never
-		// infer exact counts from a context-window usage_update ({used,size}).
+		// PromptResponse.usage is prompt billing, not usage_update occupancy.
 		const usage = parseAcpTurnUsage(result?.usage);
-		if (usage) {
-			this.#usageSeen = true;
-			this.#exactUsageSeen = true;
-		}
+		if (usage) this.#usageSeen = true;
 		return { stopReason, ...(usage ? { usage } : {}) };
 	}
 
@@ -596,15 +582,13 @@ export function parseAcpTurnUsage(value: unknown): AgyUsage | undefined {
 		typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : undefined;
 	const input = count(u.inputTokens);
 	const output = count(u.outputTokens);
-	const total = count(u.totalTokens);
 	const thought = count(u.thoughtTokens);
 	const cacheRead = count(u.cachedReadTokens);
 	const cacheWrite = count(u.cachedWriteTokens);
-	if (input === undefined || output === undefined || total === undefined) return undefined;
+	if (input === undefined || output === undefined) return undefined;
 	return {
 		input_tokens: input,
 		output_tokens: output,
-		total_tokens: total,
 		...(thought === undefined ? {} : { thinking_tokens: thought }),
 		...(cacheRead === undefined ? {} : { cache_read_tokens: cacheRead }),
 		...(cacheWrite === undefined ? {} : { cache_write_tokens: cacheWrite }),

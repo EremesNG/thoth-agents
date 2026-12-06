@@ -1,0 +1,295 @@
+import { EventEmitter } from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { PassThrough, Writable } from "node:stream";
+import { isContextOverflow, normalizeContext, type Message } from "@earendil-works/pi-ai";
+import { calculateContextTokens, shouldCompact, DEFAULT_COMPACTION_SETTINGS } from "@earendil-works/pi-coding-agent";
+import { expect, test, vi } from "vitest";
+import { AcpDriver } from "../src/acp/driver.js";
+import { StreamDriver } from "../src/driver.js";
+import type { TurnDriver } from "../src/driver-types.js";
+import { toPiModel } from "../src/models.js";
+import * as owned from "../src/owned-process.js";
+import { createStreamSimple, ToolRoundTrips } from "../src/provider.js";
+import { SessionStore } from "../src/sessions.js";
+
+// Replace only the external agy process, keeping both protocol parsers,
+// drivers, tool round-trips, and the Pi message emitter in the test path.
+function wireProcess(onFrame: (frame: { id: number; method: string }) => void) {
+	const stdout = new PassThrough();
+	const child: owned.OwnedProcess = Object.assign(new EventEmitter(), {
+		pid: 12345,
+		stdin: new Writable({ write(chunk, _encoding, done) {
+			const frame = JSON.parse(String(chunk));
+			done();
+			setImmediate(() => onFrame(frame));
+		} }),
+		stdout,
+		stderr: new PassThrough(),
+		exitCode: null,
+		signalCode: null,
+		kill() {
+			child.exitCode = 0;
+			child.emit("exit", 0, null);
+			return true;
+		},
+	});
+	const spawn = vi.spyOn(owned, "spawnOwnedProcess").mockReturnValue(child);
+	const originalControl = owned.ownedProcessControl;
+	const control = vi.spyOn(owned, "ownedProcessControl").mockImplementation(target => target === child
+		? { async terminate() { child.kill(); }, fence() {} }
+		: originalControl(target));
+	return {
+		spawn, send: (frame: unknown) => stdout.write(`${JSON.stringify(frame)}\n`),
+		restore() { control.mockRestore(); spawn.mockRestore(); },
+	};
+}
+
+function bridgeFixture(driver: TurnDriver, engine: "acp" | "stream-json", contextWindow = 1_048_576) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-usage-mapping-"));
+	const roundTrips = new ToolRoundTrips(driver);
+	const entry = { full: "claude-sonnet-4-6", id: "claude-sonnet-4-6" };
+	const model = { ...toPiModel(entry), contextWindow };
+	const stream = createStreamSimple({
+		engine, driver, acpDriver: engine === "acp" ? driver : undefined, entries: [entry],
+		store: new SessionStore(path.join(dir, "sessions.json")), roundTrips,
+	});
+	return {
+		roundTrips,
+		run: (...messages: Message[]) => stream(model, normalizeContext({ messages }), { sessionId: "usage" }),
+		async close() {
+			roundTrips.failAll("test cleanup");
+			await driver.close("shutdown");
+			fs.rmSync(dir, { recursive: true, force: true });
+		},
+	};
+}
+
+// Park after a real emitted text frame; no elapsed-time assumptions.
+async function parkAfterText(bridge: ReturnType<typeof bridgeFixture>, prompt: Message) {
+	const stream = bridge.run(prompt);
+	let tool: Promise<unknown> | undefined;
+	for await (const event of stream) {
+		if (event.type === "text_delta" && !tool) {
+			tool = bridge.roundTrips.onToolCall("park", "read", {}, new AbortController().signal);
+			void tool.catch(() => {});
+		}
+	}
+	const parked = await stream.result();
+	if (!tool) throw new Error(parked.errorMessage ?? "missing tool park");
+	const pending = tool;
+	return { parked, async resume(finish: () => void) {
+		const continuation = bridge.run(prompt, parked, {
+			role: "toolResult", toolCallId: "park", toolName: "read", isError: false,
+			content: [{ type: "text", text: "ok" }], timestamp: 0,
+		});
+		await pending;
+		finish();
+		return continuation.result();
+	} };
+}
+
+const user = (content: string): Message => ({ role: "user", content, timestamp: 0 });
+const probeBilling = { input: 6781, output: 303, cacheRead: 2476, cacheWrite: 0, totalTokens: 4743 };
+const zeroBilling = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } };
+const probeResponse = {
+	stopReason: "end_turn", usage: {
+		inputTokens: 6781, outputTokens: 177, thoughtTokens: 126,
+		cachedReadTokens: 2476, cachedWriteTokens: 0, totalTokens: 9434,
+	},
+};
+
+function acpFixture(onPrompt: (id: number, wire: { used: (used: number) => void; text: (text: string) => void; reply: (id: number, result: unknown) => void }) => void, contextWindow?: number) {
+	const driver = new AcpDriver({ bin: process.execPath, binArgs: ["acp"], log: () => {} });
+	const bridge = bridgeFixture(driver, "acp", contextWindow);
+	const sessionId = "usage-fixture";
+	const { restore, send } = wireProcess(({ id, method }) => {
+		switch (method) {
+			case "initialize": return reply(id, { protocolVersion: 1, agentInfo: { version: "1.5.25" } });
+			case "session/new": return reply(id, { sessionId });
+			case "session/prompt": return onPrompt(id, { used, text, reply });
+			default: if (id !== undefined) reply(id, {});
+		}
+	});
+	const reply = (id: number, result: unknown) => send({ jsonrpc: "2.0", id, result });
+	const update = (data: object) => send({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update: data } });
+	const used = (used: number) => update({ sessionUpdate: "usage_update", used, size: 1_048_576 });
+	const text = (text: string) => update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+	return { ...bridge, async close() { try { await bridge.close(); } finally { restore(); } } };
+}
+
+test("ACP takes the latest positive occupancy, bills thinking, and estimates a later prompt with only zero occupancy", async () => {
+	let prompts = 0;
+	const bridge = acpFixture((id, { used, text, reply }) => {
+		used(0);
+		if (++prompts === 1) {
+			used(4691);
+			used(4743);
+			used(0); // A later zero does not replace a positive observation.
+			text("first response");
+			reply(id, probeResponse);
+		} else {
+			text("second response");
+			reply(id, { stopReason: "end_turn" });
+		}
+	});
+	try {
+		const first = await bridge.run(user("one two three")).result();
+		expect(first.stopReason, first.errorMessage).toBe("stop");
+		expect(first.usage).toMatchObject(probeBilling);
+		const second = await bridge.run(user("one two three"), first, user("four five")).result();
+		expect(second.stopReason).toBe("stop");
+		expect(second.usage).toMatchObject({ input: 2, output: 2, totalTokens: 4 });
+	} finally { await bridge.close(); }
+});
+
+test("ACP bills reported components even when the prompt response omits its aggregate total", async () => {
+	const bridge = acpFixture((id, { used, text, reply }) => {
+		used(4743);
+		text("answer");
+		reply(id, { stopReason: "end_turn", usage: {
+			inputTokens: 6781, outputTokens: 177, thoughtTokens: 126, cachedReadTokens: 2476,
+		} });
+	});
+	try {
+		const answer = await bridge.run(user("question")).result();
+		expect(answer.stopReason, answer.errorMessage).toBe("stop");
+		expect(answer.usage).toMatchObject(probeBilling);
+	} finally { await bridge.close(); }
+});
+
+test("ACP bills the full prompt only on the message after a parked Pi tool", async () => {
+	let finish!: () => void;
+	const bridge = acpFixture((id, { used, text, reply }) => {
+		used(4691);
+		text("before tool");
+		finish = () => { used(4743); text("after tool"); reply(id, probeResponse); };
+	});
+	try {
+		const { parked, resume } = await parkAfterText(bridge, user("do a tool call"));
+		expect(parked.stopReason).toBe("toolUse");
+		expect(parked.usage).toMatchObject({ ...zeroBilling, totalTokens: 4691 });
+		const completed = await resume(finish);
+		expect(completed.stopReason).toBe("stop");
+		expect(completed.usage).toMatchObject(probeBilling);
+	} finally { await bridge.close(); }
+});
+
+function streamFixture(onPrompt: (prompt: number, emit: (frame: unknown) => void) => void, contextWindow?: number) {
+	let prompts = 0;
+	const bridge = bridgeFixture(new StreamDriver(), "stream-json", contextWindow);
+	const { spawn, restore, send } = wireProcess(() => onPrompt(++prompts, send));
+	return { ...bridge, spawn, async close() { try { await bridge.close(); } finally { restore(); } } };
+}
+
+function streamStep(step_index: number, input_tokens: number, output_tokens: number, thinking_tokens: number, cache_read_tokens: number, text_delta = "") {
+	return { event: "step_update", step_update: { step_index, state: "DONE", step_type: "agent_response", text_delta,
+		usage: { input_tokens, output_tokens, thinking_tokens, cache_read_tokens, total_tokens: input_tokens + output_tokens },
+	} };
+}
+
+const streamInit = { event: "init", init: { conversation_id: "usage-stream" } };
+const streamResult = (input_tokens: number, output_tokens: number, thinking_tokens: number, cache_read_tokens: number) => ({
+	event: "result", result: { status: "SUCCESS", conversation_id: "usage-stream", usage: {
+		input_tokens, output_tokens, thinking_tokens, cache_read_tokens, total_tokens: input_tokens + output_tokens,
+	} },
+});
+const firstStep = streamStep(1, 14499, 182, 122, 0);
+const secondStep = streamStep(3, 2455, 26, 17, 12274, "first answer");
+const firstResult = streamResult(16954, 208, 139, 12274);
+
+test("stream-json bills completed steps once per prompt in a reused process, not cumulative results", async () => {
+	const bridge = streamFixture((prompt, emit) => {
+		if (prompt === 1) {
+			emit(streamInit);
+			emit({ ...firstStep, step_update: { ...firstStep.step_update, state: "ACTIVE" } });
+			emit(firstStep);
+			emit(firstStep); // Duplicate completion for the same model step.
+			emit(secondStep);
+			emit(firstResult);
+		} else {
+			emit(streamStep(5, 2158, 39, 30, 12680, "second answer"));
+			emit(streamResult(19112, 247, 169, 24954));
+		}
+	});
+	try {
+		const first = await bridge.run(user("first question")).result();
+		expect(first.stopReason, first.errorMessage).toBe("stop");
+		expect(first.usage).toMatchObject({ input: 16954, output: 347, cacheRead: 12274, totalTokens: 14755 });
+		const second = await bridge.run(user("first question"), first, user("second question")).result();
+		expect(second.stopReason, second.errorMessage).toBe("stop");
+		expect(second.usage).toMatchObject({ input: 2158, output: 69, cacheRead: 12680, totalTokens: 14877 });
+		expect(bridge.spawn).toHaveBeenCalledTimes(1);
+	} finally { await bridge.close(); }
+});
+
+test("a cumulative stream-json result cannot hide a dropped later prompt", async () => {
+	const bridge = streamFixture((prompt, emit) => {
+		if (prompt === 1) { emit(streamInit); emit(secondStep); }
+		emit(firstResult);
+	});
+	try {
+		const first = await bridge.run(user("first question")).result();
+		expect(first.stopReason, first.errorMessage).toBe("stop");
+		const dropped = await bridge.run(user("first question"), first, user("dropped question")).result();
+		expect(dropped.stopReason).toBe("error");
+		expect(dropped.usage).toMatchObject(zeroBilling);
+	} finally { await bridge.close(); }
+});
+
+test.each([true, false])("stream-json park preserves the last occupancy and bills only new steps (new step: %s)", async anotherStep => {
+	let finish!: () => void;
+	const bridge = streamFixture((_prompt, emit) => {
+		emit(streamInit);
+		emit({ ...firstStep, step_update: { ...firstStep.step_update, text_delta: "before tool" } });
+		finish = () => {
+			if (anotherStep) emit(secondStep);
+			emit(anotherStep ? firstResult : streamResult(14499, 182, 122, 0));
+		};
+	});
+	try {
+		const { parked, resume } = await parkAfterText(bridge, user("do a tool call"));
+		expect(parked.stopReason).toBe("toolUse");
+		expect(parked.usage).toMatchObject({ input: 14499, output: 304, cacheRead: 0, totalTokens: 14681 });
+		const completed = await resume(finish);
+		expect(completed.stopReason, completed.errorMessage).toBe("stop");
+		expect(completed.usage).toMatchObject(anotherStep
+			? { input: 2455, output: 43, cacheRead: 12274, totalTokens: 14755 }
+			: { ...zeroBilling, totalTokens: 14681 });
+	} finally { await bridge.close(); }
+});
+
+const WINDOW = 1_000_000;
+for (const engine of ["acp", "stream-json"] as const) {
+	test.each([
+		{ name: "aggregate exceeds the window but occupancy fits", input: 1_287_726, cache: 12274, output: 26, prefix: 1_285_271, occupied: 14755, overflow: false, compact: false, history: 14729 },
+		{ name: "silent overflow", input: 1_100_000, cache: 0, output: 0, prefix: 0, occupied: 1_100_000, overflow: true, compact: true, history: 1_100_000 },
+		{ name: "output pushes occupancy past the threshold", input: 980_000, cache: 0, output: 40_000, prefix: 0, occupied: 1_020_000, overflow: false, compact: true, history: 980_000 },
+	])(`${engine}: Pi classifies $name from emitted usage`, async ({ input, cache, output, prefix, occupied, overflow, compact, history }) => {
+		const bridge = engine === "acp"
+			? acpFixture((id, { used, text, reply }) => {
+				used(occupied);
+				text("answer");
+				reply(id, { stopReason: "end_turn", usage: { inputTokens: input, outputTokens: output, cachedReadTokens: cache, totalTokens: input + output + cache } });
+			}, WINDOW)
+			: streamFixture((_prompt, emit) => {
+				emit(streamInit);
+				if (prefix) emit(streamStep(1, prefix, 0, 0, 0));
+				emit(streamStep(3, input - prefix, output, 0, cache, "answer"));
+				emit(streamResult(input, output, 0, cache));
+			}, WINDOW);
+		try {
+			const answer = await bridge.run(user("question")).result();
+			expect(answer.stopReason, answer.errorMessage).toBe("stop");
+			expect(answer.usage.input + answer.usage.cacheRead).toBe(history);
+			// Installed Pi 1.8, not a restatement of either overflow condition.
+			const gauge = calculateContextTokens(answer.usage);
+			expect(gauge).toBe(occupied);
+			expect(isContextOverflow(answer, WINDOW)).toBe(overflow);
+			expect(shouldCompact(gauge, WINDOW, DEFAULT_COMPACTION_SETTINGS)).toBe(compact);
+			// Sonnet 4.6: $3/$15/$0.30 per million input/output/cache-read tokens.
+			expect(answer.usage.cost.total).toBeCloseTo((input * 3 + output * 15 + cache * 0.3) / 1_000_000, 12);
+		} finally { await bridge.close(); }
+	});
+}

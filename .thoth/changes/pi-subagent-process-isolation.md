@@ -226,7 +226,7 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: responsiveness test green; full pi-subagents vitest green; root check:ci + typecheck; `pnpm run build:pi-extensions`; live bench output
   - Return milestone: all checks + live smoke
   - Stop / reassessment: any live provider failing only in process mode
-  - Commit: COMMIT_S1
+  - Commit: 5f3770d4
 
 ## Authorization
 

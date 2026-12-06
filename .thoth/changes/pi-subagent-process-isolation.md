@@ -183,8 +183,8 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: prewarm tests green; bench shows warm < cold to session-start
   - Return milestone: tests + bench numbers
   - Stop / reassessment: cwd or config changes that invalidate a prewarmed host
-  - Commit: COMMIT_S6
-- [ ] S-7: Parent thread view resolves child tool renderers by tool name with generic fallback
+  - Commit: 3d1e872d
+- [x] S-7: Parent thread view resolves child tool renderers by tool name with generic fallback
   - Outcome: process-mode thread view renders known tools with parent renderers and unknown tools generically
   - Known entrypoints: src/thread-view.ts:410–422,874–885; src/runner/event-processing.ts:201–217,505–511; src/process-host/runner.ts
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest — C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -197,7 +197,7 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: renderer tests green
   - Return milestone: tests green
   - Stop / reassessment: renderers needing child-only runtime state
-  - Commit: PENDING
+  - Commit: COMMIT_S7
 - [ ] S-8: Launch/readiness failure falls back to inline with a visible task diagnostic
   - Outcome: simulated spawn failure and ready timeout run the attempt inline and record the diagnostic
   - Known entrypoints: src/process-host/runner.ts; src/manager.ts (task metadata/diagnostics)

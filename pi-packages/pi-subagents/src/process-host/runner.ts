@@ -6,11 +6,15 @@ import {
 import { consumeInteractionResponse } from '../interaction-channel.js';
 import { resolveEffectiveSubagentProfile } from '../profile-resolver.js';
 import { getInteractionSessionRegistry } from '../runner/interaction-session-registry.js';
-import { readToolNames } from '../runner/sdk-runner.js';
+import { readToolNames, sdkSubagentRunner } from '../runner/sdk-runner.js';
 import { hasToolGlob } from '../tool-patterns.js';
 import type { SubagentRunner } from '../types.js';
-import { launchProcessHost } from './client.js';
-import { processHostEnvironment, processHostPool } from './prewarm.js';
+import { launchProcessHost, type ProcessHost } from './client.js';
+import {
+  PROCESS_HOST_READY_TIMEOUT_MS,
+  processHostEnvironment,
+  processHostPool,
+} from './prewarm.js';
 import type { RunInput, RunResult } from './protocol.js';
 
 const ABORT_GRACE_MS = 1_000;
@@ -114,6 +118,87 @@ function relayProviderLimit(entry: ProviderLimitEntry, input: RunInput) {
   }
 }
 
+type RunnerInput = Parameters<SubagentRunner>[0];
+
+async function closeHost(
+  host: ProcessHost,
+  input: RunnerInput,
+  settled = false,
+) {
+  function cleanupDiagnostic(message: string) {
+    input.onActivity?.({ message, diagnostic: true, cleanupDiagnostic: true });
+  }
+  const cleanup = await host.close().catch((error) => {
+    cleanupDiagnostic(
+      `Process host cleanup could not be confirmed: ${String(error)}`,
+    );
+    if (settled) throw error;
+  });
+  if (cleanup && (cleanup.unverifiedCount || cleanup.errors.length)) {
+    const candidates = cleanup.unverifiedCount
+      ? `${cleanup.unverifiedCount} unverified process candidates (PIDs: ${cleanup.unverified.join(', ')}${cleanup.unverifiedCount > cleanup.unverified.length ? ', ...' : ''}).`
+      : '';
+    cleanupDiagnostic(
+      `Process host cleanup: ${[candidates, ...cleanup.errors].filter(Boolean).join(' ')}`,
+    );
+  }
+}
+
+async function launchReadyHost(
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  input: RunnerInput,
+): Promise<ProcessHost> {
+  let host: ProcessHost | undefined;
+  let abandoned = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const { signal } = input;
+  let abort: (() => void) | undefined;
+  try {
+    return await Promise.race([
+      launchProcessHost(cwd, { env }).then(async (candidate) => {
+        if (abandoned) {
+          // The transport may acknowledge launch after we have moved on.
+          await closeHost(candidate, input);
+          return candidate;
+        }
+        host = candidate;
+        await host.ready;
+        if (!host.available) throw new Error('Host exited before start');
+        return host;
+      }),
+      new Promise<never>((_, reject) => {
+        abort = () => reject(signal.reason);
+        signal.addEventListener('abort', abort, { once: true });
+        if (signal.aborted) abort();
+        timer = setTimeout(() => {
+          const phase = host ? 'ready' : 'launch';
+          reject(
+            new Error(
+              `${phase} timed out after ${PROCESS_HOST_READY_TIMEOUT_MS} ms`,
+            ),
+          );
+        }, PROCESS_HOST_READY_TIMEOUT_MS);
+      }),
+    ]);
+  } catch (error) {
+    abandoned = true;
+    if (host) await closeHost(host, input);
+    throw error;
+  } finally {
+    if (abort) signal.removeEventListener('abort', abort);
+    clearTimeout(timer);
+  }
+}
+
+function startupFailureReason(error: unknown): string {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  const message = error instanceof Error ? error.message : String(error);
+  return typeof code === 'string' && !message.includes(code)
+    ? `${code}: ${message}`
+    : message;
+}
+
 export const processSubagentRunner: SubagentRunner = runProcessSubagent;
 
 export async function runProcessSubagent(
@@ -122,18 +207,25 @@ export async function runProcessSubagent(
 ): Promise<RunResult> {
   const { signal, orchestratorChannel } = input;
   signal.throwIfAborted();
-  const payload = startInput(input);
+  const cwd = path.resolve(input.cwd);
   const env = processHostEnvironment();
-  const warm = owner && processHostPool.take(owner, payload.cwd, env);
-  const host = warm ?? (await launchProcessHost(payload.cwd, { env }));
+  const warm = owner && processHostPool.take(owner, cwd, env);
+  let host: ProcessHost;
+  try {
+    host = warm ?? (await launchReadyHost(cwd, env, input));
+  } catch (error) {
+    signal.throwIfAborted();
+    interactionRequests.delete(signal);
+    input.onActivity?.({
+      message: `Process host startup failed; running inline: ${startupFailureReason(error)}`,
+      diagnostic: true,
+      processHostStartupDiagnostic: true,
+    });
+    return sdkSubagentRunner(input);
+  }
   let abortTimer: ReturnType<typeof setTimeout> | undefined;
-  let running = false;
   let hasBridge = false;
   const abort = () => {
-    if (!running) {
-      void host.close().catch(() => {});
-      return;
-    }
     void host.abort().catch(() => {});
     // Acknowledging the abort is not settlement: the host may still be
     // blocked in a tool or in session teardown. Bound the wait for both.
@@ -142,13 +234,8 @@ export async function runProcessSubagent(
       ABORT_GRACE_MS,
     );
   };
-  signal.addEventListener('abort', abort, { once: true });
-  if (signal.aborted) abort();
 
   host.events.on('activity', (activity) => input.onActivity?.(activity));
-  host.events.on('provider-limit', (entry) =>
-    relayProviderLimit(entry, payload),
-  );
   host.events.on('bridge', (bridge) => {
     if (bridge) {
       hasBridge = true;
@@ -162,16 +249,19 @@ export async function runProcessSubagent(
   host.events.on('notify', (message) =>
     orchestratorChannel?.reportProgress(message),
   );
-  function cleanupDiagnostic(message: string) {
-    input.onActivity?.({ message, diagnostic: true, cleanupDiagnostic: true });
-  }
   let settled = false;
   try {
-    // A warm lease is ready already. Send its start in the same turn as the
-    // availability check; an attempt must not retry after start was sent.
-    if (!warm) await host.ready;
+    // A warm lease starts in the same turn as the availability check. This
+    // block is outside startup fallback: an attempt must never run twice.
+    // Building the payload consumes an interaction answer, so defer it until
+    // the host is ready. On inline fallback the answer stays in the parent.
     signal.throwIfAborted();
-    running = true;
+    const payload = startInput(input);
+    host.events.on('provider-limit', (entry) =>
+      relayProviderLimit(entry, payload),
+    );
+    signal.throwIfAborted();
+    signal.addEventListener('abort', abort, { once: true });
     const result = await host.run(payload, {
       ask:
         orchestratorChannel &&
@@ -205,20 +295,7 @@ export async function runProcessSubagent(
       if (hasBridge) input.clearLiveBridge?.();
     } finally {
       // Do not mask a classified provider failure (the manager may fall back).
-      const cleanup = await host.close().catch((error) => {
-        cleanupDiagnostic(
-          `Process host cleanup could not be confirmed: ${String(error)}`,
-        );
-        if (settled) throw error;
-      });
-      if (cleanup && (cleanup.unverifiedCount || cleanup.errors.length)) {
-        const candidates = cleanup.unverifiedCount
-          ? `${cleanup.unverifiedCount} unverified process candidates (PIDs: ${cleanup.unverified.join(', ')}${cleanup.unverifiedCount > cleanup.unverified.length ? ', ...' : ''}).`
-          : '';
-        cleanupDiagnostic(
-          `Process host cleanup: ${[candidates, ...cleanup.errors].filter(Boolean).join(' ')}`,
-        );
-      }
+      await closeHost(host, input, settled);
     }
   }
 }

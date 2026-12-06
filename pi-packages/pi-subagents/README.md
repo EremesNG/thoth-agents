@@ -523,7 +523,9 @@ any tool starting with subagent_
 
 ## Process cleanup
 
-With `isolation: "process"`, Pi cleans up the host when the attempt settles or is cancelled, on session switch or shutdown, and when Pi exits or dies abruptly. This works even when the host is blocked in synchronous code. Process isolation is not a sandbox.
+With `isolation: "process"`, Pi uses a prewarmed host when one is ready. If the prewarmed host fails, Pi discards it and tries one cold launch. If that launch fails or the host does not become ready within 30 seconds of launch initiation, Pi runs the same attempt inline. `subagent_result` details report the startup failure in `cleanup_diagnostics`. Cancellation never triggers inline fallback, and provider or model errors from a ready host still follow the configured model fallback chain.
+
+Pi cleans up the host when the attempt settles or is cancelled, on session switch or shutdown, and when Pi exits or dies abruptly. This works even when the host is blocked in synchronous code. Process isolation is not a sandbox.
 
 - **Windows:** A kill-on-close Job Object with a parent watcher contains the host and its descendants, including detached children.
 - **Linux:** An independent supervisor terminates the host's process group (TERM, then KILL after a short grace). It also makes a best-effort sweep for descendants outside that group. It only signals processes with the exact per-host `PI_SUBAGENT_HOST` entry in `/proc/<pid>/environ` and rechecks process start time immediately before signaling. The recheck and signal are not atomic.

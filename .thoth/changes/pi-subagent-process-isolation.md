@@ -197,8 +197,8 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: renderer tests green
   - Return milestone: tests green
   - Stop / reassessment: renderers needing child-only runtime state
-  - Commit: COMMIT_S7
-- [ ] S-8: Launch/readiness failure falls back to inline with a visible task diagnostic
+  - Commit: 49da0be6
+- [x] S-8: Launch/readiness failure falls back to inline with a visible task diagnostic
   - Outcome: simulated spawn failure and ready timeout run the attempt inline and record the diagnostic
   - Known entrypoints: src/process-host/runner.ts; src/manager.ts (task metadata/diagnostics)
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest — C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -211,7 +211,7 @@ Approach: promote the spike into a production `process` runner. The host (`src/p
   - Focused check and PASS evidence: fallback tests green
   - Return milestone: tests green
   - Stop / reassessment: diagnostics surface absent for this case
-  - Commit: PENDING
+  - Commit: COMMIT_S8
 - [ ] S-1: Default flipped to `process`; responsiveness test (3 s sync child tool → parent drift < 100 ms); spike script kept as `scripts/process-host-bench.ts`; README/docs updated; live smoke with Codex and claude-bridge models
   - Outcome: default process mode verified responsive and live models work
   - Known entrypoints: src/config.ts default; scripts/process-host-spike.ts; pi-packages/pi-subagents/README.md

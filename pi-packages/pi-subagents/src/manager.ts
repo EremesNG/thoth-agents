@@ -2114,6 +2114,7 @@ export class SubagentManager {
         const fallbackChain = effectiveProfile.fallbackModels ?? [];
         let fallbackIndex = 0;
         const fallbackAttempts: SubagentFallbackAttempt[] = [];
+        let startupDiagnostics: string[] | undefined;
         let pendingFallback:
           | {
               nextAttempt: number;
@@ -2219,7 +2220,7 @@ export class SubagentManager {
             fallbackAttempts.push(transition.failedAttemptRecord);
             task.fallback_attempts = [...fallbackAttempts];
             task.attempt = transition.nextAttempt;
-            delete task.cleanup_diagnostics;
+            task.cleanup_diagnostics = startupDiagnostics;
             retention.attempt = transition.nextAttempt;
             const liveState = this.liveStates.get(id);
             if (liveState) {
@@ -2281,16 +2282,29 @@ export class SubagentManager {
                   }
                 : undefined,
             onActivity: (activity) => {
-              if (activity.diagnostic && activity.cleanupDiagnostic) {
+              if (
+                activity.diagnostic &&
+                (activity.cleanupDiagnostic ||
+                  activity.processHostStartupDiagnostic)
+              ) {
                 // A stale runner must not overwrite a subsequent or released attempt.
                 if (
                   this.tasks.get(id) !== task ||
                   task.attempt !== runnerAttempt
                 )
                   return;
+                const message = sanitizeInteractionTransportText(
+                  activity.message,
+                );
+                if (activity.processHostStartupDiagnostic) {
+                  startupDiagnostics = boundCleanupDiagnostics([
+                    ...(startupDiagnostics ?? []),
+                    message,
+                  ]);
+                }
                 task.cleanup_diagnostics = boundCleanupDiagnostics([
                   ...(task.cleanup_diagnostics ?? []),
-                  sanitizeInteractionTransportText(activity.message),
+                  message,
                 ]);
                 this.record(cwd, task, activity.message);
                 return;

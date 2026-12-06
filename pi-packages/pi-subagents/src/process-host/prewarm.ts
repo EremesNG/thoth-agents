@@ -4,7 +4,7 @@ import { resolveSubagentsHistoryHome } from '../history.js';
 import { launchProcessHost, type ProcessHost } from './client.js';
 import { PROCESS_HOST_SCOPE, type Ready } from './protocol.js';
 
-const READY_TIMEOUT_MS = 30_000;
+export const PROCESS_HOST_READY_TIMEOUT_MS = 30_000;
 
 type LaunchSpec = { cwd: string; env: NodeJS.ProcessEnv };
 type Slot = {
@@ -30,7 +30,7 @@ async function waitForReady(host: ProcessHost): Promise<Ready> {
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error('Prewarm timed out')),
-          READY_TIMEOUT_MS,
+          PROCESS_HOST_READY_TIMEOUT_MS,
         );
         timer.unref();
       }),

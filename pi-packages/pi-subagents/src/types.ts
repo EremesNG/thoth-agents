@@ -189,6 +189,8 @@ export type SubagentActivity = {
   diagnostic?: boolean;
   /** Containment report; may arrive while the task is stopping. */
   cleanupDiagnostic?: boolean;
+  /** Host startup warning that stays visible across automatic model changes. */
+  processHostStartupDiagnostic?: boolean;
   output?: string;
   prompt?: string;
   system_prompt?: string;
@@ -521,7 +523,7 @@ export type SubagentTask = {
   session_id?: string;
   nested_session_path?: string;
   dropped_tools?: string[];
-  /** Non-fatal process-containment warnings for this attempt. */
+  /** Bounded process startup and containment warnings. */
   cleanup_diagnostics?: string[];
   /** Current-attempt registry verification; unknown means unavailable. */
   notify_orchestrator_available?: boolean;

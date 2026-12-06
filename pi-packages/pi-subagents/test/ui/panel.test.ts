@@ -2593,9 +2593,13 @@ describe('subagents panel and extension ui', () => {
     expect(rendered.join('\n')).toContain('Execution detail');
     panel.handleInput('5');
     const metrics = panel.render(width).map(stripAnsi).join('\n');
-    expect(metrics).toContain('Model         mock/model');
-    expect(metrics).toContain('Input         1.0k');
-    expect(metrics).toContain('Output        500');
+    expect(metrics).toContain('Model                  mock/model');
+    expect(metrics).toContain('Turns (attempt 1)      2');
+    expect(metrics).toContain('Input (session)        1.0k');
+    expect(metrics).toContain('Output (session)       500');
+    expect(metrics).toContain('Cache read (session)   0');
+    expect(metrics).toContain('Cache write (session)  0');
+    expect(metrics).toContain('Cost (session)         $0.0000');
     expect(rendered).toHaveLength(40);
     expect(rendered.every((line) => line.length <= width)).toBe(true);
   });
@@ -2636,8 +2640,9 @@ describe('subagents panel and extension ui', () => {
     );
     panel.handleInput('5');
     const metrics = panel.render(120).map(stripAnsi).join('\n');
-    expect(metrics).toContain('Model         default/current');
-    expect(metrics).toContain('Input         0');
+    expect(metrics).toContain('Model                  default/current');
+    expect(metrics).toContain('Turns (attempt 1)      0');
+    expect(metrics).toContain('Input (session)        0');
   });
 
   it('renders fallback execution flow with boxed section headers and no background fills for tool lines', () => {

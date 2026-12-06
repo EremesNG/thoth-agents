@@ -77,7 +77,7 @@ it('shows retained Result and Prompt, failed Result and explicit unavailable exe
   panel.handleInput('4');
   expect(text(panel)).toContain('Result (1), Prompt (3) and Metrics (5)');
   panel.handleInput('5');
-  expect(text(panel)).toContain('Task id       task');
+  expect(text(panel)).toContain('Task id                task');
   current.status = 'failed';
   current.error = 'Failure reason';
   panel.handleInput('1');
@@ -184,4 +184,76 @@ it.each([
   expect(render).not.toHaveBeenCalled();
   panel.handleInput('i');
   expect(text(panel)).not.toContain('Session     details-session');
+});
+
+it('labels Metrics Turns with attempt scope and token/cost rows as session totals for attempt 1 and attempt 3', () => {
+  const attempt1 = mount(
+    task({
+      id: 'subtask_attempt_1',
+      agent: 'thoth-designer',
+      model: 'antigravity/gemini-4-neon',
+      effort: 'medium',
+      attempt: 1,
+      session_id: 'sess-1',
+      usage: {
+        input: 1200,
+        output: 450,
+        cacheRead: 3400,
+        cacheWrite: 0,
+        cost: 0.0123,
+        contextTokens: 809,
+        turns: 2,
+      },
+      runtime_metrics: {
+        contextTokens: 809,
+        contextWindow: 1_000_000,
+        contextPercent: 0.08,
+      },
+    }),
+  );
+  attempt1.handleInput('5');
+  const out1 = text(attempt1);
+  expect(out1).toContain('Turns (attempt 1)      2');
+  expect(out1).toContain('Input (session)        1.2k');
+  expect(out1).toContain('Output (session)       450');
+  expect(out1).toContain('Cache read (session)   3.4k');
+  expect(out1).toContain('Cache write (session)  0');
+  expect(out1).toContain('Cost (session)         $0.0123');
+  expect(out1).toContain('2 turns');
+  expect(out1).toContain('$0.01');
+
+  const attempt3 = mount(
+    task({
+      id: 'subtask_attempt_3',
+      agent: 'thoth-designer',
+      model: 'antigravity/gemini-4-neon',
+      effort: 'medium',
+      attempt: 3,
+      session_id: 'sess-3',
+      usage: {
+        input: 149_000,
+        output: 73_000,
+        cacheRead: 241_000,
+        cacheWrite: 0,
+        cost: 0,
+        contextTokens: 809,
+        turns: 0,
+      },
+      runtime_metrics: {
+        contextTokens: 809,
+        contextWindow: 1_000_000,
+        contextPercent: 0.08,
+      },
+    }),
+  );
+  attempt3.handleInput('5');
+  const out3 = text(attempt3);
+  expect(out3).toContain('Turns (attempt 3)      0');
+  expect(out3).toContain('Input (session)        149k');
+  expect(out3).toContain('Output (session)       73k');
+  expect(out3).toContain('Cache read (session)   241k');
+  expect(out3).toContain('Cache write (session)  0');
+  expect(out3).toContain('Cost (session)         $0.0000');
+  expect(out3).toContain('0 turns');
+  expect(out3).toContain('$0.00');
 });

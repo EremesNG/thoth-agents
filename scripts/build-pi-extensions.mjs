@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { copyFile, mkdir, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { appendFile, copyFile, mkdir, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -75,6 +76,10 @@ for (const name of selected) {
   const dist = join(packageRoot, 'dist');
   await rm(dist, { recursive: true, force: true });
   await mkdir(dist, { recursive: true });
+  // Generate once, not per esbuild call: Pi can retain index.ts in memory
+  // across a rebuild of the separately launched native host and helpers.
+  const buildId = name === 'pi-subagents' ? randomUUID() : undefined;
+  const buildStamp = buildId && `pi-subagents-build-id: ${buildId}`;
   const bundleOptions = {
     absWorkingDir: packageRoot,
     bundle: true,
@@ -82,6 +87,9 @@ for (const name of selected) {
     platform: 'node',
     target: 'node22',
     external: ['@earendil-works/*', 'typebox', ...(config.external ?? [])],
+    ...(buildId && {
+      define: { __PI_SUBAGENTS_BUILD_ID__: JSON.stringify(buildId) },
+    }),
   };
   await build({
     ...bundleOptions,
@@ -91,7 +99,9 @@ for (const name of selected) {
     outfile: join(dist, 'index.ts'),
     // This is generated JavaScript with a loader-required .ts suffix, not TS
     // source. Some package typechecks include every .ts file, including dist.
-    banner: { js: '// @ts-nocheck' },
+    banner: {
+      js: buildStamp ? `// @ts-nocheck\n// ${buildStamp}` : '// @ts-nocheck',
+    },
   });
   if (config.nodeEntries) {
     await build({
@@ -102,10 +112,17 @@ for (const name of selected) {
       // Load Pi dependencies only after the native host entry has installed
       // its resolver for external SDK imports.
       splitting: true,
+      ...(buildStamp && { banner: { js: `// ${buildStamp}` } }),
     });
   }
   for (const asset of config.assets ?? []) {
-    await copyFile(join(packageRoot, asset), join(dist, basename(asset)));
+    const file = join(dist, basename(asset));
+    await copyFile(join(packageRoot, asset), file);
+    if (buildStamp)
+      await appendFile(
+        file,
+        `\n${asset.endsWith('.ps1') ? '#' : '//'} ${buildStamp}\n`,
+      );
   }
   console.log(`Built ${name}/dist/index.ts`);
 }

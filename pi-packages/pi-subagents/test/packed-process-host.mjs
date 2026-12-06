@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -16,12 +17,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const packageRoot = resolve(import.meta.dirname, '..');
-const cli = fileURLToPath(
-  new URL(
-    './bundle/cli.js',
-    import.meta.resolve('@earendil-works/pi-coding-agent'),
-  ),
-);
+const sdk = import.meta.resolve('@earendil-works/pi-coding-agent');
+const cli = fileURLToPath(new URL('./bundle/cli.js', sdk));
 
 function runNpm(args, cwd, env) {
   const windows = process.platform === 'win32';
@@ -76,7 +73,41 @@ function installPack(temp) {
   return installed;
 }
 
+function assertBuildIdentity(dist) {
+  const identity = (entry) => {
+    const match = readFileSync(join(dist, entry), 'utf8').match(
+      /^(?:\/\/|#) pi-subagents-build-id: ([a-f0-9-]+)\r?$/m,
+    );
+    assert.ok(match, `Missing build identity in ${join(dist, entry)}`);
+    return match[1];
+  };
+  const parent = identity('index.ts');
+  for (const entry of [
+    'process-host.mjs',
+    'posix-supervisor.mjs',
+    'launcher.cs',
+    'launcher.ps1',
+  ])
+    assert.equal(identity(entry), parent, `${entry} is from a different build`);
+
+  const host = spawnSync(
+    process.execPath,
+    [join(dist, 'process-host.mjs'), fileURLToPath(new URL('../', sdk))],
+    { input: '', encoding: 'utf8', timeout: 15_000 },
+  );
+  assert.equal(host.status, 0, `${host.error ?? ''}\n${host.stderr}`);
+  const first = host.stdout.split(/\r?\n/, 1)[0];
+  const prefix = 'pi-host-v1\t';
+  assert.ok(first.startsWith(prefix), `Invalid first host frame: ${first}`);
+  const ready = JSON.parse(first.slice(prefix.length));
+  assert.equal(ready.type, 'ready');
+  assert.equal(ready.buildId, parent);
+}
+
 function smoke(temp, extension, label) {
+  // The PID probe below also exercises the runtime identity check, so a
+  // matching artifact stamp alone cannot hide an unusable native host.
+  assertBuildIdentity(dirname(extension));
   const cwd = join(temp, label, 'project');
   const agent = join(temp, label, 'agent');
   const fixture = join(agent, 'provider.ts');

@@ -523,7 +523,9 @@ any tool starting with subagent_
 
 ## Process cleanup
 
-By default, Pi uses a prewarmed process host when one is ready. If the prewarmed host fails, Pi discards it and tries one cold launch. If that launch fails or the host does not become ready within 30 seconds of launch initiation, Pi runs the same attempt inline. `subagent_result` details report the startup failure in `cleanup_diagnostics`. Cancellation never triggers inline fallback, and provider or model errors from a ready host still follow the configured model fallback chain.
+By default, Pi uses a prewarmed process host when one is ready. If the prewarmed host fails, Pi discards it and tries one cold launch, except when the host reports a different build. If launch or readiness fails, Pi runs the same attempt inline; the readiness deadline is 30 seconds from launch initiation. `subagent_result` details report the startup failure in `cleanup_diagnostics`. Cancellation never triggers inline fallback, and provider or model errors from a ready host still follow the configured model fallback chain.
+
+Restart Pi after rebuilding or upgrading `pi-subagents` to keep using process isolation. Pi keeps the parent bundle in memory, while new hosts start from disk. A build mismatch discards the host and runs the attempt inline with a restart diagnostic instead of retrying the same host build.
 
 Pi cleans up the host when the attempt settles or is cancelled, on session switch or shutdown, and when Pi exits or dies abruptly. This works even when the host is blocked in synchronous code. Process isolation is not a sandbox.
 

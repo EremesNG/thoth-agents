@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
+import { PROCESS_HOST_BUILD_ID } from '../../src/process-host/build-identity.js';
 import type {
   launchProcessHost,
   ProcessHost,
@@ -23,7 +24,11 @@ function fixture() {
       };
     });
     const host: ProcessHost & { die: () => void } = {
-      ready: Promise.resolve<Ready>({ type: 'ready', pid: hosts.length + 1 }),
+      ready: Promise.resolve<Ready>({
+        type: 'ready',
+        pid: hosts.length + 1,
+        buildId: PROCESS_HOST_BUILD_ID,
+      }),
       get available() {
         return healthy;
       },

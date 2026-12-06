@@ -5,6 +5,7 @@ import path from 'node:path';
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SubagentStructuredError } from '../../src/error-metadata.js';
+import { PROCESS_HOST_BUILD_ID } from '../../src/process-host/build-identity.js';
 import {
   launchProcessHost,
   type ProcessHost,
@@ -21,7 +22,7 @@ vi.mock('../../src/process-host/client.js', () => ({
   launchProcessHost: vi.fn(),
 }));
 const launch = vi.mocked(launchProcessHost);
-let unreadyHost: string | undefined;
+let hostEntrypoint: string | undefined;
 vi.mock(
   '../../src/process-host/launch-arguments.js',
   async (importOriginal) => {
@@ -34,8 +35,8 @@ vi.mock(
         entry: 'process-host' | 'posix-supervisor',
         ...args: string[]
       ) {
-        return entry === 'process-host' && unreadyHost
-          ? [unreadyHost]
+        return entry === 'process-host' && hostEntrypoint
+          ? [hostEntrypoint]
           : real.processHostArguments(entry, ...args);
       },
     };
@@ -44,7 +45,7 @@ vi.mock(
 const env = installSubagentTestEnv();
 afterEach(() => {
   launch.mockReset();
-  unreadyHost = undefined;
+  hostEntrypoint = undefined;
   vi.useRealTimers();
 });
 
@@ -108,6 +109,10 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+function readyFrame(pid: number): Ready {
+  return { type: 'ready', pid, buildId: PROCESS_HOST_BUILD_ID };
+}
+
 function hostFixture(ready: ProcessHost['ready']) {
   return {
     ready,
@@ -142,6 +147,100 @@ it('runs the same attempt inline after a spawn error and reports the error code 
   expect(launch).toHaveBeenCalledTimes(1);
 });
 
+async function useWireHost(buildId?: string, nextFrame?: string) {
+  const { launchProcessHost: launchReal } = await vi.importActual<
+    typeof import('../../src/process-host/client.js')
+  >('../../src/process-host/client.js');
+  hostEntrypoint = path.join(env.tmp, 'wire-host.cjs');
+  fs.writeFileSync(
+    hostEntrypoint,
+    `
+    const fs = require('node:fs');
+    const send = (frame) => process.stdout.write('pi-host-v1\\t' + JSON.stringify(frame) + '\\n');
+    fs.writeFileSync('wire-host.pid', String(process.pid));
+    send({ type: 'ready', pid: process.pid, ...${JSON.stringify({ buildId })} });
+    process.stdin.once('data', () => {
+      send(${JSON.stringify(nextFrame ? { type: nextFrame } : { type: 'fatal', error: 'Incompatible wire host received a command' })});
+    });
+    setInterval(() => {}, 1000);
+    `,
+  );
+  launch.mockImplementation(launchReal);
+}
+
+function expectWireHostGone() {
+  const pid = Number(
+    fs.readFileSync(path.join(env.tmp, 'wire-host.pid'), 'utf8'),
+  );
+  expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
+}
+
+it.each([
+  'fixture-other-build',
+  undefined,
+])('falls back inline with a restart diagnostic and reaps a cold incompatible host (%s)', async (buildId) => {
+  const { start, result } = await fixture();
+  await useWireHost(buildId);
+
+  expect(await result(await start())).toMatchObject({
+    status: 'completed',
+    attempt: 1,
+    result: 'ran inline',
+    cleanup_diagnostics: [
+      expect.stringContaining(
+        `process host build mismatch (parent source, host ${buildId ?? 'unreported'}); restart Pi`,
+      ),
+    ],
+  });
+  expect(launch).toHaveBeenCalledTimes(1);
+  expectWireHostGone();
+}, 20_000);
+
+it('reaps a mismatched prewarm and falls back without retrying a cold host', async () => {
+  const owner = Symbol('mismatched prewarm');
+  const { start, result } = await fixture(owner);
+  await useWireHost('fixture-other-build');
+  try {
+    await processHostPool.prepare(owner, env.tmp);
+    expectWireHostGone();
+
+    for (let i = 0; i < 2; i++) {
+      expect(await result(await start())).toMatchObject({
+        status: 'completed',
+        attempt: 1,
+        result: 'ran inline',
+        cleanup_diagnostics: [
+          expect.stringMatching(
+            /process host build mismatch.*host fixture-other-build.*restart Pi/i,
+          ),
+        ],
+      });
+    }
+    expect(launch).toHaveBeenCalledTimes(1);
+  } finally {
+    await processHostPool.dispose(owner);
+  }
+}, 20_000);
+
+it('fails only the running attempt with a structured error naming an unknown frame', async () => {
+  const { start, result } = await fixture();
+  await useWireHost('source', 'future-frame');
+
+  expect(await result(await start())).toMatchObject({
+    status: 'failed',
+    attempt: 1,
+    error_metadata: {
+      code: 'PROCESS_HOST_UNKNOWN_FRAME',
+      retryable: false,
+      message: expect.stringMatching(
+        /unknown process host frame.*future-frame/i,
+      ),
+    },
+  });
+  expect(launch).toHaveBeenCalledTimes(1);
+  expectWireHostGone();
+}, 20_000);
+
 it('closes a host that misses its ready deadline and runs the attempt inline', async () => {
   const { start, result } = await fixture();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
@@ -160,7 +259,7 @@ it('closes a host that misses its ready deadline and runs the attempt inline', a
   vi.advanceTimersByTime(1);
   vi.useRealTimers();
   // A late ready must not allow the timed-out host to execute the attempt.
-  ready.resolve({ type: 'ready', pid: 1 });
+  ready.resolve(readyFrame(1));
 
   expect(await result(taskId)).toMatchObject({
     status: 'completed',
@@ -196,7 +295,7 @@ it.skipIf(process.platform !== 'linux' && process.platform !== 'darwin')(
       setInterval(() => {}, 1000);
     `,
     );
-    unreadyHost = fixtureFile;
+    hostEntrypoint = fixtureFile;
     launch.mockImplementationOnce(launchReal);
     const dirChanges = watch(env.tmp, { signal: AbortSignal.timeout(15_000) });
     const started = (async () => {
@@ -278,7 +377,7 @@ it('does not wait indefinitely for launch and closes a late launch without start
       expect.stringMatching(/running inline.*launch.*30000\s*ms/i),
     ],
   });
-  const host = hostFixture(Promise.resolve({ type: 'ready', pid: 1 }));
+  const host = hostFixture(Promise.resolve(readyFrame(1)));
   launched.resolve(host);
   await launched.promise;
   expect(host.close).toHaveBeenCalledTimes(1);
@@ -311,10 +410,8 @@ it('tries a cold host rather than running inline when prewarm fails', async () =
   launch.mockRejectedValueOnce(new Error('fixture prewarm failed'));
   try {
     await processHostPool.prepare(owner, env.tmp);
-    const cold = hostFixture(Promise.resolve({ type: 'ready', pid: 2 }));
-    const prewarmReplacement = hostFixture(
-      Promise.resolve({ type: 'ready', pid: 3 }),
-    );
+    const cold = hostFixture(Promise.resolve(readyFrame(2)));
+    const prewarmReplacement = hostFixture(Promise.resolve(readyFrame(3)));
     launch
       .mockResolvedValueOnce(cold)
       .mockResolvedValueOnce(prewarmReplacement);
@@ -334,7 +431,7 @@ it('tries a cold host rather than running inline when prewarm fails', async () =
 });
 
 function fallbackModelHost() {
-  const host = hostFixture(Promise.resolve({ type: 'ready', pid: 2 }));
+  const host = hostFixture(Promise.resolve(readyFrame(2)));
   host.run.mockResolvedValue({
     result: 'fallback ran in child',
     model: 'fallback-fixture/fixture',
@@ -345,7 +442,7 @@ function fallbackModelHost() {
 
 it('does not replay a ready host provider error inline and uses the configured model chain', async () => {
   const { start, result } = await fixture();
-  const primary = hostFixture(Promise.resolve({ type: 'ready', pid: 1 }));
+  const primary = hostFixture(Promise.resolve(readyFrame(1)));
   primary.run.mockRejectedValueOnce(
     new SubagentStructuredError({
       version: 1,

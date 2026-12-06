@@ -8,6 +8,10 @@ import type {
   SubagentActivity,
   SubagentOrchestratorChannel,
 } from '../types.js';
+import {
+  PROCESS_HOST_BUILD_ID,
+  ProcessHostBuildMismatch,
+} from './build-identity.js';
 import { readFrames, writeFrame } from './framing.js';
 import { processHostArguments } from './launch-arguments.js';
 import {
@@ -57,6 +61,21 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+function unknownFrame(kind: unknown): SubagentStructuredError {
+  const frameKind =
+    typeof kind === 'string' && kind ? kind.slice(0, 80) : '(missing type)';
+  return new SubagentStructuredError({
+    version: 1,
+    category: 'unknown',
+    message: `Unknown process host frame: ${frameKind}`,
+    code: 'PROCESS_HOST_UNKNOWN_FRAME',
+    phase: 'runner_session',
+    retryable: false,
+    partial_result_available: false,
+    details: { frame_kind: frameKind },
+  });
+}
+
 export async function launchProcessHost(cwd: string, options: Options = {}) {
   const args = processHostArguments(
     'process-host',
@@ -77,6 +96,7 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
   >();
   const ready = deferred<Ready>();
   void ready.promise.catch(() => {});
+  let receivedReady = false;
   let sequence = 0;
   let activeRun: number | undefined;
   let activeHandlers: InteractionHandlers | undefined;
@@ -124,13 +144,22 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
     stdout,
     (raw) => {
       const wire = raw as WireFrame;
-      if (wire.type === 'snapshot-item' && activeRun === undefined) return;
+      if (!receivedReady) {
+        // Do not dispatch version-dependent frames until the build agrees.
+        if (wire?.type !== 'ready')
+          throw new Error('Expected the process host ready handshake first');
+        if (wire.buildId !== PROCESS_HOST_BUILD_ID)
+          throw new ProcessHostBuildMismatch(wire.buildId);
+        receivedReady = true;
+        ready.resolve(wire);
+        return;
+      }
+      const kind = (raw as { type?: unknown } | null)?.type;
+      if (typeof kind !== 'string') throw unknownFrame(kind);
+      if (kind === 'snapshot-item' && activeRun === undefined) return;
       const frame = snapshots.decode(wire);
       if (!frame) return;
       switch (frame.type) {
-        case 'ready':
-          ready.resolve(frame);
-          break;
         case 'event':
           if (frame.runId === activeRun) events.emit('event', frame.event);
           break;
@@ -209,12 +238,13 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
             activeHandlers?.closeQuestions?.(frame.reason);
           break;
         default:
-          throw new Error('Unknown process host frame');
+          throw unknownFrame(kind);
       }
     },
     fail,
   );
   async function request(command: Request, handlers = options) {
+    if (!receivedReady) await ready.promise;
     if (failure) throw failure;
     const id = ++sequence;
     const startsRun =

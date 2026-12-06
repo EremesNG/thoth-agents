@@ -1,6 +1,10 @@
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { resolveSubagentsHistoryHome } from '../history.js';
+import {
+  PROCESS_HOST_BUILD_ID,
+  ProcessHostBuildMismatch,
+} from './build-identity.js';
 import { launchProcessHost, type ProcessHost } from './client.js';
 import { PROCESS_HOST_SCOPE, type Ready } from './protocol.js';
 
@@ -44,8 +48,23 @@ export class ProcessHostPool {
   private owner?: symbol;
   private desired?: LaunchSpec;
   private idle?: Slot;
+  private buildMismatch?: Promise<ProcessHostBuildMismatch>;
 
   constructor(private readonly launch = launchProcessHost) {}
+
+  getBuildMismatch(owner: symbol) {
+    if (this.owner === owner) return this.buildMismatch;
+  }
+
+  rejectBuild(owner: symbol, error: ProcessHostBuildMismatch) {
+    if (this.owner !== owner) return;
+    // The artifact path is the same for warm and cold launches. Do not
+    // recycle it after a mismatch, and finish retirement before fallback.
+    this.buildMismatch ??= Promise.resolve(
+      this.idle && this.retire(this.idle),
+    ).then(() => error);
+    return this.buildMismatch;
+  }
 
   async prepare(owner: symbol, cwd?: string, env?: NodeJS.ProcessEnv) {
     // A child loading the extension in full-resource mode is not a Pi root.
@@ -63,7 +82,7 @@ export class ProcessHostPool {
   }
 
   take(owner: symbol, cwd: string, env = processHostEnvironment()) {
-    if (this.owner !== owner || !this.desired) return;
+    if (this.owner !== owner || !this.desired || this.buildMismatch) return;
     const slot = this.idle;
     const spec = { cwd: path.resolve(cwd), env };
     if (!isDeepStrictEqual(env, this.desired.env))
@@ -93,16 +112,18 @@ export class ProcessHostPool {
     if (this.owner !== owner) return;
     this.owner = undefined;
     this.desired = undefined;
+    this.buildMismatch = undefined;
     if (this.idle) await this.retire(this.idle);
   }
 
   private async fill(): Promise<Ready | undefined> {
+    if (this.buildMismatch) return;
     const spec = this.desired;
     if (this.idle) {
       if (!this.idle.closing && isDeepStrictEqual(this.idle.spec, spec))
         return this.idle.ready;
       await this.retire(this.idle);
-      if (this.desired !== spec) return;
+      if (this.desired !== spec || this.buildMismatch) return;
     }
     if (!spec) return;
     // A competing fill can have acquired the slot while retirement completed.
@@ -129,10 +150,16 @@ export class ProcessHostPool {
           });
           return ready;
         })
-        .catch(async () => {
-          await this.retire(slot);
-          // Unavailable startup must not spin indefinitely in the background.
-          // The next attempt can launch cold and request another prewarm.
+        .catch(async (error) => {
+          if (
+            error instanceof ProcessHostBuildMismatch &&
+            this.idle === slot &&
+            !slot.closing &&
+            this.owner
+          )
+            await this.rejectBuild(this.owner, error);
+          else await this.retire(slot);
+          // Ordinary startup failures still allow a later cold launch.
           return undefined;
         }),
     };
@@ -163,7 +190,9 @@ export class ProcessHostPool {
   }
 }
 
-const POOL_KEY = Symbol.for('pi.subagents.processHostPool.v1');
+const POOL_KEY = Symbol.for(
+  `pi.subagents.processHostPool.${PROCESS_HOST_BUILD_ID}`,
+);
 const shared = globalThis as typeof globalThis & {
   [POOL_KEY]?: ProcessHostPool;
 };

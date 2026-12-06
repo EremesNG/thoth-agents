@@ -10,11 +10,13 @@ import type {
   LiveSteeringBridge,
   SubagentOrchestratorChannel,
 } from '../types.js';
+import { PROCESS_HOST_BUILD_ID } from './build-identity.js';
 import { createFrameWriter, readFrames, writeFrame } from './framing.js';
 import {
   type Command,
   type Frame,
   PROCESS_HOST_SCOPE,
+  type Ready,
   type Reply,
   type RunInput,
   type RunResult,
@@ -241,6 +243,21 @@ async function handle(command: Command): Promise<void> {
 }
 
 await loadPiSdkModule();
+// Probe-only stand-in for a bridge subprocess; exits on its own as a fallback.
+const descendant = process.argv.includes('--probe-tree')
+  ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    })
+  : undefined;
+descendant?.unref();
+// The first frame deliberately bypasses the version-dependent encoder.
+writeFrame(transport, {
+  type: 'ready',
+  pid: process.pid,
+  buildId: PROCESS_HOST_BUILD_ID,
+  descendant: descendant?.pid,
+} satisfies Ready);
 readFrames(
   process.stdin,
   (raw) => {
@@ -265,13 +282,3 @@ process.stdin.on('end', () => {
   cancellation.abort(new Error('Parent channel closed'));
   void probeSession?.abort().catch(() => {});
 });
-
-// Probe-only stand-in for a bridge subprocess; exits on its own as a fallback.
-const descendant = process.argv.includes('--probe-tree')
-  ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], {
-      stdio: 'ignore',
-      windowsHide: true,
-    })
-  : undefined;
-descendant?.unref();
-send({ type: 'ready', pid: process.pid, descendant: descendant?.pid });

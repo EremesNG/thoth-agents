@@ -9,6 +9,7 @@ import { getInteractionSessionRegistry } from '../runner/interaction-session-reg
 import { readToolNames, sdkSubagentRunner } from '../runner/sdk-runner.js';
 import { hasToolGlob } from '../tool-patterns.js';
 import type { SubagentRunner } from '../types.js';
+import { ProcessHostBuildMismatch } from './build-identity.js';
 import { launchProcessHost, type ProcessHost } from './client.js';
 import {
   PROCESS_HOST_READY_TIMEOUT_MS,
@@ -209,11 +210,15 @@ export async function runProcessSubagent(
   signal.throwIfAborted();
   const cwd = path.resolve(input.cwd);
   const env = processHostEnvironment();
-  const warm = owner && processHostPool.take(owner, cwd, env);
   let host: ProcessHost;
   try {
+    const mismatch = owner && processHostPool.getBuildMismatch(owner);
+    if (mismatch) throw await mismatch;
+    const warm = owner ? processHostPool.take(owner, cwd, env) : undefined;
     host = warm ?? (await launchReadyHost(cwd, env, input));
   } catch (error) {
+    if (owner && error instanceof ProcessHostBuildMismatch)
+      await processHostPool.rejectBuild(owner, error);
     signal.throwIfAborted();
     interactionRequests.delete(signal);
     input.onActivity?.({

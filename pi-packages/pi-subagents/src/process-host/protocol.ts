@@ -85,7 +85,15 @@ export type Command =
   | { op: 'answer'; questionId: number; text: string; error?: boolean }
   | { op: 'pending-questions'; count: number };
 
-export type Ready = { type: 'ready'; pid: number; descendant?: number };
+// Version-agnostic handshake: always the first stdout frame, sent as one
+// `pi-host-v1\t` JSON line, never as parts or snapshot records. Preserve this
+// shape across protocol changes so peers can reject mismatched builds safely.
+export type Ready = {
+  type: 'ready';
+  pid: number;
+  buildId: string;
+  descendant?: number;
+};
 export type Frame =
   | Ready
   | { type: 'event'; runId: number; event: HostEvent }

@@ -31,6 +31,52 @@ Resolution (user answers, 2026-12-08):
 - `--scope project` covers install, update, sync and status for Claude Code, OpenCode and Pi. `doctor`/`uninstall` stay Codex-only.
 - Claude Code supports `project` only, not native `local`.
 
+Progress (2026-12-08):
+
+- Orca run `run_85f5e843c329`, dispatch `ctx_1fa6612667dd` (Pi worker in thoth-mem worktree `project-scope-setup`, based on origin/master). The worker may use in-process Pi subagents for its own SDD.
+- thoth-mem design answers (root, within D-7):
+  - CLI: `setup <claude|opencode|pi> --scope=project --project-root=<abs> [--plan] [--json]`. Codex + project → exit 2. Project JSON echoes `scope` and `projectRoot`. Receipts go in `<root>/.thoth-mem/`.
+  - No project provider config; `--data-dir` is rejected in project scope. Runtime memory data stays in the provider's normal data dir (package-owned runtime store).
+  - If the host already has a user-scope thoth-mem activation, project setup fails closed with a stable machine-readable `user-scope-active` outcome. S-8 treats that outcome as "provider satisfied by the existing global activation".
+  - The status probe is project-scope `--plan --json`.
+- S-1/S-2 (shared S-7 plumbing) accepted and committed as b62145ea. Root reran 7 focused test files (132 tests passed) and typecheck (pass). Project-scope status with no harness or `--all` skips Codex instead of failing, which root accepts: that is not a Codex-targeted operation. Per-harness `PROJECT_SCOPE_SUPPORT` guards live in `src/cli/install-scope.ts`.
+- Execution ownership: S-3, S-4 and S-5 run in parallel. Each owns only its own harness-specific functions in `src/cli/install.ts` (no shared helpers). S-6 runs after them and owns `src/cli/skills.ts` plus the skill call sites.
+- S-3, S-4 and S-5 accepted and committed together as a00f1385, because they interleave in shared files (install.ts, install-scope.ts, guard tests).
+  - Root integration: removed the obsolete "lacks project support" guard test and Biome-formatted 8 files that had CRLF drift.
+  - Root verification: src/cli + src/opencode + src/config + Pi runtime ran 84 files, 1779/1780 passing. The one failure is a `operations/pi.test.ts` timeout under load; rerun alone, it passes along with install/config-io/opencode (23 files, 372 tests). Typecheck is clean; check:ci has 0 errors.
+  - Pi details: it uses `-l --approve` (one-invocation trust, nothing persisted). Read-only flows parse `.pi/settings.json` directly. The research MCP goes to `<root>/.mcp.json` (pi-mcp-adapter's documented project file). A declaration without a valid receipt skips runtime sync with a warning.
+  - User decision: keep `<root>/.mcp.json` for the Pi research MCP. S-11 must document that other hosts, such as Claude Code, also read it.
+  - S-9 TUI accepted as 0fccf0b0 (102 TUI tests passing). While Project is selected, the Models flow is labelled as editing user (global) configuration.
+  - S-6 accepted as 4a26346b. Project scope runs `skills add` without `--global` and cwd=root, writing to `.claude/skills` (Claude) and `.agents/skills` (OpenCode/Pi; Pi discovers `.agents/skills` per Pi docs/skills.md:61). Root verification: src/cli ran 1478/1479, typecheck clean, check:ci 0 errors.
+  - The one failure (`operations/pi.test.ts` "keeps install and update complete" timeout under full-suite load) is pre-existing: it reproduced on base 8fb75379 (1400/1401) in a disposable worktree, and passes alone.
+  - Remaining R-1 gap until S-8b: the provider call is still the user-scope `thoth-mem setup`.
+- S-11 docs accepted as ad9b59dc. The thoth-mem minimum version is a TODO until S-8b.
+- S-10 isolation test accepted as 104bc7f6: 13 passing, 2 todo. It digests every file under sandboxed user roots seeded with global Thoth state across install/update/sync for the three hosts, plus runtime startup. A negative control (an injected global write) failed all 3 hosts as expected. No real global writes were found.
+  - Findings:
+    - (a) Pi native commands ran without cwd=projectRoot, so `-l` wrote into `process.cwd()` when `--project-root` differs. This is an S-5 defect; repair is dispatched.
+    - (b) The provider call passes `cwd: process.cwd()` for Claude and Pi. Deferred to S-8b.
+- thoth-mem (Orca task_8b6724f13296) is implemented and verified under its own SDD and archived (`.thoth/changes/archive/2026-12-08-project-scope-setup.md`).
+  - Its Oracle verdicts: plan OKAY in round 4; final PASS in round 5 after the user chose "Continue" twice and "Amend S-7" (the project `--plan` probe guarantees no fs writes and no host commands, but not network isolation). The worker applied the S-7 amendment before the coordinator's answer arrived; the outcome matches the user's choice.
+  - Contract: `setup <claude|opencode|pi> --scope=project --project-root=<abs> [--plan] [--json]`; JSON adds `host`, `scope` and `projectRoot` (realpath); `user-scope-active` exits 1 with zero mutation; the planned release is 0.9.0.
+  - The user approved step 1 only (push + PR; follow-up dispatch ctx_1d6a60e1ffb0). Merge and release need separate approval.
+  - S-8b was dispatched against this contract; its acceptance waits for the published version.
+- S-8b integration committed as c54c3dec.
+  - Commands: project scope runs `npx -y "thoth-mem@>=0.9.0" setup <host> --scope=project --project-root=<root> --json` with cwd=root (`--plan` for dry-run); user scope keeps `thoth-mem@>=0.7.0 setup <host> --json`.
+  - Evidence is validated for host/scope/realpath root. `user-scope-active` counts as satisfied, matching thoth-mem `src/setup/scope.ts:161-169`, whose warning names the host id.
+  - The docs TODO was replaced with >=0.9.0.
+  - Root ran 4 files, 204 passed. Final acceptance waits on `npm view thoth-mem@0.9.0 version`.
+- thoth-mem 0.9.0 released.
+  - Release trail: PR #24 merged as 18c17685; version commit 56682f4d with tag v0.9.0; Release workflow run 48226567942 succeeded; npm provenance; thoth-plugins catalog pin at 009cb9d.
+  - Root live check: `npm view thoth-mem@0.9.0 version` → 0.9.0. `setup codex --scope=project` → exit 2 with the global-only message. `setup opencode --scope=project --project-root=<tmp> --plan --json` → exit 1 `user-scope-active` with `host`/`scope`/`projectRoot` fields; this matches the S-8b parser, and the temp dir stayed empty.
+  - S-8 (both rows) accepted.
+- Pre-final root checks:
+  - typecheck: 0 errors.
+  - check:ci: 0 errors.
+  - `pnpm run build`: ok.
+  - src/cli + src/opencode + src/config + Pi runtime tests: 1881/1883. The two failures were load timeouts: the known pre-existing `operations/pi.test.ts` flake, plus a TUI Claude-routing test that passes alone (23/23) and passed in a rerun of src/cli (1515/1516, only the known flake).
+- S-5 repair accepted as 91907051. `PiCommandExecutor` gained `options.cwd`. Project-scope Pi commands and the first-party native probe (isolated home and flags unchanged) now run from the project root. The isolation test asserts this with `--project-root` ≠ cwd. Root verification: 5 files, 256 passed / 1 todo (S-8b provider); typecheck clean.
+  - Earlier note (superseded by S-6) — known R-1 gap until S-6/S-8: project install still runs the global `skills add` and provider calls.
+
 ## Specs
 
 ### Intent
@@ -116,7 +162,7 @@ Approach: add one scope model (`user | project` plus absolute root) in the CLI c
 
 Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundation precedes S-3/S-4/S-5/S-6. S-3, S-4 and S-5 run in parallel; each owns its harness modules and returns if it needs shared-file edits. S-7 is part of the foundation. S-8b waits on S-8a's release. S-9 and S-11 follow the harness units. S-10 closes after S-3 through S-8b.
 
-- [ ] S-8: Send the thoth-mem project-scope requirement through Orca orchestration and track it to a published release
+- [x] S-8: Send the thoth-mem project-scope requirement through Orca orchestration and track it to a published release
   - Outcome: thoth-mem publishes a release with project-scope setup for claude/opencode/pi, plus its exact CLI/JSON contract and version
   - Known entrypoints: C:\DEV\Proyectos\Webstorm\thoth-mem (its own SDD); requirement D-7
   - SKILLS: orchestration C:\Users\EremesNG\.pi\agent\skills\orchestration\SKILL.md
@@ -130,7 +176,7 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Return milestone: thoth-mem release published or a blocking design question returned
   - Stop / reassessment: thoth-mem cannot provide project scope for a host → return to the user
   - Commit: n/a (external repository)
-- [ ] S-1: Scope model, CLI flags, scope-aware path resolution and project ledger/receipt foundation
+- [x] S-1: Scope model, CLI flags, scope-aware path resolution and project ledger/receipt foundation
   - Outcome: `--scope`/`--project-root` parsed and validated; scope threaded into install/update/sync/status contexts for all harnesses; Codex project scope rejected; project ledger in `<root>/.thoth-agents/install-state.json`; Pi receipt schema accepts `scope: "project"` at the project path; user scope unchanged
   - Known entrypoints: src/cli/parser.ts, src/cli/commands.ts, src/cli/install.ts, src/cli/operations/types.ts, src/cli/install-ledger.ts, src/cli/install-completion.ts, src/cli/pi-package-receipt.ts, src/cli/tui/operations.ts (context only)
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -143,8 +189,8 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: focused vitest on parser/commands/ledger/receipt/install tests passes; existing user-scope tests unchanged and green; `pnpm run typecheck` passes
   - Return milestone: foundation merged locally with tests green
   - Stop / reassessment: a harness needs a context shape the foundation cannot express
-  - Commit: PENDING
-- [ ] S-2: Codex global-only enforcement and messaging
+  - Commit: b62145ea
+- [x] S-2: Codex global-only enforcement and messaging
   - Outcome: every Codex operation rejects `--scope=project` before mutation with the global-only message; help text states it
   - Known entrypoints: src/cli/parser.ts, src/cli/commands.ts, src/cli/codex-lifecycle.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -157,8 +203,8 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: tests assert non-zero exit, message, and no executor calls for install/update/sync/status/doctor/uninstall with `--scope=project --agent=codex`
   - Return milestone: with S-1
   - Stop / reassessment: none expected
-  - Commit: PENDING
-- [ ] S-3: Claude Code project scope
+  - Commit: b62145ea
+- [x] S-3: Claude Code project scope
   - Outcome: project install/update uses native `--scope project`. Inspection verifies the marketplace declaration in `<root>/.claude/settings.json` and the plugin `projectPath`. An already-fetched marketplace is still declared in project scope. Status reports per scope.
   - Known entrypoints: src/cli/claude-code-install.ts, src/cli/claude-code-paths.ts, src/cli/operations/claude-code.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -171,8 +217,8 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: vitest asserts project commands carry `--scope project` with cwd=root and that no write targets the user settings path; user-scope tests unchanged
   - Return milestone: tests green
   - Stop / reassessment: needs shared-file edits outside owned writes
-  - Commit: PENDING
-- [ ] S-4: OpenCode project scope
+  - Commit: a00f1385
+- [x] S-4: OpenCode project scope
   - Outcome: project paths for `opencode.json(c)`, `.opencode/thoth-agents.json(c)` and `.opencode/thoth/profiles.json` across install/update/sync/model-apply/status. Legacy global skill migration is skipped in project scope. Runtime tool store creates/rewrites no global file without a global legacy entry.
   - Known entrypoints: src/cli/paths.ts, src/cli/config-io.ts, src/cli/operations/opencode.ts, src/cli/owned-skills.ts, src/opencode/context.ts, src/opencode/tool-overrides/store.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -185,8 +231,8 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: vitest asserts project writes land under root and none under the sandboxed global config dir. Runtime tests seed a global `thoth/tools.json` with migratable librarian entries plus a project plugin declaration, in two cases (with and without a completion ledger), run startup and refresh, and assert the global file stays byte-identical while project migration still applies. User-scope tests unchanged.
   - Return milestone: tests green
   - Stop / reassessment: needs shared-file edits outside owned writes
-  - Commit: PENDING
-- [ ] S-5: Pi project scope (installer and runtime)
+  - Commit: a00f1385
+- [x] S-5: Pi project scope (installer and runtime)
   - Outcome: `pi install -l` for all selected packages with the native trust flow. `.pi/settings.json`, `.pi/subagents.json`, `.pi/agents/` and the adapter-documented project MCP file. Global legacy migrations skipped in project scope. Runtime `session_start` syncs to `<cwd>/.pi/agents` per D-5 and never globally when project-scoped. Project receipt verification works.
   - Known entrypoints: src/cli/pi-install.ts, src/cli/pi-paths.ts, src/cli/pi-resources.ts, src/cli/pi-migration.ts, src/cli/operations/pi.ts, src/cli/pi-native-probe.ts, src/pi.ts, src/cli/pi-retired-tools.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -199,8 +245,8 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: vitest asserts `-l` commands, project-only writes (settings, subagents, agents, MCP, codemode) and skipped migrations. Runtime tests prove: project declaration + matching receipt → project sync; declaration without receipt (partial install) → no sync, diagnostic, no global write; no declaration → existing user behavior; with migratable global librarian definitions, a project-declared startup (with and without receipt) leaves the global agent dir byte-identical.
   - Return milestone: tests green
   - Stop / reassessment: Pi trust flow cannot run noninteractively without bypassing approval; needs shared-file edits
-  - Commit: PENDING
-- [ ] S-6: Project-scope mandatory external skills
+  - Commit: a00f1385, repair 91907051
+- [x] S-6: Project-scope mandatory external skills
   - Outcome: project scope runs `npx skills add` without `--global` in the root for each host (Pi keeps `--copy`) and verifies project destinations
   - Known entrypoints: src/cli/skills.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -213,8 +259,8 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: vitest asserts args lack `--global`, cwd=root, and verification paths are project-local for claude-code/opencode/pi; user scope unchanged
   - Return milestone: tests green
   - Stop / reassessment: upstream skills CLI project destination for Pi unclear
-  - Commit: PENDING
-- [ ] S-7: Project ledger/receipt status readback
+  - Commit: 4a26346b
+- [x] S-7: Project ledger/receipt status readback
   - Outcome: status for each of the three hosts reads the requested scope's ledger/receipt and reports scope and root
   - Known entrypoints: src/cli/install-ledger.ts, src/cli/commands.ts, src/cli/operations/*.ts status paths
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -227,8 +273,8 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: status tests per scope pass; user ledger file byte-identical after a project-scope install
   - Return milestone: with S-1 and harness units
   - Stop / reassessment: none expected
-  - Commit: PENDING
-- [ ] S-8: Integrate the released thoth-mem project-scope contract
+  - Commit: b62145ea (harness status in a00f1385)
+- [x] S-8: Integrate the released thoth-mem project-scope contract
   - Outcome: project-scope installs for the three hosts invoke the released contract (minimum version, root, `--plan` for dry-run), parse and validate its evidence including scope/root, and report truthfully; user scope unchanged
   - Known entrypoints: src/cli/thoth-mem-install.ts, src/cli/install-completion.ts, src/cli/operations/*.ts provider plan items
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -241,8 +287,8 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: vitest asserts project command/args/version and rejects evidence with mismatched scope/root; user-scope command unchanged
   - Return milestone: tests green
   - Stop / reassessment: released contract differs from D-7 in a way that weakens isolation
-  - Commit: PENDING
-- [ ] S-9: TUI scope selection
+  - Commit: c54c3dec
+- [x] S-9: TUI scope selection
   - Outcome: Ink TUI offers user/project scope for install/update/sync/status with user default; Codex locked to user with an explanation
   - Known entrypoints: src/cli/tui/ (operations.ts and related screens)
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -255,8 +301,8 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: TUI tests render the scope choice, pass project scope into contexts, and keep Codex locked
   - Return milestone: tests green
   - Stop / reassessment: needs non-TUI changes
-  - Commit: PENDING
-- [ ] S-10: Cross-host isolation test
+  - Commit: 0fccf0b0
+- [x] S-10: Cross-host isolation test
   - Outcome: one integration-style test per host runs project-scope install/update/sync with sandboxed HOME/XDG/host config roots and mocked native executors, then asserts no Thoth-owned file is created or modified under the user roots and that expected project files exist
   - Known entrypoints: src/cli/install.ts tests area (new test file)
   - SKILLS: vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -269,8 +315,8 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: new isolation tests pass; they fail when a global write is injected (demonstrated once during development)
   - Return milestone: tests green
   - Stop / reassessment: a host flow cannot be sandboxed without a production change
-  - Commit: PENDING
-- [ ] S-11: Documentation
+  - Commit: 104bc7f6
+- [x] S-11: Documentation
   - Outcome: README and routed docs describe `--scope`, `--project-root`, the isolation boundary, `.thoth-agents/`, trust/approval prompts, host merge behavior and Codex global-only
   - Known entrypoints: README.md, docs/installation.md, docs/codex-install.md, docs/agent/cli-installation.md, docs/agent/harness-packaging.md
   - SKILLS: none
@@ -283,7 +329,7 @@ Ordering: S-8a (Orca request) starts at authorization in parallel. S-1 foundatio
   - Focused check and PASS evidence: `pnpm run check:ci` passes; docs cite actual flags verified against parser tests
   - Return milestone: docs updated
   - Stop / reassessment: none expected
-  - Commit: PENDING
+  - Commit: ad9b59dc (thoth-mem min version TODO pending S-8)
 
 ## Authorization
 

@@ -83,6 +83,11 @@ Progress (2026-12-08):
   - F2: OpenCode project scope is detected if either `opencode.json` or `opencode.jsonc` declares Thoth; an unparseable config suppresses global writes.
   - F3: declared Pi projects require `ctx.isProjectTrusted()` before project sync or overlay migration. The undeclared user path is unchanged (deliberate legacy).
   - Root checks: 82 files, 1830/1831 passing (only the known pre-existing flake); typecheck clean; check:ci 0 errors.
+- Final verification round 2: FAIL (valid). F2 and F3 are closed. F1 stays open on Windows: the preflight resolves home from `HOME`, while the OpenCode writer uses `os.homedir()` (`USERPROFILE`). With them split, the real global OpenCode config dir is not protected. Repair: protect the exact roots the writers resolve, and add a split-HOME/USERPROFILE test.
+- Round-2 F1 repair in 0d849290.
+  - Protected dirs now come from the writers' own resolvers: `getConfigDir` with its XDG/default fallback, `resolvePiPaths` (Pi agent and MCP dirs), the new `getClaudeUserSettingsDir`, and the ledger and Pi receipt resolvers. Each is checked across the HOME, USERPROFILE and `os.homedir()` variants.
+  - Split HOME/USERPROFILE regression tests (root equal to, inside or containing the global OpenCode dir) are rejected before any native command, with digests unchanged.
+  - Root checks: 85 files, 1865/1866 passing (only the known flake); typecheck clean; check:ci 0 errors.
 - S-5 repair accepted as 91907051. `PiCommandExecutor` gained `options.cwd`. Project-scope Pi commands and the first-party native probe (isolated home and flags unchanged) now run from the project root. The isolation test asserts this with `--project-root` ≠ cwd. Root verification: 5 files, 256 passed / 1 todo (S-8b provider); typecheck clean.
   - Earlier note (superseded by S-6) — known R-1 gap until S-6/S-8: project install still runs the global `skills add` and provider calls.
 

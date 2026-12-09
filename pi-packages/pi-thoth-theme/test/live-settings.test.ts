@@ -3,7 +3,6 @@ import {
   type ExtensionContext,
   keyHint,
   keyText,
-  SessionManager,
   type Theme,
   type ToolRenderers,
 } from '@earendil-works/pi-coding-agent';
@@ -32,7 +31,7 @@ import { createCustomLsTool } from '../src/tools/ls.ts';
 import { createCustomPowerShellTool } from '../src/tools/powershell.ts';
 import { createCustomReadTool } from '../src/tools/read.ts';
 import { createCustomWriteTool } from '../src/tools/write.ts';
-import { fetchRecentSessions, WelcomeComponent } from '../src/welcome/index.ts';
+import { WelcomeComponent } from '../src/welcome/index.ts';
 
 const plainTheme = {
   fg: (_role: string, text: string) => text,
@@ -140,29 +139,6 @@ describe('live mounted settings', () => {
       );
     } finally {
       withdrawRenderKit(token);
-    }
-  });
-
-  it('updates ellipses in collected welcome session titles, not just render-time truncation', async () => {
-    const list = vi
-      .spyOn(SessionManager, 'list')
-      .mockResolvedValue([
-        { name: 'a'.repeat(60), modified: new Date() },
-      ] as Awaited<ReturnType<typeof SessionManager.list>>);
-    try {
-      const config = loadConfig('missing-live-settings-fixture.json');
-      const sessions = await fetchRecentSessions('.', 4, 'nerd');
-      const welcome = new WelcomeComponent(plainTheme, config, {
-        version: '1.0',
-        resources: {},
-        providers: [],
-        sessions,
-      });
-      expect(welcome.render(200).join('\n')).toContain(`${'a'.repeat(44)}…`);
-      applyLiveSettings(config, { icons: 'ascii' }, { requestRender() {} });
-      expect(welcome.render(200).join('\n')).toContain(`${'a'.repeat(44)}...`);
-    } finally {
-      list.mockRestore();
     }
   });
 

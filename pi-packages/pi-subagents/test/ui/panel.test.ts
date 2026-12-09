@@ -83,6 +83,15 @@ function registerPanelTestEvent(
   };
 }
 
+function inlineWorkPanelSession(cwd: string) {
+  // Keep the real work panel, but don't launch and retire a prewarmed child for these UI tests.
+  fs.writeFileSync(
+    path.join(cwd, '.pi', 'subagents.json'),
+    JSON.stringify({ isolation: 'inline' }),
+  );
+  return workPanelSession(cwd);
+}
+
 const require = createRequire(import.meta.url);
 
 let tmp: string;
@@ -2408,6 +2417,7 @@ describe('subagents panel and extension ui', () => {
 
   it('does not install a recurring work-panel timer at empty session startup', async () => {
     const handlers: Record<string, any> = {};
+    const fixture = inlineWorkPanelSession(tmp);
     const setIntervalSpy = vi.spyOn(global, 'setInterval');
     try {
       extension({
@@ -2419,18 +2429,18 @@ describe('subagents panel and extension ui', () => {
         registerShortcut: () => undefined,
       });
 
-      await handlers.session_start?.({}, workPanelSession(tmp).ctx);
+      await handlers.session_start({}, fixture.ctx);
 
       expect(setIntervalSpy).not.toHaveBeenCalled();
     } finally {
       setIntervalSpy.mockRestore();
-      await handlers.session_shutdown?.({}, { ui: { setWidget: vi.fn() } });
+      await handlers.session_shutdown?.({}, fixture.ctx);
     }
   });
 
   it('releases the shared host and listener on shutdown without installing the old widget', async () => {
     const handlers: Record<string, any> = {};
-    const fixture = workPanelSession(tmp);
+    const fixture = inlineWorkPanelSession(tmp);
     extension({
       on: (event: string, handler: any) => {
         return registerPanelTestEvent(handlers, event, handler);

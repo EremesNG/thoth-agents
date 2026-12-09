@@ -22,6 +22,12 @@
   shadow them. Installation offers a confirmed backup move of legacy copies,
   never deletion; otherwise it warns. See [CLI installation](cli-installation.md)
   for consent, backup and restoration. Init is project-only.
+- Project-scope installs (`--scope=project`; Claude Code, OpenCode and Pi only)
+  write host config, skills and `<root>/.thoth-agents/` under the project root
+  and no Thoth-owned global files; Codex stays global-only. Pi project installs
+  use `pi install -l --approve` and put the research MCP in `<root>/.mcp.json`,
+  which other hosts also read. See [CLI installation](cli-installation.md) and
+  [Installation](../installation.md#project-scope).
 - Codex uses plugin-hook developer context: `SessionStart` injects the ambient
   root on startup/resume/clear/compact; `SubagentStart` selects four role prompts
   by `agent_type`. The manifest explicitly references `codex-hooks/hooks.json`;

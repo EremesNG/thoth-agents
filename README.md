@@ -212,6 +212,21 @@ For scopes, troubleshooting, or local checkout installation, see the
 [installation guide](docs/installation.md). Local Pi checkout installs keep
 thoth-mem setup separate.
 
+### Project-scoped install
+
+Claude Code, OpenCode and Pi can install into a single repository instead of
+your user config:
+
+```bash
+npx thoth-agents@latest install --agent=pi --scope=project
+```
+
+Add `--project-root=/abs/path` to target a directory other than the current
+one. User scope remains the default, and Codex is global-only. Project scope
+writes only under the project root (host settings, `.claude/skills` or
+`.agents/skills`, and `.thoth-agents/` bookkeeping). Details, written paths and
+the isolation boundary are in [Installation](docs/installation.md#project-scope).
+
 ## Get started
 
 ### 1. Check your installation

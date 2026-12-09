@@ -740,3 +740,20 @@ it.each([
     `Preserve concurrently changed ${path}`,
   );
 });
+
+it('rejects project scope for doctor and uninstall before any native call', () => {
+  const f = fixture();
+  const context = { ...f.context, scope: 'project' as const };
+  for (const result of [
+    doctorCodex(context),
+    uninstallCodex(context),
+    uninstallCodex(context, true),
+  ]) {
+    expect(result.success).toBe(false);
+    expect(result.messages.join('\n')).toContain(
+      'Codex supports only user (global) scope',
+    );
+  }
+  expect(f.calls).toEqual([]);
+  expect(existsSync(f.role)).toBe(true);
+});

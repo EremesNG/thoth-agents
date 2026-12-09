@@ -22,6 +22,7 @@ import {
   defaultCommandExecutor,
 } from './codex-plugin-install';
 import { readInstallLedger } from './install-ledger';
+import { CODEX_GLOBAL_ONLY_MESSAGE } from './install-scope';
 import {
   assertSafeBackupDestination,
   parseManagedModelStateJson,
@@ -207,6 +208,9 @@ export function uninstallCodex(
   context: CodexLifecycleContext,
   dryRun = false,
 ): CodexLifecycleResult {
+  if (context.scope === 'project') {
+    return { success: false, messages: [CODEX_GLOBAL_ONLY_MESSAGE] };
+  }
   const messages: string[] = [];
   const mutations: (() => void)[] = [];
   try {
@@ -416,6 +420,9 @@ export function uninstallCodex(
 export function doctorCodex(
   context: CodexLifecycleContext,
 ): CodexLifecycleResult {
+  if (context.scope === 'project') {
+    return { success: false, messages: [CODEX_GLOBAL_ONLY_MESSAGE] };
+  }
   const messages: string[] = [];
   let success = true;
   let fix = repairCommand(context);

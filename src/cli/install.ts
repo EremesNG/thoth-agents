@@ -34,6 +34,7 @@ import {
   recordHarnessInstallCompletion,
 } from './install-completion';
 import type { InstallLedgerOptions } from './install-ledger';
+import { getScopeError, resolveInstallScope } from './install-scope';
 import { requestOpenCodeSkillMoveConsent } from './opencode-skill-consent';
 import {
   inspectPiPackageSkills,
@@ -600,6 +601,7 @@ export function createInstallConfig(args: InstallArgs): InstallConfig {
       : {}),
     dryRun: args.dryRun,
     reset: args.reset ?? false,
+    ...resolveInstallScope(args, cwd()),
   };
 }
 
@@ -612,6 +614,21 @@ export async function install(
     moveLegacyOpenCodeSkills: args.moveLegacyOpenCodeSkills,
   };
   const config = createInstallConfig(args);
+  const scopeError = getScopeError(config.agent, config.scope);
+  if (scopeError) {
+    printError(scopeError);
+    return 1;
+  }
+  if (config.scope === 'project') {
+    dependencies = {
+      ...dependencies,
+      installLedgerOptions: {
+        ...dependencies.installLedgerOptions,
+        scope: config.scope,
+        projectRoot: config.projectRoot,
+      },
+    };
+  }
   const resolvePackageVersion =
     dependencies.resolveExecutingPackageVersion ??
     resolveExecutingPackageVersion;

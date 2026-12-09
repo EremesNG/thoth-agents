@@ -9,6 +9,8 @@ export interface InstallArgs {
   dryRun?: boolean;
   trustHooks?: boolean;
   reset?: boolean;
+  scope?: InstallScope;
+  projectRoot?: string;
 }
 
 export interface GenerateArgs {
@@ -34,6 +36,8 @@ export interface OperationArgs {
   apply?: boolean;
   dryRun?: boolean;
   trustHooks?: boolean;
+  scope?: InstallScope;
+  projectRoot?: string;
   roles: CliModelRoleArg[];
 }
 
@@ -67,6 +71,8 @@ export interface InstallConfig {
   localPiRuntimeRoot?: string;
   dryRun?: boolean;
   reset: boolean;
+  scope?: InstallScope;
+  projectRoot?: string;
 }
 
 export interface ConfigMergeResult {
@@ -80,4 +86,5 @@ export interface DetectedConfig {
   hasOpenAI: boolean;
 }
 
+import type { InstallScope } from './install-scope';
 import type { EffortSelection } from './model-effort';

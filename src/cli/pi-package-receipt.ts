@@ -8,12 +8,16 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, normalize, resolve } from 'node:path';
+import {
+  getProjectPiPackageReceiptPath,
+  type InstallScope,
+} from './install-scope';
 
 export const PI_PACKAGE_RECEIPT_SCHEMA_VERSION = 1 as const;
 export interface PiPackageReceipt {
   schemaVersion: typeof PI_PACKAGE_RECEIPT_SCHEMA_VERSION;
   owner: 'thoth-agents';
-  scope: 'user';
+  scope: InstallScope;
   packageName: 'thoth-agents';
   source: string;
   installSource: string;
@@ -25,6 +29,9 @@ export interface PiPackageReceiptOptions {
   configRoot?: string;
   homeDir?: string;
   env?: Readonly<Record<string, string | undefined>>;
+  /** Defaults to user. Project scope resolves the receipt under `projectRoot`. */
+  scope?: InstallScope;
+  projectRoot?: string;
 }
 export type PiPackageReceiptReadResult =
   | { status: 'missing'; path: string }
@@ -62,6 +69,12 @@ export function piPackagePathsEqual(left: string, right: string): boolean {
 export function getPiPackageReceiptPath(
   options: PiPackageReceiptOptions = {},
 ): string {
+  if (options.scope === 'project') {
+    if (!options.projectRoot) {
+      throw new Error('Project-scope Pi receipt requires a project root.');
+    }
+    return getProjectPiPackageReceiptPath(options.projectRoot);
+  }
   const env = options.env ?? process.env;
   const root =
     options.configRoot ??
@@ -70,7 +83,10 @@ export function getPiPackageReceiptPath(
   return join(root, 'thoth-agents', 'pi-package.json');
 }
 
-function parse(value: unknown): PiPackageReceipt {
+function parse(
+  value: unknown,
+  expectedScope: InstallScope = 'user',
+): PiPackageReceipt {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('Receipt must be a JSON object.');
   const record = value as Record<string, unknown>;
@@ -79,7 +95,7 @@ function parse(value: unknown): PiPackageReceipt {
   if (
     record.schemaVersion !== 1 ||
     record.owner !== 'thoth-agents' ||
-    record.scope !== 'user' ||
+    record.scope !== expectedScope ||
     record.packageName !== 'thoth-agents'
   )
     throw new Error('Receipt identity is invalid.');
@@ -116,7 +132,7 @@ export function readPiPackageReceipt(
     return {
       status: 'valid',
       path,
-      receipt: parse(JSON.parse(readFileSync(path, 'utf8'))),
+      receipt: parse(JSON.parse(readFileSync(path, 'utf8')), options.scope),
     };
   } catch (error) {
     return {
@@ -135,7 +151,7 @@ export function writePiPackageReceipt(
   | { success: false; path: string; error: string } {
   const path = getPiPackageReceiptPath(options);
   try {
-    const validated = parse(receipt);
+    const validated = parse(receipt, options.scope);
     mkdirSync(dirname(path), { recursive: true });
     const temporary = `${path}.tmp-${process.pid}`;
     writeFileSync(temporary, `${JSON.stringify(validated, null, 2)}\n`, {

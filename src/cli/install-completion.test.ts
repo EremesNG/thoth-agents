@@ -262,3 +262,55 @@ describe('finalizeHarnessInstall', () => {
     expect(readFileSync(ledgerPath, 'utf8')).toBe(before);
   });
 });
+
+describe('project-scope completion ledger', () => {
+  test('records under the project root and leaves the user ledger untouched', () => {
+    const configRoot = mkdtempSync(join(tmpdir(), 'thoth-completion-user-'));
+    const projectRoot = mkdtempSync(join(tmpdir(), 'thoth-completion-proj-'));
+    try {
+      const userPath = getInstallLedgerPath({ configRoot });
+      const projectPath = join(
+        projectRoot,
+        '.thoth-agents',
+        'install-state.json',
+      );
+      const ledgerOptions = {
+        configRoot,
+        scope: 'project' as const,
+        projectRoot,
+      };
+
+      expect(
+        recordHarnessInstallCompletion({
+          harness: 'claude',
+          version: '1.2.3',
+          dryRun: true,
+          ledgerOptions,
+        }),
+      ).toMatchObject({ ledger: { status: 'planned', path: projectPath } });
+      expect(existsSync(projectPath)).toBe(false);
+
+      const result = finalizeHarnessInstall({
+        harness: 'claude',
+        version: '1.2.3',
+        cwd: projectRoot,
+        runThothMemSetup: () => providerResult('claude'),
+        ledgerOptions,
+      });
+      expect(result).toMatchObject({
+        success: true,
+        ledger: { status: 'recorded', path: projectPath },
+      });
+      expect(
+        readInstallLedger({ configRoot, scope: 'project', projectRoot }),
+      ).toMatchObject({
+        status: 'valid',
+        ledger: { harnesses: { claude: { version: '1.2.3' } } },
+      });
+      expect(existsSync(userPath)).toBe(false);
+    } finally {
+      rmSync(configRoot, { recursive: true, force: true });
+      rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+});

@@ -137,3 +137,64 @@ describe('operation role effort parsing', () => {
     ).toEqual([{ role: 'worker', model: 'gpt-5.4', provider: 'openai' }]);
   });
 });
+
+describe('scope option parsing', () => {
+  const projectRoot = resolve('.');
+
+  test('defaults to no explicit scope', () => {
+    expect(parseInstallArgs(['--agent=pi']).scope).toBeUndefined();
+    expect(parseOperationArgs(['--harness=pi']).scope).toBeUndefined();
+  });
+
+  test('parses scope and project root for install and operations', () => {
+    expect(
+      parseInstallArgs([
+        '--agent=claude',
+        '--scope=project',
+        `--project-root=${projectRoot}`,
+      ]),
+    ).toMatchObject({ scope: 'project', projectRoot });
+    for (const command of ['update', 'sync', 'status'] as const) {
+      expect(
+        parseOperationArgs(
+          ['--harness=pi', '--scope=project', `--project-root=${projectRoot}`],
+          command,
+        ),
+      ).toMatchObject({ scope: 'project', projectRoot });
+    }
+  });
+
+  test('rejects invalid scope, relative or missing project roots', () => {
+    expect(() => parseInstallArgs(['--scope=local'])).toThrow('--scope');
+    expect(() => parseInstallArgs(['--project-root=rel/dir'])).toThrow(
+      'absolute',
+    );
+    expect(() =>
+      parseOperationArgs([`--project-root=${resolve('no-such-dir-xyz')}`]),
+    ).toThrow('existing directory');
+  });
+
+  test('rejects scope options for commands that cannot scope', () => {
+    expect(() => parseOperationArgs(['--scope=project'], 'model')).toThrow(
+      'model does not support --scope',
+    );
+    expect(() => parseOperationArgs(['--scope=user'], 'list')).toThrow(
+      'list does not support --scope',
+    );
+  });
+
+  test('rejects project scope for Codex regardless of option order', () => {
+    expect(() =>
+      parseInstallArgs(['--scope=project', '--agent=codex']),
+    ).toThrow('Codex supports only user (global) scope');
+    expect(() =>
+      parseInstallArgs(['--agent=codex', '--scope=project']),
+    ).toThrow('Codex supports only user (global) scope');
+    expect(() =>
+      parseOperationArgs(['--agent=codex', '--scope=project'], 'status'),
+    ).toThrow('Codex supports only user (global) scope');
+    expect(parseInstallArgs(['--agent=codex', '--scope=user']).scope).toBe(
+      'user',
+    );
+  });
+});

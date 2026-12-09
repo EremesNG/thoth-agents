@@ -1190,3 +1190,56 @@ test.each([
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+describe('install scope', () => {
+  test('createInstallConfig defaults to user scope at the resolved cwd', () => {
+    const config = createInstallConfig({ tui: false });
+    expect(config.scope).toBe('user');
+    expect(config.projectRoot).toBe(resolve(process.cwd()));
+  });
+
+  test('createInstallConfig carries explicit project scope and root', () => {
+    const projectRoot = resolve(tmpdir());
+    const config = createInstallConfig({
+      tui: false,
+      scope: 'project',
+      projectRoot,
+    });
+    expect(config).toMatchObject({ scope: 'project', projectRoot });
+  });
+
+  test.each([
+    ['codex', 'Codex supports only user (global) scope'],
+    ['claude', 'not yet supported'],
+    ['opencode', 'not yet supported'],
+    ['pi', 'not yet supported'],
+  ] as const)('install --scope=project for %s fails before any work', async (agent, message) => {
+    const lines: string[] = [];
+    const log = vi.spyOn(console, 'log').mockImplementation((m?: unknown) => {
+      lines.push(String(m));
+    });
+    const finalizeHarnessInstall = vi.fn();
+    const resolveExecutingPackageVersion = vi.fn();
+    const piCommandExecutor = vi.fn();
+    const installRequiredSkill = vi.fn();
+    try {
+      const code = await install(
+        { tui: false, agent, scope: 'project', projectRoot: resolve(tmpdir()) },
+        {
+          finalizeHarnessInstall,
+          resolveExecutingPackageVersion,
+          piCommandExecutor,
+          installRequiredSkill,
+        },
+      );
+      expect(code).toBe(1);
+      expect(lines.join('\n')).toContain(message);
+      expect(finalizeHarnessInstall).not.toHaveBeenCalled();
+      expect(resolveExecutingPackageVersion).not.toHaveBeenCalled();
+      expect(piCommandExecutor).not.toHaveBeenCalled();
+      expect(installRequiredSkill).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+});

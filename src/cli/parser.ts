@@ -1,4 +1,9 @@
 import { isAbsolute, resolve } from 'node:path';
+import {
+  applyScopeArg,
+  CODEX_GLOBAL_ONLY_MESSAGE,
+  type InstallScopeArgs,
+} from './install-scope';
 import { normalizeEffortSelection } from './model-effort';
 import { isInteractiveRuntime, type RuntimeContext } from './runtime';
 import type {
@@ -75,7 +80,18 @@ function parseRoleEffort(value: string): {
   return { role, effort: normalizeEffortSelection(effort) };
 }
 
-export function parseOperationArgs(args: string[]): OperationArgs {
+const scopedOperationCommands = new Set<CliOperationCommand>([
+  'update',
+  'sync',
+  'status',
+  'doctor',
+  'uninstall',
+]);
+
+export function parseOperationArgs(
+  args: string[],
+  command?: CliOperationCommand,
+): OperationArgs {
   const result: OperationArgs = { roles: [] };
   let pendingRole: string | undefined;
   let pendingProvider: string | undefined;
@@ -112,7 +128,12 @@ export function parseOperationArgs(args: string[]): OperationArgs {
   }
 
   for (const arg of args) {
-    if (arg.startsWith('--harness=')) {
+    if (arg.startsWith('--scope=') || arg.startsWith('--project-root=')) {
+      if (command && !scopedOperationCommands.has(command)) {
+        throw new Error(`${command} does not support ${arg.split('=')[0]}.`);
+      }
+      applyScopeArg(arg, result as InstallScopeArgs);
+    } else if (arg.startsWith('--harness=')) {
       result.harness = parseOperationHarness(arg.split('=')[1] ?? '');
     } else if (arg.startsWith('--agent=')) {
       result.harness = parseOperationHarness(arg.split('=')[1] ?? '');
@@ -160,6 +181,9 @@ export function parseOperationArgs(args: string[]): OperationArgs {
   if (result.all && result.harness) {
     throw new Error('--all cannot be combined with --harness or --agent.');
   }
+  if (result.scope === 'project' && result.harness === 'codex') {
+    throw new Error(CODEX_GLOBAL_ONLY_MESSAGE);
+  }
 
   return result;
 }
@@ -183,6 +207,11 @@ export function parseInstallArgs(args: string[]): InstallArgs {
       result.dryRun = true;
     } else if (arg === '--reset') {
       result.reset = true;
+    } else if (
+      arg.startsWith('--scope=') ||
+      arg.startsWith('--project-root=')
+    ) {
+      applyScopeArg(arg, result as InstallScopeArgs);
     } else if (arg.startsWith('--agent=')) {
       const agent = arg.split('=')[1];
       if (
@@ -255,6 +284,9 @@ export function parseInstallArgs(args: string[]): InstallArgs {
     }
   }
 
+  if (result.scope === 'project' && result.agent === 'codex') {
+    throw new Error(CODEX_GLOBAL_ONLY_MESSAGE);
+  }
   if (result.localPackageRoot !== undefined && result.agent !== 'pi') {
     throw new Error('--local-package-root is supported only with --agent=pi.');
   }
@@ -347,7 +379,10 @@ export function parseCliArgs(
     try {
       return {
         command: args[0] as CliOperationCommand,
-        operationArgs: parseOperationArgs(args.slice(1)),
+        operationArgs: parseOperationArgs(
+          args.slice(1),
+          args[0] as CliOperationCommand,
+        ),
       };
     } catch (error) {
       if (error instanceof Error && error.message === 'help') {

@@ -8,6 +8,11 @@ import { requestCodexHookConsent } from './codex-hook-consent';
 import { CODEX_ROLE_NAMES } from './codex-install';
 import { doctorCodex, uninstallCodex } from './codex-lifecycle';
 import { install } from './install';
+import {
+  CODEX_GLOBAL_ONLY_MESSAGE,
+  getScopeError,
+  resolveInstallScope,
+} from './install-scope';
 import { requestOpenCodeSkillMoveConsent } from './opencode-skill-consent';
 import {
   getOperationHarness,
@@ -314,6 +319,9 @@ Options:
                          Select OpenCode plugin install (default), Codex/Claude setup, or complete Pi-native setup
   --local-package-root=PATH
                          Install local thoth-agents with --agent=pi; thoth-mem is installed separately
+  --scope=user|project   Install scope for install/update/sync/status (default: user)
+                         Codex supports only user (global) scope; --scope=project is rejected for Codex
+  --project-root=PATH    Absolute project root for --scope=project (default: current directory)
   --harness=...          Select harness for status/update/sync/model (opencode|codex|claude|pi)
   --role-effort=role=effort
                          Set a repeatable role effort; use inherit or default for no override
@@ -372,6 +380,21 @@ function operationContext(): OperationContext {
   return { cwd: process.cwd() };
 }
 
+function scopedOperationContext(
+  base: OperationContext,
+  args: OperationArgs,
+): OperationContext {
+  return { ...base, ...resolveInstallScope(args, base.cwd) };
+}
+
+function scopeFailure(args: OperationArgs, harnesses: readonly string[]) {
+  for (const harness of harnesses) {
+    const error = getScopeError(harness as OperationHarnessArg, args.scope);
+    if (error) return error;
+  }
+  return undefined;
+}
+
 function selectedHarness(
   args: OperationArgs,
   fallback: OperationHarnessArg = 'opencode',
@@ -379,12 +402,19 @@ function selectedHarness(
   return args.harness ?? fallback;
 }
 
+function statusHarnesses(args: OperationArgs): readonly OperationHarnessArg[] {
+  if (args.harness && !args.all) return [args.harness];
+  // Codex is global-only, so project-scope fan-out never includes it.
+  return args.scope === 'project'
+    ? SUPPORTED_OPERATION_HARNESSES.filter((harness) => harness !== 'codex')
+    : SUPPORTED_OPERATION_HARNESSES;
+}
+
 function statusReports(
   args: OperationArgs,
   context: OperationContext = operationContext(),
 ): HarnessStatusReport[] {
-  const harnesses =
-    args.all || !args.harness ? SUPPORTED_OPERATION_HARNESSES : [args.harness];
+  const harnesses = statusHarnesses(args);
   return harnesses.map((harness) => {
     if (harness === 'opencode') return getOpenCodeStatus(context);
     if (harness === 'claude') return getClaudeCodeStatus(context);
@@ -572,6 +602,10 @@ async function runOperationCommand(
   services: CliModelCommandServices,
 ): Promise<number> {
   if (command === 'doctor' || command === 'uninstall') {
+    if (args.scope === 'project') {
+      console.error(CODEX_GLOBAL_ONLY_MESSAGE);
+      return 1;
+    }
     if (
       args.harness !== 'codex' ||
       args.all ||
@@ -602,9 +636,17 @@ async function runOperationCommand(
     return result.success ? 0 : 1;
   }
   if (command === 'status') {
+    const error = scopeFailure(args, statusHarnesses(args));
+    if (error) {
+      console.error(error);
+      return 1;
+    }
     console.log(
       formatHarnessStatusReport(
-        statusReports(args, services.operationContext()),
+        statusReports(
+          args,
+          scopedOperationContext(services.operationContext(), args),
+        ),
       ),
     );
     return 0;
@@ -625,6 +667,11 @@ async function runOperationCommand(
     return 1;
   }
   if (command === 'update' || command === 'sync') {
+    const error = scopeFailure(args, [selectedHarness(args)]);
+    if (error) {
+      console.error(error);
+      return 1;
+    }
     const trustHooks =
       selectedHarness(args) === 'codex' && command === 'update'
         ? await requestCodexHookConsent({
@@ -634,7 +681,7 @@ async function runOperationCommand(
         : false;
     return printPlanOrApply(
       buildOperationPlan(command, args, {
-        ...services.operationContext(),
+        ...scopedOperationContext(services.operationContext(), args),
         trustHooks,
         moveLegacyOpenCodeSkills:
           selectedHarness(args) === 'opencode'

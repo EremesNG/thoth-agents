@@ -38,11 +38,13 @@ const hasGnuTimeout =
 function runReconcile({
   npmScript,
   packageCount = 9,
+  releasedPackages = [],
   outcome = 'success',
   waitSeconds = 2,
 }: {
   npmScript: string;
   packageCount?: number;
+  releasedPackages?: number[];
   outcome?: string;
   waitSeconds?: number;
 }) {
@@ -78,7 +80,12 @@ if [ "$status" = 124 ] || [ "$status" = 137 ]; then
 fi
 exit "$status"`,
       git: 'echo "git $*" >> "$TRACE"\nif [ "$1" = "ls-remote" ]; then echo existing-tag; fi',
-      gh: 'echo "gh $*" >> "$TRACE"',
+      gh: `echo "gh $*" >> "$TRACE"
+if [ "$2" = view ]; then
+${releasedPackages.map((i) => `  if [ "$3" = "@thoth-agents/package-${i}@1.0.0" ]; then exit 0; fi`).join('\n')}
+  exit 1
+fi`,
+      pnpm: 'echo "pnpm $*" >> "$TRACE"',
     })) {
       writeFileSync(join(bin, command), `#!/usr/bin/env bash\n${body}\n`, {
         mode: 0o755,
@@ -574,14 +581,49 @@ describe('release workflow Pi packages', () => {
     expect(script).toContain('--latest=false');
     expect(script).toMatch(/--to "\$\{tag\}"/);
     expect(script).toMatch(/--tag-prefix "\$\{name\}@"/);
-
-    // Release check is a sibling of the tag check, not nested inside it.
-    const tagBlockStart = script.indexOf('git ls-remote --tags origin');
-    const tagBlockEnd = script.indexOf('\n  fi\n', tagBlockStart);
-    expect(tagBlockEnd).toBeGreaterThan(tagBlockStart);
-    expect(script.indexOf('gh release view')).toBeGreaterThan(tagBlockEnd);
-    expect(script.indexOf('gh release create')).toBeGreaterThan(tagBlockEnd);
   });
+
+  test.skipIf(!hasGnuTimeout).each([2, 0])(
+    'skips versions with both a remote tag and release without querying npm (%is budget)',
+    (waitSeconds) => {
+      const result = runReconcile({
+        packageCount: 1,
+        releasedPackages: [0],
+        waitSeconds,
+        npmScript: 'exit 1',
+      });
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(0);
+      expect(
+        result.trace.filter((line) => !line.startsWith('git config ')),
+      ).toEqual([
+        'git ls-remote --tags origin refs/tags/@thoth-agents/package-0@1.0.0',
+        'gh release view @thoth-agents/package-0@1.0.0',
+      ]);
+    },
+    30000,
+  );
+
+  test.skipIf(!hasGnuTimeout)(
+    'creates a missing release for a published version without rewriting its existing tag',
+    () => {
+      const result = runReconcile({ packageCount: 1, npmScript: 'echo 1.0.0' });
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(0);
+      expect(result.trace).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^npm view @thoth-agents\/package-0@1\.0\.0 /),
+          expect.stringMatching(
+            /^gh release create @thoth-agents\/package-0@1\.0\.0 /,
+          ),
+        ]),
+      );
+      expect(result.trace.some((line) => /^git (tag|push) /.test(line))).toBe(
+        false,
+      );
+    },
+    30000,
+  );
 
   test('waits for npm propagation after successful Pi publish and fails on timeout', () => {
     const step = byName('Reconcile Pi releases');
@@ -591,9 +633,7 @@ describe('release workflow Pi packages', () => {
 
     const script = step.run ?? '';
     expect(script).toContain('set -uo pipefail');
-    expect(script).toContain(
-      `publish_deadline=$((SECONDS + \${PI_PUBLISH_WAIT_SECONDS:-300}))`,
-    );
+    expect(script).toContain('${PI_PUBLISH_WAIT_SECONDS:-900}');
     expect(script).toContain(
       `npm view "\${name}@\${version}" version --prefer-online --fetch-retries=0 --fetch-timeout=10000`,
     );
@@ -624,7 +664,9 @@ describe('release workflow Pi packages', () => {
       expect(
         result.trace.filter((line) => line.startsWith('npm ')),
       ).toHaveLength(1);
-      expect(result.trace.some((line) => line.startsWith('gh '))).toBe(false);
+      expect(
+        result.trace.some((line) => line.startsWith('gh release create ')),
+      ).toBe(false);
     },
     30000,
   );
@@ -670,7 +712,9 @@ describe('release workflow Pi packages', () => {
       expect(result.trace.some((line) => line.startsWith('sleep '))).toBe(
         false,
       );
-      expect(result.trace.some((line) => line.startsWith('gh '))).toBe(false);
+      expect(
+        result.trace.some((line) => line.startsWith('gh release create ')),
+      ).toBe(false);
     },
   );
 

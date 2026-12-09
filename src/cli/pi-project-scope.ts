@@ -11,7 +11,7 @@ export type PiProjectScopeState =
       /** `matching` only for a valid project receipt bound to a declared source. */
       receipt: 'matching' | 'missing' | 'invalid' | 'mismatched';
       receiptPath: string;
-      /** Why project sync is not allowed; absent when the receipt matches. */
+      /** Receipt-related diagnostic; absent when the receipt matches. */
       diagnostic?: string;
     };
 
@@ -75,10 +75,11 @@ function declaredSources(cwd: string): string[] {
 /**
  * Runtime scope evidence for a Pi session. The directory is project-scoped only
  * when `<cwd>/.pi/settings.json` itself declares thoth-agents (D-5); neither the
- * module path nor an ancestor directory is evidence. A valid project receipt
- * bound to a declared source additionally authorizes project specialist sync;
- * when the executing package's version is readable it must equal the receipt's,
- * so a different copy (for example a user-scope one) never writes project files.
+ * module path nor an ancestor directory is evidence. A matching receipt is
+ * required for specialist sync, but is not evidence of native project trust.
+ * The runtime must check Pi's session trust separately before writing project
+ * files. When the executing package's version is readable it must also match
+ * the receipt for specialist sync.
  */
 export function inspectPiProjectScope(
   cwd: string,

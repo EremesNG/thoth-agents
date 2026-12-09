@@ -34,6 +34,7 @@ type PiHandler = (
       getBranch?(): Iterable<unknown>;
     };
     isIdle?(): boolean;
+    isProjectTrusted?(): boolean;
     ui?: { notify(message: string, type?: 'info' | 'warning' | 'error'): void };
   },
 ) => unknown;
@@ -210,39 +211,37 @@ export default function thothAgentsPiExtension(
       const packageRoot =
         options.packageRoot ??
         findPackageRoot(dirname(fileURLToPath(import.meta.url)));
-      // D-5: a directory whose own .pi/settings.json declares thoth-agents is
-      // project-scoped. No global Thoth write happens then (no specialist sync,
-      // no global librarian migration); specialists sync into <cwd>/.pi/agents
-      // only when a valid project receipt matches the declaration.
       const project = ctx?.cwd
         ? inspectPiProjectScope(ctx.cwd, packageRoot ?? undefined)
         : undefined;
       const projectScoped = project?.declared === true;
+      // A declaration rules out global writes even if Pi does not confirm trust
+      // (including on older hosts). Only Pi can authorize local writes.
+      const projectWriteBlocked =
+        projectScoped && ctx?.isProjectTrusted?.() !== true;
       const piRoot =
         projectScoped && ctx?.cwd
           ? join(ctx.cwd, '.pi')
           : globalPiRoot(options);
-      const sync = packageRoot
-        ? !projectScoped
+      const maySync =
+        !projectWriteBlocked &&
+        (!projectScoped || project.receipt === 'matching');
+      const sync =
+        packageRoot && maySync
           ? syncPiSpecialists({
               packageRoot,
               piRoot,
-              projectRoots: ctx?.cwd
-                ? resolvePiPaths({ cwd: ctx.cwd }).projectAgentRoots
-                : undefined,
+              projectRoots:
+                !projectScoped && ctx?.cwd
+                  ? resolvePiPaths({ cwd: ctx.cwd }).projectAgentRoots
+                  : undefined,
               inspectProjectOverlays: false,
             })
-          : project.receipt === 'matching'
-            ? syncPiSpecialists({
-                packageRoot,
-                piRoot,
-                inspectProjectOverlays: false,
-              })
-            : undefined
-        : undefined;
-      const projectWarning = ctx?.cwd
-        ? migratePiProjectLibrarianTools({ cwd: ctx.cwd, piRoot })
-        : undefined;
+          : undefined;
+      const projectWarning =
+        ctx?.cwd && !projectWriteBlocked
+          ? migratePiProjectLibrarianTools({ cwd: ctx.cwd, piRoot })
+          : undefined;
       if (ctx?.ui?.notify) {
         const warnings =
           sync?.diagnostics.filter(
@@ -257,6 +256,10 @@ export default function thothAgentsPiExtension(
             sync.conflicts.length
               ? `${sync.error} Conflicts: ${sync.conflicts.join(', ')}`
               : sync.error,
+          );
+        if (projectWriteBlocked)
+          warnings.push(
+            'Skipped Pi project writes: native project trust is not active or is unavailable on this Pi host.',
           );
         if (project?.declared && project.diagnostic)
           warnings.push(project.diagnostic);

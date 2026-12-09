@@ -1,5 +1,15 @@
-import { statSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
+import type { InstallLedgerOptions } from './install-ledger';
 
 export type InstallScope = 'user' | 'project';
 export type ScopedHarnessId = 'opencode' | 'codex' | 'claude' | 'pi';
@@ -99,6 +109,150 @@ export function getProjectInstallLedgerPath(projectRoot: string): string {
 
 export function getProjectPiPackageReceiptPath(projectRoot: string): string {
   return join(getProjectStateDir(projectRoot), PROJECT_PI_RECEIPT_FILE_NAME);
+}
+
+/** Project paths a CLI apply can write, including native installers and sidecars. */
+export function getProjectApplyDestinations(
+  harness: Exclude<ScopedHarnessId, 'codex'>,
+  action: 'install' | 'update' | 'sync' | 'model-config' = 'install',
+): string[] {
+  if (harness === 'pi' && (action === 'sync' || action === 'model-config')) {
+    const agents = join('.pi', 'agents');
+    return action === 'sync' ? [agents, '.mcp.json'] : [agents];
+  }
+  const destinations =
+    harness === 'claude'
+      ? ['.claude']
+      : harness === 'pi'
+        ? ['.pi']
+        : ['.opencode'];
+  if (action === 'model-config') return destinations;
+  if (harness === 'opencode') {
+    for (const name of ['opencode.json', 'opencode.jsonc']) {
+      destinations.push(name, `${name}.tmp`, `${name}.bak`);
+    }
+  }
+  if (harness === 'pi') destinations.push('.mcp.json');
+  destinations.push(join('.agents', 'skills'), 'skills-lock.json');
+  if (action !== 'sync')
+    destinations.push(PROJECT_STATE_DIR_NAME, '.thoth-mem');
+  return destinations;
+}
+
+type ProjectContainmentOptions = Pick<
+  InstallLedgerOptions,
+  'configRoot' | 'env' | 'homeDir'
+>;
+
+function protectedGlobalDirs(options: ProjectContainmentOptions): string[] {
+  const env = options.env ?? process.env;
+  const home = options.homeDir ?? env.HOME ?? env.USERPROFILE ?? homedir();
+  const xdg = env.XDG_CONFIG_HOME?.trim() || join(home, '.config');
+  return [
+    join(options.configRoot ?? xdg, 'thoth-agents'),
+    join(env.XDG_CONFIG_HOME || xdg, 'opencode'),
+    join(home, '.pi', 'agent'),
+    join(home, '.claude'),
+    join(xdg, 'mcp'),
+    ...[env.OPENCODE_CONFIG_DIR, env.PI_CODING_AGENT_DIR, env.CLAUDE_CONFIG_DIR]
+      .map((dir) => dir?.trim())
+      .filter((dir): dir is string => Boolean(dir)),
+  ];
+}
+
+/** Resolve an existing path, or resolve its nearest existing ancestor first. */
+function resolveWithMissingSuffix(path: string): string {
+  const parent = dirname(path);
+  if (parent === path || lstatSync(path, { throwIfNoEntry: false })) {
+    return realpathSync.native(path);
+  }
+  return join(resolveWithMissingSuffix(parent), basename(path));
+}
+
+function isWithin(root: string, path: string): boolean {
+  const suffix = relative(root, path);
+  return (
+    suffix !== '..' && !suffix.startsWith(`..${sep}`) && !isAbsolute(suffix)
+  );
+}
+
+/** Read-only preflight; a directory destination includes its existing subtree. */
+export function assertProjectContainment(
+  projectRoot: string,
+  destinations: readonly string[],
+  options: ProjectContainmentOptions = {},
+): void {
+  try {
+    const root = resolve(projectRoot);
+    const physicalRoot = realpathSync.native(root);
+    if (!statSync(physicalRoot).isDirectory()) {
+      throw new Error(`Project root is not a directory: ${root}`);
+    }
+    // Native commands inherit process.env even when a plan supplies a separate environment.
+    const protectedDirs = new Set(
+      [...protectedGlobalDirs(options), ...protectedGlobalDirs({})].map(
+        (path) => resolve(path),
+      ),
+    );
+    for (const path of protectedDirs) {
+      const physicalPath = resolveWithMissingSuffix(path);
+      if (
+        isWithin(root, path) ||
+        isWithin(path, root) ||
+        isWithin(physicalRoot, physicalPath) ||
+        isWithin(physicalPath, physicalRoot)
+      ) {
+        throw new Error(
+          `Project root ${root} overlaps protected global directory ${path}.`,
+        );
+      }
+    }
+
+    const visited = new Set<string>();
+    function check(path: string, subtree: boolean): boolean {
+      const entry = lstatSync(path, { throwIfNoEntry: false });
+      if (!entry) return false;
+      const physicalPath = realpathSync.native(path);
+      if (!isWithin(physicalRoot, physicalPath)) {
+        throw new Error(
+          `Destination ${path} resolves outside the project root ${physicalRoot}: ${physicalPath}`,
+        );
+      }
+      if (
+        subtree &&
+        !visited.has(physicalPath) &&
+        (entry.isDirectory() ||
+          (entry.isSymbolicLink() && statSync(physicalPath).isDirectory()))
+      ) {
+        visited.add(physicalPath);
+        for (const child of readdirSync(physicalPath))
+          check(join(physicalPath, child), true);
+      }
+      return true;
+    }
+
+    for (const destination of destinations) {
+      const path = resolve(root, destination);
+      const suffix = relative(root, path);
+      if (!suffix || !isWithin(root, path)) {
+        throw new Error(
+          `Destination ${destination} is outside the project root ${root}.`,
+        );
+      }
+      const parts = suffix.split(sep);
+      let component = root;
+      for (const [index, part] of parts.entries()) {
+        component = join(component, part);
+        // A missing entry cannot hide another component; its parent has been checked.
+        if (!check(component, index === parts.length - 1)) break;
+      }
+    }
+  } catch (error) {
+    throw new Error(
+      `Cannot verify project containment: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
 }
 
 /** Error text when `scope` cannot run for `harness`, otherwise undefined. */

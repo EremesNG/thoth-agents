@@ -34,7 +34,12 @@ import {
   recordHarnessInstallCompletion,
 } from './install-completion';
 import type { InstallLedgerOptions } from './install-ledger';
-import { getScopeError, resolveInstallScope } from './install-scope';
+import {
+  assertProjectContainment,
+  getProjectApplyDestinations,
+  getScopeError,
+  resolveInstallScope,
+} from './install-scope';
 import { requestOpenCodeSkillMoveConsent } from './opencode-skill-consent';
 import {
   inspectPiPackageSkills,
@@ -674,6 +679,21 @@ export async function install(
     return 1;
   }
   if (config.scope === 'project') {
+    if (!config.dryRun && config.agent !== 'codex') {
+      try {
+        assertProjectContainment(
+          config.projectRoot ?? cwd(),
+          getProjectApplyDestinations(config.agent),
+          {
+            homeDir: dependencies.homeDir,
+            ...dependencies.installLedgerOptions,
+          },
+        );
+      } catch (error) {
+        printError(String(error));
+        return 1;
+      }
+    }
     dependencies = {
       ...dependencies,
       installLedgerOptions: {

@@ -21,6 +21,10 @@ import {
   type InstallLedgerOptions,
 } from '../install-ledger';
 import {
+  assertProjectContainment,
+  getProjectApplyDestinations,
+} from '../install-scope';
+import {
   readManagedModelState,
   writeManagedModelState,
 } from '../managed-state-io';
@@ -1927,6 +1931,33 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
     );
   }
 
+  const target = pathScope(issued.context);
+  if (target.projectRoot !== undefined) {
+    try {
+      if (
+        issued.payload.kind === 'fixed' &&
+        pathScope(issued.runtimeContext).projectRoot !== target.projectRoot
+      ) {
+        throw new Error(
+          'OpenCode project scope or root changed after plan preview.',
+        );
+      }
+      assertProjectContainment(
+        target.projectRoot,
+        getProjectApplyDestinations('opencode', issued.action),
+        ledgerOptionsForContext(issued.runtimeContext),
+      );
+    } catch (error) {
+      return rejectPlan(
+        plan,
+        String(error),
+        'critical',
+        'opencode-project-containment',
+        issued.context,
+      );
+    }
+  }
+
   if (issued.payload.kind === 'fixed') {
     const currentPackageVersion = packageVersionForContext(
       issued.runtimeContext,
@@ -1992,7 +2023,7 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
       );
     }
     try {
-      return applyModelPlan(issued.payload.roles, pathScope(issued.context));
+      return applyModelPlan(issued.payload.roles, target);
     } catch (error) {
       return rejectPlan(
         plan,
@@ -2007,7 +2038,6 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
   const changedTargets: ManagedTarget[] = [];
   const backups = [];
   const warnings: OperationWarning[] = [];
-  const target = pathScope(issued.context);
 
   const updateMainConfig =
     issued.runtimeContext.updateOpenCodeMainConfig ?? updateOpenCodeMainConfig;

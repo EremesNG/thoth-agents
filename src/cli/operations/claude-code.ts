@@ -21,6 +21,10 @@ import {
   type InstallLedgerOptions,
 } from '../install-ledger';
 import {
+  assertProjectContainment,
+  getProjectApplyDestinations,
+} from '../install-scope';
+import {
   type ExecutingPackageVersionResult,
   resolveExecutingPackageVersion,
 } from '../package-version';
@@ -737,6 +741,21 @@ export function applyClaudeCodePlan(plan: OperationPlan): OperationApplyResult {
           ? `Approved package version changed from ${source.version} to ${currentVersion.version} before apply.`
           : currentVersion.error.message,
       );
+    }
+  }
+
+  if (source.setupPlan.scope === 'project') {
+    try {
+      assertProjectContainment(
+        source.setupPlan.projectRoot,
+        getProjectApplyDestinations(
+          'claude',
+          plan.action === 'sync' ? 'sync' : 'install',
+        ),
+        claudeLedgerOptions(source.context),
+      );
+    } catch (error) {
+      return rejectPlan(plan, String(error));
     }
   }
 

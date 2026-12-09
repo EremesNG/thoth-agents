@@ -47,15 +47,8 @@ describe('isProjectScopedSession', () => {
     expect(isProjectScopedSession(project)).toBe(true);
   });
 
-  it('ignores configs that do not declare thoth-agents or cannot be parsed', () => {
+  it('ignores configs that do not declare thoth-agents', () => {
     write(path.join(project, 'opencode.json'), '{"plugins":["other@1.0.0"]}');
-    expect(isProjectScopedSession(project)).toBe(false);
-    write(path.join(project, 'opencode.json'), '{ not json');
-    expect(isProjectScopedSession(project)).toBe(false);
-  });
-
-  it('prefers opencode.jsonc over opencode.json', () => {
-    write(path.join(project, 'opencode.json'), '{"plugins":["thoth-agents"]}');
     write(path.join(project, 'opencode.jsonc'), '{"plugins":[]}');
     expect(isProjectScopedSession(project)).toBe(false);
   });
@@ -96,6 +89,29 @@ describe('project-scoped runtime never touches global Thoth files', () => {
     ]);
     // Overlays still read global then project.
     expect(deps.toolState.state.effective.explorer?.origin).toBe('project');
+  });
+
+  const thothConfig = '{"plugins":["thoth-agents@1.2.3"]}';
+  const unrelatedConfig = '{"plugins":["other@1.0.0"]}';
+
+  it.each([
+    ['Thoth declared in JSON', thothConfig, unrelatedConfig],
+    ['Thoth declared in JSONC', unrelatedConfig, thothConfig],
+    ['Thoth declared in JSON with malformed JSONC', thothConfig, '{ not json'],
+    ['malformed JSON with no known declaration', '{ not json', unrelatedConfig],
+  ])('leaves global tools.json byte-identical at startup and refresh: %s', (_name, json, jsonc) => {
+    write(path.join(project, 'opencode.json'), json);
+    write(path.join(project, 'opencode.jsonc'), jsonc);
+    const globalTools = path.join(globalDir, 'thoth', 'tools.json');
+    write(globalTools, legacy);
+    const before = fs.readFileSync(globalTools);
+
+    const deps = loadOpenCodeDependencies(ctx());
+    expect(fs.readFileSync(globalTools)).toEqual(before);
+
+    deps.toolState.refresh();
+    expect(fs.readFileSync(globalTools)).toEqual(before);
+    expect(fs.readdirSync(path.dirname(globalTools))).toEqual(['tools.json']);
   });
 
   it('does not create global files when only the project exists', () => {

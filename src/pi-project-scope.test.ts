@@ -99,23 +99,44 @@ function seedGlobalLibrarian(piRoot: string): void {
   }
 }
 
+function seedProjectLibrarianOverlay(cwd: string): string {
+  const overlay = join(cwd, '.pi', 'subagents.json');
+  writeFileSync(
+    overlay,
+    JSON.stringify({
+      agents: { librarian: { tools: { add: ['custom_docs'] } } },
+    }),
+  );
+  return overlay;
+}
+
 function startSession(
   paths: ReturnType<typeof sandbox>,
-  notify = vi.fn(),
+  trust: 'trusted' | 'untrusted' | 'unknown' = 'trusted',
 ): ReturnType<typeof vi.fn> {
   const handlers = new Map<string, PiHandler>();
+  const notify = vi.fn();
   piExtension(
     { on: (name, handler) => handlers.set(name, handler) },
     { packageRoot: paths.packageRoot, piRoot: paths.piRoot },
   );
-  handlers.get('session_start')?.({}, { cwd: paths.cwd, ui: { notify } });
+  handlers.get('session_start')?.(
+    {},
+    {
+      cwd: paths.cwd,
+      ui: { notify },
+      ...(trust === 'unknown'
+        ? {}
+        : { isProjectTrusted: () => trust === 'trusted' }),
+    },
+  );
   return notify;
 }
 
 const projectAgents = (cwd: string) => join(cwd, '.pi', 'agents');
 
 describe('Pi runtime project scope (D-5)', () => {
-  test('declaration + matching receipt syncs specialists into the project and never globally', () => {
+  test('a trusted project with a declaration and matching receipt syncs specialists only into the project', () => {
     const paths = sandbox();
     declare(paths.cwd);
     receipt(paths.cwd);
@@ -129,6 +150,31 @@ describe('Pi runtime project scope (D-5)', () => {
       ).toBe(true);
     expect(snapshot(paths.piRoot)).toEqual(before);
     expect(existsSync(join(paths.piRoot, 'agents'))).toBe(false);
+  });
+
+  test.each([
+    'untrusted',
+    'unknown',
+  ] as const)('%s native trust prevents project and global writes despite a matching receipt', (trust) => {
+    const paths = sandbox();
+    declare(paths.cwd);
+    receipt(paths.cwd);
+    seedProjectLibrarianOverlay(paths.cwd);
+    seedGlobalLibrarian(paths.piRoot);
+    const projectBefore = snapshot(paths.cwd);
+    const globalBefore = snapshot(paths.piRoot);
+
+    const notify = startSession(paths, trust);
+
+    expect(existsSync(projectAgents(paths.cwd))).toBe(false);
+    expect(snapshot(paths.cwd)).toEqual(projectBefore);
+    expect(snapshot(paths.piRoot)).toEqual(globalBefore);
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Skipped Pi project writes: native project trust',
+      ),
+      'warning',
+    );
   });
 
   test('declaration without a receipt skips sync with a diagnostic and no global write', () => {
@@ -184,7 +230,7 @@ describe('Pi runtime project scope (D-5)', () => {
     // A receipt alone is not evidence of project scope.
     receipt(paths.cwd);
 
-    startSession(paths);
+    startSession(paths, 'unknown');
 
     for (const role of ROLES)
       expect(existsSync(join(paths.piRoot, 'agents', `thoth-${role}.md`))).toBe(
@@ -230,13 +276,7 @@ describe('Pi runtime project scope (D-5)', () => {
     const paths = sandbox();
     seedGlobalLibrarian(paths.piRoot);
     declare(paths.cwd);
-    const overlay = join(paths.cwd, '.pi', 'subagents.json');
-    writeFileSync(
-      overlay,
-      JSON.stringify({
-        agents: { librarian: { tools: { add: ['custom_docs'] } } },
-      }),
-    );
+    const overlay = seedProjectLibrarianOverlay(paths.cwd);
     const before = snapshot(paths.piRoot);
 
     startSession(paths);

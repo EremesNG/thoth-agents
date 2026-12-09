@@ -12,12 +12,15 @@
 import { createHash } from 'node:crypto';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -115,14 +118,20 @@ function walk(root: string): string[] {
   );
 }
 
-/** sha256 of every file below `root`, keyed by root-relative path. */
+/** Hash file bytes or link targets without following directory links. */
 function digest(root: string): Record<string, string> {
   return Object.fromEntries(
     walk(root)
       .sort()
       .map((path) => [
         relative(root, path).replaceAll('\\', '/'),
-        createHash('sha256').update(readFileSync(path)).digest('hex'),
+        createHash('sha256')
+          .update(
+            lstatSync(path).isSymbolicLink()
+              ? readlinkSync(path)
+              : readFileSync(path),
+          )
+          .digest('hex'),
       ]),
   );
 }
@@ -836,6 +845,58 @@ describe.each(HOSTS)('project-scope isolation: %s', (host) => {
   });
 });
 
+test.each([
+  '.opencode',
+  '.thoth-agents',
+])('rejects an OpenCode project install when %s links to global config', async (destination) => {
+  const sandbox = createSandbox();
+  native.handler = nativeHandler(sandbox, 'opencode');
+  const global =
+    destination === '.opencode'
+      ? sandbox.opencodeDir
+      : join(sandbox.xdgConfig, 'thoth-agents');
+  symlinkSync(
+    global,
+    join(sandbox.project, destination),
+    process.platform === 'win32' ? 'junction' : 'dir',
+  );
+  const before = digest(sandbox.userRoot);
+  const beforeProject = digest(sandbox.project);
+
+  expect(await runInstall(sandbox, 'opencode')).toBe(1);
+  expect(consoleOutput()).toContain('outside the project root');
+  expectNoGlobalWrites(sandbox, before);
+  expect(digest(sandbox.project)).toEqual(beforeProject);
+  expect(native.calls).toEqual([]);
+});
+
+test.each(
+  HOSTS,
+)('rejects a %s project update before writes when its skills directory escapes', async (host) => {
+  const sandbox = createSandbox();
+  native.handler = nativeHandler(sandbox, host);
+  const destination = join(
+    sandbox.project,
+    host === 'claude' ? '.claude' : '.agents',
+    'skills',
+  );
+  const globalSkills = join(sandbox.piDir, 'skills');
+  mkdirSync(dirname(destination), { recursive: true });
+  put(join(globalSkills, 'unrelated', 'SKILL.md'), 'global skill');
+  symlinkSync(
+    globalSkills,
+    destination,
+    process.platform === 'win32' ? 'junction' : 'dir',
+  );
+  const before = digest(sandbox.userRoot);
+  const beforeProject = digest(sandbox.project);
+
+  expect(await runOperation(sandbox, host, 'update')).toBe(1);
+  expect(consoleOutput()).toContain('outside the project root');
+  expectNoGlobalWrites(sandbox, before);
+  expect(digest(sandbox.project)).toEqual(beforeProject);
+});
+
 test('Pi first-party native verification uses --project-root without changing probe isolation', async () => {
   const sandbox = createSandbox();
   expect(sandbox.project).not.toBe(process.cwd());
@@ -875,7 +936,7 @@ describe('project-scope isolation: runtime startup', () => {
     );
     (handlers.get('session_start') as unknown as (...a: unknown[]) => void)(
       {},
-      { cwd: sandbox.project, ui: { notify } },
+      { cwd: sandbox.project, isProjectTrusted: () => true, ui: { notify } },
     );
     return notify;
   }

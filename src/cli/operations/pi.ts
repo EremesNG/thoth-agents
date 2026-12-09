@@ -22,6 +22,10 @@ import {
   type InstallLedgerOptions,
 } from '../install-ledger';
 import {
+  assertProjectContainment,
+  getProjectApplyDestinations,
+} from '../install-scope';
+import {
   getPiOwnedSkillEntries,
   inspectPiPackageSkills,
 } from '../owned-skills';
@@ -1291,6 +1295,22 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
     return reject(
       'Pi operation plan is not applicable or was not built in this process.',
     );
+  if (source.setup.paths.scope === 'project') {
+    try {
+      assertProjectContainment(
+        source.setup.paths.projectRoot ?? source.context.cwd,
+        getProjectApplyDestinations(
+          'pi',
+          plan.action === 'sync' || plan.action === 'model-config'
+            ? plan.action
+            : 'install',
+        ),
+        piLedgerOptions(source.context),
+      );
+    } catch (error) {
+      return reject(String(error));
+    }
+  }
   if (plan.action === 'model-config' && source.model) {
     if (!source.modelSnapshot)
       return reject(

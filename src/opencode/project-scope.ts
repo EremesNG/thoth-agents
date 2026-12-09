@@ -7,20 +7,20 @@ import {
 } from '../cli/config-io';
 
 /**
- * A session is project-scoped whenever the project's own `opencode.json(c)`
- * declares the thoth-agents plugin. Detection reads only that file, never a
- * completion ledger, so a half-finished project install still protects the
- * user's global Thoth files.
+ * OpenCode collects plugin declarations from both project documents. The
+ * declaration, not an install ledger, determines scope. If an existing
+ * document cannot be read as config, suppress global writes rather than
+ * assuming it contains no declaration.
  */
 export function isProjectScopedSession(directory: string): boolean {
-  const configPath = ['opencode.jsonc', 'opencode.json']
-    .map((name) => join(directory, name))
-    .find(existsSync);
-  if (!configPath) return false;
-  const { config } = parseConfigFile(configPath);
-  if (!config) return false;
-  return [
-    ...pluginEntries(config.plugin),
-    ...pluginEntries(config.plugins),
-  ].some(isManagedOpenCodePlugin);
+  return ['opencode.json', 'opencode.jsonc'].some((name) => {
+    const configPath = join(directory, name);
+    if (!existsSync(configPath)) return false;
+    const { config } = parseConfigFile(configPath);
+    return (
+      !config ||
+      pluginEntries(config.plugin).some(isManagedOpenCodePlugin) ||
+      pluginEntries(config.plugins).some(isManagedOpenCodePlugin)
+    );
+  });
 }

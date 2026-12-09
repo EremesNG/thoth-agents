@@ -214,6 +214,25 @@ execution does not.
   flow.
 - OpenCode runtime update checking and tmux (including `--tmux`) are removed.
   Updates require the latest CLI installer or explicitly applied Update.
+- Scope: `--scope=user|project` and `--project-root=<absolute existing dir>`
+  are parsed in `src/cli/install-scope.ts` and accepted by install, update,
+  sync and status (default user; root defaults to cwd). Codex with project is
+  rejected with `CODEX_GLOBAL_ONLY_MESSAGE`; per-harness support lives in
+  `PROJECT_SCOPE_SUPPORT`. Project scope performs no Thoth-owned global write:
+  host config goes to `.claude/settings.json` (Claude `--scope project`, never
+  `local`), `opencode.json(c)` plus `.opencode/`, or Pi `-l --approve`
+  (`.pi/settings.json`, `.pi/npm`, `.pi/subagents.json`, `.pi/agents/`, research
+  MCP in `<root>/.mcp.json`). Skills run `skills add` without `--global` and
+  cwd=root (`.claude/skills` or `.agents/skills`, `skills-lock.json`). The
+  ledger and Pi receipt live in `<root>/.thoth-agents/install-state.json` and
+  `pi-package.json`. Host/package caches and runtime preferences stay global.
+  OpenCode runtime detection uses the project `opencode.json(c)` plugin
+  declaration; Pi uses `.pi/settings.json` plus a matching receipt; global Thoth
+  files are read-only there. The TUI Scope menu does not change Models, which
+  edit user config. Project-scope provider setup requires `thoth-mem@>=0.9.0`
+  (`setup <host> --scope=project --project-root=<root>`, receipts in
+  `<root>/.thoth-mem/`, `user-scope-active` means satisfied by the global
+  activation).
 - CLI changes require parser/help/tests and public docs in the same change.
 
 ## Verification

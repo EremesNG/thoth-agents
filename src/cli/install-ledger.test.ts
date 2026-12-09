@@ -230,3 +230,66 @@ describe('install ledger', () => {
     expect(existsSync(getInstallLedgerPath({ configRoot }))).toBe(false);
   });
 });
+
+describe('project-scope install ledger', () => {
+  let projectRoot: string;
+  let configRoot: string;
+  beforeEach(() => {
+    projectRoot = mkdtempSync(join(tmpdir(), 'thoth-project-ledger-'));
+    configRoot = mkdtempSync(join(tmpdir(), 'thoth-user-ledger-'));
+  });
+  afterEach(() => {
+    rmSync(projectRoot, { recursive: true, force: true });
+    rmSync(configRoot, { recursive: true, force: true });
+  });
+
+  test('resolves the project ledger under .thoth-agents and keeps the user path', () => {
+    expect(
+      getInstallLedgerPath({ scope: 'project', projectRoot, configRoot }),
+    ).toBe(join(projectRoot, '.thoth-agents', 'install-state.json'));
+    expect(
+      getInstallLedgerPath({ scope: 'user', projectRoot, configRoot }),
+    ).toBe(join(configRoot, 'thoth-agents', 'install-state.json'));
+    expect(() => getInstallLedgerPath({ scope: 'project' })).toThrow(
+      'requires a project root',
+    );
+  });
+
+  test('records the v1 shape in the project ledger without touching the user ledger', () => {
+    const userOptions = { configRoot };
+    recordCompletedInstall({ ...userOptions, harness: 'pi', version: '1.0.0' });
+    const userPath = getInstallLedgerPath(userOptions);
+    const before = readFileSync(userPath, 'utf8');
+
+    const result = recordCompletedInstall({
+      configRoot,
+      scope: 'project',
+      projectRoot,
+      harness: 'opencode',
+      version: '2.0.0',
+    });
+    expect(result).toMatchObject({
+      success: true,
+      path: join(projectRoot, '.thoth-agents', 'install-state.json'),
+    });
+    expect(
+      JSON.parse(
+        readFileSync(
+          join(projectRoot, '.thoth-agents', 'install-state.json'),
+          'utf8',
+        ),
+      ),
+    ).toEqual({
+      schemaVersion: 1,
+      harnesses: { opencode: { version: '2.0.0' } },
+    });
+    expect(readFileSync(userPath, 'utf8')).toBe(before);
+    expect(
+      readInstallLedger({ configRoot, scope: 'project', projectRoot }),
+    ).toMatchObject({ status: 'valid' });
+    expect(readInstallLedger({ configRoot })).toMatchObject({
+      status: 'valid',
+      ledger: { harnesses: { pi: { version: '1.0.0' } } },
+    });
+  });
+});

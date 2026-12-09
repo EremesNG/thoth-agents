@@ -1,0 +1,289 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { writePiPackageReceipt } from './cli/pi-package-receipt';
+import piExtension, { type PiExtensionApi } from './pi';
+
+type PiHandler = Parameters<PiExtensionApi['on']>[1];
+
+const SOURCE = 'npm:thoth-agents@0.3.12';
+const ROLES = ['explorer', 'oracle', 'designer', 'worker'] as const;
+const roots: string[] = [];
+
+afterEach(() => {
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true });
+});
+
+function sandbox() {
+  const root = mkdtempSync(join(tmpdir(), 'thoth-pi-project-runtime-'));
+  roots.push(root);
+  const packageRoot = join(root, 'package');
+  mkdirSync(join(packageRoot, 'pi', 'agents'), { recursive: true });
+  for (const role of ROLES)
+    writeFileSync(
+      join(packageRoot, 'pi', 'agents', `thoth-${role}.md`),
+      `---\nname: thoth-${role}\nmanaged-by: thoth-agents\n---\n`,
+    );
+  const cwd = join(root, 'project');
+  const piRoot = join(root, 'home', '.pi', 'agent');
+  mkdirSync(cwd, { recursive: true });
+  mkdirSync(piRoot, { recursive: true });
+  return { root, packageRoot, cwd, piRoot };
+}
+
+function declare(cwd: string, source = SOURCE): void {
+  mkdirSync(join(cwd, '.pi'), { recursive: true });
+  writeFileSync(
+    join(cwd, '.pi', 'settings.json'),
+    JSON.stringify({ packages: [source] }),
+  );
+}
+
+function receipt(cwd: string, source = SOURCE): void {
+  const result = writePiPackageReceipt(
+    {
+      schemaVersion: 1,
+      owner: 'thoth-agents',
+      scope: 'project',
+      packageName: 'thoth-agents',
+      source,
+      installSource: source,
+      version: '0.3.12',
+      manifestSha256: 'a'.repeat(64),
+      extensionSha256: 'b'.repeat(64),
+    },
+    { scope: 'project', projectRoot: cwd },
+  );
+  expect(result.success).toBe(true);
+}
+
+function snapshot(root: string): Record<string, string> {
+  const entries: Record<string, string> = {};
+  const walk = (dir: string) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else entries[path] = readFileSync(path).toString('hex');
+    }
+  };
+  walk(root);
+  return entries;
+}
+
+function seedGlobalLibrarian(piRoot: string): void {
+  const retired = readFileSync(
+    new URL('./cli/fixtures/pi-v0.18-retired-librarian.md', import.meta.url),
+    'utf8',
+  );
+  for (const [name, content] of [
+    ['thoth-librarian.md', retired],
+    [
+      'thoth-explorer.md',
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\ndisallowed_tools: fetch_content\n---\n',
+    ],
+  ] as const) {
+    const path = join(piRoot, 'agents', name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+  }
+}
+
+function seedProjectLibrarianOverlay(cwd: string): string {
+  const overlay = join(cwd, '.pi', 'subagents.json');
+  writeFileSync(
+    overlay,
+    JSON.stringify({
+      agents: { librarian: { tools: { add: ['custom_docs'] } } },
+    }),
+  );
+  return overlay;
+}
+
+function startSession(
+  paths: ReturnType<typeof sandbox>,
+  trust: 'trusted' | 'untrusted' | 'unknown' = 'trusted',
+): ReturnType<typeof vi.fn> {
+  const handlers = new Map<string, PiHandler>();
+  const notify = vi.fn();
+  piExtension(
+    { on: (name, handler) => handlers.set(name, handler) },
+    { packageRoot: paths.packageRoot, piRoot: paths.piRoot },
+  );
+  handlers.get('session_start')?.(
+    {},
+    {
+      cwd: paths.cwd,
+      ui: { notify },
+      ...(trust === 'unknown'
+        ? {}
+        : { isProjectTrusted: () => trust === 'trusted' }),
+    },
+  );
+  return notify;
+}
+
+const projectAgents = (cwd: string) => join(cwd, '.pi', 'agents');
+
+describe('Pi runtime project scope (D-5)', () => {
+  test('a trusted project with a declaration and matching receipt syncs specialists only into the project', () => {
+    const paths = sandbox();
+    declare(paths.cwd);
+    receipt(paths.cwd);
+    const before = snapshot(paths.piRoot);
+
+    startSession(paths);
+
+    for (const role of ROLES)
+      expect(
+        existsSync(join(projectAgents(paths.cwd), `thoth-${role}.md`)),
+      ).toBe(true);
+    expect(snapshot(paths.piRoot)).toEqual(before);
+    expect(existsSync(join(paths.piRoot, 'agents'))).toBe(false);
+  });
+
+  test.each([
+    'untrusted',
+    'unknown',
+  ] as const)('%s native trust prevents project and global writes despite a matching receipt', (trust) => {
+    const paths = sandbox();
+    declare(paths.cwd);
+    receipt(paths.cwd);
+    seedProjectLibrarianOverlay(paths.cwd);
+    seedGlobalLibrarian(paths.piRoot);
+    const projectBefore = snapshot(paths.cwd);
+    const globalBefore = snapshot(paths.piRoot);
+
+    const notify = startSession(paths, trust);
+
+    expect(existsSync(projectAgents(paths.cwd))).toBe(false);
+    expect(snapshot(paths.cwd)).toEqual(projectBefore);
+    expect(snapshot(paths.piRoot)).toEqual(globalBefore);
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Skipped Pi project writes: native project trust',
+      ),
+      'warning',
+    );
+  });
+
+  test('declaration without a receipt skips sync with a diagnostic and no global write', () => {
+    const paths = sandbox();
+    declare(paths.cwd);
+    const before = snapshot(paths.piRoot);
+
+    const notify = startSession(paths);
+
+    expect(existsSync(projectAgents(paths.cwd))).toBe(false);
+    expect(snapshot(paths.piRoot)).toEqual(before);
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining('receipt'),
+      'warning',
+    );
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining('Skipped Pi project specialist sync'),
+      'warning',
+    );
+  });
+
+  test('a receipt bound to a different source does not authorize sync', () => {
+    const paths = sandbox();
+    declare(paths.cwd, 'npm:thoth-agents@0.3.13');
+    receipt(paths.cwd);
+
+    const notify = startSession(paths);
+
+    expect(existsSync(projectAgents(paths.cwd))).toBe(false);
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining('not declared'),
+      'warning',
+    );
+  });
+
+  test('an invalid receipt does not authorize sync', () => {
+    const paths = sandbox();
+    declare(paths.cwd);
+    mkdirSync(join(paths.cwd, '.thoth-agents'), { recursive: true });
+    writeFileSync(join(paths.cwd, '.thoth-agents', 'pi-package.json'), '{}');
+
+    const notify = startSession(paths);
+
+    expect(existsSync(projectAgents(paths.cwd))).toBe(false);
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining('invalid'),
+      'warning',
+    );
+  });
+
+  test('no declaration keeps the existing user behavior', () => {
+    const paths = sandbox();
+    // A receipt alone is not evidence of project scope.
+    receipt(paths.cwd);
+
+    startSession(paths, 'unknown');
+
+    for (const role of ROLES)
+      expect(existsSync(join(paths.piRoot, 'agents', `thoth-${role}.md`))).toBe(
+        true,
+      );
+    expect(existsSync(projectAgents(paths.cwd))).toBe(false);
+  });
+
+  test('declarations of unrelated packages do not make the directory project-scoped', () => {
+    const paths = sandbox();
+    declare(paths.cwd, 'npm:some-other-package@1.0.0');
+
+    startSession(paths);
+
+    expect(existsSync(join(paths.piRoot, 'agents', 'thoth-worker.md'))).toBe(
+      true,
+    );
+  });
+
+  test.each([
+    'with a matching receipt',
+    'without a receipt',
+  ])('migratable global librarian definitions stay byte-identical (%s)', (mode) => {
+    const paths = sandbox();
+    seedGlobalLibrarian(paths.piRoot);
+    declare(paths.cwd);
+    if (mode === 'with a matching receipt') receipt(paths.cwd);
+    const before = snapshot(paths.piRoot);
+
+    startSession(paths);
+    startSession(paths);
+
+    expect(snapshot(paths.piRoot)).toEqual(before);
+    expect(existsSync(join(paths.piRoot, 'agents', 'thoth-librarian.md'))).toBe(
+      true,
+    );
+    expect(existsSync(join(paths.piRoot, 'agents', 'thoth-worker.md'))).toBe(
+      false,
+    );
+  });
+
+  test('the project overlay migration still applies without touching global files', () => {
+    const paths = sandbox();
+    seedGlobalLibrarian(paths.piRoot);
+    declare(paths.cwd);
+    const overlay = seedProjectLibrarianOverlay(paths.cwd);
+    const before = snapshot(paths.piRoot);
+
+    startSession(paths);
+
+    expect(JSON.parse(readFileSync(overlay, 'utf8'))).toEqual({
+      agents: { 'thoth-explorer': { tools: { add: ['custom_docs'] } } },
+    });
+    expect(snapshot(paths.piRoot)).toEqual(before);
+  });
+});

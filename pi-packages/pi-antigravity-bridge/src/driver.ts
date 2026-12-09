@@ -20,7 +20,7 @@ import { resolveAgyCommand } from "./agy-runtime.js";
 import { removeStagedAgyHome } from "./acp/home.js";
 import { onOwnedProcessSettled, spawnOwnedProcess, type OwnedProcess } from "./owned-process.js";
 import { randomUUID } from "node:crypto";
-import { parseAgyLine } from "./stream-events.js";
+import { addBilling, parseAgyLine, type AgyStepUpdate } from "./stream-events.js";
 import { isKnownNoiseLine, MAX_FRAME_BYTES, stripGluedNoise } from "./frame-guard.js";
 import { bridgeMcpConfigDir, bridgeMcpConfigExists } from "./mcp-server.js";
 import { gateHooksStaged } from "./approval-hook.js";
@@ -73,6 +73,7 @@ interface ActiveTurn {
 	onAbort?: () => void;
 	response: string;
 	usage?: AgyUsage;
+	billedStepIds: Set<number>;
 	conversationId?: string;
 	/** Wall clock at turn creation; the parked-turn probe filters
 	 *  transcript steps to those written after this. */
@@ -145,20 +146,6 @@ function makeHandle(turn: ActiveTurn): TurnHandle {
 
 function nowIso(): string {
 	return new Date().toISOString().slice(11, 19);
-}
-
-/** True when any usage counter carries a real value. The silent over-cap
- *  drop reports all-zero usage (no model call happened); a turn that burned
- *  any tokens demonstrably reached the model. */
-function hasTokenEvidence(usage: AgyUsage | undefined): boolean {
-	if (!usage) return false;
-	return (
-		(usage.input_tokens ?? 0) > 0 ||
-		(usage.output_tokens ?? 0) > 0 ||
-		(usage.thinking_tokens ?? 0) > 0 ||
-		(usage.cache_read_tokens ?? 0) > 0 ||
-		(usage.total_tokens ?? 0) > 0
-	);
 }
 
 /** True when `next` is a cumulative resend of `accumulated` (it repeats every
@@ -385,6 +372,7 @@ export class StreamDriver implements TurnDriver {
 			overallRemainingMs: null,
 			sawResult: false,
 			sawModelStep: false,
+			billedStepIds: new Set(),
 			cumulativeText: undefined,
 			parks: 0,
 			nativeTools: new Set(),
@@ -624,10 +612,6 @@ export class StreamDriver implements TurnDriver {
 					turn.conversationId = parsed.conversationId;
 					this.#boundConversation = parsed.conversationId;
 				}
-				if (parsed.usage) {
-					turn.usage = parsed.usage;
-					emit(turn, { type: "usage", usage: parsed.usage });
-				}
 				break;
 			}
 			case "step": {
@@ -636,12 +620,9 @@ export class StreamDriver implements TurnDriver {
 					turn.conversationId = s.conversation_id;
 					this.#boundConversation = s.conversation_id;
 				}
-				if (s.usage) {
-					turn.usage = s.usage;
-					emit(turn, { type: "usage", usage: s.usage });
-				}
 				if (s.step_type === "agent_response") {
 					turn.sawModelStep = true;
+					this.#recordStepUsage(turn, s);
 					const text =
 						typeof s.text_delta === "string"
 							? s.text_delta
@@ -708,7 +689,7 @@ export class StreamDriver implements TurnDriver {
 				turn.sawResult = true;
 				const r = parsed.result;
 				if (r.conversation_id) turn.conversationId = r.conversation_id;
-				if (r.usage) turn.usage = r.usage;
+				// result.usage is process-cumulative, not evidence or billing for this prompt.
 				// agy reports SUCCESS on live stream-json runs (OK seen in older builds).
 				const ok = r.status === "OK" || r.status === "SUCCESS";
 				const status = ok ? "OK" : "ERROR";
@@ -721,7 +702,7 @@ export class StreamDriver implements TurnDriver {
 					unrecognizedResult: !ok && r.status !== "ERROR" && r.status !== "FAILURE" && r.status !== "FAILED",
 					response,
 					error: status === "ERROR" ? (r.error ?? "agy reported an error") : undefined,
-					usage: r.usage ?? turn.usage,
+					usage: turn.usage,
 					finished: true,
 					aborted: false,
 				});
@@ -730,6 +711,28 @@ export class StreamDriver implements TurnDriver {
 			default:
 				break;
 		}
+	}
+
+	#recordStepUsage(turn: ActiveTurn, step: AgyStepUpdate): void {
+		if (step.state !== "DONE" || !step.usage) return;
+		const id = step.step_index;
+		if (id !== undefined && turn.billedStepIds.has(id)) return;
+		const { input_tokens, output_tokens, thinking_tokens, cache_read_tokens, cache_write_tokens } = step.usage;
+		const count = (n: number | undefined) => n !== undefined && Number.isSafeInteger(n) && n >= 0 ? n : undefined;
+		const input = count(input_tokens);
+		const output = count(output_tokens);
+		const cacheRead = count(cache_read_tokens) ?? 0;
+		const billing = {
+			input_tokens: input ?? 0,
+			output_tokens: (output ?? 0) + (count(thinking_tokens) ?? 0),
+			cache_read_tokens: cacheRead,
+			cache_write_tokens: count(cache_write_tokens) ?? 0,
+		};
+		if (id !== undefined) turn.billedStepIds.add(id);
+		// Unlike billing, the context gauge is the last step, excluding thoughts.
+		const occupancy = input !== undefined && output !== undefined ? input + cacheRead + output : undefined;
+		turn.usage = { ...addBilling(turn.usage, billing), total_tokens: occupancy };
+		emit(turn, { type: "usage", usage: billing, observedOccupancy: occupancy });
 	}
 
 	#appendAgentText(turn: ActiveTurn, text: string): void {
@@ -783,16 +786,12 @@ export class StreamDriver implements TurnDriver {
 		turn.wake = [];
 		// Evidence fields every consumer can rely on. modelOutputSeen separates a
 		// real (if terse) turn from agy's silent over-cap drop, which settles
-		// SUCCESS with NO model step, empty response, and zero usage (issue #2).
-		const usage = outcome.usage ?? turn.usage;
+		// SUCCESS with NO model step and empty response (issue #2).
 		const enriched: TurnOutcome = {
 			...outcome,
-			usage,
+			usage: outcome.usage ?? turn.usage,
 			sawResult: turn.sawResult,
-			modelOutputSeen:
-				turn.sawModelStep ||
-				outcome.response.length > 0 ||
-				hasTokenEvidence(usage),
+			modelOutputSeen: turn.sawModelStep || outcome.response.length > 0,
 		};
 		void waitWithDeadline(this.#termination, turn.request.startupTimeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS, "outcome termination").then(
 			() => turn.resolve(enriched),

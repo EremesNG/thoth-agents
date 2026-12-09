@@ -4,9 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach } from 'vitest';
 import { SubagentHistoryStore } from '../../src/history.js';
 import { SubagentManager } from '../../src/manager.js';
-import type { SubagentRunner } from '../../src/types.js';
+import type { SubagentIsolation, SubagentRunner } from '../../src/types.js';
 
-export function installSubagentTestEnv() {
+export function installSubagentTestEnv(isolation?: SubagentIsolation) {
   const managers = new Set<SubagentManager>();
   const stores = new Set<SubagentHistoryStore>();
   let tmp = '';
@@ -17,7 +17,15 @@ export function installSubagentTestEnv() {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-subagents-test-'));
     oldAgentDir = process.env.PI_CODING_AGENT_DIR;
     oldHistoryDbPath = process.env.PI_SUBAGENTS_HISTORY_DB_PATH;
-    process.env.PI_CODING_AGENT_DIR = path.join(tmp, 'isolated-agent');
+    const agentDir = path.join(tmp, 'isolated-agent');
+    process.env.PI_CODING_AGENT_DIR = agentDir;
+    if (isolation) {
+      fs.mkdirSync(agentDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(agentDir, 'subagents.json'),
+        JSON.stringify({ isolation }),
+      );
+    }
     process.env.PI_SUBAGENTS_HISTORY_DB_PATH = path.join(
       tmp,
       'global-agent',

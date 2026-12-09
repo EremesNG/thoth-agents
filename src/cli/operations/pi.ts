@@ -22,6 +22,10 @@ import {
   type InstallLedgerOptions,
 } from '../install-ledger';
 import {
+  assertProjectContainment,
+  getProjectApplyDestinations,
+} from '../install-scope';
+import {
   getPiOwnedSkillEntries,
   inspectPiPackageSkills,
 } from '../owned-skills';
@@ -49,6 +53,7 @@ import {
   parsePiPackageList,
   piIncumbentDelegationRecovery,
   piIncumbentTodoRecovery,
+  readPiProjectPackages,
   resolvePiPreservationPackages,
   writePiManagedText,
 } from '../pi-install';
@@ -75,6 +80,7 @@ import {
   getRequiredSkillInstallCommand,
   installRequiredSkill,
   REQUIRED_SKILLS,
+  requiredSkillProjectRoot,
 } from '../skills';
 import { getThothMemSetupCommand } from '../thoth-mem-install';
 import type {
@@ -333,9 +339,24 @@ function runtimeDiagnostic(
   );
 }
 
+/** Ledger/receipt options for the operation's scope (project paths in project scope). */
+function piLedgerOptions(context: PiOperationContext): InstallLedgerOptions {
+  const options = context.installLedgerOptions ?? {
+    env: context.env,
+    homeDir: context.homeDir,
+  };
+  return context.scope === 'project'
+    ? {
+        ...options,
+        scope: 'project',
+        projectRoot: context.projectRoot ?? context.cwd,
+      }
+    : options;
+}
+
 function piStatusExecutor(
   context: PiOperationContext,
-  piRoot: string,
+  piRoot: string | undefined,
 ): PiCommandExecutor {
   const env = {
     ...process.env,
@@ -343,19 +364,19 @@ function piStatusExecutor(
     ...(context.homeDir
       ? { HOME: context.homeDir, USERPROFILE: context.homeDir }
       : {}),
-    PI_CODING_AGENT_DIR: piRoot,
+    ...(piRoot ? { PI_CODING_AGENT_DIR: piRoot } : {}),
   };
   const timeout = 5_000;
   const windowsPiCli =
     process.platform === 'win32'
       ? findPiWindowsCli({ env, timeout })
       : undefined;
-  return (command, args) => {
+  return (command, args, options) => {
     const cli = command === 'pi' ? windowsPiCli : undefined;
     const result = spawnSync(
       cli ? process.execPath : command,
       cli ? [cli, ...args] : [...args],
-      { windowsHide: true, encoding: 'utf8', timeout, env },
+      { windowsHide: true, encoding: 'utf8', timeout, env, cwd: options?.cwd },
     );
     return {
       exitCode: result.status,
@@ -426,11 +447,21 @@ function statusFromPlan(
         'Managed MCP entry evidence only; no live provider request was observed.',
     });
   }
+  const targetScope = plan.paths.scope;
+  const isProject = targetScope === 'project';
   const execute =
-    context.piCommandExecutor ?? piStatusExecutor(context, plan.paths.piRoot);
+    context.piCommandExecutor ??
+    piStatusExecutor(context, isProject ? undefined : plan.paths.piRoot);
   const node = execute('node', ['--version']);
-  const pi = execute('pi', ['--version']);
-  const packages = execute('pi', ['list', '--no-approve']);
+  const projectRoot = plan.paths.projectRoot;
+  const pi = projectRoot
+    ? execute('pi', ['--version'], { cwd: projectRoot })
+    : execute('pi', ['--version']);
+  // Status is read-only: project scope reads the project settings instead of
+  // asking Pi to trust the project through `pi list --approve`.
+  const packages = isProject
+    ? { exitCode: 0, stdout: '', stderr: '' }
+    : execute('pi', ['list', '--no-approve']);
   targets.unshift(
     {
       kind: 'surface',
@@ -457,8 +488,19 @@ function statusFromPlan(
       observed: pi.stdout.trim() || pi.stderr.trim() || 'unavailable',
     },
   );
-  const configuredPackages =
-    packages.exitCode === 0 ? parsePiPackageList(packages.stdout) : [];
+  const configuredPackages: PiConfiguredPackage[] = (() => {
+    if (packages.exitCode !== 0) return [];
+    if (!isProject) return parsePiPackageList(packages.stdout);
+    try {
+      return readPiProjectPackages(plan.options);
+    } catch {
+      // Malformed project settings already surface as a plan blocker.
+      return [];
+    }
+  })();
+  const listing = isProject
+    ? configuredPackages.map(({ source }) => source).join('\n')
+    : packages.stdout;
   const incumbentDelegation = findPiIncumbentDelegation(configuredPackages);
   const incumbentTodos = [
     ...findPiIncumbentTodos(configuredPackages),
@@ -501,6 +543,7 @@ function statusFromPlan(
         externalSpec,
         externalSpec.id !== 'delegation' ||
           plan.options.runtimePackageRoot !== undefined,
+        targetScope,
       );
       target.state = inspected.state;
       target.observed =
@@ -509,12 +552,9 @@ function statusFromPlan(
       const packageName = target.path
         ?.replace(/^npm:/, '')
         .replace(/@[^@]+$/, '');
-      target.state = hasExactInstalledPiPackage(
-        packages.stdout,
-        target.path ?? '',
-      )
+      target.state = hasExactInstalledPiPackage(listing, target.path ?? '')
         ? 'installed'
-        : packageName && packages.stdout.includes(packageName)
+        : packageName && listing.includes(packageName)
           ? 'drift'
           : 'missing';
       target.observed = target.state;
@@ -540,10 +580,7 @@ function statusFromPlan(
       observed: incumbentTodo.source,
       description: incumbentTodoRecovery(incumbentTodo),
     });
-  const receiptOptions = context.installLedgerOptions ?? {
-    env: context.env,
-    homeDir: context.homeDir,
-  };
+  const receiptOptions = piLedgerOptions(context);
   const receipt = readPiPackageReceipt(receiptOptions);
   const firstPartyPackages = getPiFirstPartyPackages(
     configuredPackages,
@@ -551,10 +588,13 @@ function statusFromPlan(
   );
   const ownership = classifyPiPackageOwnership({
     receipt,
-    globalPackages: firstPartyPackages.filter(({ scope }) => scope === 'user'),
-    projectPackages: firstPartyPackages.filter(
-      ({ scope }) => scope === 'project',
+    globalPackages: firstPartyPackages.filter(
+      ({ scope }) => scope === targetScope,
     ),
+    // A project status ignores user-scope copies.
+    projectPackages: isProject
+      ? []
+      : firstPartyPackages.filter(({ scope }) => scope === 'project'),
   });
   targets.push({
     kind: 'file',
@@ -585,7 +625,7 @@ function statusFromPlan(
   if (receipt.status === 'valid') {
     const configuredCandidates = firstPartyPackages.filter(
       ({ scope, source }) =>
-        scope === 'user' && source === receipt.receipt.source,
+        scope === targetScope && source === receipt.receipt.source,
     );
     const configuredPackage = configuredCandidates[0];
     const configuredPath = configuredPackage?.installedPath;
@@ -688,6 +728,8 @@ function statusFromPlan(
     getCliManagedInstallVersionTarget('pi', {
       env: context.env,
       homeDir: context.homeDir,
+      scope: context.scope,
+      projectRoot: context.projectRoot,
     }),
   );
   const fileStates = targets.map((target) => target.state);
@@ -806,6 +848,12 @@ function contextPlan(context: PiOperationContext, dryRun = true): PiSetupPlan {
   return build({
     dryRun,
     cwd: context.cwd,
+    ...(context.scope === 'project'
+      ? {
+          scope: 'project' as const,
+          projectRoot: context.projectRoot ?? context.cwd,
+        }
+      : {}),
     env: context.env,
     homeDir: context.homeDir,
     commandExecutor: context.piCommandExecutor,
@@ -813,7 +861,7 @@ function contextPlan(context: PiOperationContext, dryRun = true): PiSetupPlan {
       context.packageRoot ?? (version.ok ? version.packageRoot : undefined),
     runtimePackageRoot: context.runtimePackageRoot,
     expectedVersion: version.ok ? version.version : undefined,
-    receiptOptions: context.installLedgerOptions,
+    receiptOptions: piLedgerOptions(context),
   });
 }
 
@@ -904,13 +952,18 @@ function piPlan(
       : 'unavailable until the first-party Pi package is receipt-validated',
   });
   if (complete) {
+    const providerCommand = getThothMemSetupCommand('pi', true, {
+      projectRoot: setup.paths.projectRoot,
+    });
     items.push(
       {
         title: 'Install four required external skills for Pi',
         target: { kind: 'skill', label: 'Pi required external skills' },
         preview: JSON.stringify(
           REQUIRED_SKILLS.map((skill) =>
-            getRequiredSkillInstallCommand(skill, 'pi'),
+            getRequiredSkillInstallCommand(skill, 'pi', {
+              projectRoot: requiredSkillProjectRoot(context),
+            }),
           ),
           null,
           2,
@@ -919,21 +972,13 @@ function piPlan(
       {
         title: 'Run provider-owned thoth-mem setup pi',
         target: { kind: 'surface', label: 'Provider setup' },
-        preview: (() => {
-          const cmd = getThothMemSetupCommand('pi', true);
-          return `${cmd.command} ${cmd.args.join(' ')}`;
-        })(),
+        preview: `${providerCommand.command} ${providerCommand.args.join(' ')}`,
       },
       {
         title: 'Record completed Pi CLI install',
         target: {
           kind: 'file',
-          path: getInstallLedgerPath(
-            context.installLedgerOptions ?? {
-              env: context.env,
-              homeDir: context.homeDir,
-            },
-          ),
+          path: getInstallLedgerPath(piLedgerOptions(context)),
           label: 'CLI-managed install version',
         },
         preview: version.ok
@@ -1250,6 +1295,22 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
     return reject(
       'Pi operation plan is not applicable or was not built in this process.',
     );
+  if (source.setup.paths.scope === 'project') {
+    try {
+      assertProjectContainment(
+        source.setup.paths.projectRoot ?? source.context.cwd,
+        getProjectApplyDestinations(
+          'pi',
+          plan.action === 'sync' || plan.action === 'model-config'
+            ? plan.action
+            : 'install',
+        ),
+        piLedgerOptions(source.context),
+      );
+    } catch (error) {
+      return reject(String(error));
+    }
+  }
   if (plan.action === 'model-config' && source.model) {
     if (!source.modelSnapshot)
       return reject(
@@ -1327,16 +1388,19 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
         resources.error ?? 'Pi specialist sync failed.',
         fileTargets(changed),
       );
-    const migration = migrateLegacyPiResources({
-      packageRoot,
-      piRoot: fresh.paths.piRoot,
-    });
-    changed.push(...migration.changed);
-    if (!migration.success)
-      return reject(
-        migration.error ?? 'Pi legacy migration failed.',
-        fileTargets(changed),
-      );
+    // Legacy migration rewrites the user's Pi agent directory; skip it in project scope.
+    if (fresh.paths.scope === 'user') {
+      const migration = migrateLegacyPiResources({
+        packageRoot,
+        piRoot: fresh.paths.piRoot,
+      });
+      changed.push(...migration.changed);
+      if (!migration.success)
+        return reject(
+          migration.error ?? 'Pi legacy migration failed.',
+          fileTargets(changed),
+        );
+    }
     return {
       harness: 'pi',
       action: plan.action,
@@ -1388,6 +1452,7 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
     for (const skill of REQUIRED_SKILLS) {
       const installed = installSkill(skill, 'pi', {
         homeDir: source.context.homeDir,
+        projectRoot: requiredSkillProjectRoot(source.context),
       });
       if (installed.status === 'failed')
         return reject(`Failed to install required Pi skill: ${skill.name}.`, [
@@ -1411,10 +1476,7 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
       dryRun: false,
       cwd: source.context.cwd,
       runThothMemSetup: source.context.runThothMemSetup,
-      ledgerOptions: source.context.installLedgerOptions ?? {
-        env: source.context.env,
-        homeDir: source.context.homeDir,
-      },
+      ledgerOptions: piLedgerOptions(source.context),
     });
     const completionEvidence = getInstallCompletionEvidence(completion, {
       codePrefix: 'pi',

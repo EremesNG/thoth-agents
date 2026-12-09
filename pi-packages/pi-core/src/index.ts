@@ -50,6 +50,15 @@ export {
   registerDecorativeOverlay,
 } from './decorative-overlay.js';
 export { formatDuration } from './duration.js';
+export type {
+  EventLoopLagMonitor,
+  LagDetail,
+  LagDetailInput,
+} from './event-loop-lag.js';
+export {
+  installEventLoopLagMonitor,
+  measureLagSpan,
+} from './event-loop-lag.js';
 export type { NativeToolActivity } from './native-tool-activity.js';
 export {
   beginNativeTool,
@@ -61,6 +70,15 @@ export type {
   OwnedOverlayOptions,
 } from './owned-overlay.js';
 export { openOwnedOverlay, settleOwnedOverlays } from './owned-overlay.js';
+export type {
+  ProcessMarkerSweepResult,
+  ProcessMarkerSweepSystem,
+} from './process-marker-sweep.js';
+export {
+  createSubagentHostMarker,
+  SUBAGENT_HOST_MARKER_ENV,
+  sweepSubagentHostMarker,
+} from './process-marker-sweep.js';
 export type {
   ProviderLimitEntry,
   ProviderLimitListener,

@@ -8,6 +8,7 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 ### Changed
 
 - Explain how to order extensions when an Antigravity request from a compaction or tree hook has no live owner in a shared-runtime host. Requests without a live owner still fail without falling back to another session.
+- Estimate API-equivalent costs for every Antigravity model using Pi's prices, a compact models.dev cache refreshed off Pi's main thread, or an offline catalog proxy. Zero-rate components stay zero.
 
 ## [0.10.2] - 2026-12-03
 

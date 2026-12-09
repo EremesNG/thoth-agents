@@ -10,6 +10,7 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readSubagentsConfig } from '../../src/config.js';
+import { processSubagentRunner } from '../../src/process-host/runner.js';
 import { sdkSubagentRunner } from '../../src/runner/sdk-runner.js';
 import type { SubagentRunner } from '../../src/types.js';
 import { fixtureProvider } from './fixtures/provider-fixture.js';
@@ -95,12 +96,17 @@ async function fixture({
   stalledShutdown = false,
   nested = false,
   resources = 'lean' as 'lean' | 'full',
+  isolation = 'inline' as 'inline' | 'process',
 } = {}) {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'subagents-mcp-'));
   const parentCwd = path.join(root, 'project');
   const cwd = nested ? path.join(parentCwd, 'nested') : parentCwd;
   const agentDir = path.join(root, 'agent');
   const trace = path.join(root, 'hooks');
+  const activeToolsFile = path.join(root, 'active-tools.json');
+  const providerModule = fileURLToPath(
+    new URL('./fixtures/provider-fixture.ts', import.meta.url),
+  );
   sdkFixture.hooksFile = trace;
   fs.mkdirSync(cwd, { recursive: true });
   const marker = (name: string) => path.join(cwd, `${name}.pid`);
@@ -109,7 +115,16 @@ async function fixture({
   fs.writeFileSync(
     observer,
     `import fs from 'node:fs';
+${isolation === 'process' ? `import { fixtureProvider } from ${JSON.stringify(providerModule)};` : ''}
 export default (pi) => {
+  ${
+    isolation === 'process'
+      ? `
+  pi.registerProvider('mcp-fixture', fixtureProvider('done'));
+  pi.on('before_agent_start', () => fs.writeFileSync(${JSON.stringify(activeToolsFile)}, JSON.stringify(pi.getActiveTools())));
+  `
+      : ''
+  }
   const trace = ${JSON.stringify(trace)};
   pi.on('session_start', (_event, ctx) => { fs.appendFileSync(trace, 'startup:' + ctx.hasUI + ':' + performance.now() + '\\n'); });
   pi.on('session_shutdown', () => {
@@ -189,6 +204,10 @@ export default (pi) => {
     parentCwd,
     agentDir,
     requests,
+    activeTools: (): string[] =>
+      isolation === 'inline'
+        ? requests[0].tools
+        : JSON.parse(fs.readFileSync(activeToolsFile, 'utf8')),
     events,
     timeline,
     hooks,
@@ -229,7 +248,9 @@ export default (pi) => {
         ask?: boolean;
       } = {},
     ) {
-      return sdkSubagentRunner({
+      const runner =
+        isolation === 'process' ? processSubagentRunner : sdkSubagentRunner;
+      return runner({
         definition: {
           name: 'worker',
           description: 'test',
@@ -502,17 +523,57 @@ describe('stock pi-mcp-adapter with the real SDK', () => {
   });
 
   it.each([
-    { policy: 'ask', trusted: true, approval: true, admitted: true },
-    { policy: 'ask', trusted: true, approval: false, admitted: false },
-    { policy: 'allow', trusted: true, approval: false, admitted: true },
-    { policy: 'allow', trusted: false, approval: true, admitted: false },
-  ] as const)('honors headless project policy $policy (trusted=$trusted, approval=$approval)', async ({
+    {
+      isolation: 'inline',
+      policy: 'ask',
+      trusted: true,
+      approval: true,
+      admitted: true,
+    },
+    {
+      isolation: 'process',
+      policy: 'ask',
+      trusted: true,
+      approval: true,
+      admitted: true,
+    },
+    {
+      isolation: 'inline',
+      policy: 'ask',
+      trusted: true,
+      approval: false,
+      admitted: false,
+    },
+    {
+      isolation: 'inline',
+      policy: 'allow',
+      trusted: true,
+      approval: false,
+      admitted: true,
+    },
+    {
+      isolation: 'inline',
+      policy: 'allow',
+      trusted: false,
+      approval: true,
+      admitted: false,
+    },
+    {
+      isolation: 'process',
+      policy: 'allow',
+      trusted: false,
+      approval: true,
+      admitted: false,
+    },
+  ] as const)('honors $isolation headless project policy $policy (trusted=$trusted, approval=$approval)', async ({
+    isolation,
     policy,
     trusted,
     approval,
     admitted,
   }) => {
-    const f = await fixture({ trusted });
+    const f = await fixture({ trusted, isolation, deadline: 10_000 });
+    if (!trusted) new ProjectTrustStore(f.agentDir).set(f.cwd, true);
     const serverName = 'project-studio';
     const tool = 'mcp__project_studio';
     const definition = f.server('project');
@@ -545,7 +606,7 @@ describe('stock pi-mcp-adapter with the real SDK', () => {
     expect(result.result).toBe('done');
     expect(f.hooks()).toMatch(/^startup:false:/m);
     expect(fs.existsSync(f.marker('project'))).toBe(admitted);
-    expect(f.requests[0].tools.includes(tool)).toBe(admitted);
+    expect(f.activeTools().includes(tool)).toBe(admitted);
     expect(result.dropped_tools).toEqual(admitted ? [] : [tool]);
     if (!admitted) {
       expect(
@@ -557,7 +618,7 @@ describe('stock pi-mcp-adapter with the real SDK', () => {
           : 'blocked by project trust',
       );
     }
-  });
+  }, 30_000);
 });
 
 it.each([

@@ -13,7 +13,7 @@ vi.mock('../../src/model-profiles-ui.js', () => ({
 import extension from '../../src/extension/subagents-extension.js';
 import { runSubagentModelsCommand } from '../../src/model-profiles-ui.js';
 
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 it('restores session selection on session_start and exposes persisted set/clear to the panel without config writes', async () => {
   env.writeAgent('analyst');
   const store = new ModelProfileStore({ cwd: env.tmp });

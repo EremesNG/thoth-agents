@@ -1019,8 +1019,10 @@ function cachedToolComponent(
   toolDefinition: unknown,
 ): any {
   const cacheId = item.tool_call_id ?? item.id;
+  // A renderer can appear later via the parent tool accessor.
   const shouldReuse = Boolean(
-    context.taskId &&
+    toolDefinition &&
+      context.taskId &&
       cacheId &&
       (isActiveToolStatus(item.status) ||
         toolComponentCacheByTask.get(context.taskId!)?.has(cacheId!)),
@@ -1068,6 +1070,8 @@ function renderToolItem(
   width: number,
 ): string[] {
   const kit = refreshToolDefinitionCaches();
+  // Snapshots from a process host contain the tool name and payload, not its
+  // renderers. Resolve the same live parent definitions as for inline tools.
   const published = getPublishedToolDefinition(item.name);
   const toolDefinition =
     !kit && published
@@ -1087,7 +1091,8 @@ function renderToolItem(
           kit,
         );
   const componentCtor = loadPiComponents()?.ToolExecutionComponent;
-  if (typeof componentCtor === 'function' && context.tui && toolDefinition) {
+  // With no definition, Pi renders its native generic tool card.
+  if (typeof componentCtor === 'function' && context.tui) {
     try {
       const component = cachedToolComponent(
         item,

@@ -16,7 +16,7 @@ import type { SubagentActivity, SubagentTask } from '../src/types.js';
 import { formatTaskSummary } from '../src/ui/background-widget.js';
 import { installSubagentTestEnv } from './helpers/subagent-test-helpers.js';
 
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 
 function collectSnapshots() {
   const events = createEventBus();

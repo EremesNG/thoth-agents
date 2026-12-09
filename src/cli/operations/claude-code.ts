@@ -21,6 +21,10 @@ import {
   type InstallLedgerOptions,
 } from '../install-ledger';
 import {
+  assertProjectContainment,
+  getProjectApplyDestinations,
+} from '../install-scope';
+import {
   type ExecutingPackageVersionResult,
   resolveExecutingPackageVersion,
 } from '../package-version';
@@ -29,6 +33,7 @@ import {
   getRequiredSkillPath,
   installRequiredSkill,
   REQUIRED_SKILLS,
+  requiredSkillProjectRoot,
 } from '../skills';
 import { getThothMemSetupCommand } from '../thoth-mem-install';
 import type {
@@ -195,7 +200,7 @@ function claudeCodeConfig(
     dryRun,
     reset: false,
     scope: context.scope ?? 'user',
-    projectRoot: context.cwd,
+    projectRoot: context.projectRoot ?? context.cwd,
     commandExecutor: context.commandExecutor,
     refresh,
   };
@@ -313,15 +318,21 @@ function claudeCodeRequiredSkillStatus(context: ClaudeCodeOperationContext): {
   targets: ManagedTarget[];
   diagnostics: OperationWarning[];
 } {
+  const projectRoot = requiredSkillProjectRoot(context);
   const targets: ManagedTarget[] = REQUIRED_SKILLS.map((skill) => {
-    const path = getRequiredSkillPath(skill, 'claude', context.homeDir);
+    const path = getRequiredSkillPath(
+      skill,
+      'claude',
+      context.homeDir,
+      projectRoot,
+    );
     const installed = existsSync(path);
     return {
       kind: 'skill',
       path,
       label: `Claude Code required skill: ${skill.name}`,
       state: installed ? 'installed' : 'missing',
-      expected: 'required global Claude Code skill',
+      expected: `required ${projectRoot ? 'project' : 'global'} Claude Code skill`,
       observed: installed ? 'installed' : 'missing',
     };
   });
@@ -340,7 +351,9 @@ function claudeCodeRequiredSkillStatus(context: ClaudeCodeOperationContext): {
   };
 }
 
-function claudeCodeRequiredSkillPlanItem(): OperationPlanItem {
+function claudeCodeRequiredSkillPlanItem(
+  projectRoot?: string,
+): OperationPlanItem {
   return {
     title: 'Install required external skills for Claude Code',
     target: {
@@ -351,7 +364,7 @@ function claudeCodeRequiredSkillPlanItem(): OperationPlanItem {
     preview: JSON.stringify(
       REQUIRED_SKILLS.map((skill) => ({
         name: skill.name,
-        ...getRequiredSkillInstallCommand(skill, 'claude'),
+        ...getRequiredSkillInstallCommand(skill, 'claude', { projectRoot }),
       })),
       null,
       2,
@@ -383,6 +396,15 @@ function statusFromSetupPlan(
         code: 'claude-code-diagnostic',
       })),
       ...requiredSkills.diagnostics,
+      ...(plan.scope === 'project'
+        ? [
+            {
+              severity: 'minor' as const,
+              message: `Claude Code scope: project (${plan.projectRoot}).`,
+              code: 'claude-code-scope',
+            },
+          ]
+        : []),
     ],
     actions: claudeCodeActions,
     disclaimers: [
@@ -443,12 +465,17 @@ function planItemFromSetup(item: ClaudeCodeSetupPlanItem): OperationPlanItem {
 function claudeLedgerOptions(
   context: ClaudeCodeOperationContext,
 ): InstallLedgerOptions {
-  return (
-    context.installLedgerOptions ?? {
-      env: context.env,
-      homeDir: context.homeDir,
-    }
-  );
+  const options = context.installLedgerOptions ?? {
+    env: context.env,
+    homeDir: context.homeDir,
+  };
+  return context.scope === 'project'
+    ? {
+        ...options,
+        scope: 'project',
+        projectRoot: context.projectRoot ?? context.cwd,
+      }
+    : options;
 }
 
 function planFromSetup(
@@ -464,7 +491,10 @@ function planFromSetup(
   const missingSkills = status.targets.some(
     (target) => target.kind === 'skill' && target.state === 'missing',
   );
-  const providerCommand = getThothMemSetupCommand('claude', true);
+  const providerCommand = getThothMemSetupCommand('claude', true, {
+    projectRoot:
+      setupPlan.scope === 'project' ? setupPlan.projectRoot : undefined,
+  });
   const nativeSetupItems: OperationPlanItem[] =
     setupPlan.items.length > 0
       ? setupPlan.items.map(planItemFromSetup)
@@ -531,7 +561,7 @@ function planFromSetup(
     },
     items: [
       ...nativeSetupItems,
-      claudeCodeRequiredSkillPlanItem(),
+      claudeCodeRequiredSkillPlanItem(requiredSkillProjectRoot(context)),
       ...completionItems,
     ],
     warnings: status.diagnostics,
@@ -714,6 +744,21 @@ export function applyClaudeCodePlan(plan: OperationPlan): OperationApplyResult {
     }
   }
 
+  if (source.setupPlan.scope === 'project') {
+    try {
+      assertProjectContainment(
+        source.setupPlan.projectRoot,
+        getProjectApplyDestinations(
+          'claude',
+          plan.action === 'sync' ? 'sync' : 'install',
+        ),
+        claudeLedgerOptions(source.context),
+      );
+    } catch (error) {
+      return rejectPlan(plan, String(error));
+    }
+  }
+
   const applySetup =
     source.context.applyClaudeCodeSetup ?? applyClaudeCodeSetup;
   const result = applySetup({ ...source.setupPlan, dryRun: false });
@@ -725,6 +770,7 @@ export function applyClaudeCodePlan(plan: OperationPlan): OperationApplyResult {
     for (const skill of REQUIRED_SKILLS) {
       const installed = installSkill(skill, 'claude', {
         homeDir: source.context.homeDir,
+        projectRoot: requiredSkillProjectRoot(source.context),
       });
       const success = installed.status !== 'failed';
       requiredSkillTargets.push({

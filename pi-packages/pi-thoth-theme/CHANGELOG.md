@@ -4,6 +4,10 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Avoid scanning entire session histories on startup or `/reload`. The welcome shows up to four sessions by file modification time and looks for session names and user text in the first and last 64 KiB of each selected file. Names and text outside those preview windows can be missed.
+
 ## [0.10.2] - 2026-12-03
 
 ### Fixed

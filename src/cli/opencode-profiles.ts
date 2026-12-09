@@ -12,26 +12,38 @@ import {
   resolveModelPair,
   resolveRoleProfile,
 } from '../opencode/profiles';
-import { getConfigDir } from './paths';
+import { getConfigDir, type OpenCodePathScope } from './paths';
 import { MODEL_MAPPINGS } from './providers';
 
-/** The CLI edits global installation state, not a project's pin or shadow. */
+/**
+ * User scope edits global installation state, not a project's pin or shadow.
+ * Project scope is rooted at the install's project root, so its profiles and
+ * pin live under `<root>/.opencode/thoth/profiles.json`.
+ */
 export function openCodeProfileStore(
   roster?: EffectiveRoster,
+  target: OpenCodePathScope = {},
 ): ModelProfileStore {
   return new ModelProfileStore({
-    cwd: process.cwd(),
+    cwd:
+      target.scope === 'project' && target.projectRoot
+        ? target.projectRoot
+        : process.cwd(),
     configDir: getConfigDir(),
     roster,
     warn: (message) => console.warn(`[thoth-agents] ${message}`),
   });
 }
 
-export function activeOpenCodeProfile(): {
+export function activeOpenCodeProfile(target: OpenCodePathScope = {}): {
   name?: string;
   profile?: NamedModelProfile;
 } {
-  const store = openCodeProfileStore();
+  const store = openCodeProfileStore(undefined, target);
+  if (target.scope === 'project') {
+    const { name, profile } = store.resolve();
+    return { name, profile };
+  }
   const document = store.read('global');
   const name = document.active;
   return {
@@ -47,6 +59,7 @@ export function activeOpenCodeProfile(): {
 
 export function effectiveOpenCodeProfile(
   config: Record<string, unknown> | null,
+  target: OpenCodePathScope = {},
 ): NamedModelProfile {
   if (configHasRetiredResearchRole(config)) {
     console.warn(
@@ -60,7 +73,7 @@ export function effectiveOpenCodeProfile(
       resolveModelPair(root[role], MODEL_MAPPINGS.openai[role]),
     ]),
   );
-  const selected = activeOpenCodeProfile().profile ?? { agents: {} };
+  const selected = activeOpenCodeProfile(target).profile ?? { agents: {} };
   return {
     agents: Object.fromEntries(
       PROFILE_ROLES.map((role) => [
@@ -71,9 +84,13 @@ export function effectiveOpenCodeProfile(
   };
 }
 
-export function syncOpenCodeProfile(reset = false): void {
-  const store = openCodeProfileStore();
-  const document = store.read('global');
+export function syncOpenCodeProfile(
+  reset = false,
+  target: OpenCodePathScope = {},
+): void {
+  const store = openCodeProfileStore(undefined, target);
+  const scope = target.scope === 'project' ? 'project' : 'global';
+  const document = store.read(scope);
   const names = ['openai'];
   if (document.active === 'agents' && document.profiles.agents)
     names.push('agents');
@@ -98,10 +115,13 @@ export function syncOpenCodeProfile(reset = false): void {
         ];
       }),
     );
-    store.save('global', name, { agents });
+    store.save(scope, name, { agents });
   }
-  if (!document.active || !store.lookup(document.active, 'global'))
-    store.setGlobalActive('openai');
+  if (
+    !document.active ||
+    !store.lookup(document.active, scope === 'global' ? scope : undefined)
+  )
+    store.setActive(scope, 'openai');
 }
 
 export function withoutLegacyPresets(

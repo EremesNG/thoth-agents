@@ -11,6 +11,7 @@ import type {
   ModelRef,
   SubagentDefinition,
   SubagentDefinitionScope,
+  SubagentIsolation,
   SubagentMode,
   SubagentSessionResources,
   SubagentsConfig,
@@ -38,6 +39,7 @@ export const DEFAULT_LIFECYCLE_PASSTHROUGH = [
   OPENAI_FAST_PACKAGE,
 ];
 const DEFAULT_MAX_CONCURRENCY = 5;
+export const DEFAULT_ISOLATION: SubagentIsolation = 'process';
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 export const DEFAULT_TIMEOUT_WARNING_MS = 180000;
 export const DEFAULT_MAX_TOTAL_TIMEOUT_MS = 3600000;
@@ -342,6 +344,15 @@ export function parseEffort(value: any): ThinkingEffort | undefined {
   return THINKING_EFFORTS.has(effort) ? (effort as ThinkingEffort) : undefined;
 }
 
+function parseIsolation(value: unknown): SubagentIsolation {
+  if (value === 'process' || value === 'inline') return value;
+  if (value !== undefined)
+    console.warn(
+      'subagents: isolation must be "process" or "inline"; using the default.',
+    );
+  return DEFAULT_ISOLATION;
+}
+
 function parseSessionResources(value: any): SubagentSessionResources {
   const resources = String(value ?? 'lean')
     .trim()
@@ -553,6 +564,7 @@ export function readSubagentsConfig(cwd: string): SubagentsConfig {
         ? raw.default_tools.map(String)
         : DEFAULT_TOOLS,
     ),
+    isolation: parseIsolation(raw.isolation),
     session_resources: parseSessionResources(
       raw.session_resources ?? raw.sessionResources,
     ),

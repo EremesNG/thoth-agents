@@ -17,6 +17,7 @@ import {
   ensureOpenCodeConfigDir,
   getExistingConfigPath,
   getLiteConfig,
+  type OpenCodePathScope,
 } from './paths';
 import { generateLiteConfig } from './providers';
 import type {
@@ -98,13 +99,19 @@ export function writeConfig(configPath: string, config: OpenCodeConfig): void {
   renameSync(tmpPath, configPath);
 }
 
+function scopeOf(target: OpenCodePathScope): OpenCodePathScope {
+  return target.scope === 'project'
+    ? { scope: 'project', projectRoot: target.projectRoot }
+    : {};
+}
+
 export async function addPluginToOpenCodeConfig(
   pluginVersion: string,
 ): Promise<ConfigMergeResult> {
   return updateOpenCodeMainConfig({ ensurePlugin: true, pluginVersion });
 }
 
-export interface OpenCodeMainConfigUpdate {
+export interface OpenCodeMainConfigUpdate extends OpenCodePathScope {
   ensurePlugin?: boolean;
   pluginVersion?: string;
 }
@@ -164,7 +171,8 @@ function mergeOpenCodeMainConfig(
 export function updateOpenCodeMainConfig(
   update: OpenCodeMainConfigUpdate,
 ): ConfigMergeResult {
-  const configPath = getExistingConfigPath();
+  const target = scopeOf(update);
+  const configPath = getExistingConfigPath(target);
 
   if (update.ensurePlugin && !isValidPackageVersion(update.pluginVersion)) {
     return {
@@ -175,7 +183,7 @@ export function updateOpenCodeMainConfig(
   }
 
   try {
-    ensureOpenCodeConfigDir();
+    ensureOpenCodeConfigDir(target);
   } catch (err) {
     return {
       success: false,
@@ -229,10 +237,11 @@ export function writeLiteConfig(
   installConfig: InstallConfig,
   targetPath?: string,
 ): ConfigMergeResult {
-  const configPath = targetPath ?? getLiteConfig();
+  const target = scopeOf(installConfig);
+  const configPath = targetPath ?? getLiteConfig(target);
 
   try {
-    ensureConfigDir();
+    ensureConfigDir(target);
     let config = generateLiteConfig(installConfig);
     if (!installConfig.reset && existsSync(configPath)) {
       const { config: installed, error } = parseConfigFile(configPath);
@@ -241,7 +250,7 @@ export function writeLiteConfig(
     }
 
     config = withoutLegacyPresets(config);
-    syncOpenCodeProfile(installConfig.reset);
+    syncOpenCodeProfile(installConfig.reset, target);
 
     // Atomic write for lite config too
     const tmpPath = `${configPath}.tmp`;
@@ -266,9 +275,11 @@ export function writeLiteConfig(
   }
 }
 
-export function canModifyOpenCodeConfig(): boolean {
+export function canModifyOpenCodeConfig(
+  target: OpenCodePathScope = {},
+): boolean {
   try {
-    const configPath = getExistingConfigPath();
+    const configPath = getExistingConfigPath(scopeOf(target));
     if (!existsSync(configPath)) return true; // Will be created
     const stat = statSync(configPath);
     // Check if writable - simple check for now
@@ -278,13 +289,16 @@ export function canModifyOpenCodeConfig(): boolean {
   }
 }
 
-export function detectCurrentConfig(): DetectedConfig {
+export function detectCurrentConfig(
+  target: OpenCodePathScope = {},
+): DetectedConfig {
+  const scoped = scopeOf(target);
   const result: DetectedConfig = {
     isInstalled: false,
     hasOpenAI: false,
   };
 
-  const { config } = parseConfig(getExistingConfigPath());
+  const { config } = parseConfig(getExistingConfigPath(scoped));
   if (!config) return result;
 
   result.isInstalled = [
@@ -293,10 +307,10 @@ export function detectCurrentConfig(): DetectedConfig {
   ].some(isManagedOpenCodePlugin);
 
   // Try to detect from lite config
-  const { config: liteConfig } = parseConfig(getLiteConfig());
+  const { config: liteConfig } = parseConfig(getLiteConfig(scoped));
   if (liteConfig && typeof liteConfig === 'object') {
     const configObj = liteConfig as Record<string, unknown>;
-    const agents = effectiveOpenCodeProfile(configObj).agents;
+    const agents = effectiveOpenCodeProfile(configObj, scoped).agents;
 
     if (agents) {
       const models = Object.values(agents)

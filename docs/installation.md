@@ -46,6 +46,8 @@ npm's `codex.cmd` shim. Linux and macOS execute those commands directly.
 | `--dry-run` | Print native-manager and thoth-agents plans; published installs also invoke thoth-mem with its zero-write `--plan` mode. |
 | `--reset` | Repair only thoth-agents-managed targets; it never becomes thoth-mem `--force`. |
 | `--no-tui` | Force the non-interactive path. |
+| `--scope=user\|project` | Install scope for `install`, `update`, `sync` and `status`; default `user`. Codex rejects `project`. See [Project scope](#project-scope). |
+| `--project-root=PATH` | Absolute project root for `--scope=project`; defaults to the current directory. |
 
 ## OpenCode
 
@@ -911,6 +913,60 @@ constitution; historical material remains preserved. Project work is not mirrore
 
 No distribution bundles thoth-mem or project QA executables. thoth-mem remains
 an independently owned provider/plugin installed through its own public setup.
+
+## Project scope
+
+By default every install is user scope (global). Claude Code, OpenCode and Pi
+can instead install into one repository; Codex is global-only.
+
+```bash
+npx thoth-agents@latest install --agent=pi --scope=project
+npx thoth-agents@latest status --harness=opencode --scope=project --project-root=/abs/path/to/repo
+```
+
+`--scope=user|project` applies to `install`, `update`, `sync` and `status`.
+`--project-root=PATH` must be an absolute path to an existing directory and
+defaults to the current directory. `--scope=project` for Codex fails with
+`Codex supports only user (global) scope; --scope=project is not available for
+Codex. Use --scope=user or omit --scope.`
+
+| Surface | Project-scope writes under `<root>` |
+| --- | --- |
+| Claude Code | `.claude/settings.json`, through Claude's native `--scope project` (there is no `local` scope) |
+| OpenCode | `opencode.json(c)`, `.opencode/thoth-agents.json(c)` and `.opencode/thoth/profiles.json` |
+| Pi | `pi install -l` into `.pi/settings.json` and `.pi/npm`, plus `.pi/subagents.json` and `.pi/agents/`; the research MCP entries go to `.mcp.json` |
+| Required skills | `.claude/skills` (Claude Code) or `.agents/skills` (OpenCode, Pi), plus the `skills-lock.json` written by the skills CLI |
+| Bookkeeping | `.thoth-agents/install-state.json` and `.thoth-agents/pi-package.json` |
+
+- **Isolation.** Project scope makes no Thoth-owned global write. Host- and
+  package-owned caches and runtime preferences (Claude plugin cache, npm cache,
+  Pi sidebar/theme preferences, subagent history) and the memory provider's
+  runtime data directory stay global. In a project-scoped runtime, global Thoth
+  files are read-only.
+- **Commit or ignore.** Commit the host settings and config files if you want
+  teammates to share the setup. `.thoth-agents/` is local bookkeeping tied to
+  the installing machine's receipts; ignore it unless your team deliberately
+  shares it.
+- **`.mcp.json`.** Pi's research MCP entries use the project `.mcp.json` that
+  pi-mcp-adapter documents. Other hosts, such as Claude Code, also read that
+  file and may ask you to approve those servers.
+- **Runtime detection.** OpenCode treats a session as project-scoped when the
+  project `opencode.json(c)` declares the plugin. Pi does the same when
+  `.pi/settings.json` declares thoth-agents, and it syncs specialists only when
+  a matching project receipt exists.
+- **Trust and approval.** Pi project installs run with `-l --approve`, which
+  trusts project settings for that one invocation and persists nothing.
+  pi-mcp-adapter keeps its own project-server approval, and Claude Code has its
+  own project trust and MCP approval.
+- **Mixed installs.** User and project installs follow each host's merge
+  behavior: Pi prefers the project declaration; OpenCode and Claude Code merge.
+- **Memory provider.** Project scope requires `thoth-mem@>=0.9.0`.
+  The contract is `thoth-mem setup <host> --scope=project --project-root=<root>`
+  with receipts in `<root>/.thoth-mem/`. If the host already has a user-scope
+  activation, thoth-mem reports `user-scope-active` and that global activation
+  already provides memory.
+- **TUI.** The root menu has a **Scope** entry (User or Project). While Project
+  is selected, the Models flow still edits user (global) configuration.
 
 ## Updates and authoritative install state
 

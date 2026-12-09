@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import { measureLagSpan } from '@thoth-agents/pi-core';
 import {
   type AtelierAttemptStatus,
   type AtelierMetadataRun,
@@ -10,6 +11,7 @@ import {
 } from './atelier-metadata.js';
 import {
   DEFAULT_ASK_TIMEOUT_MS,
+  DEFAULT_ISOLATION,
   DEFAULT_MAX_TIMEOUT_EXTENSIONS,
   DEFAULT_MAX_TOTAL_TIMEOUT_MS,
   DEFAULT_TIMEOUT_WARNING_MS,
@@ -46,6 +48,7 @@ import {
   fallbackContinuationPrompt,
 } from './model-fallback.js';
 import { ModelProfileStore } from './model-profiles/store.js';
+import { processSubagentRunner } from './process-host/runner.js';
 import {
   profileSourceLabel,
   resolveEffectiveSubagentProfile,
@@ -61,6 +64,7 @@ import type {
   SubagentDefinition,
   SubagentErrorMetadata,
   SubagentFallbackAttempt,
+  SubagentIsolation,
   SubagentQuestion,
   SubagentRunInput,
   SubagentRunner,
@@ -68,7 +72,14 @@ import type {
   SubagentsConfig,
   SubagentTask,
 } from './types.js';
-import { isTerminalStatus } from './types.js';
+import { boundCleanupDiagnostics, isTerminalStatus } from './types.js';
+
+type IsolationRunners = Record<SubagentIsolation, SubagentRunner>;
+
+const defaultRunners: IsolationRunners = {
+  inline: sdkSubagentRunner,
+  process: processSubagentRunner,
+};
 
 type StopDisposition = {
   status: Extract<
@@ -592,9 +603,10 @@ export class SubagentManager {
   private closePromise?: Promise<void>;
   private closing = false;
   private atelierRuns = new Map<string, AtelierMetadataRun>();
+  private readonly runner: SubagentRunner;
 
   constructor(
-    private runner: SubagentRunner = sdkSubagentRunner,
+    runner: SubagentRunner | IsolationRunners = defaultRunners,
     private history = new SubagentHistoryStore(),
     private onTerminalBackgroundTask?: (
       task: SubagentTask,
@@ -615,7 +627,12 @@ export class SubagentManager {
       generation: number,
     ) => void,
     private onTimeoutBackgroundHandoff?: (taskId: string) => Promise<unknown>,
-  ) {}
+  ) {
+    this.runner =
+      typeof runner === 'function'
+        ? runner
+        : (input) => runner[input.config.isolation ?? DEFAULT_ISOLATION](input);
+  }
 
   private atelierRun(
     taskId: string,
@@ -1795,6 +1812,7 @@ export class SubagentManager {
       timeout_max_extensions: undefined,
       timeout_continue_enabled: undefined,
       progress_updates: undefined,
+      cleanup_diagnostics: undefined,
       started_at: undefined,
       ended_at: undefined,
       output_preview: undefined,
@@ -2096,6 +2114,7 @@ export class SubagentManager {
         const fallbackChain = effectiveProfile.fallbackModels ?? [];
         let fallbackIndex = 0;
         const fallbackAttempts: SubagentFallbackAttempt[] = [];
+        let startupDiagnostics: string[] | undefined;
         let pendingFallback:
           | {
               nextAttempt: number;
@@ -2201,6 +2220,7 @@ export class SubagentManager {
             fallbackAttempts.push(transition.failedAttemptRecord);
             task.fallback_attempts = [...fallbackAttempts];
             task.attempt = transition.nextAttempt;
+            task.cleanup_diagnostics = startupDiagnostics;
             retention.attempt = transition.nextAttempt;
             const liveState = this.liveStates.get(id);
             if (liveState) {
@@ -2219,6 +2239,7 @@ export class SubagentManager {
             task.last_activity = transition.activity;
             task.last_activity_at = nowIso();
           }
+          const runnerAttempt = task.attempt;
           const runnerPromise = this.runner({
             definition,
             task: taskText,
@@ -2262,6 +2283,33 @@ export class SubagentManager {
                 : undefined,
             onActivity: (activity) => {
               if (
+                activity.diagnostic &&
+                (activity.cleanupDiagnostic ||
+                  activity.processHostStartupDiagnostic)
+              ) {
+                // A stale runner must not overwrite a subsequent or released attempt.
+                if (
+                  this.tasks.get(id) !== task ||
+                  task.attempt !== runnerAttempt
+                )
+                  return;
+                const message = sanitizeInteractionTransportText(
+                  activity.message,
+                );
+                if (activity.processHostStartupDiagnostic) {
+                  startupDiagnostics = boundCleanupDiagnostics([
+                    ...(startupDiagnostics ?? []),
+                    message,
+                  ]);
+                }
+                task.cleanup_diagnostics = boundCleanupDiagnostics([
+                  ...(task.cleanup_diagnostics ?? []),
+                  message,
+                ]);
+                this.record(cwd, task, activity.message);
+                return;
+              }
+              if (
                 activity.assistant_message &&
                 atelierRun &&
                 atelierStepIndex !== undefined
@@ -2303,15 +2351,20 @@ export class SubagentManager {
                 task.system_prompt = sanitizeInteractionTransportText(
                   activity.system_prompt,
                 );
-              if (activity.transcript)
-                task.transcript = sanitizeInteractionTransportText(
-                  activity.transcript,
+              if (activity.transcript) {
+                const transcript = activity.transcript;
+                task.transcript = measureLagSpan(
+                  'subagents.manager.sanitizeTranscript',
+                  () => sanitizeInteractionTransportText(transcript),
+                  { chars: transcript.length },
                 );
+              }
               if (activity.usage) task.usage = activity.usage;
               if (activity.effort) task.effort = activity.effort;
               if (activity.thread_snapshot)
-                task.thread_snapshot = sanitizeUnknown(
-                  activity.thread_snapshot,
+                task.thread_snapshot = measureLagSpan(
+                  'subagents.manager.sanitizeSnapshot',
+                  () => sanitizeUnknown(activity.thread_snapshot),
                 );
               if (activity.interaction_request)
                 task.interaction_request = activity.interaction_request;
@@ -2781,7 +2834,9 @@ export class SubagentManager {
   private record(cwd: string, task: SubagentTask, activity: string): boolean {
     try {
       this.invalidateSessionTaskCache(cwd, task);
-      this.history.upsertTask(cwd, task);
+      measureLagSpan('subagents.manager.record', () =>
+        this.history.upsertTask(cwd, task),
+      );
       const retention = this.attemptRetention.get(task);
       if (retention && isTerminalStatus(task.status)) retention.durable = true;
       return true;

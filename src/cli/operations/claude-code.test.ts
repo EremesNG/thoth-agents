@@ -546,3 +546,57 @@ Keep cache content.
   expect(readFileSync(path, 'utf8')).toBe(content);
   expect(manager.mutations).toEqual([]);
 });
+
+describe('claude project scope operations', () => {
+  test('plans native --scope project commands at the project root and reports the scope', () => {
+    const projectRoot = mkdtempSync(join(tmpdir(), 'cc-ops-project-'));
+    try {
+      const seen: { args: string; cwd: string }[] = [];
+      const nativeExecutor = commandExecutor(manager);
+      const tracked: ClaudeCommandExecutor = (command, args, options) => {
+        seen.push({ args: args.join(' '), cwd: options.cwd });
+        return nativeExecutor(command, args, options);
+      };
+      const projectContext = {
+        ...context(),
+        scope: 'project' as const,
+        projectRoot,
+        commandExecutor: tracked,
+      };
+      const plan = buildClaudeCodeSyncPlan(projectContext);
+      expect(plan.items.map((item) => item.preview)).toContain(
+        'claude plugin install thoth-agents@thoth-plugins --scope project',
+      );
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.every((call) => call.cwd === projectRoot)).toBe(true);
+      const status = getClaudeCodeStatus(projectContext);
+      expect(status.diagnostics.map((d) => d.message)).toContain(
+        `Claude Code scope: project (${projectRoot}).`,
+      );
+      expect(existsSync(join(home, '.claude', 'settings.json'))).toBe(false);
+      // Required skills are planned and verified at project destinations.
+      const skillItem = plan.items.find((item) =>
+        item.title.includes('required external skills'),
+      );
+      const commands = JSON.parse(skillItem?.preview ?? '[]') as {
+        args: string[];
+        cwd?: string;
+      }[];
+      expect(commands.length).toBeGreaterThan(0);
+      for (const command of commands) {
+        expect(command.args.join(' ')).not.toContain('--global');
+        expect(command.cwd).toBe(projectRoot);
+      }
+      const skillTargets = status.targets.filter(
+        (target) => target.kind === 'skill',
+      );
+      expect(skillTargets.length).toBeGreaterThan(0);
+      for (const target of skillTargets)
+        expect(
+          target.path?.startsWith(join(projectRoot, '.claude', 'skills')),
+        ).toBe(true);
+    } finally {
+      rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+});

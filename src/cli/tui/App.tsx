@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { Box, Text, useApp, useInput } from 'ink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
@@ -24,11 +25,13 @@ import {
   defaultTuiOperations,
   type TuiAction,
   type TuiOperations,
+  type TuiScope,
 } from './operations';
 import { stateColor, theme } from './theme';
 
 type View =
   | 'root'
+  | 'scope'
   | 'harness'
   | 'manageHarness'
   | 'action'
@@ -40,7 +43,7 @@ type View =
   | 'modelChoice'
   | 'effortChoice'
   | 'modelEdit';
-type RootAction = 'status' | 'manage' | 'sync' | 'exit';
+type RootAction = 'status' | 'manage' | 'sync' | 'scope' | 'exit';
 type HarnessPurpose = 'status' | 'list' | 'action';
 type PreviewBackView = 'harness' | 'manageHarness' | 'modelRoles';
 type ModelChoiceSelection = { kind: 'model'; id: string } | { kind: 'manual' };
@@ -48,10 +51,25 @@ type ModelChoiceSelection = { kind: 'model'; id: string } | { kind: 'manual' };
 interface AppProps {
   operations?: TuiOperations;
   exitOnQuit?: boolean;
+  /** Project root used by project scope; defaults to the resolved cwd. */
+  projectRoot?: string;
 }
 
 interface RootMenuItem extends MenuItem {
   action: RootAction;
+}
+
+interface ScopeMenuItem extends MenuItem {
+  scope: TuiScope['scope'] | 'back';
+}
+
+const CODEX_GLOBAL_ONLY_NOTE =
+  'Codex supports only user (global) scope; this always uses user scope.';
+
+const MODELS_USER_SCOPE_NOTE = 'Models edit user (global) configuration.';
+
+function scopeLabel(scope: TuiScope['scope']): string {
+  return scope === 'project' ? 'Project' : 'User (global)';
 }
 
 interface HarnessMenuItem extends MenuItem {
@@ -85,6 +103,12 @@ const rootItems: RootMenuItem[] = [
     action: 'sync',
     label: 'Sync / Update',
     detail: 'Preview sync or a complete CLI-managed refresh',
+  },
+  {
+    id: 'scope',
+    action: 'scope',
+    label: 'Scope',
+    detail: 'User (global) or Project for install, update, sync and status',
   },
   {
     id: 'exit',
@@ -263,10 +287,13 @@ function choicesForRole(
 export function App({
   operations = defaultTuiOperations,
   exitOnQuit = true,
+  projectRoot = resolve(process.cwd()),
 }: AppProps) {
   const { exit } = useApp();
   const harnessItems = useMemo(buildHarnessItems, []);
   const [view, setView] = useState<View>('root');
+  const [scope, setScope] = useState<TuiScope['scope']>('user');
+  const [scopeSelected, setScopeSelected] = useState(0);
   const [rootSelected, setRootSelected] = useState(0);
   const [harnessSelected, setHarnessSelected] = useState(0);
   const [actionSelected, setActionSelected] = useState(0);
@@ -315,9 +342,55 @@ export function App({
     OperationApplyResult | undefined
   >();
 
+  // Codex is global-only: it never receives a project scope.
+  function scopeFor(harness: HarnessId): TuiScope | undefined {
+    return scope === 'project' && harness !== 'codex'
+      ? { scope, projectRoot }
+      : undefined;
+  }
+
+  const scopeItems: ScopeMenuItem[] = [
+    {
+      id: 'user',
+      scope: 'user',
+      label: 'User (global)',
+      detail: 'Default. Writes to your user-level configuration.',
+    },
+    {
+      id: 'project',
+      scope: 'project',
+      label: 'Project',
+      detail: `Writes files only under ${projectRoot}`,
+    },
+    { id: 'back', scope: 'back', label: 'Back', detail: 'Return to root' },
+  ];
+  const visibleRootItems = rootItems.map((item) =>
+    item.action === 'scope'
+      ? {
+          ...item,
+          label: `Scope: ${scopeLabel(scope)}`,
+          detail:
+            scope === 'project'
+              ? `Files only under ${projectRoot}. Codex stays user scope.`
+              : item.detail,
+        }
+      : item,
+  );
+  const visibleHarnessItems = harnessItems.map((item) =>
+    item.harness === 'codex' && scope === 'project'
+      ? { ...item, detail: `${item.detail} ${CODEX_GLOBAL_ONLY_NOTE}` }
+      : item,
+  );
+  const scopeNote =
+    scope === 'project'
+      ? activeHarness === 'codex'
+        ? CODEX_GLOBAL_ONLY_NOTE
+        : `Project scope: files only under ${projectRoot}`
+      : undefined;
+
   const report =
     view === 'status' || view === 'manageHarness'
-      ? operations.status(activeHarness)
+      ? operations.status(activeHarness, undefined, scopeFor(activeHarness))
       : undefined;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reportVersion is the explicit keyboard retry trigger.
@@ -350,8 +423,18 @@ export function App({
       }
     };
   }, [activeHarness, operations, reportVersion, view]);
-  const currentManageItems =
+  const baseManageItems =
     report?.state === 'missing' ? installManageItems : manageItems;
+  const currentManageItems =
+    scope === 'project'
+      ? baseManageItems.map((item) =>
+          item.action === 'models'
+            ? { ...item, detail: MODELS_USER_SCOPE_NOTE }
+            : item,
+        )
+      : baseManageItems;
+  const modelsScopeNote =
+    scope === 'project' ? MODELS_USER_SCOPE_NOTE : undefined;
   const modelRows: ModelRoleView[] = modelRoles.map((role) => {
     const model = editedModels[role.role] ?? role.model;
     const option = modelOptions.find((candidate) => candidate.id === model);
@@ -419,7 +502,7 @@ export function App({
       setView(harnessPurpose === 'action' ? 'action' : 'root');
     } else if (view === 'manageHarness') {
       setView('harness');
-    } else if (view === 'action') {
+    } else if (view === 'action' || view === 'scope') {
       setView('root');
     } else if (
       view === 'preview' ||
@@ -470,7 +553,12 @@ export function App({
       setView('skillMove');
       return;
     }
-    setPlan(operations.plan(harness, action));
+    const planScope = scopeFor(harness);
+    setPlan(
+      planScope
+        ? operations.plan(harness, action, { scope: planScope })
+        : operations.plan(harness, action),
+    );
     setView('preview');
   }
 
@@ -699,6 +787,7 @@ export function App({
         setPlan(
           operations.plan('opencode', pendingHookAction, {
             moveLegacyOpenCodeSkills: hookTrustSelected === 1,
+            ...(scopeFor('opencode') ? { scope: scopeFor('opencode') } : {}),
           }),
         );
         setView('preview');
@@ -732,7 +821,26 @@ export function App({
         if (item?.action === 'status') openHarnessPicker('status');
         if (item?.action === 'manage') openHarnessPicker('list');
         if (item?.action === 'sync') setView('action');
+        if (item?.action === 'scope') {
+          setScopeSelected(scope === 'project' ? 1 : 0);
+          setView('scope');
+        }
         if (item?.action === 'exit' && exitOnQuit) exit();
+      }
+      return;
+    }
+
+    if (view === 'scope') {
+      if (key.upArrow || input === 'k') {
+        setScopeSelected((current) => moveSelection(current, -1, scopeItems));
+      }
+      if (key.downArrow || input === 'j') {
+        setScopeSelected((current) => moveSelection(current, 1, scopeItems));
+      }
+      if (key.return) {
+        const item = scopeItems[scopeSelected];
+        if (item && item.scope !== 'back') setScope(item.scope);
+        setView('root');
       }
       return;
     }
@@ -885,7 +993,23 @@ export function App({
           title="Interactive setup"
           subtitle="Use arrows and Enter. Escape goes back. q exits."
         />
-        <Menu items={rootItems} selected={rootSelected} />
+        <Menu items={visibleRootItems} selected={rootSelected} />
+      </Box>
+    );
+  }
+
+  if (view === 'scope') {
+    return (
+      <Box flexDirection="column">
+        <Header
+          title="Scope"
+          subtitle="Applies to install, update, sync and status. Project scope writes files only under the project root."
+        />
+        <Menu items={scopeItems} selected={scopeSelected} />
+        <Text color={theme.dim}>
+          Project root: {projectRoot} (use --project-root to override)
+        </Text>
+        <Text color={theme.dim}>{CODEX_GLOBAL_ONLY_NOTE}</Text>
       </Box>
     );
   }
@@ -914,7 +1038,7 @@ export function App({
     return (
       <Box flexDirection="column">
         <Header title={title} subtitle="Choose a harness." />
-        <Menu items={harnessItems} selected={harnessSelected} />
+        <Menu items={visibleHarnessItems} selected={harnessSelected} />
       </Box>
     );
   }
@@ -926,6 +1050,7 @@ export function App({
           title={`Manage ${report.displayName ?? activeHarness}`}
           subtitle="Choose an action. Escape returns to harness selection."
         />
+        {scopeNote ? <Text color={theme.dim}>{scopeNote}</Text> : null}
         <Text>
           Health: <Text color={stateColor(report.state)}>{report.state}</Text>
           <Text color={theme.dim}> - {report.summary}</Text>
@@ -942,6 +1067,9 @@ export function App({
           title={`${harnessDisplayName(modelHarness)} Models`}
           subtitle="Enter edits a role. Dirty rows are marked with *."
         />
+        {modelsScopeNote ? (
+          <Text color={theme.warning}>{modelsScopeNote}</Text>
+        ) : null}
         <ModelScreen
           harness={modelHarness}
           roles={modelRows}
@@ -973,6 +1101,9 @@ export function App({
           title={`Edit ${editingRole.role}`}
           subtitle="Type a model ID. Tab inserts the first catalog option. Enter saves."
         />
+        {modelsScopeNote ? (
+          <Text color={theme.warning}>{modelsScopeNote}</Text>
+        ) : null}
         <Text>
           Current: <Text color={theme.accent}>{editingRole.model}</Text>
         </Text>
@@ -990,6 +1121,9 @@ export function App({
           title={`Choose ${editingRole.role} model`}
           subtitle="Current model is selected first. Press Enter to continue to effort, or choose Manual entry."
         />
+        {modelsScopeNote ? (
+          <Text color={theme.warning}>{modelsScopeNote}</Text>
+        ) : null}
         <ModelChoiceScreen
           currentModel={editingRole.currentModel}
           draftModel={editedModels[editingRole.role] ?? editingRole.model}
@@ -1019,6 +1153,9 @@ export function App({
           title={`Choose ${editingRole.role} effort`}
           subtitle="Select inherit or an effort supported by this model."
         />
+        {modelsScopeNote ? (
+          <Text color={theme.warning}>{modelsScopeNote}</Text>
+        ) : null}
         <EffortChoiceScreen
           model={draftModel}
           currentEffort={
@@ -1095,6 +1232,11 @@ export function App({
           title={restoringDefaults ? 'Restore default models' : plan.title}
           subtitle="Enter selects. Escape or c returns one level."
         />
+        {previewBackView === 'modelRoles' && modelsScopeNote ? (
+          <Text color={theme.warning}>{modelsScopeNote}</Text>
+        ) : scopeNote ? (
+          <Text color={theme.dim}>{scopeNote}</Text>
+        ) : null}
         {restoringDefaults ? (
           <Text color={theme.warning}>
             Replace all managed role models and reasoning efforts with this
@@ -1119,6 +1261,7 @@ export function App({
         title={`${report.displayName ?? activeHarness} Status`}
         subtitle="Consumer-managed state and external provider evidence. Escape returns. r refreshes."
       />
+      {scopeNote ? <Text color={theme.dim}>{scopeNote}</Text> : null}
       <StatusView
         report={report}
         providerEvidence={

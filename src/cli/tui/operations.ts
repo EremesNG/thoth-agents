@@ -15,6 +15,7 @@ import {
   parseRoleTomlModel,
 } from '../codex-install';
 import { parseConfig } from '../config-io';
+import type { InstallScope } from '../install-scope';
 import { getShippedModelRoles } from '../model-defaults';
 import { effectiveOpenCodeProfile } from '../opencode-profiles';
 import {
@@ -72,11 +73,18 @@ export type TuiAction =
   | 'sync'
   | 'model';
 
+/** Scope picked in the TUI; Codex never receives it. */
+export interface TuiScope {
+  scope: InstallScope;
+  projectRoot: string;
+}
+
 export interface TuiOperations {
   legacyOpenCodeSkillCopies?: () => string[];
   status(
     harness: HarnessId,
     evidence?: ProviderEvidenceInput,
+    scope?: TuiScope,
   ): HarnessStatusReport;
   providerCapability?(harness: HarnessId): Promise<ProviderCapabilityEvidence>;
   modelRoles(harness: HarnessId): ModelRoleInput[];
@@ -84,7 +92,11 @@ export interface TuiOperations {
   plan(
     harness: HarnessId,
     action: Exclude<TuiAction, 'status' | 'list'>,
-    options?: { trustHooks?: boolean; moveLegacyOpenCodeSkills?: boolean },
+    options?: {
+      trustHooks?: boolean;
+      moveLegacyOpenCodeSkills?: boolean;
+      scope?: TuiScope;
+    },
   ): OperationPlan;
   modelPlan(harness: HarnessId, roles: ModelRoleInput[]): OperationPlan;
   restoreModelPlan(
@@ -100,6 +112,15 @@ const claudeCodeContext: ClaudeCodeOperationContext = {
   cwd: process.cwd(),
   scope: 'user',
 };
+
+/**
+ * Add project scope to a non-Codex operation context. User scope (or no
+ * selection) returns the context unchanged so default flows are identical.
+ */
+function withScope<T extends OperationContext>(base: T, scope?: TuiScope): T {
+  if (scope?.scope !== 'project') return base;
+  return { ...base, scope: 'project', projectRoot: scope.projectRoot };
+}
 
 export const opencodeModelRoles: ModelRoleInput[] = ALL_AGENT_NAMES.map(
   (role) => ({
@@ -232,12 +253,15 @@ export function buildRestoreModelPlan(
 export const defaultTuiOperations: TuiOperations = {
   legacyOpenCodeSkillCopies: () =>
     inspectLegacyOpenCodeSkills().map((copy) => copy.sourcePath),
-  status(harness, evidence) {
-    if (harness === 'opencode') return getOpenCodeStatus(context, evidence);
-    if (harness === 'claude') {
-      return getClaudeCodeStatus(claudeCodeContext, evidence);
+  status(harness, evidence, scope) {
+    if (harness === 'opencode') {
+      return getOpenCodeStatus(withScope(context, scope), evidence);
     }
-    if (harness === 'pi') return getPiStatus(context, evidence);
+    if (harness === 'claude') {
+      return getClaudeCodeStatus(withScope(claudeCodeContext, scope), evidence);
+    }
+    if (harness === 'pi')
+      return getPiStatus(withScope(context, scope), evidence);
     return getCodexStatus(codexContext, evidence);
   },
   modelRoles(harness) {
@@ -252,35 +276,34 @@ export const defaultTuiOperations: TuiOperations = {
     return getModelOptions(harness);
   },
   plan(harness, action, options) {
+    const scoped = withScope(context, options?.scope);
+    const scopedClaude = withScope(claudeCodeContext, options?.scope);
     if (harness === 'opencode') {
       const consentContext = {
-        ...context,
+        ...scoped,
         moveLegacyOpenCodeSkills: options?.moveLegacyOpenCodeSkills === true,
       };
       if (action === 'install') return buildOpenCodeInstallPlan(consentContext);
       if (action === 'update') return buildOpenCodeUpdatePlan(consentContext);
-      if (action === 'sync') return buildOpenCodeSyncPlan(context);
+      if (action === 'sync') return buildOpenCodeSyncPlan(scoped);
       return buildTuiModelPlan(harness, getOpenCodeModelRoles());
     }
 
     if (harness === 'claude') {
       if (action === 'install') {
-        return buildClaudeCodeInstallPlan(claudeCodeContext);
+        return buildClaudeCodeInstallPlan(scopedClaude);
       }
       if (action === 'update') {
-        return buildClaudeCodeUpdatePlan(claudeCodeContext);
+        return buildClaudeCodeUpdatePlan(scopedClaude);
       }
-      if (action === 'sync') return buildClaudeCodeSyncPlan(claudeCodeContext);
-      return buildTuiModelPlan(
-        harness,
-        getClaudeCodeModelRoles(claudeCodeContext),
-      );
+      if (action === 'sync') return buildClaudeCodeSyncPlan(scopedClaude);
+      return buildTuiModelPlan(harness, getClaudeCodeModelRoles(scopedClaude));
     }
 
     if (harness === 'pi') {
-      if (action === 'install') return buildPiInstallPlan(context);
-      if (action === 'update') return buildPiUpdatePlan(context);
-      if (action === 'sync') return buildPiSyncPlan(context);
+      if (action === 'install') return buildPiInstallPlan(scoped);
+      if (action === 'update') return buildPiUpdatePlan(scoped);
+      if (action === 'sync') return buildPiSyncPlan(scoped);
       return buildTuiModelPlan(harness, getPiModelRoles());
     }
 

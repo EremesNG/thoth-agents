@@ -29,8 +29,8 @@ import { AcpConnection,
 import type { AcpPermissionHandler } from "./connection.js";
 import { KNOWN_NATIVE_AGY_TOOLS, KNOWN_STOP_REASONS, mapStopReason, mapUpdate, TextAccumulator, type AcpEditDiff } from "./events.js";
 import { estimateTokens, synthesizeUsage } from "./usage-estimate.js";
+import type { AgyUsage } from "../stream-events.js";
 import type {
-	AgyUsage,
 	DriverActivity,
 	DriverSnapshot,
 	DriverState,
@@ -406,9 +406,8 @@ export class AcpDriver implements TurnDriver {
 		// Timers: overall (turn deadline, pause-aware) + idle (inactivity).
 		this.#armOverall(turn);
 		this.#armIdle(turn);
-		// Live usage is explicitly an estimate: ACP 1.1.1 does not forward the
-		// SDK's exact usage_metadata onto the ACP wire. Emit input first; output
-		// estimates advance with each text/thought delta below.
+		// Exact billing arrives only in the prompt response. Preview an input
+		// estimate first, then update it with each text/thought delta below.
 		this.#emitLiveEstimate(turn);
 
 		// Prompt. Updates stream through the connection's onUpdate callback.
@@ -860,11 +859,11 @@ export class AcpDriver implements TurnDriver {
 		if (outcome.status === "OK" && !outcome.aborted && !turn.response.text.trim() && !outcome.response.trim() && turn.nativeToolFailure) {
 			outcome.response = `[bridge] The turn ended without model output. A native tool failed earlier in this turn: ${turn.nativeToolFailure}. See the agy conversation transcript (.system_generated/logs/transcript_full.jsonl) for details.`;
 		}
-		// Gate B stopgap: synthesize usage on clean turns while the server sends
-		// none. Runs BEFORE close so the usage activity drains through the
-		// normal #nextActivity loop (provider maps it onto partial.usage).
+		// Fall back per prompt; an earlier prompt's exact response cannot fill
+		// this one. Emit before close so the provider drains the final usage.
 		if (outcome.status === "OK" && !outcome.aborted && outcome.usage === undefined) {
-			const usage = this.#syntheticUsage(turn);
+			const usage = this.#syntheticUsage(turn)
+				?? (turn.contextUsed === undefined ? undefined : { total_tokens: turn.contextUsed });
 			if (usage) {
 				outcome.usage = usage;
 				this.#emitUsage(turn, usage);
@@ -924,11 +923,6 @@ export class AcpDriver implements TurnDriver {
 	#syntheticUsage(turn: ActiveTurn): AgyUsage | undefined {
 		const mode = this.#usageMode();
 		if (mode === "off") return undefined;
-		// Superseded only by EXACT PromptResponse.usage. Diagnostic usage-shaped
-		// frames (context windows, occupancy) must not silence the estimates:
-		// the connection outlives turns and no exact data ever replaces them
-		// on ACP 1.1.1 (peer review 2026-09-23).
-		if (this.#conn?.exactUsageSeen) return undefined;
 		const usage = synthesizeUsage({
 			mode,
 			prompt: turn.request.prompt,
@@ -942,10 +936,13 @@ export class AcpDriver implements TurnDriver {
 		return usage && turn.contextUsed !== undefined ? { ...usage, total_tokens: turn.contextUsed } : usage;
 	}
 
-	/** Billing fields remain aggregate; only pi's context gauge is corrected. */
 	#contextCorrectedUsage(turn: ActiveTurn, usage: AgyUsage): AgyUsage {
-		const derived = (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0) + Math.ceil((usage.cache_read_tokens ?? 0) / (turn.toolBatches + 1));
-		return { ...usage, total_tokens: turn.contextUsed ?? derived };
+		const { thinking_tokens, ...billing } = usage;
+		const output = usage.output_tokens ?? 0;
+		const occupancy = turn.contextUsed ?? ((usage.input_tokens ?? 0) + output
+			+ Math.ceil((usage.cache_read_tokens ?? 0) / (turn.toolBatches + 1)));
+		return { ...billing, output_tokens: output + (thinking_tokens ?? 0),
+			total_tokens: occupancy || this.#syntheticUsage(turn)?.total_tokens };
 	}
 
 	#log(msg: string, data?: unknown): ReturnType<typeof emitLifecycle> {

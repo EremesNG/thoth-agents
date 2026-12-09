@@ -16,10 +16,19 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import '../pi-packages/pi-subagents/test/packed-process-host.mjs';
 
 const workspace = fileURLToPath(new URL('..', import.meta.url));
 const packages = {
-  'pi-subagents': { tool: 'subagent_run' },
+  'pi-subagents': {
+    tool: 'subagent_run',
+    assets: [
+      'dist/process-host.mjs',
+      'dist/posix-supervisor.mjs',
+      'dist/launcher.cs',
+      'dist/launcher.ps1',
+    ],
+  },
   'pi-todo': { tool: 'todo', command: 'todos' },
   'pi-questions-user': {
     tool: 'ask_user_question',

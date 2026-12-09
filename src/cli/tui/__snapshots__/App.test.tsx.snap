@@ -8,6 +8,7 @@ Use arrows and Enter. Escape goes back. q exits.
 > Status - Inspect a harness
   Manage Harnesses - List managed surfaces and actions
   Sync / Update - Preview sync or a complete CLI-managed refresh
+  Scope: User (global) - User (global) or Project for install, update, sync and status
   Exit - Close the interactive setup"
 `;
 

@@ -21,6 +21,10 @@ import {
   type InstallLedgerOptions,
 } from '../install-ledger';
 import {
+  assertProjectContainment,
+  getProjectApplyDestinations,
+} from '../install-scope';
+import {
   readManagedModelState,
   writeManagedModelState,
 } from '../managed-state-io';
@@ -48,6 +52,7 @@ import {
   getExistingConfigPath,
   getExistingLiteConfigPath,
   getOpenCodeManagedModelStatePath,
+  type OpenCodePathScope,
 } from '../paths';
 import { generateLiteConfig, MODEL_MAPPINGS } from '../providers';
 import {
@@ -56,6 +61,7 @@ import {
   getRequiredSkillPath,
   installRequiredSkill,
   REQUIRED_SKILLS,
+  requiredSkillProjectRoot,
 } from '../skills';
 import {
   getOpenCodeVersionSync,
@@ -276,6 +282,8 @@ function liveStatusDigest(status: HarnessStatusReport): CanonicalDigestResult {
 function immutableContext(context: OperationContext): OperationContext {
   return Object.freeze({
     cwd: context.cwd,
+    ...(context.scope ? { scope: context.scope } : {}),
+    ...(context.projectRoot ? { projectRoot: context.projectRoot } : {}),
     ...(context.env ? { env: Object.freeze({ ...context.env }) } : {}),
   });
 }
@@ -386,10 +394,20 @@ export const opencodeOperationAdapter = {
   actions: openCodeActions,
 } as const satisfies HarnessOperationAdapter;
 
-function targetForMainConfig(state?: ManagedState): ManagedTarget {
+/** Path selection for a context: project scope roots everything at the project. */
+function pathScope(context: OperationContext): OpenCodePathScope {
+  return context.scope === 'project'
+    ? { scope: 'project', projectRoot: context.projectRoot ?? context.cwd }
+    : {};
+}
+
+function targetForMainConfig(
+  target: OpenCodePathScope,
+  state?: ManagedState,
+): ManagedTarget {
   return {
     kind: 'config',
-    path: getExistingConfigPath(),
+    path: getExistingConfigPath(target),
     label: 'OpenCode config',
     ...(state ? { state } : {}),
     expected: EXPECTED_PLUGIN
@@ -398,30 +416,35 @@ function targetForMainConfig(state?: ManagedState): ManagedTarget {
   };
 }
 
-function targetForLiteConfig(state?: ManagedState): ManagedTarget {
+function targetForLiteConfig(
+  target: OpenCodePathScope,
+  state?: ManagedState,
+): ManagedTarget {
   return {
     kind: 'config',
-    path: getExistingLiteConfigPath(),
+    path: getExistingLiteConfigPath(target),
     label: 'thoth-agents config',
     ...(state ? { state } : {}),
     expected: `five-role ${OPENAI_PROFILE} roster`,
   };
 }
 
-function targetForProfiles(): ManagedTarget {
+function targetForProfiles(target: OpenCodePathScope): ManagedTarget {
   return {
     kind: 'config',
-    path: openCodeProfileStore().paths.global,
+    path: openCodeProfileStore(undefined, target).paths[
+      target.scope === 'project' ? 'project' : 'global'
+    ],
     label: 'OpenCode model profiles',
     expected: 'complete active model profile',
   };
 }
 
-function shippedProfilePlanItem(): OperationPlanItem {
+function shippedProfilePlanItem(target: OpenCodePathScope): OperationPlanItem {
   return {
     title:
       'Sync built-in OpenAI model profile (preserve customized roles and valid active selection)',
-    target: targetForProfiles(),
+    target: targetForProfiles(target),
     preview: JSON.stringify(
       { version: 1, profiles: { openai: { agents: MODEL_MAPPINGS.openai } } },
       null,
@@ -449,7 +472,9 @@ function homeDirFromContext(context: OperationContext): string | undefined {
   return (
     context.env?.HOME ??
     context.env?.USERPROFILE ??
-    (context.cwd !== process.cwd() ? join(context.cwd, 'home') : undefined)
+    (context.scope !== 'project' && context.cwd !== process.cwd()
+      ? join(context.cwd, 'home')
+      : undefined)
   );
 }
 
@@ -458,29 +483,35 @@ function openCodeSkillTargets(context: OperationContext): {
   diagnostics: OperationWarning[];
 } {
   const homeDir = homeDirFromContext(context);
+  const projectRoot = requiredSkillProjectRoot(context);
   const requiredTargets: ManagedTarget[] = REQUIRED_SKILLS.map((skill) => {
     const installedPath = getInstalledRequiredSkillPath(
       skill,
       'opencode',
       homeDir,
+      projectRoot,
     );
     const path =
-      installedPath ?? getRequiredSkillPath(skill, 'opencode', homeDir);
+      installedPath ??
+      getRequiredSkillPath(skill, 'opencode', homeDir, projectRoot);
     const installed = installedPath !== undefined;
     return {
       kind: 'skill',
       path,
       label: titleCaseSkillName(skill.skillName),
       state: installed ? 'installed' : 'missing',
-      expected: 'required global OpenCode skill',
+      expected: `required ${projectRoot ? 'project' : 'global'} OpenCode skill`,
       observed: installed
-        ? 'required global skill installed'
-        : 'required global skill missing',
+        ? `required ${projectRoot ? 'project' : 'global'} skill installed`
+        : `required ${projectRoot ? 'project' : 'global'} skill missing`,
     };
   });
-  const legacyCopies = inspectLegacyOpenCodeSkills(homeDir);
+  // Project scope never inspects or migrates the global legacy skill copies.
+  const legacyCopies =
+    context.scope === 'project' ? [] : inspectLegacyOpenCodeSkills(homeDir);
   const ownedTargets: ManagedTarget[] = getOpenCodeOwnedSkillEntries({
     homeDir,
+    ...pathScope(context),
   }).map((skill) => {
     const path = join(skill.sourcePath, 'SKILL.md');
     const installed = existsSync(path);
@@ -540,29 +571,43 @@ function hasManagedPluginDrift(config: OpenCodeConfig | null): boolean {
   );
 }
 
-function liteConfigMarker(_config: OpenCodeConfig | null): string {
-  const { name, profile } = activeOpenCodeProfile();
+function liteConfigMarker(
+  _config: OpenCodeConfig | null,
+  target: OpenCodePathScope,
+): string {
+  const { name, profile } = activeOpenCodeProfile(target);
   const roles = ROLE_NAMES.filter((role) => role in (profile?.agents ?? {}));
   return `profile: ${name ?? 'none'}; observed roles: ${roles.join(', ')}`;
 }
 
-function hasManagedProfile(_config: OpenCodeConfig | null): boolean {
-  const { name, profile } = activeOpenCodeProfile();
+function hasManagedProfile(
+  _config: OpenCodeConfig | null,
+  target: OpenCodePathScope,
+): boolean {
+  const { name, profile } = activeOpenCodeProfile(target);
   return (
     (name === OPENAI_PROFILE || name === APPLIED_MODELS_PROFILE) &&
     hasCompleteAgentRoster(profile?.agents)
   );
 }
 
-function hasSelectedNamedProfile(_config: OpenCodeConfig | null): boolean {
-  const { name, profile } = activeOpenCodeProfile();
+function hasSelectedNamedProfile(
+  _config: OpenCodeConfig | null,
+  target: OpenCodePathScope,
+): boolean {
+  const { name, profile } = activeOpenCodeProfile(target);
   return (
     !!profile && name !== OPENAI_PROFILE && name !== APPLIED_MODELS_PROFILE
   );
 }
 
-function hasLegacySevenAgentRoster(config: OpenCodeConfig | null): boolean {
-  return !hasManagedProfile(config) && hasCompleteAgentRoster(config?.agents);
+function hasLegacySevenAgentRoster(
+  config: OpenCodeConfig | null,
+  target: OpenCodePathScope,
+): boolean {
+  return (
+    !hasManagedProfile(config, target) && hasCompleteAgentRoster(config?.agents)
+  );
 }
 
 const ACTIVE_PROFILE_SELECTED_CODE = 'opencode-active-profile-selected';
@@ -716,8 +761,9 @@ function canApplyToManagedHealth(
 function getOpenCodeManagedStatus(
   context: OperationContext = { cwd: process.cwd() },
 ): HarnessStatusReport {
-  const mainPath = getExistingConfigPath();
-  const litePath = getExistingLiteConfigPath();
+  const target = pathScope(context);
+  const mainPath = getExistingConfigPath(target);
+  const litePath = getExistingLiteConfigPath(target);
   const main = parseConfig(mainPath);
   const lite = parseConfig(litePath);
   const diagnostics: OperationWarning[] = [];
@@ -754,11 +800,11 @@ function getOpenCodeManagedStatus(
       summary: 'OpenCode managed state could not be classified safely.',
       targets: [
         {
-          ...targetForMainConfig('unknown'),
+          ...targetForMainConfig(target, 'unknown'),
           observed: main.error ?? 'unparsed',
         },
         {
-          ...targetForLiteConfig('unknown'),
+          ...targetForLiteConfig(target, 'unknown'),
           observed: lite.error ?? 'unparsed',
         },
         ...skillStatus.targets,
@@ -771,19 +817,19 @@ function getOpenCodeManagedStatus(
   const mainExists = existsSync(mainPath);
   const liteExists = existsSync(litePath);
   const mainTarget = {
-    ...targetForMainConfig(),
+    ...targetForMainConfig(target),
     observed: configPluginMarker(main.config),
   };
   const liteTarget = {
-    ...targetForLiteConfig(),
-    observed: liteConfigMarker(lite.config),
+    ...targetForLiteConfig(target),
+    observed: liteConfigMarker(lite.config, target),
   };
 
   if (!mainExists || !hasExpectedPlugin(main.config)) {
     if (hasManagedPluginDrift(main.config)) {
-      const currentRoster = hasManagedProfile(lite.config);
-      const legacyRoster = hasLegacySevenAgentRoster(lite.config);
-      const selectedNamedProfile = hasSelectedNamedProfile(lite.config);
+      const currentRoster = hasManagedProfile(lite.config, target);
+      const legacyRoster = hasLegacySevenAgentRoster(lite.config, target);
+      const selectedNamedProfile = hasSelectedNamedProfile(lite.config, target);
       const recognizedRoster =
         currentRoster || legacyRoster || selectedNamedProfile;
       let liteState: ManagedState = 'unknown';
@@ -865,9 +911,9 @@ function getOpenCodeManagedStatus(
     }
 
     if (!mainExists && liteExists) {
-      const currentRoster = hasManagedProfile(lite.config);
-      const legacyRoster = hasLegacySevenAgentRoster(lite.config);
-      const selectedNamedProfile = hasSelectedNamedProfile(lite.config);
+      const currentRoster = hasManagedProfile(lite.config, target);
+      const legacyRoster = hasLegacySevenAgentRoster(lite.config, target);
+      const selectedNamedProfile = hasSelectedNamedProfile(lite.config, target);
       if (!currentRoster && !legacyRoster && !selectedNamedProfile) {
         return {
           harness: 'opencode',
@@ -1026,8 +1072,8 @@ function getOpenCodeManagedStatus(
     };
   }
 
-  if (!hasManagedProfile(lite.config)) {
-    const selectedNamedProfile = hasSelectedNamedProfile(lite.config);
+  if (!hasManagedProfile(lite.config, target)) {
+    const selectedNamedProfile = hasSelectedNamedProfile(lite.config, target);
     return {
       harness: 'opencode',
       displayName: 'OpenCode',
@@ -1056,7 +1102,7 @@ function getOpenCodeManagedStatus(
   }
 
   const requiredSkillsMissing = skillStatus.targets.some(
-    (target) => target.state === 'missing',
+    (skill) => skill.state === 'missing',
   );
   return {
     harness: 'opencode',
@@ -1080,21 +1126,26 @@ export function getOpenCodeStatus(
   evidence: ProviderEvidenceInput = {},
 ): HarnessStatusReport {
   const managedStatus = getOpenCodeManagedStatus(context);
+  const target = pathScope(context);
   return {
     ...managedStatus,
     summary: `${managedStatus.summary} Requires OpenCode ${OPENCODE_MIN_VERSION} or later.`,
     targets: [
       ...managedStatus.targets,
       {
-        ...targetForProfiles(),
+        ...targetForProfiles(target),
         observed: JSON.stringify({
-          active: activeOpenCodeProfile().name ?? 'default',
+          active: activeOpenCodeProfile(target).name ?? 'default',
           agents: effectiveOpenCodeProfile(
-            parseConfig(getExistingLiteConfigPath()).config,
+            parseConfig(getExistingLiteConfigPath(target)).config,
+            target,
           ).agents,
         }),
       },
-      getCliManagedInstallVersionTarget('opencode', context),
+      getCliManagedInstallVersionTarget('opencode', {
+        ...context,
+        ...target,
+      }),
     ],
     providerCapability: classifyProviderCapabilityEvidence(evidence),
   };
@@ -1150,6 +1201,7 @@ function planFromItems(
   context: OperationContext,
 ): { plan: OperationPlan; status: HarnessStatusReport } {
   const status = getOpenCodeStatus(context);
+  const target = pathScope(context);
   const blockers = blockingDetails(action, status);
   const safe = blockers.diagnostics.length === 0;
   const warnings = safe
@@ -1178,14 +1230,17 @@ function planFromItems(
       surfaces: [
         {
           id: 'opencode-config',
-          label: 'OpenCode user config',
-          path: getExistingConfigPath(),
+          label:
+            context.scope === 'project'
+              ? 'OpenCode project config'
+              : 'OpenCode user config',
+          path: getExistingConfigPath(target),
           state: status.targets[0]?.state,
         },
         {
           id: 'thoth-agents-config',
           label: 'thoth-agents plugin config',
-          path: getExistingLiteConfigPath(),
+          path: getExistingLiteConfigPath(target),
           state: status.targets[1]?.state,
         },
       ],
@@ -1208,12 +1263,13 @@ function packageVersionForContext(
 function ledgerOptionsForContext(
   context: OpenCodeOperationContext,
 ): InstallLedgerOptions {
-  return (
-    context.installLedgerOptions ?? {
-      env: context.env,
-      homeDir: homeDirFromContext(context),
-    }
-  );
+  const options = context.installLedgerOptions ?? {
+    env: context.env,
+    homeDir: homeDirFromContext(context),
+  };
+  return context.scope === 'project'
+    ? { ...options, ...pathScope(context) }
+    : options;
 }
 
 function failedPackageVersionPlan(
@@ -1258,6 +1314,7 @@ function buildOpenCodeCompletePlan(
     );
   }
   const version = packageVersion.version;
+  const target = pathScope(context);
   const expectedPlugin = `${PACKAGE_NAME}@${version}`;
   const generatedConfig = generateLiteConfig({
     agent: 'opencode',
@@ -1268,8 +1325,11 @@ function buildOpenCodeCompletePlan(
   const ownedSkills = syncOwned({
     dryRun: true,
     homeDir: homeDirFromContext(context),
+    ...target,
   });
-  const providerCommand = getThothMemSetupCommand('opencode', true);
+  const providerCommand = getThothMemSetupCommand('opencode', true, {
+    projectRoot: target.projectRoot,
+  });
   const ledgerPath = getInstallLedgerPath(ledgerOptionsForContext(context));
   const { plan, status } = planFromItems(
     `opencode-${action}-preview`,
@@ -1280,20 +1340,20 @@ function buildOpenCodeCompletePlan(
       {
         title: `Ensure OpenCode plugin points at ${expectedPlugin}`,
         target: {
-          ...targetForMainConfig(),
+          ...targetForMainConfig(target),
           expected: `plugins includes ${expectedPlugin}`,
         },
         state: getOpenCodeStatus(context).state,
         preview: `plugins: ["${expectedPlugin}"]`,
-        backup: defaultBackup(getExistingConfigPath()),
+        backup: defaultBackup(getExistingConfigPath(target)),
       },
       {
         title: 'Write thoth-agents five-role config',
-        target: targetForLiteConfig(),
+        target: targetForLiteConfig(target),
         preview: JSON.stringify(generatedConfig, null, 2),
-        backup: defaultBackup(getExistingLiteConfigPath()),
+        backup: defaultBackup(getExistingLiteConfigPath(target)),
       },
-      shippedProfilePlanItem(),
+      shippedProfilePlanItem(target),
       {
         title: 'Inspect package-provided thoth-owned OpenCode skills',
         target: {
@@ -1313,7 +1373,9 @@ function buildOpenCodeCompletePlan(
         preview: JSON.stringify(
           REQUIRED_SKILLS.map((skill) => ({
             name: skill.name,
-            ...getRequiredSkillInstallCommand(skill, 'opencode'),
+            ...getRequiredSkillInstallCommand(skill, 'opencode', {
+              projectRoot: requiredSkillProjectRoot(context),
+            }),
           })),
           null,
           2,
@@ -1370,10 +1432,12 @@ export function buildOpenCodeSyncPlan(
     dryRun: true,
     reset: false,
   });
-  const litePath = getExistingLiteConfigPath();
+  const target = pathScope(context);
+  const litePath = getExistingLiteConfigPath(target);
   const ownedSkills = syncOpenCodeOwnedSkills({
     dryRun: true,
     homeDir: homeDirFromContext(context),
+    ...target,
   });
 
   const { plan, status } = planFromItems(
@@ -1384,18 +1448,18 @@ export function buildOpenCodeSyncPlan(
     [
       {
         title: `Ensure OpenCode plugin points at ${PACKAGE_NAME}@${packageVersion.version}`,
-        target: targetForMainConfig(),
+        target: targetForMainConfig(target),
         state: getOpenCodeStatus(context).state,
         preview: `plugins: ["${PACKAGE_NAME}@${packageVersion.version}"]`,
-        backup: defaultBackup(getExistingConfigPath()),
+        backup: defaultBackup(getExistingConfigPath(target)),
       },
       {
         title: 'Write thoth-agents five-role config',
-        target: targetForLiteConfig(),
+        target: targetForLiteConfig(target),
         preview: JSON.stringify(generatedConfig, null, 2),
         backup: defaultBackup(litePath),
       },
-      shippedProfilePlanItem(),
+      shippedProfilePlanItem(target),
       {
         title: 'Inspect package-provided thoth-owned OpenCode skills',
         target: {
@@ -1415,7 +1479,9 @@ export function buildOpenCodeSyncPlan(
         preview: JSON.stringify(
           REQUIRED_SKILLS.map((skill) => ({
             name: skill.name,
-            ...getRequiredSkillInstallCommand(skill, 'opencode'),
+            ...getRequiredSkillInstallCommand(skill, 'opencode', {
+              projectRoot: requiredSkillProjectRoot(context),
+            }),
           })),
           null,
           2,
@@ -1448,6 +1514,7 @@ export function buildOpenCodeModelPlan(
   input: ModelConfigInput,
   _context: OperationContext = { cwd: process.cwd() },
 ): OperationPlan {
+  const target = pathScope(_context);
   const normalizedRoles = input.roles.map((role) => {
     const model = normalizeRoleModel(role);
     const effort = resolveOpenCodeEffort(role);
@@ -1461,14 +1528,14 @@ export function buildOpenCodeModelPlan(
   const items = normalizedRoles.map(({ role, model, variant, effort }) => {
     return {
       title: `Set ${role} OpenCode model override`,
-      target: targetForProfiles(),
+      target: targetForProfiles(target),
       preview: JSON.stringify({
         [role]: {
           model,
           variant,
         },
       }),
-      backup: defaultBackup(getExistingLiteConfigPath()),
+      backup: defaultBackup(getExistingLiteConfigPath(target)),
       ...(!effort.ok
         ? {
             warnings: [
@@ -1486,19 +1553,19 @@ export function buildOpenCodeModelPlan(
     'opencode-model-config-preview',
     'model-config',
     'Configure OpenCode role model overrides',
-    'Preview complete agents profile materialization and global activation.',
+    `Preview complete agents profile materialization and ${target.scope === 'project' ? 'project' : 'global'} activation.`,
     [
       ...items,
       {
-        title: 'Materialize and globally activate the complete agents profile',
-        target: targetForProfiles(),
+        title: `Materialize and ${target.scope === 'project' ? 'activate in the project' : 'globally activate'} the complete agents profile`,
+        target: targetForProfiles(target),
         preview: 'All six effective roles; active: agents',
       },
       {
         title: 'Remove unsupported preset keys, preserving root configuration',
-        target: targetForLiteConfig(),
+        target: targetForLiteConfig(target),
         preview: 'Retain unrelated config keys; remove preset/presets',
-        backup: defaultBackup(getExistingLiteConfigPath()),
+        backup: defaultBackup(getExistingLiteConfigPath(target)),
       },
     ],
     _context,
@@ -1731,15 +1798,16 @@ function hasCompleteAgentRoster(value: unknown): boolean {
 
 function applyModelPlan(
   roles: readonly NormalizedOpenCodeRoleOverride[],
+  target: OpenCodePathScope,
 ): OperationApplyResult {
-  ensureConfigDir();
-  const targetPath = getExistingLiteConfigPath();
+  ensureConfigDir(target);
+  const targetPath = getExistingLiteConfigPath(target);
   const parsed = parseConfig(targetPath);
   if (parsed.error) throw new Error(parsed.error);
   const base =
     parsed.config ?? generateLiteConfig({ agent: 'opencode', reset: false });
-  const profile = effectiveOpenCodeProfile(base);
-  const statePath = getOpenCodeManagedModelStatePath();
+  const profile = effectiveOpenCodeProfile(base, target);
+  const statePath = getOpenCodeManagedModelStatePath(target);
   const state = readManagedModelState(statePath, 1);
   const configuredEfforts = { ...(state.configuredEfforts ?? {}) };
   const warnings: OperationWarning[] = [];
@@ -1752,9 +1820,10 @@ function applyModelPlan(
     if (override.variant === null) delete configuredEfforts[role];
     else configuredEfforts[role] = override.variant;
   }
-  const store = openCodeProfileStore();
-  store.save('global', APPLIED_MODELS_PROFILE, profile);
-  store.setGlobalActive(APPLIED_MODELS_PROFILE);
+  const store = openCodeProfileStore(undefined, target);
+  const profileScope = target.scope === 'project' ? 'project' : 'global';
+  store.save(profileScope, APPLIED_MODELS_PROFILE, profile);
+  store.setActive(profileScope, APPLIED_MODELS_PROFILE);
   writeConfig(targetPath, withoutLegacyPresets(base));
   writeManagedModelState(statePath, 1, {
     models: state.models,
@@ -1770,12 +1839,12 @@ function applyModelPlan(
     summary: 'Applied OpenCode role model overrides.',
     changedTargets: [
       {
-        ...targetForLiteConfig('installed'),
+        ...targetForLiteConfig(target, 'installed'),
         observed:
           'root configuration preserved; unsupported preset keys removed',
       },
       {
-        ...targetForProfiles(),
+        ...targetForProfiles(target),
         observed: 'complete agents profile activated',
       },
     ],
@@ -1796,7 +1865,10 @@ function applyRequiredSkills(context: OpenCodeOperationContext): {
   const installSkill = context.installRequiredSkill ?? installRequiredSkill;
   for (const skill of REQUIRED_SKILLS) {
     try {
-      const result = installSkill(skill, 'opencode', { homeDir });
+      const result = installSkill(skill, 'opencode', {
+        homeDir,
+        projectRoot: requiredSkillProjectRoot(context),
+      });
       if (result.status !== 'failed') continue;
       warnings.push({
         severity: 'critical',
@@ -1823,6 +1895,7 @@ function applyOwnedSkills(context: OpenCodeOperationContext): {
   const result = syncOwned({
     moveLegacyOpenCodeSkills: context.moveLegacyOpenCodeSkills,
     homeDir: homeDirFromContext(context),
+    ...pathScope(context),
   });
   if (result.success)
     return {
@@ -1856,6 +1929,33 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
       'critical',
       'opencode-plan-unissued',
     );
+  }
+
+  const target = pathScope(issued.context);
+  if (target.projectRoot !== undefined) {
+    try {
+      if (
+        issued.payload.kind === 'fixed' &&
+        pathScope(issued.runtimeContext).projectRoot !== target.projectRoot
+      ) {
+        throw new Error(
+          'OpenCode project scope or root changed after plan preview.',
+        );
+      }
+      assertProjectContainment(
+        target.projectRoot,
+        getProjectApplyDestinations('opencode', issued.action),
+        ledgerOptionsForContext(issued.runtimeContext),
+      );
+    } catch (error) {
+      return rejectPlan(
+        plan,
+        String(error),
+        'critical',
+        'opencode-project-containment',
+        issued.context,
+      );
+    }
   }
 
   if (issued.payload.kind === 'fixed') {
@@ -1923,7 +2023,7 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
       );
     }
     try {
-      return applyModelPlan(issued.payload.roles);
+      return applyModelPlan(issued.payload.roles, target);
     } catch (error) {
       return rejectPlan(
         plan,
@@ -1944,6 +2044,7 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
   const mainConfigResult = updateMainConfig({
     ensurePlugin: true,
     pluginVersion: issued.payload.version,
+    ...target,
   });
   if (!mainConfigResult.success) {
     return rejectPlan(
@@ -1955,7 +2056,7 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
     );
   }
   changedTargets.push({
-    ...targetForMainConfig('installed'),
+    ...targetForMainConfig(target, 'installed'),
     observed: `plugins includes ${PACKAGE_NAME}@${issued.payload.version}`,
   });
   if (existsSync(`${mainConfigResult.configPath}.bak`)) {
@@ -1971,8 +2072,9 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
       agent: 'opencode',
       dryRun: false,
       reset: false,
+      ...target,
     },
-    getExistingLiteConfigPath(),
+    getExistingLiteConfigPath(target),
   );
   if (!liteResult.success) {
     return rejectPlan(
@@ -1981,11 +2083,11 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
     );
   }
   changedTargets.push({
-    ...targetForLiteConfig('installed'),
+    ...targetForLiteConfig(target, 'installed'),
     observed: 'five-role roster written',
   });
   changedTargets.push({
-    ...targetForProfiles(),
+    ...targetForProfiles(target),
     observed: 'built-in openai profile synchronized',
   });
   if (existsSync(`${liteResult.configPath}.bak`)) {

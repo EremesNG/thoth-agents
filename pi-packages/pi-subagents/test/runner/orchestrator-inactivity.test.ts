@@ -15,8 +15,10 @@ function inactivitySession(
   toolStallTimeoutMs = 1000,
   maxTotalTimeoutMs?: number,
   sessionId?: string,
+  waitForEventCapacity?: () => Promise<void> | undefined,
 ) {
   let event: (event: any) => void = () => {};
+  let awaitAfterEvent: () => Promise<void> | void = () => {};
   let finish: () => void = () => {};
   const session = {
     messages: [
@@ -33,6 +35,12 @@ function inactivitySession(
     },
     abort: vi.fn(async () => finish()),
     dispose: vi.fn(),
+    agent: {
+      subscribe: vi.fn((listener: typeof awaitAfterEvent) => {
+        awaitAfterEvent = listener;
+        return () => {};
+      }),
+    },
   };
   const activities: any[] = [];
   const outcome = promptWithInactivity(
@@ -55,15 +63,67 @@ function inactivitySession(
     toolStallTimeoutMs,
     maxTotalTimeoutMs,
     sessionId,
+    waitForEventCapacity,
   ).catch((error) => error);
   return {
     session,
     activities,
     outcome,
     event: (value: any) => event(value),
+    awaitAfterEvent: () => awaitAfterEvent(),
     finish: () => finish(),
   };
 }
+
+it('does not register a pipe-flow listener for inline runs', async () => {
+  const run = inactivitySession();
+  run.finish();
+  expect(await run.outcome).toMatchObject({ result: 'done' });
+  expect(run.session.agent.subscribe).not.toHaveBeenCalled();
+});
+
+it('excludes only an actual pipe wait from the tool inactivity budget', async () => {
+  vi.useFakeTimers();
+  let resume = () => {};
+  const waitingForPipe = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  const run = inactivitySession(
+    undefined,
+    undefined,
+    1000,
+    undefined,
+    undefined,
+    () => waitingForPipe,
+  );
+  try {
+    run.event({
+      type: 'tool_execution_start',
+      toolCallId: 'tool-1',
+      toolName: 'read',
+      args: {},
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    const waiting = run.awaitAfterEvent();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(run.session.abort).not.toHaveBeenCalled();
+    resume();
+    await waiting;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(run.session.abort).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(run.session.abort).toHaveBeenCalledOnce();
+    expect((await run.outcome).error_metadata).toMatchObject({
+      category: 'stall_timeout',
+      details: { stall_budget_kind: 'tool' },
+    });
+  } finally {
+    resume();
+    run.finish();
+    await run.outcome;
+    vi.useRealTimers();
+  }
+});
 
 it('keeps long thinking alive without projecting deltas, then stalls after silence', async () => {
   vi.useFakeTimers();

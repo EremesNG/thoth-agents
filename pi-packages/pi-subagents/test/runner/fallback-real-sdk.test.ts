@@ -13,6 +13,7 @@ import {
 import { afterEach, expect, it, vi } from 'vitest';
 import { SubagentHistoryStore } from '../../src/history.js';
 import { SubagentManager } from '../../src/manager.js';
+import type { SubagentThreadSnapshot } from '../../src/types.js';
 
 const providerExtension = fileURLToPath(
   new URL('./fixtures/fallback-provider.ts', import.meta.url),
@@ -23,7 +24,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('reopens the same persisted session on the fallback model after a mid-turn provider failure', async () => {
+it.each([
+  'inline',
+  'process',
+] as const)('reopens the persisted session after a mid-turn provider failure (%s)', async (isolation) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-subagents-fallback-'));
   const agentDir = path.join(root, 'agent');
   const cwd = path.join(root, 'workspace');
@@ -48,6 +52,7 @@ it('reopens the same persisted session on the fallback model after a mid-turn pr
   fs.writeFileSync(
     path.join(cwd, '.pi', 'subagents.json'),
     JSON.stringify({
+      isolation,
       enable_ask_orchestrator: false,
       enable_notify_orchestrator: false,
       stall_timeout_ms: 20_000,
@@ -58,6 +63,7 @@ it('reopens the same persisted session on the fallback model after a mid-turn pr
   fs.writeFileSync(traceFile, '');
   vi.stubEnv('PI_CODING_AGENT_DIR', agentDir);
   vi.stubEnv('PI_SUBAGENTS_HISTORY_DB_PATH', path.join(root, 'history.sqlite'));
+  vi.stubEnv('PI_SUBAGENTS_HISTORY_HOME', path.join(root, 'history'));
   vi.stubEnv('PI_SUBAGENTS_FALLBACK_TRACE', traceFile);
 
   const settingsManager = SettingsManager.inMemory({
@@ -94,6 +100,7 @@ it('reopens the same persisted session on the fallback model after a mid-turn pr
   const history = new SubagentHistoryStore();
   const manager = new SubagentManager(undefined, history);
   try {
+    const snapshots: SubagentThreadSnapshot[] = [];
     const run = await manager.run(
       { agent: 'worker', task: 'Summarize notes.txt', mode: 'task' },
       {
@@ -101,6 +108,11 @@ it('reopens the same persisted session on the fallback model after a mid-turn pr
         modelRegistry,
         settingsManager,
         pi: { getActiveTools: () => ['read'], getAllTools: () => ['read'] },
+      },
+      undefined,
+      ([task]) => {
+        if (task?.thread_snapshot?.source === 'events')
+          snapshots.push(task.thread_snapshot);
       },
     );
     const task = run.results![0];
@@ -131,6 +143,20 @@ it('reopens the same persisted session on the fallback model after a mid-turn pr
     const sessionPath = attempts[1].nested_session_path;
     expect(sessionPath).toBeTruthy();
     expect(attempts[0].nested_session_path).toBe(sessionPath);
+    expect(snapshots.flatMap((snapshot) => snapshot.items)).toContainEqual(
+      expect.objectContaining({
+        type: 'tool',
+        name: 'read',
+        arguments: { path: 'notes.txt' },
+        result: expect.objectContaining({
+          content: [
+            expect.objectContaining({
+              text: expect.stringContaining('NOTES-CONTENT-123'),
+            }),
+          ],
+        }),
+      }),
+    );
 
     // The persisted session holds turns from both models.
     const sessionText = fs.readFileSync(sessionPath!, 'utf8');

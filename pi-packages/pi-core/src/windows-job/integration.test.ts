@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JobLauncherUnavailable, WindowsJobClient } from './client.js';
 
@@ -59,6 +62,33 @@ describe.skipIf(process.platform !== 'win32')('real Windows jobs', () => {
     await job.terminate(10000);
     await job.release();
   }, 60000);
+  it('keeps the helper alive without locking the first caller workspace', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'thoth-job-cwd-'));
+    const caller = join(root, 'caller');
+    const target = join(root, 'target');
+    mkdirSync(caller);
+    mkdirSync(target);
+    const previous = process.cwd();
+    const c = client();
+    try {
+      process.chdir(caller);
+      const job = await c.launch({
+        ...spec('process.stdout.write(process.cwd())'),
+        cwd: target,
+      });
+      expect(realpathSync(await text(job.stdout))).toBe(realpathSync(target));
+      expect(await job.exited).toEqual({ code: 0 });
+      await job.terminate(10000);
+      await job.release();
+      process.chdir(previous);
+      expect(() => rmSync(caller, { recursive: true })).not.toThrow();
+      expect(() => process.kill(Number(c.helperPid), 0)).not.toThrow();
+    } finally {
+      process.chdir(previous);
+      await c.close();
+      rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }, 60_000);
   it('preserves Windows argv and unsigned exit codes', async () => {
     const c = client();
     const args = ['', 'a b', 'a"b', 'a\\', 'a\\"b'];

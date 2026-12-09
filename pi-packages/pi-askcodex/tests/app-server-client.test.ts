@@ -408,3 +408,18 @@ it.skipIf(process.platform !== 'win32').each(['terminate', 'release', 'both'])(
   },
   30000,
 );
+
+it('preserves the inherited host marker with an explicit server environment', async () => {
+  const marker = '4bf96d45-efe9-4b30-aa5f-945741ac22b6';
+  const before = process.env.PI_SUBAGENT_HOST;
+  process.env.PI_SUBAGENT_HOST = marker;
+  try {
+    const c = client('normal', {
+      env: { SystemRoot: process.env.SystemRoot, FAKE_REPORT_HOST_MARKER: '1' },
+    });
+    expect((await c.initialize()).userAgent).toBe(marker);
+  } finally {
+    if (before === undefined) delete process.env.PI_SUBAGENT_HOST;
+    else process.env.PI_SUBAGENT_HOST = before;
+  }
+}, 30_000);

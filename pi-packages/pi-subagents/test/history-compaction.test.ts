@@ -219,6 +219,8 @@ describe('explicit history compaction', () => {
         return exec.call(this, sql);
       });
     const compacting = SubagentHistoryStore.compactHistory({ olderThanMs });
+    // Observe rejection before the synchronous child probes; assert the original promise below.
+    void compacting.catch(() => {});
     try {
       // The first one-row pruning commit yields; there is still another batch.
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -229,8 +231,11 @@ describe('explicit history compaction', () => {
       });
       expect(beforeVacuum).toBe(true);
     } finally {
-      await compacting;
-      spy.mockRestore();
+      try {
+        await compacting;
+      } finally {
+        spy.mockRestore();
+      }
     }
     expect(history.listTasks(env.tmp, 200)).toHaveLength(103);
     expect(history.getTask(env.tmp, 'old')?.result).toBe('keep the result');
@@ -239,7 +244,7 @@ describe('explicit history compaction', () => {
         `committed-${index}`,
       );
     expect(history.getTask(env.tmp, 'late')).toBeUndefined();
-  });
+  }, 30_000); // Each of the two child probes allows up to 10 seconds.
 
   it('waits for an in-flight maintenance pass and skips new passes until compaction releases exclusion', async () => {
     const history = seed();

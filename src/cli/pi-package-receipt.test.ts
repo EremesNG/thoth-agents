@@ -141,3 +141,50 @@ describe('Pi package receipt', () => {
     ).toBe('conflicting');
   });
 });
+
+describe('project-scope Pi package receipt', () => {
+  const projectReceipt: PiPackageReceipt = { ...receipt, scope: 'project' };
+
+  test('stores the project receipt under .thoth-agents with scope project', () => {
+    const projectRoot = root();
+    const options = { scope: 'project' as const, projectRoot };
+    expect(getPiPackageReceiptPath(options)).toBe(
+      join(projectRoot, '.thoth-agents', 'pi-package.json'),
+    );
+    expect(writePiPackageReceipt(projectReceipt, options).success).toBe(true);
+    expect(readPiPackageReceipt(options)).toEqual({
+      status: 'valid',
+      path: join(projectRoot, '.thoth-agents', 'pi-package.json'),
+      receipt: projectReceipt,
+    });
+  });
+
+  test('rejects scope mismatches in either direction and leaves the user receipt alone', () => {
+    const projectRoot = root();
+    const configRoot = root();
+    expect(
+      writePiPackageReceipt(receipt, { scope: 'project', projectRoot }).success,
+    ).toBe(false);
+    expect(writePiPackageReceipt(projectReceipt, { configRoot }).success).toBe(
+      false,
+    );
+    writePiPackageReceipt(receipt, { configRoot });
+    const before = readFileSync(
+      getPiPackageReceiptPath({ configRoot }),
+      'utf8',
+    );
+    writePiPackageReceipt(projectReceipt, { scope: 'project', projectRoot });
+    expect(readFileSync(getPiPackageReceiptPath({ configRoot }), 'utf8')).toBe(
+      before,
+    );
+    expect(readPiPackageReceipt({ scope: 'project', projectRoot }).status).toBe(
+      'valid',
+    );
+  });
+
+  test('requires a project root for project receipt paths', () => {
+    expect(() => getPiPackageReceiptPath({ scope: 'project' })).toThrow(
+      'requires a project root',
+    );
+  });
+});

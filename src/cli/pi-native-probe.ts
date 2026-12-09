@@ -24,11 +24,13 @@ export type PiNativeProbeExecutor = (
   command: string,
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
+  cwd?: string,
 ) => PiNativeProbeCommandResult;
 export interface PiNativeProbeOptions {
   extensionPath: string;
   packageRoot?: string;
   piHome?: string;
+  cwd?: string;
   manifestSha256: string;
   extensionSha256: string;
   commandExecutor?: PiNativeProbeExecutor;
@@ -99,6 +101,7 @@ function defaultExecutor(
   command: string,
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
+  cwd?: string,
 ): PiNativeProbeCommandResult {
   let executable = command;
   let executableArgs = [...args];
@@ -114,6 +117,7 @@ function defaultExecutor(
     encoding: 'utf8',
     timeout: 30_000,
     env: { ...process.env, ...env },
+    cwd,
   });
   return {
     exitCode: result.status,
@@ -222,11 +226,11 @@ export default function observer(pi) {
       options.probePrompt ?? 'Return the single word probe.',
     ];
     const command = { command: options.piCommand ?? 'pi', args };
-    const result = (options.commandExecutor ?? defaultExecutor)(
-      command.command,
-      args,
-      { PI_CODING_AGENT_DIR: isolatedRoot },
-    );
+    const execute = options.commandExecutor ?? defaultExecutor;
+    const env = { PI_CODING_AGENT_DIR: isolatedRoot };
+    const result = options.cwd
+      ? execute(command.command, args, env, options.cwd)
+      : execute(command.command, args, env);
     if (result.exitCode === null || result.error)
       return {
         state: 'unavailable',

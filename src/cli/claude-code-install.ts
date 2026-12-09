@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { isClaudeCodeModel } from '../harness/writers/claude-code-subagent';
 import type { ClaudeCodeInstallScope } from './claude-code-paths';
 
@@ -164,6 +166,54 @@ function isMarketplaceIdentity(
   );
 }
 
+type ProjectDeclaration = 'declared' | 'absent' | 'conflict' | 'unreadable';
+
+/** Reads the project marketplace declaration from `<root>/.claude/settings.json`. */
+function readProjectMarketplaceDeclaration(
+  projectRoot: string,
+): ProjectDeclaration {
+  let content: string;
+  try {
+    content = readFileSync(
+      join(projectRoot, '.claude', 'settings.json'),
+      'utf8',
+    );
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT'
+      ? 'absent'
+      : 'unreadable';
+  }
+  let settings: unknown;
+  try {
+    settings = JSON.parse(content);
+  } catch {
+    return 'unreadable';
+  }
+  const known = isRecord(settings)
+    ? settings.extraKnownMarketplaces
+    : undefined;
+  const entry = isRecord(known) ? known[MARKETPLACE_NAME] : undefined;
+  if (!isRecord(entry)) return 'absent';
+  const canonical = normalizeMarketplaceSource(MARKETPLACE_SOURCE);
+  const declared = isRecord(entry.source) ? entry.source : entry;
+  return [declared.repo, declared.url, declared.source].some(
+    (source) =>
+      typeof source === 'string' &&
+      normalizeMarketplaceSource(source) === canonical,
+  )
+    ? 'declared'
+    : 'conflict';
+}
+
+function samePath(left: unknown, right: string): boolean {
+  if (typeof left !== 'string') return false;
+  const a = resolve(left);
+  const b = resolve(right);
+  return process.platform === 'win32'
+    ? a.toLowerCase() === b.toLowerCase()
+    : a === b;
+}
+
 function inspectClaudeManager(
   executor: ClaudeCommandExecutor,
   cwd: string,
@@ -237,8 +287,28 @@ function inspectClaudeManager(
     );
   }
 
+  if (scope === 'project' && marketplace !== 'conflict') {
+    // A fetched marketplace is not enough: it must be declared in the project.
+    const declaration = readProjectMarketplaceDeclaration(cwd);
+    if (declaration === 'declared') {
+      marketplace = 'installed';
+    } else if (declaration === 'absent') {
+      marketplace = 'absent';
+    } else {
+      marketplace = declaration === 'conflict' ? 'conflict' : 'unknown';
+      diagnostics.push(
+        declaration === 'conflict'
+          ? 'The project .claude/settings.json declares thoth-plugins from a different source; resolve it before retrying.'
+          : 'The project .claude/settings.json could not be read; no manager mutation will be attempted.',
+      );
+    }
+  }
+
   const matchingPlugins = plugins.filter(
-    (entry) => entry.id === PLUGIN_ID && entry.scope === scope,
+    (entry) =>
+      entry.id === PLUGIN_ID &&
+      entry.scope === scope &&
+      (scope !== 'project' || samePath(entry.projectPath, cwd)),
   );
   let plugin: ClaudeManagerInspection['plugin'] = 'absent';
   if (matchingPlugins.some((entry) => entry.enabled === true)) {
@@ -248,7 +318,7 @@ function inspectClaudeManager(
   }
 
   return {
-    ready: marketplace !== 'conflict',
+    ready: marketplace !== 'conflict' && marketplace !== 'unknown',
     marketplace,
     plugin,
     diagnostics,

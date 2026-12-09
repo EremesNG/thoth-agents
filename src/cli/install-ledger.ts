@@ -7,8 +7,12 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
+import {
+  getProjectInstallLedgerPath,
+  getUserInstallLedgerPath,
+  type InstallScope,
+} from './install-scope';
 import { isValidPackageVersion } from './package-version';
 
 export const INSTALL_LEDGER_SCHEMA_VERSION = 1 as const;
@@ -23,6 +27,9 @@ export interface InstallLedgerOptions {
   configRoot?: string;
   env?: Readonly<Record<string, string | undefined>>;
   homeDir?: string;
+  /** Defaults to user. Project scope resolves the ledger under `projectRoot`. */
+  scope?: InstallScope;
+  projectRoot?: string;
   renameFile?: (source: string, destination: string) => void;
 }
 
@@ -109,12 +116,13 @@ function parseInstallLedger(
 export function getInstallLedgerPath(
   options: InstallLedgerOptions = {},
 ): string {
-  const env = options.env ?? process.env;
-  const configuredRoot = env.XDG_CONFIG_HOME?.trim();
-  const homeDir = options.homeDir ?? env.HOME ?? env.USERPROFILE ?? homedir();
-  const configRoot =
-    options.configRoot ?? (configuredRoot || join(homeDir, '.config'));
-  return join(configRoot, 'thoth-agents', 'install-state.json');
+  if (options.scope === 'project') {
+    if (!options.projectRoot) {
+      throw new Error('Project-scope install ledger requires a project root.');
+    }
+    return getProjectInstallLedgerPath(options.projectRoot);
+  }
+  return getUserInstallLedgerPath(options);
 }
 
 export function readInstallLedger(

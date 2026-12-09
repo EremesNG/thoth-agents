@@ -45,6 +45,7 @@ import {
 	toPiModel,
 	type AgyModelEntry,
 } from "../src/models.js";
+import { refreshModelsDevPricing } from "../src/models-dev-pricing.js";
 import { SessionStore } from "../src/sessions.js";
 import {
 	APPROVAL_PARK_MS,
@@ -994,6 +995,8 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 
 	async function startBridge(epoch: number): Promise<void> {
 		if (stopped || epoch !== lifecycleEpoch || mcpHandle) return;
+		// The first turn can price from Pi even while the fallback cache refreshes.
+		void refreshModelsDevPricing();
 		// Latch once before async startup. Hook placement, verification and Pi
 		// approval wiring must agree even if configuration changes mid-start.
 		const mode = resolveGateMode(loadConfig().approvals.gateMode, detectPermissionGateExtensions());

@@ -1,3 +1,5 @@
+import { open, readdir, stat } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import type {
   ExtensionAPI,
   ExtensionContext,
@@ -6,6 +8,7 @@ import type {
 } from '@earendil-works/pi-coding-agent';
 import {
   VERSION as PI_VERSION,
+  parseSessionEntries,
   SessionManager,
 } from '@earendil-works/pi-coding-agent';
 import type { IconMode } from '../shared/config.ts';
@@ -109,23 +112,114 @@ function groupToolDetails(tools: readonly ToolInfo[]): WelcomeProvider[] {
   return result;
 }
 
+const SESSION_PREVIEW_BYTES = 64 * 1024;
+
+async function readSessionTitle(
+  path: string,
+  size: number,
+  cwd: string,
+): Promise<string | undefined> {
+  const file = await open(path, 'r');
+  try {
+    const buffer = Buffer.alloc(Math.min(size, SESSION_PREVIEW_BYTES + 1));
+    const { bytesRead } = await file.read(
+      buffer,
+      0,
+      Math.min(size, SESSION_PREVIEW_BYTES),
+      0,
+    );
+    const text = buffer.toString('utf8', 0, bytesRead);
+    const [header, ...entries] = parseSessionEntries(
+      bytesRead < size ? text.slice(0, text.lastIndexOf('\n') + 1) : text,
+    ).filter(Boolean);
+    if (
+      header?.type !== 'session' ||
+      typeof header.id !== 'string' ||
+      !header.id ||
+      typeof header.cwd !== 'string' ||
+      !header.cwd ||
+      cwdKey(header.cwd) !== cwd
+    ) {
+      return undefined;
+    }
+
+    // Read one byte before the suffix window so a line starting exactly at
+    // the boundary is not discarded along with a partial first line.
+    if (size > SESSION_PREVIEW_BYTES) {
+      const { bytesRead: tailBytes } = await file.read(
+        buffer,
+        0,
+        buffer.length,
+        size - buffer.length,
+      );
+      const tail = buffer.toString('utf8', 0, tailBytes);
+      const firstNewline = tail.indexOf('\n');
+      if (firstNewline !== -1) {
+        entries.push(...parseSessionEntries(tail.slice(firstNewline + 1)));
+      }
+    }
+
+    // Prefer the latest visible name (including clears), then the earliest
+    // user text, regardless of which preview window contains it.
+    let name: string | undefined;
+    let firstMessage = '';
+    for (const entry of entries) {
+      if (entry?.type === 'session_info') name = entry.name?.trim();
+      if (firstMessage || entry?.type !== 'message') continue;
+      if (entry.message?.role !== 'user') continue;
+      const { content } = entry.message;
+      if (typeof content === 'string') firstMessage = content;
+      else if (Array.isArray(content)) {
+        firstMessage = content
+          .flatMap((block) => (block?.type === 'text' ? [block.text] : []))
+          .join(' ');
+      }
+    }
+    return (
+      name || (firstMessage || '(no messages)').trim() || 'Untitled session'
+    );
+  } finally {
+    await file.close();
+  }
+}
+
+function cwdKey(cwd: string): string {
+  const path = resolve(cwd);
+  return process.platform === 'win32' ? path.toLowerCase() : path;
+}
+
 export async function fetchRecentSessions(
   cwd: string,
   limit = 4,
   mode: IconMode = 'nerd',
 ): Promise<WelcomeSession[]> {
+  if (limit <= 0) return [];
   try {
-    const sessions = await SessionManager.list(cwd);
-    const sorted = [...sessions].sort(
-      (a, b) => (b.modified?.getTime?.() ?? 0) - (a.modified?.getTime?.() ?? 0),
+    // Pi exposes the directory via the manager, but not its path-only resolver.
+    const manager = SessionManager.create(cwd);
+    const dir = manager.getSessionDir();
+    const project = cwdKey(manager.getCwd());
+    const entries = await readdir(dir, { withFileTypes: true });
+    const candidates = await Promise.all(
+      entries
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.jsonl'))
+        .map(async (entry) => {
+          const path = join(dir, entry.name);
+          const stats = await stat(path).catch(() => undefined);
+          return stats?.isFile() ? { path, stats } : undefined;
+        }),
     );
+    const sorted = candidates
+      .filter((candidate) => candidate !== undefined)
+      .sort((a, b) => b.stats.mtimeMs - a.stats.mtimeMs);
+
     const out: WelcomeSession[] = [];
-    for (const session of sorted) {
+    for (const { path, stats } of sorted) {
       if (out.length >= limit) break;
-      const rawTitle =
-        session.name?.trim() ||
-        session.firstMessage?.trim() ||
-        'Untitled session';
+      const rawTitle = await readSessionTitle(path, stats.size, project).catch(
+        () => undefined,
+      );
+      if (rawTitle === undefined) continue;
       const cleanTitle = Array.from(rawTitle)
         .map((c) => {
           const code = c.charCodeAt(0);
@@ -138,9 +232,7 @@ export async function fetchRecentSessions(
         cleanTitle.length > 45
           ? `${cleanTitle.slice(0, 44)}${icon('ellipsis', mode)}`
           : cleanTitle;
-      const timeAgo = formatAge(
-        session.modified ? session.modified.getTime() : Date.now(),
-      );
+      const timeAgo = formatAge(stats.mtimeMs);
       out.push({
         name: title,
         timeAgo,

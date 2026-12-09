@@ -1,3 +1,4 @@
+import { measureLagSpan } from '@thoth-agents/pi-core';
 import { writeSubagentsDebugLog } from '../debug.js';
 import { sanitizeInteractionTransportText } from '../interaction-channel.js';
 import { boundThreadSnapshot, isValidThreadSnapshot } from '../thread-view.js';
@@ -163,10 +164,14 @@ export class SubagentRuntimeMetricsTracker {
     let context: any;
     let stats: any;
     try {
-      context = session?.getContextUsage?.();
+      context = measureLagSpan('subagents.getContextUsage', () =>
+        session?.getContextUsage?.(),
+      );
     } catch {}
     try {
-      stats = session?.getSessionStats?.();
+      stats = measureLagSpan('subagents.getSessionStats', () =>
+        session?.getSessionStats?.(),
+      );
     } catch {}
 
     const runtimeMetrics: SubagentRuntimeMetrics = {

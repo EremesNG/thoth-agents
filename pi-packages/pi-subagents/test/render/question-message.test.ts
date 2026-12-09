@@ -12,7 +12,7 @@ vi.mock('../../src/manager.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/manager.js')>()),
   SubagentManager: vi.fn(),
 }));
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 let deliverQuestion: (task: any, question: any) => void;
 
 beforeEach(() => {

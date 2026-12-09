@@ -4,7 +4,7 @@ import subagentsExtension from '../../src/extension/subagents-extension.js';
 import { installSubagentTestEnv } from '../helpers/subagent-test-helpers.js';
 import { workPanelSession } from '../helpers/work-panel-fixture.js';
 
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 type Session = ReturnType<typeof workPanelSession>;
 type Handler = (event: unknown, ctx: Session['ctx']) => unknown;
 

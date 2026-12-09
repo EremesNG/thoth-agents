@@ -59,15 +59,21 @@ export interface FinalizeHarnessInstallOptions {
 
 function isConsistentProviderSuccess(
   result: ThothMemSetupResult,
-  harness: InstallHarnessId,
-  dryRun: boolean | undefined,
+  options: FinalizeHarnessInstallOptions,
 ): boolean {
+  if (
+    !result.success ||
+    !result.evidenceValid ||
+    result.harness !== options.harness
+  ) {
+    return false;
+  }
+  if (result.status === 'user-scope-active') {
+    return options.ledgerOptions?.scope === 'project' && result.exitCode === 1;
+  }
   return (
-    result.success &&
-    result.evidenceValid &&
-    result.status === (dryRun ? 'planned' : 'complete') &&
-    result.exitCode === 0 &&
-    result.harness === harness
+    result.status === (options.dryRun ? 'planned' : 'complete') &&
+    result.exitCode === 0
   );
 }
 
@@ -116,13 +122,18 @@ export function finalizeHarnessInstall(
 ): HarnessInstallCompletionResult {
   const ledgerPath = getInstallLedgerPath(options.ledgerOptions);
   const setup = options.runThothMemSetup ?? runThothMemSetup;
+  const projectRoot =
+    options.ledgerOptions?.scope === 'project'
+      ? options.ledgerOptions.projectRoot
+      : undefined;
   const provider = setup({
     harness: options.harness,
     dryRun: options.dryRun,
-    cwd: options.cwd,
+    cwd: projectRoot ?? options.cwd,
+    ...(projectRoot ? { projectRoot } : {}),
   });
 
-  if (!isConsistentProviderSuccess(provider, options.harness, options.dryRun)) {
+  if (!isConsistentProviderSuccess(provider, options)) {
     return {
       success: false,
       provider,

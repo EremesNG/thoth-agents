@@ -480,6 +480,46 @@ describe('config and workflow loading', () => {
     }
   });
 
+  it('inherits global isolation unless the project explicitly sets it', () => {
+    expect(readSubagentsConfig(tmp).isolation).toBe('process');
+    const agentDir = path.join(tmp, 'global-agent');
+    fs.mkdirSync(agentDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(agentDir, 'subagents.json'),
+      JSON.stringify({ isolation: 'inline' }),
+    );
+    withAgentDir(agentDir, () => {
+      expect(readSubagentsConfig(tmp).isolation).toBe('inline');
+      fs.writeFileSync(
+        path.join(tmp, '.pi', 'subagents.json'),
+        JSON.stringify({ isolation: 'process' }),
+      );
+      expect(readSubagentsConfig(tmp).isolation).toBe('process');
+    });
+  });
+
+  it.each([
+    ['other'],
+    ['PROCESS'],
+    [false],
+    [null],
+    [['process']],
+  ])('rejects invalid isolation %j with a config warning', (isolation) => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      fs.writeFileSync(
+        path.join(tmp, '.pi', 'subagents.json'),
+        JSON.stringify({ isolation }),
+      );
+      expect(readSubagentsConfig(tmp).isolation).toBe('process');
+      expect(warning).toHaveBeenCalledWith(
+        expect.stringMatching(/^subagents: isolation.*process.*inline/),
+      );
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
   it('defaults lifecycle passthrough to bridges, background jobs and fast variants and lets project arrays replace global arrays', () => {
     expect(readSubagentsConfig(tmp).lifecycle_passthrough).toEqual([
       '@thoth-agents/pi-claude-bridge',

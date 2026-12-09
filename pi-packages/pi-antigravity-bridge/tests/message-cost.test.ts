@@ -120,18 +120,15 @@ test("normalized Gemini Argon usage reports catalog API-equivalent cost", () => 
 	expect(usage.totalTokens).toBe(3_000_000);
 });
 
-test("unmapped ids stay unpriced and log once, without guessing from CLI names", () => {
-	const events: unknown[][] = [];
-	const log = (...args: unknown[]) => events.push(args);
+test("unmapped ids use the family proxy and do not warn", () => {
+	const log = vi.fn();
 	const usage = emptyUsage();
-	toPiUsage({ input_tokens: 1_000_000 }, usage, "gemini-3-6-flash");
-	toPiUsage({ output_tokens: 1_000_000 }, usage, "unmapped-cost-test", log);
-	toPiUsage({ output_tokens: 2_000_000 }, usage, "unmapped-cost-test", log);
-	expect(usage.cost).toEqual(emptyUsage().cost);
-	expect(events).toEqual([["usage-unpriced", { modelId: "unmapped-cost-test" }, "warn"]]);
-	toPiUsage({ input_tokens: 1_000_000 }, usage, "gemini-3.6-flash", log);
-	expect(usage.cost.total).toBe(0);
-	expect(events).toHaveLength(2);
+	const proxy = getModels("google").find((model) => model.id === "gemini-4-carbon")!;
+	const expected = calculateCost(proxy, { ...emptyUsage(), output: 100 });
+	toPiUsage({ output_tokens: 100 }, usage, "unmapped-cost-test", log);
+	expect(usage.cost).toEqual(expected);
+	expect(usage.cost.total).toBeGreaterThan(0);
+	expect(log).not.toHaveBeenCalled();
 });
 
 async function finalUsage(driver: TurnDriver, entry: AgyModelEntry, engine: "stream-json" | "acp", contextWindow?: number) {
@@ -216,7 +213,7 @@ test("ACP terminal exact usage replaces live estimates and recomputes every cost
 		output: 2000,
 		cacheRead: 3000,
 		cacheWrite: 4000,
-		totalTokens: 10000,
+		totalTokens: 6000,
 	});
 	expect(result.usage.cost.input).toBeCloseTo(0.003, 12);
 	expect(result.usage.cost.output).toBeCloseTo(0.03, 12);
@@ -227,14 +224,14 @@ test("ACP terminal exact usage replaces live estimates and recomputes every cost
 
 
 test.each([
-	[3500, 375, 1125], // occupancy exactly at context-window boundary
-	[3001, 250, 751], // rounding remainder assigned to cache reads
-	[2000, 500, 1500], // output already accounts for occupancy
-	[3501, 1000, 3000], // genuine overflow
-	[0, 1000, 3000], // invalid occupancy
-	[-1, 1000, 3000],
-	[NaN, 1000, 3000],
-])("ACP occupancy %s adjusts context components only when proven to fit", async (used, input, cacheRead) => {
+	[3500, 375, 1125, 3500], // occupancy exactly at context-window boundary
+	[3001, 250, 751, 3001], // rounding remainder assigned to cache reads
+	[2000, 500, 1500, 2000], // output already accounts for occupancy
+	[3501, 1000, 3000, 3501], // genuine overflow
+	[0, 1000, 3000, 6000], // invalid occupancy: use the ACP estimate
+	[-1, 1000, 3000, 6000],
+	[NaN, 1000, 3000, 6000],
+])("ACP occupancy %s adjusts context components only when proven to fit", async (used, input, cacheRead, totalTokens) => {
 	const driver = new AcpDriver({
 		bin: process.execPath,
 		binArgs: [fileURLToPath(new URL("./helpers/fake-acp-server.mjs", import.meta.url))],
@@ -242,11 +239,11 @@ test.each([
 		log: () => {},
 	});
 	const { usage } = await finalUsage(driver, { full: "claude-sonnet-4-6", id: "claude-sonnet-4-6" }, "acp", 3500);
-	expect(usage).toMatchObject({ input, cacheRead, output: 2000, cacheWrite: 4000, totalTokens: 10000 });
+	expect(usage).toMatchObject({ input, cacheRead, output: 2000, cacheWrite: 4000, totalTokens });
 	expect(usage.cost.total).toBeCloseTo(0.0489, 12);
 });
 
-test.each(["occupancy-park", "occupancy-park-text"])("ACP %s retains occupancy and raw billing at a park before final usage", async scenario => {
+test.each(["occupancy-park", "occupancy-park-text"])("ACP %s retains occupancy but bills zero at a park before final usage", async scenario => {
 	const entry = { full: "claude-sonnet-4-6", id: "claude-sonnet-4-6" };
 	let occupancy = false;
 	const driver = new AcpDriver({ bin: process.execPath,
@@ -271,7 +268,7 @@ test.each(["occupancy-park", "occupancy-park-text"])("ACP %s retains occupancy a
 		void rt.onToolCall("park", "read", {}, new AbortController().signal).catch(() => {});
 		const answer = await stream.result();
 		expect(answer.stopReason).toBe("toolUse");
-		expect(answer.usage.input + answer.usage.cacheRead).toBe(scenario.endsWith("text") ? 39 : 40);
-		expect(answer.usage.cost.input).toBeCloseTo(0.0009, 12);
+		expect(answer.usage).toMatchObject({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 40 });
+		expect(answer.usage.cost.total).toBe(0);
 	} finally { rt.failAll("fixture cleanup"); await driver.close("shutdown"); fs.rmSync(dir, { recursive: true, force: true }); }
 });

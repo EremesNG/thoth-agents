@@ -28,6 +28,11 @@ export type ToolsOverrideStoreOptions = {
   env?: Record<string, string | undefined>;
   paths?: { global: string; project: string };
   explorerBaseRules?: readonly ActionOverride[];
+  /**
+   * Checked on every refresh. While true the global file is read-only: it still
+   * overlays, but is never migrated or rewritten by startup or refresh.
+   */
+  projectScoped?: () => boolean;
   warn?: (message: string) => void;
 };
 
@@ -222,9 +227,11 @@ export class ToolsOverrideStore {
       ...captured.flatMap(({ explorer = [] }) => explorer),
     ].filter(({ effect }) => effect !== 'allow');
     const warnings: string[] = [];
+    const globalReadOnly = this.options.projectScoped?.() === true;
     for (const entry of captured) {
       if (!entry.explorer || !entry.raw) continue;
       const { scope } = entry;
+      if (scope === 'global' && globalReadOnly) continue;
       const file = this.paths[scope];
       if (
         scope === 'project' &&

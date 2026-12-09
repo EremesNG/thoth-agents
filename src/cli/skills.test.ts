@@ -158,6 +158,84 @@ describe('required skill install helper', () => {
     );
   });
 
+  test.each([
+    ['opencode', 'opencode', ['.agents', 'skills']],
+    ['claude', 'claude-code', ['.claude', 'skills']],
+    ['pi', 'pi', ['.agents', 'skills']],
+  ] as const)('installs %s skills at the project root without --global', (harness, cliAgent, rootParts) => {
+    const projectRoot = mkdtempSync(join(tmpdir(), 'thoth-skill-project-'));
+    const homeDir = mkdtempSync(join(tmpdir(), 'thoth-skill-home-'));
+    vi.mocked(spawnSync).mockReturnValueOnce({
+      status: 1,
+    } as ReturnType<typeof spawnSync>);
+
+    const command = getRequiredSkillInstallCommand(testSkill, harness, {
+      platform: 'linux',
+      projectRoot,
+    });
+    expect(command).toEqual({
+      command: 'npx',
+      args: [
+        '--yes',
+        'skills',
+        'add',
+        testSkill.repo,
+        '--skill',
+        testSkill.skillName,
+        '--agent',
+        cliAgent,
+        '--yes',
+        ...(harness === 'pi' ? ['--copy'] : []),
+      ],
+      cwd: projectRoot,
+    });
+
+    const result = installRequiredSkill(testSkill, harness, {
+      homeDir,
+      projectRoot,
+      platform: 'linux',
+    });
+    expect(result.status).toBe('failed');
+    expect(result.skillPath).toBe(
+      join(projectRoot, ...rootParts, 'simplify', 'SKILL.md'),
+    );
+    expect(spawnSync).toHaveBeenCalledWith('npx', command.args, {
+      stdio: 'inherit',
+      windowsHide: true,
+      cwd: projectRoot,
+    });
+  });
+
+  test('project scope ignores global copies and trusts only the project destination', () => {
+    const projectRoot = mkdtempSync(join(tmpdir(), 'thoth-skill-project-'));
+    const homeDir = mkdtempSync(join(tmpdir(), 'thoth-skill-home-'));
+    const globalPath = getRequiredSkillPath(testSkill, 'pi', homeDir);
+    mkdirSync(join(globalPath, '..'), { recursive: true });
+    writeFileSync(globalPath, '');
+    vi.mocked(spawnSync).mockReturnValueOnce({
+      status: 1,
+    } as ReturnType<typeof spawnSync>);
+
+    expect(
+      installRequiredSkill(testSkill, 'pi', { homeDir, projectRoot }).status,
+    ).toBe('failed');
+
+    const projectPath = join(
+      projectRoot,
+      '.agents',
+      'skills',
+      'simplify',
+      'SKILL.md',
+    );
+    mkdirSync(join(projectPath, '..'), { recursive: true });
+    writeFileSync(projectPath, '');
+    vi.mocked(spawnSync).mockClear();
+    expect(
+      installRequiredSkill(testSkill, 'pi', { homeDir, projectRoot }),
+    ).toMatchObject({ status: 'already-installed', skillPath: projectPath });
+    expect(spawnSync).not.toHaveBeenCalled();
+  });
+
   test('routes the complete npx command through cmd.exe on Windows', () => {
     const homeDir = mkdtempSync(join(tmpdir(), 'thoth-skill-home-'));
     const commandShell = 'C:\\Windows\\System32\\cmd.exe';

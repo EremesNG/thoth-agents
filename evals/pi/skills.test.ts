@@ -44,6 +44,8 @@ it('discovers manifest and required skills in the parent and lets real lean chil
       prompt: 'Delegate reading a skill.',
       skillsSource: source,
       offline: true,
+      // The parent-registered provider observes the child's skill-read content.
+      isolation: 'inline',
       model: { provider: 'eval-fixture', id: 'fixture' },
       provider: {
         ...parent,

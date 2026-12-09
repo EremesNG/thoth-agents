@@ -92,6 +92,7 @@ export type SubagentDefinition = {
   scope?: SubagentDefinitionScope;
 };
 
+export type SubagentIsolation = 'process' | 'inline';
 export type SubagentSessionResources = 'full' | 'lean';
 
 export type SubagentsRenderDebugConfig = {
@@ -112,6 +113,7 @@ export type SubagentsConfig = {
   stall_suspend_max_ms?: number;
   max_concurrency: number;
   default_tools: string[];
+  isolation?: SubagentIsolation;
   session_resources?: SubagentSessionResources;
   lean_skills?: boolean;
   lifecycle_passthrough?: string[];
@@ -185,6 +187,10 @@ export type SubagentActivity = {
   persist?: boolean;
   /** Persist a non-fatal diagnostic immediately, without activity coalescing. */
   diagnostic?: boolean;
+  /** Containment report; may arrive while the task is stopping. */
+  cleanupDiagnostic?: boolean;
+  /** Host startup warning that stays visible across automatic model changes. */
+  processHostStartupDiagnostic?: boolean;
   output?: string;
   prompt?: string;
   system_prompt?: string;
@@ -491,6 +497,18 @@ export type SubagentOrchestratorChannel = {
   close(reason: string): void;
 };
 
+export function boundCleanupDiagnostics(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const entries = value
+    .slice(-5)
+    .filter(
+      (message): message is string =>
+        typeof message === 'string' && message.length > 0,
+    )
+    .map((message) => message.slice(0, 2000));
+  return entries.length > 0 ? entries : undefined;
+}
+
 export type SubagentTask = {
   id: string;
   display_name?: string;
@@ -505,6 +523,8 @@ export type SubagentTask = {
   session_id?: string;
   nested_session_path?: string;
   dropped_tools?: string[];
+  /** Bounded process startup and containment warnings. */
+  cleanup_diagnostics?: string[];
   /** Current-attempt registry verification; unknown means unavailable. */
   notify_orchestrator_available?: boolean;
   started_at?: string;

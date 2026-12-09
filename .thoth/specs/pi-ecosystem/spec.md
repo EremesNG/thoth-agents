@@ -144,7 +144,7 @@ The `@thoth-agents/pi-questions-user` package MUST register `ask_user_question` 
 
 - **GIVEN** a root session with the TUI
 - **WHEN** the model asks two questions, one multi-select with two recommended options and previews, and the user picks options, adds a note and submits from the Submit tab
-- **THEN** previews render in the single layout, both recommended options show a badge, and the model receives `"<question>"="<label> (note: <text>), <label>"` entries in the OpenCode template 
+- **THEN** previews render in the single layout, both recommended options show a badge, and the model receives `"<question>"="<label> (note: <text>), <label>"` entries in the OpenCode template
 
 ### Requirement: Thoth Pi work panel
 
@@ -258,13 +258,13 @@ pi-core MUST provide a process-wide, version-tolerant registry of provider rate-
 
 ### Requirement: Subscription provider cost and on-demand quota
 
-the Antigravity bridge MUST report API-equivalent message cost through an explicit model-to-catalog price mapping, the Junie bridge MUST report per-message cost from Junie usage deltas, the theme MUST treat `antigravity` and `junie` as default subscription providers, and provider quota MUST only be fetched on demand through `/agy quota`, `/claude quota` and `/junie quota`, never periodically, and `/junie quota` MUST NOT spend model inference.
+the Antigravity bridge MUST report an API-equivalent message cost from raw billing tokens for every message, resolving rates from Pi's bundled catalog, then a cached models.dev provider catalog, then a proxy model for Orchestrator slugs, then an offline-available terminal proxy model, so no slug is unpriced, without a bridge-owned numeric price table; the Junie bridge MUST report per-message cost from Junie usage deltas, the theme MUST treat `antigravity` and `junie` as default subscription providers, and provider quota MUST only be fetched on demand through `/agy quota`, `/claude quota` and `/junie quota`, never periodically, and `/junie quota` MUST NOT spend model inference.
 
 #### Scenario: Subscription provider cost and on-demand quota
 
-- **GIVEN** an Antigravity session using a mapped Gemini model and a Junie session
+- **GIVEN** an Antigravity session on a slug absent from the bridge's former mapping (e.g. gemini-4-neon or gemini-pro-orchestrator-neon) and a Junie session
 - **WHEN** turns complete and the user runs `/claude quota` and `/junie quota`
-- **THEN** the Antigravity message cost equals the catalog price for its tokens, Junie message cost equals its usage delta, the status line marks both `(sub)`, and each quota command prints without sending a model prompt
+- **THEN** each Antigravity message cost equals catalog rates for its billing tokens (proxy model for Orchestrator), Junie message cost equals its usage delta, the status line marks both `(sub)`, and each quota command prints without sending a model prompt
 
 ### Requirement: Thoth Pi sidebar
 
@@ -298,13 +298,13 @@ When Thoth theme tool rendering is enabled, the Pi `codemode` tool is drawn by t
 
 ### Requirement: Codemode default activation
 
-The Pi installer enables codemode with mode `on` in global settings unless the user already configured codemode.
+The Pi installer enables codemode with mode `on` in the install scope's settings (global settings in user scope, `<root>/.pi/settings.json` in project scope) unless the user already configured codemode in that scope.
 
 #### Scenario: Codemode default activation
 
-- **GIVEN** global settings without codemode configuration
-- **WHEN** thoth-agents installs for Pi
-- **THEN** `defaultTools` selects codemode (`+codemode` additively, or plain `codemode` in an empty or replacement list) and `codemode.mode` is `on`, while existing user codemode choices and unrelated settings are preserved
+- **GIVEN** settings of the install scope without codemode configuration
+- **WHEN** thoth-agents installs for Pi in user or project scope
+- **THEN** that scope's `defaultTools` selects codemode (`+codemode` additively, or plain `codemode` in an empty or replacement list) and `codemode.mode` is `on`, existing user codemode choices and unrelated settings are preserved, and a project-scope install leaves global settings unchanged 
 
 ### Requirement: Codemode in lean subagent children
 
@@ -925,3 +925,33 @@ When a subagent's resolved tool selection references MCP tools, `@thoth-agents/p
 - **GIVEN** a trusted project with an approved `robloxstudio-mcp` server, global lazy `context7` whose metadata is private, and a worker selection `mcp__robloxstudio_mcp, mcp__context7, read`
 - **WHEN** the worker is dispatched
 - **THEN** before its first model turn the child has `mcp__robloxstudio_mcp` and `mcp__context7` active, no dropped warning is emitted, and a sibling explorer dispatch selecting only `read` starts without connecting any server
+
+### Requirement: Process-isolated Pi subagent execution
+
+`@thoth-agents/pi-subagents` MUST, unless `isolation` is set to `inline`, run each subagent attempt's child session in a separate OS process host that proxies the subagent runner contract, so that synchronous work inside the child cannot block the parent Pi event loop; it MUST keep one prewarmed host per Pi process, MUST terminate every host and its descendants on Windows, and on POSIX MUST terminate the host and its process group and on Linux SHOULD terminate other descendants found by an exact, start-time-verified per-host environment-marker sweep over structured `/proc` environments, while never signaling outside-group processes on macOS and reporting unreadable, macOS or ambiguous candidates as unverified, when the task settles or is cancelled, the session shuts down, or the parent Pi process exits or dies, and MUST fall back to the in-process runner with a visible diagnostic when a host cannot launch or become ready.
+
+#### Scenario: Process-isolated Pi subagent execution
+
+- **GIVEN** default subagent configuration and a child whose tool blocks synchronously for 3 s
+- **WHEN** the subagent runs and the parent Pi is then killed
+- **THEN** parent event-loop delay stays below 100 ms during the tool, the task's activity, usage and result match the in-process runner, and no host process or process-group member survives the parent
+
+### Requirement: Antigravity bridge maps wire usage to occupancy and billing
+
+The Antigravity bridge MUST set assistant `usage.totalTokens` to wire-reported context occupancy (ACP latest positive `usage_update.used`; stream-json last step input + cacheRead + output), MUST bill each wire token exactly once across Pi messages (ACP prompt usage on the prompt-ending message; stream-json steps since the previous message) with thought tokens billed as output, MUST keep emitted input/cacheRead overflow-compatible by scaling them to in-window occupancy after pricing from raw counts, and MAY estimate only fields the wire omitted for that prompt.
+
+#### Scenario: Antigravity bridge maps wire usage to occupancy and billing
+
+- **GIVEN** an ACP prompt whose usage_update reports used 4743 and whose prompt usage reports input 6781, output 177, thought 126, cacheRead 2476
+- **WHEN** the assistant message is emitted
+- **THEN** totalTokens is 4743, billing output is 303, and the context gauge does not exceed the window
+
+### Requirement: Subagent metrics label their scope
+
+The `/subagents` Metrics view MUST label Turns with the current attempt and token and cost rows as session totals.
+
+#### Scenario: Subagent metrics label their scope
+
+- **GIVEN** a continued subagent task on attempt 3
+- **WHEN** the user opens its Metrics tab
+- **THEN** Turns is labelled with attempt 3 and Input, Output, Cache and Cost are labelled as session totals

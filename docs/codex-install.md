@@ -237,6 +237,15 @@ Uninstall intentionally retains `features.default_mode_request_user_input`,
 provider-owned thoth-mem surfaces, external skills, and the `thoth-plugins`
 marketplace registration (other consumers/registration ownership are unknown).
 
+## Scope
+
+Codex is global-only. `--scope=project` is rejected for Codex with
+`Codex supports only user (global) scope; --scope=project is not available for
+Codex. Use --scope=user or omit --scope.` Project-scoped installs for Claude
+Code, OpenCode and Pi are documented in
+[Installation](installation.md#project-scope). In the TUI, Codex always uses
+user scope even while Project is selected.
+
 ## Provider boundary
 
 thoth-mem is independent and owns its hooks, MCP, installed skill, lifecycle,

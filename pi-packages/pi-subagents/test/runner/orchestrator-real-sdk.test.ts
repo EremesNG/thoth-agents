@@ -6,7 +6,8 @@ import { sendSubagentQuestionMessage } from '../../src/render/question-message.j
 import { registerSubagentTools } from '../../src/tools.js';
 import { installSubagentTestEnv } from '../helpers/subagent-test-helpers.js';
 
-const env = installSubagentTestEnv();
+// The SDK prompt spy below is local to this process.
+const env = installSubagentTestEnv('inline');
 
 // The real session still has permission hardening/teardown after the last reply.
 // Synchronize on the public terminal update, not vi.waitFor's 1s default, which

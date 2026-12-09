@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { PassThrough, type Readable, Writable } from "node:stream";
+import { SUBAGENT_HOST_MARKER_ENV } from "@thoth-agents/pi-core";
 import { launchInJob, JobLauncherUnavailable, type LaunchedJob } from "@thoth-agents/pi-core/windows-job";
 import { emitLifecycle } from "./lifecycle.js";
 import { resolveWindowsExecutable } from "./windows-executable.js";
@@ -104,7 +105,11 @@ class OwnedStdin extends Writable {
  * cleanup; use onOwnedProcessSettled to preserve exit-based non-job behavior. */
 export function spawnOwnedProcess(file: string, args: string[], options: OwnedSpawnOptions = {}): OwnedProcess {
 	const { log, ...baseOptions } = options;
-	const spawnOptions = { ...baseOptions, detached: process.platform !== "win32", shell: false, windowsHide: true, stdio: options.stdio ?? ("pipe" as const) };
+	const marker = process.env[SUBAGENT_HOST_MARKER_ENV];
+	const childEnv = options.env && marker !== undefined
+		? { ...options.env, [SUBAGENT_HOST_MARKER_ENV]: marker }
+		: options.env;
+	const spawnOptions = { ...baseOptions, env: childEnv, detached: process.platform !== "win32", shell: false, windowsHide: true, stdio: options.stdio ?? ("pipe" as const) };
 	if (process.platform !== "win32") return spawn(file, args, spawnOptions) as ChildProcess & OwnedProcess;
 	const child = new EventEmitter() as OwnedProcess;
 	const sources: Readable[] = [];
@@ -168,7 +173,7 @@ export function spawnOwnedProcess(file: string, args: string[], options: OwnedSp
 	const launched = Promise.resolve().then(async () => {
 		try {
 			if (cancelled) return;
-			const cwd = options.cwd ?? process.cwd(), env = options.env ?? process.env;
+			const cwd = options.cwd ?? process.cwd(), env = childEnv ?? process.env;
 			const executable = resolveWindowsExecutable(file, cwd, env);
 			try {
 				job = await launchInJob({ file: executable, args, cwd, env });

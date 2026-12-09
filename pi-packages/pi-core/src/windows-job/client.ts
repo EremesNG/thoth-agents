@@ -2,7 +2,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, parse, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
@@ -153,7 +153,12 @@ export class WindowsJobClient {
           '-ParentPid',
           String(process.pid),
         ],
-        { windowsHide: true },
+        {
+          windowsHide: true,
+          // The persistent helper must not lock a caller's cwd on Windows.
+          // Use a stable drive root; each job still receives its requested cwd.
+          cwd: parse(process.execPath).root,
+        },
       );
       this.child = child;
       let stderr = '';

@@ -14,6 +14,7 @@ import {
   type RoleProfile,
   resolveRoleProfile,
 } from './profiles';
+import { isProjectScopedSession } from './project-scope';
 import { ToolsOverrideStore, type ToolsState } from './tool-overrides';
 
 type ModelEntry = { id: string; variant?: string };
@@ -157,6 +158,7 @@ export function loadOpenCodeDependencies(
       typeof explorerPermission === 'string'
         ? explorerRules
         : explorerRules.slice(1),
+    projectScoped: () => isProjectScopedSession(directory),
     warn: (message) => console.warn(`[thoth-agents] ${message}`),
   });
   const toolState: OpenCodeDependencies['toolState'] = {

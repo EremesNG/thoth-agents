@@ -1,3 +1,4 @@
+import { SUBAGENT_HOST_MARKER_ENV } from "@thoth-agents/pi-core";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -41,6 +42,8 @@ export function probeGeminiDirFlag(binary = "agy", opts: ProbeGeminiDirOptions =
    resolve({ supported: true, version, unverifiedVersion: !version || version === "dev" || compareVersionTuples(version, MIN_GEMINI_DIR_VERSION) > 0 });
   };
   const env = opts.env ? { ...process.env, ...opts.env } : process.env;
+  const marker = process.env[SUBAGENT_HOST_MARKER_ENV];
+  if (opts.env && marker !== undefined) env[SUBAGENT_HOST_MARKER_ENV] = marker;
   let proc: ReturnType<typeof spawn>;
   try { proc = spawn(resolveAgyCommand(binary, env), ["--gemini_dir", tmp, "--version"], {
    stdio: ["ignore", "pipe", "pipe"], shell: false, detached: process.platform !== "win32", windowsHide: true, env,

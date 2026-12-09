@@ -1,3 +1,4 @@
+import { SUBAGENT_HOST_MARKER_ENV } from "@thoth-agents/pi-core";
 import { createProcessTreeTerminator } from "./process-termination.js";
 import { spawn } from "node:child_process";
 import { powerShellArguments } from "./powershell.js";
@@ -311,6 +312,8 @@ const SHELL_COMMAND_ENV_VAR = 'PI_BASH_COMMAND';
 export function commandExecution(spec: CommandSpec): { execPath: string; execArgs: string[]; env: NodeJS.ProcessEnv; shell: ShellUsed } {
   validateCommandSpec(spec);
   const env = { ...process.env, ...spec.env };
+  const marker = process.env[SUBAGENT_HOST_MARKER_ENV];
+  if (marker !== undefined) env[SUBAGENT_HOST_MARKER_ENV] = marker;
   if (spec.shell === 'none') {
     const [command, ...args] = spec.argv!;
     return { execPath: command!, execArgs: args, env, shell: { kind: 'none', executable: command!, label: `none (direct argv: ${command})` } };

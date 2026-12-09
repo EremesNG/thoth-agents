@@ -195,6 +195,50 @@ it('renders tool definitions through the native TUI with execution context and o
   }
 });
 
+it('uses a parent renderer that becomes available after an active tool was shown generically', async () => {
+  const { initTheme } = await import('@earendil-works/pi-coding-agent');
+  const { Text, visibleWidth, truncateToWidth } = await import(
+    '@earendil-works/pi-tui'
+  );
+  initTheme('dark', false);
+  expect(await preloadPiComponentsForSubagentRendering()).toBe(true);
+  const snapshot = {
+    version: 1,
+    source: 'events',
+    items: [
+      {
+        type: 'tool',
+        name: 'late_renderer_fixture',
+        tool_call_id: 'late-tool',
+        status: 'running',
+        arguments: {},
+      },
+    ],
+  };
+  const context = {
+    cwd: fixtureRoot,
+    taskId: 'late-renderer-task',
+    tui: { requestRender() {} },
+    visibleWidth,
+    truncateToWidth,
+  };
+  expect(plainText(renderThreadBody(snapshot, context))).toContain(
+    'late_renderer_fixture',
+  );
+  const definition = {
+    name: 'late_renderer_fixture',
+    renderCall: () => new Text('Late parent renderer'),
+  };
+  expect(
+    plainText(
+      renderThreadBody(snapshot, {
+        ...context,
+        getToolDefinition: () => definition,
+      }),
+    ),
+  ).toContain('Late parent renderer');
+});
+
 it('propagates tool and bash lifecycle to both host renderer parts through the real Pi SDK', async () => {
   const { initTheme } = await import('@earendil-works/pi-coding-agent');
   const { Text, visibleWidth, truncateToWidth } = await import(

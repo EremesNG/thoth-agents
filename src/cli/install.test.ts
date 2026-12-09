@@ -10,7 +10,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { THOTH_OWNED_SKILL_NAMES } from '../harness/core/owned-skills';
-import { applyClaudeCodeSetup } from './claude-code-install';
+import {
+  applyClaudeCodeSetup,
+  buildClaudeCodeSetupPlan,
+} from './claude-code-install';
 import { buildCodexSetupPlan } from './codex-install';
 import {
   applyCodexPluginSetup,
@@ -1189,4 +1192,88 @@ test.each([
     vi.unstubAllEnvs();
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+describe('install scope', () => {
+  test('createInstallConfig defaults to user scope at the resolved cwd', () => {
+    const config = createInstallConfig({ tui: false });
+    expect(config.scope).toBe('user');
+    expect(config.projectRoot).toBe(resolve(process.cwd()));
+  });
+
+  test('createInstallConfig carries explicit project scope and root', () => {
+    const projectRoot = resolve(tmpdir());
+    const config = createInstallConfig({
+      tui: false,
+      scope: 'project',
+      projectRoot,
+    });
+    expect(config).toMatchObject({ scope: 'project', projectRoot });
+  });
+
+  test.each([
+    ['codex', 'Codex supports only user (global) scope'],
+  ] as const)('install --scope=project for %s fails before any work', async (agent, message) => {
+    const lines: string[] = [];
+    const log = vi.spyOn(console, 'log').mockImplementation((m?: unknown) => {
+      lines.push(String(m));
+    });
+    const finalizeHarnessInstall = vi.fn();
+    const resolveExecutingPackageVersion = vi.fn();
+    const piCommandExecutor = vi.fn();
+    const installRequiredSkill = vi.fn();
+    try {
+      const code = await install(
+        { tui: false, agent, scope: 'project', projectRoot: resolve(tmpdir()) },
+        {
+          finalizeHarnessInstall,
+          resolveExecutingPackageVersion,
+          piCommandExecutor,
+          installRequiredSkill,
+        },
+      );
+      expect(code).toBe(1);
+      expect(lines.join('\n')).toContain(message);
+      expect(finalizeHarnessInstall).not.toHaveBeenCalled();
+      expect(resolveExecutingPackageVersion).not.toHaveBeenCalled();
+      expect(piCommandExecutor).not.toHaveBeenCalled();
+      expect(installRequiredSkill).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+describe('claude project-scope install', () => {
+  test('passes project scope and root to the native plan', async () => {
+    vi.clearAllMocks();
+    const projectRoot = resolve(tmpdir());
+    const originalLog = console.log;
+    console.log = () => undefined;
+    try {
+      await install(
+        {
+          agent: 'claude',
+          tui: false,
+          dryRun: true,
+          scope: 'project',
+          projectRoot,
+        },
+        {
+          resolveExecutingPackageVersion: () => ({
+            ok: true,
+            version: '0.4.8',
+            packageRoot: process.cwd(),
+          }),
+          runThothMemSetup: ({ dryRun }) =>
+            providerResult('claude', dryRun ? 'planned' : 'complete'),
+        },
+      );
+      expect(buildClaudeCodeSetupPlan).toHaveBeenCalledWith(
+        expect.objectContaining({ scope: 'project', projectRoot }),
+      );
+    } finally {
+      console.log = originalLog;
+    }
+  });
 });

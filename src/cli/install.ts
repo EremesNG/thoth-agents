@@ -34,6 +34,12 @@ import {
   recordHarnessInstallCompletion,
 } from './install-completion';
 import type { InstallLedgerOptions } from './install-ledger';
+import {
+  assertProjectContainment,
+  getProjectApplyDestinations,
+  getScopeError,
+  resolveInstallScope,
+} from './install-scope';
 import { requestOpenCodeSkillMoveConsent } from './opencode-skill-consent';
 import {
   inspectPiPackageSkills,
@@ -43,7 +49,7 @@ import {
   type ExecutingPackageVersionResult,
   resolveExecutingPackageVersion,
 } from './package-version';
-import { getExistingLiteConfigPath } from './paths';
+import { getExistingLiteConfigPath, type OpenCodePathScope } from './paths';
 import {
   applyPiSetup,
   buildPiSetupPlan,
@@ -178,7 +184,10 @@ function handleStepResult(
   return true;
 }
 
-function formatConfigSummary(dryRun: boolean | undefined): string {
+function formatConfigSummary(
+  dryRun: boolean | undefined,
+  projectScope: boolean,
+): string {
   const lines: string[] = [];
   lines.push(`${BOLD}Configuration Summary${RESET}`);
   lines.push('');
@@ -188,9 +197,11 @@ function formatConfigSummary(dryRun: boolean | undefined): string {
   lines.push(
     `  ${SYMBOLS.check} Proportional SDD and ID-named substantial-change records`,
   );
-  lines.push(
-    `  ${SYMBOLS.check} ${dryRun ? 'thoth-mem setup plan confirmed' : 'thoth-mem setup completed through its provider-owned installer'}`,
-  );
+  if (!projectScope) {
+    lines.push(
+      `  ${SYMBOLS.check} ${dryRun ? 'thoth-mem setup plan confirmed' : 'thoth-mem setup completed through its provider-owned installer'}`,
+    );
+  }
   lines.push(
     `  ${DIM}○ thoth-mem remains the owner of hooks, MCP, skill, lifecycle, persistence, receipts, and recovery.${RESET}`,
   );
@@ -202,8 +213,10 @@ function formatConfigSummary(dryRun: boolean | undefined): string {
 function installOwnedSkillsForOpenCode(
   dryRun: boolean | undefined,
   dependencies: InstallDependencies,
+  target: OpenCodePathScope = {},
 ): boolean {
   const result = syncOpenCodeOwnedSkills({
+    ...target,
     dryRun,
     moveLegacyOpenCodeSkills: dependencies.moveLegacyOpenCodeSkills,
     homeDir: dependencies.homeDir ?? homedir(),
@@ -229,15 +242,23 @@ function installOwnedSkillsForOpenCode(
   return true;
 }
 
+/** Project root for project-scope skill installs; undefined for user scope. */
+function projectRootFor(config: InstallConfig): string | undefined {
+  return config.scope === 'project' ? (config.projectRoot ?? cwd()) : undefined;
+}
+
 function installRequiredSkillsForHarness(
   harness: SkillInstallHarness,
   dryRun: boolean | undefined,
   homeDir = homedir(),
+  projectRoot?: string,
 ): boolean {
   if (dryRun) {
     printInfo(`Dry run mode - required ${harness} skills:`);
     for (const skill of REQUIRED_SKILLS) {
-      const { command, args } = getRequiredSkillInstallCommand(skill, harness);
+      const { command, args } = getRequiredSkillInstallCommand(skill, harness, {
+        projectRoot,
+      });
       printInfo(`  - ${skill.name}: ${command} ${args.join(' ')}`);
     }
     printSuccess(`Required external skills planned for ${harness}`);
@@ -248,7 +269,10 @@ function installRequiredSkillsForHarness(
   let alreadyInstalled = 0;
   for (const skill of REQUIRED_SKILLS) {
     printInfo(`Installing required skill ${skill.name} for ${harness}...`);
-    const result = installRequiredSkill(skill, harness, { homeDir });
+    const result = installRequiredSkill(skill, harness, {
+      homeDir,
+      projectRoot,
+    });
     if (result.status === 'failed') {
       printError(`Failed to install required skill: ${skill.name}`);
       return false;
@@ -286,9 +310,11 @@ function printThothMemSetupResult(
   }
 
   printSuccess(
-    dryRun
-      ? 'thoth-mem setup plan confirmed'
-      : 'thoth-mem setup complete through its provider-owned installer',
+    result.status === 'user-scope-active'
+      ? 'thoth-mem requirement satisfied by the existing global activation'
+      : dryRun
+        ? 'thoth-mem setup plan confirmed'
+        : 'thoth-mem setup complete through its provider-owned installer',
   );
   return true;
 }
@@ -301,15 +327,17 @@ function finalizeInstallForHarness(
 ): boolean {
   const finalize =
     dependencies.finalizeHarnessInstall ?? finalizeHarnessInstall;
+  const ledgerOptions = dependencies.installLedgerOptions ?? {
+    homeDir: dependencies.homeDir ?? homedir(),
+  };
   const result: HarnessInstallCompletionResult = finalize({
     harness,
     version,
     dryRun,
-    cwd: cwd(),
+    cwd:
+      (ledgerOptions.scope === 'project' && ledgerOptions.projectRoot) || cwd(),
     runThothMemSetup: dependencies.runThothMemSetup,
-    ledgerOptions: dependencies.installLedgerOptions ?? {
-      homeDir: dependencies.homeDir ?? homedir(),
-    },
+    ledgerOptions,
   });
   const providerComplete = printThothMemSetupResult(result.provider, dryRun);
   if (!providerComplete) return false;
@@ -362,7 +390,11 @@ async function runInstall(
   dependencies: InstallDependencies,
   pluginVersion: string,
 ): Promise<number> {
-  const detected = detectCurrentConfig();
+  const target: OpenCodePathScope =
+    config.scope === 'project'
+      ? { scope: 'project', projectRoot: config.projectRoot }
+      : {};
+  const detected = detectCurrentConfig(target);
   const isUpdate = detected.isInstalled;
 
   printHeader(isUpdate);
@@ -391,6 +423,7 @@ async function runInstall(
     const mainConfigResult = updateMainConfig({
       ensurePlugin: true,
       pluginVersion,
+      ...target,
     });
     if (!handleStepResult(mainConfigResult, 'Main config updated')) return 1;
   }
@@ -401,7 +434,7 @@ async function runInstall(
     printInfo('Dry run mode - configuration that would be written:');
     console.log(`\n${JSON.stringify(liteConfig, null, 2)}\n`);
   } else {
-    const configPath = getExistingLiteConfigPath();
+    const configPath = getExistingLiteConfigPath(target);
     const configExists = existsSync(configPath);
 
     if (configExists && !config.reset) {
@@ -429,15 +462,20 @@ async function runInstall(
     totalSteps,
     'Inspecting package-provided thoth-owned OpenCode skills...',
   );
+  // Project scope never inspects or moves the global legacy skill copies.
   dependencies = {
     ...dependencies,
-    moveLegacyOpenCodeSkills: await requestOpenCodeSkillMoveConsent({
-      dryRun: config.dryRun,
-      homeDir: dependencies.homeDir,
-      moveLegacyOpenCodeSkills: dependencies.moveLegacyOpenCodeSkills,
-    }),
+    moveLegacyOpenCodeSkills:
+      config.scope === 'project'
+        ? false
+        : await requestOpenCodeSkillMoveConsent({
+            dryRun: config.dryRun,
+            homeDir: dependencies.homeDir,
+            moveLegacyOpenCodeSkills: dependencies.moveLegacyOpenCodeSkills,
+          }),
   };
-  if (!installOwnedSkillsForOpenCode(config.dryRun, dependencies)) return 1;
+  if (!installOwnedSkillsForOpenCode(config.dryRun, dependencies, target))
+    return 1;
 
   printStep(step++, totalSteps, 'Installing required external skills...');
   if (
@@ -445,6 +483,7 @@ async function runInstall(
       'opencode',
       config.dryRun,
       dependencies.homeDir ?? homedir(),
+      projectRootFor(config),
     )
   )
     return 1;
@@ -463,7 +502,7 @@ async function runInstall(
 
   // Summary
   console.log();
-  console.log(formatConfigSummary(config.dryRun));
+  console.log(formatConfigSummary(config.dryRun, config.scope === 'project'));
   console.log();
 
   const statusMsg = isUpdate
@@ -493,10 +532,14 @@ async function runPiInstall(
 ): Promise<number> {
   const buildPlan = dependencies.buildPiSetupPlan ?? buildPiSetupPlan;
   const applyPlan = dependencies.applyPiSetup ?? applyPiSetup;
+  // Project scope anchors every managed path and native `-l` command at the root.
+  const projectRoot =
+    config.scope === 'project' ? (config.projectRoot ?? cwd()) : undefined;
   const plan = buildPlan({
     dryRun: config.dryRun,
     homeDir: dependencies.homeDir ?? homedir(),
-    cwd: cwd(),
+    cwd: projectRoot ?? cwd(),
+    ...(projectRoot ? { scope: 'project' as const, projectRoot } : {}),
     commandExecutor: dependencies.piCommandExecutor,
     expectedVersion: packageVersion,
     packageRoot: executingPackageRoot,
@@ -506,9 +549,15 @@ async function runPiInstall(
     ...(config.localPiRuntimeRoot
       ? { runtimePackageRoot: config.localPiRuntimeRoot }
       : {}),
-    receiptOptions: dependencies.installLedgerOptions,
+    receiptOptions: projectRoot
+      ? { ...dependencies.installLedgerOptions, scope: 'project', projectRoot }
+      : dependencies.installLedgerOptions,
     verifyFirstParty: dependencies.verifyPiFirstParty,
   });
+  if (projectRoot)
+    printInfo(
+      `Pi project scope: native packages use -l with one-shot --approve trust (nothing is saved); managed files are written only under ${projectRoot}.`,
+    );
   console.log(formatPiSetupPlan(plan));
   for (const diagnostic of [...plan.diagnostics, ...plan.disclaimers]) {
     printInfo(diagnostic);
@@ -552,7 +601,14 @@ async function runPiInstall(
   }
 
   if (config.dryRun) {
-    if (!installRequiredSkillsForHarness('pi', true, dependencies.homeDir)) {
+    if (
+      !installRequiredSkillsForHarness(
+        'pi',
+        true,
+        dependencies.homeDir,
+        projectRootFor(config),
+      )
+    ) {
       return 1;
     }
   } else {
@@ -561,6 +617,7 @@ async function runPiInstall(
     for (const skill of REQUIRED_SKILLS) {
       const result = installSkill(skill, 'pi', {
         homeDir: dependencies.homeDir ?? homedir(),
+        projectRoot: projectRootFor(config),
       });
       if (result.status === 'failed') {
         printError(`Failed to install required Pi skill: ${skill.name}`);
@@ -581,10 +638,13 @@ async function runPiInstall(
   if (!finalized) {
     return 1;
   }
+  const localProviderNote = config.localPackageRoot
+    ? '; thoth-mem remains a separate local install'
+    : '';
   printSuccess(
     config.dryRun
-      ? `Pi dry-run complete; no packages, files, provider state, or ledger state changed${config.localPackageRoot ? '; thoth-mem remains a separate local install' : ''}`
-      : `Complete Pi native package, agent, skill, research, and ledger setup applied${config.localPackageRoot ? '; thoth-mem remains a separate local install' : ', including provider setup'}`,
+      ? `Pi dry-run complete; no packages, files, provider state, or ledger state changed${localProviderNote}`
+      : `Complete Pi native package, agent, skill, research, and ledger setup applied${localProviderNote || (projectRoot ? ', including provider evidence' : ', including provider setup')}`,
   );
   return 0;
 }
@@ -600,6 +660,7 @@ export function createInstallConfig(args: InstallArgs): InstallConfig {
       : {}),
     dryRun: args.dryRun,
     reset: args.reset ?? false,
+    ...resolveInstallScope(args, cwd()),
   };
 }
 
@@ -612,6 +673,36 @@ export async function install(
     moveLegacyOpenCodeSkills: args.moveLegacyOpenCodeSkills,
   };
   const config = createInstallConfig(args);
+  const scopeError = getScopeError(config.agent, config.scope);
+  if (scopeError) {
+    printError(scopeError);
+    return 1;
+  }
+  if (config.scope === 'project') {
+    if (!config.dryRun && config.agent !== 'codex') {
+      try {
+        assertProjectContainment(
+          config.projectRoot ?? cwd(),
+          getProjectApplyDestinations(config.agent),
+          {
+            homeDir: dependencies.homeDir,
+            ...dependencies.installLedgerOptions,
+          },
+        );
+      } catch (error) {
+        printError(String(error));
+        return 1;
+      }
+    }
+    dependencies = {
+      ...dependencies,
+      installLedgerOptions: {
+        ...dependencies.installLedgerOptions,
+        scope: config.scope,
+        projectRoot: config.projectRoot,
+      },
+    };
+  }
   const resolvePackageVersion =
     dependencies.resolveExecutingPackageVersion ??
     resolveExecutingPackageVersion;
@@ -684,8 +775,8 @@ export async function install(
     const plan = buildClaudeCodeSetupPlan({
       dryRun: config.dryRun,
       reset: config.reset,
-      scope: 'user',
-      projectRoot: cwd(),
+      scope: config.scope ?? 'user',
+      projectRoot: config.projectRoot ?? cwd(),
     });
     console.log(formatClaudeCodeSetupPlan(plan));
     const result = applyClaudeCodeSetup(plan);
@@ -699,6 +790,7 @@ export async function install(
         'claude',
         config.dryRun,
         dependencies.homeDir ?? homedir(),
+        projectRootFor(config),
       )
     )
       return 1;

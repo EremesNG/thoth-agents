@@ -15,10 +15,14 @@ import {
   THOTH_OWNED_SKILL_NAMES,
   type ThothOwnedSkillName,
 } from '../harness/core/owned-skills';
+import type { InstallScope } from './install-scope';
 import { findPackageRoot } from './package-root';
 import { getConfigDir } from './paths';
 
 export interface OpenCodeOwnedSkillSyncOptions {
+  /** Project scope never runs the global legacy skill migration. */
+  scope?: InstallScope;
+  projectRoot?: string;
   dryRun?: boolean;
   moveLegacyOpenCodeSkills?: boolean;
   homeDir?: string;
@@ -143,14 +147,21 @@ function defaultPackageRoot(): string {
 }
 
 export function getOpenCodeOwnedSkillEntries(
-  options: Pick<OpenCodeOwnedSkillSyncOptions, 'homeDir' | 'packageRoot'> = {},
+  options: Pick<
+    OpenCodeOwnedSkillSyncOptions,
+    'homeDir' | 'packageRoot' | 'scope' | 'projectRoot'
+  > = {},
 ): OpenCodeOwnedSkillSyncEntry[] {
   const packageRoot = options.packageRoot ?? defaultPackageRoot();
   const homeDir = options.homeDir ?? homedir();
+  const skillsRoot =
+    options.scope === 'project' && options.projectRoot
+      ? join(options.projectRoot, '.opencode', 'skills')
+      : join(getConfigDir(homeDir), 'skills');
   return THOTH_OWNED_SKILL_NAMES.map((name) => ({
     name,
     sourcePath: join(packageRoot, 'skills', name),
-    destinationPath: join(getConfigDir(homeDir), 'skills', name),
+    destinationPath: join(skillsRoot, name),
   }));
 }
 
@@ -322,7 +333,9 @@ export function syncOpenCodeOwnedSkills(
       success: true,
       status: options.dryRun ? 'planned' : 'installed',
       skills,
-      ...planOrMoveLegacySkills(options),
+      ...(options.scope === 'project'
+        ? { notices: [], legacyMoves: [] }
+        : planOrMoveLegacySkills(options)),
     };
   } catch (error) {
     return {

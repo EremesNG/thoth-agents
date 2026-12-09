@@ -8,7 +8,7 @@ import { installSubagentTestEnv } from '../helpers/subagent-test-helpers.js';
 
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite');
-const env = installSubagentTestEnv();
+const env = installSubagentTestEnv('inline');
 let day = 0;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });

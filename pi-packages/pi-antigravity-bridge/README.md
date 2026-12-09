@@ -36,23 +36,11 @@ Residual limits (with or without the bridge):
 
 - agy's own edits still land directly on disk; pi's inline diff review does not engage for them.
 - agy commands run without per-action approval by default, same as every other tool in pi. The [Approval gate](https://github.com/EremesNG/thoth-agents/blob/master/pi-packages/pi-antigravity-bridge/docs/APPROVAL-GATE.md) can put pi-side review in front of agy's mutating native tools (off by default; `auto` enables it only when a pi permission extension is installed). See also [Permissions](#permissions) below.
-- **API-equivalent cost estimate**: messages, session totals, and subagent costs use pi-ai catalog prices, not Antigravity subscription billing. Both engines price input/output/cache-read/cache-write tokens before emitting usage; ACP's client-side token estimates remain estimates and real per-turn usage replaces them with recomputed cost. Unmapped models stay at $0 and log `usage-unpriced` once per model (visible in the debug log with `AGY_DEBUG=1`).
+- **API-equivalent cost estimate**: both engines price each message's raw input, output, cache-read, and cache-write billing counts. These estimates contribute to message, session, and subagent costs; they are not Antigravity subscription charges.
 
-The explicit price mapping uses normalized Pi model ids (not the CLI's dotted model slugs):
+The bridge first looks up the model without its effort suffix in Pi's bundled catalog, then in a local [models.dev](https://models.dev/) pricing cache. If neither has a price, Orchestrator models use the corresponding Gemini 4 model: Neon, Carbon (base), or Argon. Otherwise, unresolved Claude models use Claude Sonnet 5.5 (or Sonnet 4.6 on older Pi catalogs); all other unresolved models use Gemini 4 Carbon (or Gemini 3.1 Pro Preview). Genuinely zero or omitted component rates, such as Neon's cache writes, stay zero.
 
-| Antigravity Pi model id | pi-ai catalog entry |
-| --- | --- |
-| `gemini-4-argon`, `gemini-4-argon-low`, `gemini-4-argon-medium`, `gemini-4-argon-high` | `google/gemini-4-argon` |
-| `gemini-3-8-flash`, `gemini-3-8-flash-low`, `gemini-3-8-flash-medium`, `gemini-3-8-flash-high` | `google/gemini-3.8-flash` |
-| `gemini-3-6-flash` | `google/gemini-3.6-flash` |
-| `gemini-3-7-flash` | `google/gemini-3.7-flash` |
-| `gemini-3-1-pro` | `google/gemini-3.1-pro-preview` |
-| `claude-sonnet-4-6` | `anthropic/claude-sonnet-4-6` |
-| `claude-sonnet-5-5`, `claude-sonnet-5-5-low`, `claude-sonnet-5-5-medium`, `claude-sonnet-5-5-high` | `anthropic/claude-sonnet-5-5` |
-| `claude-opus-5-5`, `claude-opus-5-5-low`, `claude-opus-5-5-medium`, `claude-opus-5-5-high` | `anthropic/claude-opus-5-5` |
-| `gpt-oss-120b`, `gpt-oss-120b-low`, `gpt-oss-120b-medium`, `gpt-oss-120b-high` | `groq/openai/gpt-oss-120b` |
-
-New model versions require an explicit mapping and tests; no price is guessed from the model name.
+On first Antigravity use, a background worker checks `~/.pi/agent/antigravity-bridge/models-dev-pricing.json`. A missing or 24-hour-old cache triggers a refresh with ETag revalidation, a five-second HTTP timeout, and an eight MiB streamed response limit. The worker parses the catalog and saves only the compact rates snapshot (up to 512 KiB). Registration and turns don't wait for it: Pi rates and offline proxies are available immediately, and a failed refresh keeps the last good snapshot.
 
 ## MCP tool bridge (agy uses pi's tools)
 

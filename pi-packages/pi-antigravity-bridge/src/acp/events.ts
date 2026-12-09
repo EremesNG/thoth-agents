@@ -50,6 +50,7 @@ export function mapUpdate(update: unknown): MappedUpdate {
 		case "user_message_chunk":
 			return { kind: "replay_user" };
 		case "usage_update": {
+			// Zero is a placeholder, not a replacement for observed occupancy.
 			const used = u.used;
 			return typeof used === "number" && Number.isSafeInteger(used) && used > 0 ? { kind: "usage", used } : null;
 		}

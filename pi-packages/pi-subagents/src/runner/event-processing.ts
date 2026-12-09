@@ -1,4 +1,5 @@
-import { listNativeTools } from '@thoth-agents/pi-core';
+import type { AgentSession } from '@earendil-works/pi-coding-agent';
+import { listNativeTools, measureLagSpan } from '@thoth-agents/pi-core';
 import {
   DEFAULT_MAX_TOTAL_TIMEOUT_MS,
   DEFAULT_STALL_SUSPEND_MAX_MS,
@@ -342,6 +343,7 @@ export async function promptWithInactivity(
   toolStallTimeoutMs = DEFAULT_TOOL_STALL_TIMEOUT_MS,
   maxTotalTimeoutMs = DEFAULT_MAX_TOTAL_TIMEOUT_MS,
   sessionId?: string,
+  waitForEventCapacity?: () => Promise<void> | undefined,
 ): Promise<{
   result: string;
   usage: UsageStats;
@@ -440,201 +442,236 @@ export async function promptWithInactivity(
       live_activity: liveActivity.project(),
     });
   };
-  const unsubscribe =
-    session.subscribe?.((event: any) => {
-      lastActivity = Date.now();
-      lastSessionEventAt = lastActivity;
-      lastSessionEventType =
-        typeof event?.type === 'string' ? event.type : 'unknown';
-      if (event?.type === 'agent_start') settledAfterLastStart = false;
-      if (event?.type === 'agent_settled') settledAfterLastStart = true;
-      const observedAt = lastActivity;
-      // Backoff is silent; any subsequent session event resumes execution.
-      if (retryBackoffStartedAt !== undefined) {
-        retryBackoffStartedAt = undefined;
-        refreshInactivityBudget(observedAt);
-      }
-      if (event?.type === 'auto_retry_start')
-        retryBackoffStartedAt = observedAt;
-      // Interim events and duplicate starts must not extend the compaction ceiling.
-      if (event?.type === 'compaction_start')
-        compactionStartedAt ??= observedAt;
-      if (
-        event?.type === 'compaction_end' &&
-        compactionStartedAt !== undefined
-      ) {
-        compactionStartedAt = undefined;
-        refreshInactivityBudget(observedAt);
-      }
-      debugLog(cwd, 'runner_event', {
-        type: event?.type,
-        messageRole: event?.message?.role,
-        assistantEventType: event?.assistantMessageEvent?.type,
-        hasDelta: typeof event?.assistantMessageEvent?.delta === 'string',
-        toolName: event?.toolName,
-        toolCallId: event?.toolCallId,
-        isError: event?.isError,
-        resultKeys:
-          event?.result && typeof event.result === 'object'
-            ? Object.keys(event.result)
-            : undefined,
-        interactionCarrier:
-          event?.type === 'tool_execution_end'
-            ? summarizeInteractionCarrier(event?.result)
-            : undefined,
-      });
-      // Token-level payloads carry liveness only, including unknown update kinds.
-      if (event?.type === 'message_update') return;
-      if (event?.type === 'tool_execution_update') {
-        const toolCallId = eventToolCallId(event);
-        const toolCall = toolCallId && activeToolCalls.get(toolCallId);
-        if (toolCall) toolCall.lastUpdate = observedAt;
-        const request = extractStructuredInteractionRequest(
-          event.partialResult,
-        );
-        if (request) reportInteractionRequest(request);
-        return;
-      }
-      if (event?.type === 'auto_retry_start') piRetryAttempts += 1;
-      if (event?.type === 'compaction_end' && event.result != null)
-        sessionCompacted = true;
-      if (event?.type === 'message_end' && event.message?.role === 'assistant')
-        attemptAssistantMessages.push(event.message);
-      if (event?.type === 'message_start' && event?.message?.role === 'user') {
-        if (sawInitialUserMessage) onQueuedMessageStart?.();
-        sawInitialUserMessage = true;
-      }
-      if (
-        typeof event?.type === 'string' &&
-        event.type.startsWith('tool_execution_')
-      ) {
-        sawToolActivity = true;
-        if (event.type === 'tool_execution_end' && event.isError)
-          failedToolNames.add(event.toolName ?? event.name ?? 'tool');
-        registerSubagentRuntimeToolDefinition(
-          taskId,
-          event?.toolName,
-          toolDefinitionFromSession(session, event?.toolName),
-        );
-        const toolCallId = eventToolCallId(event);
-        if (event.type === 'tool_execution_start' && toolCallId)
-          activeToolCalls.set(toolCallId, {
-            name: event.toolName ?? event.name ?? 'tool',
-            startTime: observedAt,
-            lastUpdate: observedAt,
-            budgetMs: resolveToolStallBudget(
-              event.toolName ?? event.name ?? 'tool',
-              event.args,
-              Math.max(toolStallTimeoutMs, stallTimeoutMs),
-              maxTotalTimeoutMs,
-            ),
-          });
-        if (event.type === 'tool_execution_end' && toolCallId)
-          activeToolCalls.delete(toolCallId);
-      }
-      const runtimeSnapshot = runtimeMetricsTracker.observe(
-        event,
-        session,
-        observedAt,
+  const handleSessionEvent = (event: any) => {
+    lastActivity = Date.now();
+    lastSessionEventAt = lastActivity;
+    lastSessionEventType =
+      typeof event?.type === 'string' ? event.type : 'unknown';
+    if (event?.type === 'agent_start') settledAfterLastStart = false;
+    if (event?.type === 'agent_settled') settledAfterLastStart = true;
+    const observedAt = lastActivity;
+    // Backoff is silent; any subsequent session event resumes execution.
+    if (retryBackoffStartedAt !== undefined) {
+      retryBackoffStartedAt = undefined;
+      refreshInactivityBudget(observedAt);
+    }
+    if (event?.type === 'auto_retry_start') retryBackoffStartedAt = observedAt;
+    // Interim events and duplicate starts must not extend the compaction ceiling.
+    if (event?.type === 'compaction_start') compactionStartedAt ??= observedAt;
+    if (event?.type === 'compaction_end' && compactionStartedAt !== undefined) {
+      compactionStartedAt = undefined;
+      refreshInactivityBudget(observedAt);
+    }
+    debugLog(cwd, 'runner_event', {
+      type: event?.type,
+      messageRole: event?.message?.role,
+      assistantEventType: event?.assistantMessageEvent?.type,
+      hasDelta: typeof event?.assistantMessageEvent?.delta === 'string',
+      toolName: event?.toolName,
+      toolCallId: event?.toolCallId,
+      isError: event?.isError,
+      resultKeys:
+        event?.result && typeof event.result === 'object'
+          ? Object.keys(event.result)
+          : undefined,
+      interactionCarrier:
+        event?.type === 'tool_execution_end'
+          ? summarizeInteractionCarrier(event?.result)
+          : undefined,
+    });
+    // Token-level payloads carry liveness only, including unknown update kinds.
+    if (event?.type === 'message_update') return;
+    if (event?.type === 'tool_execution_update') {
+      const toolCallId = eventToolCallId(event);
+      const toolCall = toolCallId && activeToolCalls.get(toolCallId);
+      if (toolCall) toolCall.lastUpdate = observedAt;
+      const request = extractStructuredInteractionRequest(event.partialResult);
+      if (request) reportInteractionRequest(request);
+      return;
+    }
+    if (event?.type === 'auto_retry_start') piRetryAttempts += 1;
+    if (event?.type === 'compaction_end' && event.result != null)
+      sessionCompacted = true;
+    if (event?.type === 'message_end' && event.message?.role === 'assistant')
+      attemptAssistantMessages.push(event.message);
+    if (event?.type === 'message_start' && event?.message?.role === 'user') {
+      if (sawInitialUserMessage) onQueuedMessageStart?.();
+      sawInitialUserMessage = true;
+    }
+    if (
+      typeof event?.type === 'string' &&
+      event.type.startsWith('tool_execution_')
+    ) {
+      sawToolActivity = true;
+      if (event.type === 'tool_execution_end' && event.isError)
+        failedToolNames.add(event.toolName ?? event.name ?? 'tool');
+      registerSubagentRuntimeToolDefinition(
+        taskId,
+        event?.toolName,
+        toolDefinitionFromSession(session, event?.toolName),
       );
-      usage = runtimeSnapshot.usage ?? {
-        ...usage,
-        turns: runtimeSnapshot.runtime_metrics.turns ?? usage.turns,
-      };
-      const snapshotUpdate = snapshotBuilder.update(event);
-      const thread_snapshot = snapshotBuilder.snapshot();
-      const transcriptChunk = eventTranscript(event);
-      transcript += transcriptChunk;
-      const interactionRequest = extractStructuredInteractionRequest(
-        event?.result ?? event,
-      );
-      if (interactionRequest) {
-        reportInteractionRequest(interactionRequest, thread_snapshot);
-      } else if (event?.type === 'tool_execution_end' && event?.isError) {
-        const latest = consumeLatestInteractionRequest({ origin: 'subagent' });
-        if (latest) {
-          debugLog(cwd, 'interaction_bridge_payload_recovered_from_channel', {
-            requestId: latest.requestId,
-            kind: latest.kind,
-            origin: latest.origin,
-            requester: latest.requester,
-            hasPrompt: Boolean(latest.prompt),
-            hasPayload: latest.payload !== undefined,
-            carrier: summarizeInteractionCarrier(event.result),
-          });
-          reportInteractionRequest(latest, thread_snapshot);
-        } else {
-          debugLog(cwd, 'interaction_bridge_payload_missing', {
-            toolName: event.toolName,
-            carrier: summarizeInteractionCarrier(event.result),
-          });
-        }
-      }
-      if (snapshotUpdate.activityMessage) {
-        emitActivity({
-          persist: false,
-          message: snapshotUpdate.activityMessage,
-          output,
-          transcript,
-          thread_snapshot,
-          interaction_request: latestInteractionRequest,
-          pi_retry_attempts: piRetryAttempts,
-          live_activity: liveActivity.project(),
+      const toolCallId = eventToolCallId(event);
+      if (event.type === 'tool_execution_start' && toolCallId)
+        activeToolCalls.set(toolCallId, {
+          name: event.toolName ?? event.name ?? 'tool',
+          startTime: observedAt,
+          lastUpdate: observedAt,
+          budgetMs: resolveToolStallBudget(
+            event.toolName ?? event.name ?? 'tool',
+            event.args,
+            Math.max(toolStallTimeoutMs, stallTimeoutMs),
+            maxTotalTimeoutMs,
+          ),
+        });
+      if (event.type === 'tool_execution_end' && toolCallId)
+        activeToolCalls.delete(toolCallId);
+    }
+    const runtimeSnapshot = runtimeMetricsTracker.observe(
+      event,
+      session,
+      observedAt,
+    );
+    usage = runtimeSnapshot.usage ?? {
+      ...usage,
+      turns: runtimeSnapshot.runtime_metrics.turns ?? usage.turns,
+    };
+    const snapshotUpdate = snapshotBuilder.update(event);
+    const thread_snapshot = snapshotBuilder.snapshot();
+    const transcriptChunk = eventTranscript(event);
+    transcript += transcriptChunk;
+    const interactionRequest = extractStructuredInteractionRequest(
+      event?.result ?? event,
+    );
+    if (interactionRequest) {
+      reportInteractionRequest(interactionRequest, thread_snapshot);
+    } else if (event?.type === 'tool_execution_end' && event?.isError) {
+      const latest = consumeLatestInteractionRequest({ origin: 'subagent' });
+      if (latest) {
+        debugLog(cwd, 'interaction_bridge_payload_recovered_from_channel', {
+          requestId: latest.requestId,
+          kind: latest.kind,
+          origin: latest.origin,
+          requester: latest.requester,
+          hasPrompt: Boolean(latest.prompt),
+          hasPayload: latest.payload !== undefined,
+          carrier: summarizeInteractionCarrier(event.result),
+        });
+        reportInteractionRequest(latest, thread_snapshot);
+      } else {
+        debugLog(cwd, 'interaction_bridge_payload_missing', {
+          toolName: event.toolName,
+          carrier: summarizeInteractionCarrier(event.result),
         });
       }
-      if (
-        event?.type === 'message_end' &&
-        event.message?.role === 'assistant' &&
-        !runtimeSnapshot.usage
-      )
-        usage = addUsage(usage, event.message.usage);
-      const assistant_message =
-        event?.type === 'message_end'
-          ? assistantAccountingMessage(event.message)
-          : undefined;
-      if (assistant_message) output += transcriptChunk;
-      const message =
-        activityMessage(event, transcriptChunk) ??
-        (event?.type === 'turn_end'
-          ? 'turn completed'
-          : event?.type === 'compaction_start'
-            ? 'context compaction started'
-            : event?.type === 'compaction_end'
-              ? event.aborted
-                ? 'context compaction aborted'
-                : 'context compacted'
-              : undefined);
-      if (!message && !assistant_message) return;
-      const toolCallId = eventToolCallId(event);
-      const toolName = event?.toolName ?? event?.name ?? 'tool';
-      let projection = liveActivity.project();
-      if (event?.type === 'tool_execution_start')
-        projection = liveActivity.toolStart(toolCallId, toolName);
-      else if (event?.type === 'tool_execution_end')
-        projection = liveActivity.toolEnd(
-          toolCallId,
-          toolName,
-          Boolean(event?.isError),
-        );
-      else if (assistant_message)
-        projection = transcriptChunk.trim()
-          ? liveActivity.streaming()
-          : liveActivity.thinking();
+    }
+    if (snapshotUpdate.activityMessage) {
       emitActivity({
-        persist:
-          event?.type === 'tool_execution_end' || event?.type === 'turn_end',
-        message: message ?? 'assistant message completed',
-        ...(assistant_message ? { output } : {}),
+        persist: false,
+        message: snapshotUpdate.activityMessage,
+        output,
         transcript,
         thread_snapshot,
         interaction_request: latestInteractionRequest,
         pi_retry_attempts: piRetryAttempts,
-        live_activity: projection,
-        ...(assistant_message
-          ? { assistant_message, observed_at: observedAt }
-          : {}),
+        live_activity: liveActivity.project(),
       });
-    }) ?? (() => {});
+    }
+    if (
+      event?.type === 'message_end' &&
+      event.message?.role === 'assistant' &&
+      !runtimeSnapshot.usage
+    )
+      usage = addUsage(usage, event.message.usage);
+    const assistant_message =
+      event?.type === 'message_end'
+        ? assistantAccountingMessage(event.message)
+        : undefined;
+    if (assistant_message) output += transcriptChunk;
+    const message =
+      activityMessage(event, transcriptChunk) ??
+      (event?.type === 'turn_end'
+        ? 'turn completed'
+        : event?.type === 'compaction_start'
+          ? 'context compaction started'
+          : event?.type === 'compaction_end'
+            ? event.aborted
+              ? 'context compaction aborted'
+              : 'context compacted'
+            : undefined);
+    if (!message && !assistant_message) return;
+    const toolCallId = eventToolCallId(event);
+    const toolName = event?.toolName ?? event?.name ?? 'tool';
+    let projection = liveActivity.project();
+    if (event?.type === 'tool_execution_start')
+      projection = liveActivity.toolStart(toolCallId, toolName);
+    else if (event?.type === 'tool_execution_end')
+      projection = liveActivity.toolEnd(
+        toolCallId,
+        toolName,
+        Boolean(event?.isError),
+      );
+    else if (assistant_message)
+      projection = transcriptChunk.trim()
+        ? liveActivity.streaming()
+        : liveActivity.thinking();
+    emitActivity({
+      persist:
+        event?.type === 'tool_execution_end' || event?.type === 'turn_end',
+      message: message ?? 'assistant message completed',
+      ...(assistant_message ? { output } : {}),
+      transcript,
+      thread_snapshot,
+      interaction_request: latestInteractionRequest,
+      pi_retry_attempts: piRetryAttempts,
+      live_activity: projection,
+      ...(assistant_message
+        ? { assistant_message, observed_at: observedAt }
+        : {}),
+    });
+  };
+  const unsubscribe =
+    session.subscribe?.((event: any) =>
+      measureLagSpan('subagents.event', () => handleSessionEvent(event), {
+        type: String(event?.type ?? 'unknown'),
+      }),
+    ) ?? (() => {});
+  let pipeWait: Promise<void> | undefined;
+  let nativePipeWait:
+    | Map<string, { since: number; excluded: number }>
+    | undefined;
+  // AgentSession publishes activity synchronously. The core agent awaits its
+  // subscribers, including AgentSession, in order before producing more events.
+  const unsubscribePipeFlow = waitForEventCapacity
+    ? (session as AgentSession).agent.subscribe(() => {
+        if (pipeWait) return pipeWait;
+        const capacity = waitForEventCapacity();
+        if (!capacity) return;
+        const began = Date.now();
+        pipeWait = capacity.finally(() => {
+          pipeWait = undefined;
+          const ended = Date.now();
+          const excluded = (since: number) =>
+            Math.max(0, ended - Math.max(began, since));
+          lastActivity += excluded(lastActivity);
+          for (const tool of activeToolCalls.values())
+            tool.lastUpdate += excluded(tool.lastUpdate);
+          if (sessionId) {
+            const next = new Map<string, { since: number; excluded: number }>();
+            for (const { key, since } of listNativeTools(sessionId)) {
+              const prior = nativePipeWait?.get(key);
+              next.set(key, {
+                since,
+                excluded:
+                  (prior?.since === since ? prior.excluded : 0) +
+                  excluded(since),
+              });
+            }
+            nativePipeWait = next;
+          }
+        });
+        return pipeWait;
+      })
+    : undefined;
   let questionPending = false;
   let outstandingQuestions = 0;
   const unsubscribePending = onQuestionPendingChange?.((pending, count) => {
@@ -666,16 +703,18 @@ export async function promptWithInactivity(
       if (suspension) {
         if (stalledAt - suspension.startedAt <= stallSuspendMaxMs) return;
       } else {
-        if (questionPending) return;
+        if (questionPending || pipeWait) return;
         if (activeToolCalls.size === 0 && nativeTools.length === 0) {
           if (stalledAt - lastActivity <= stallTimeoutMs) return;
         } else {
           const expiredTool = [...activeToolCalls.values()].find(
             (tool) => stalledAt - tool.lastUpdate > tool.budgetMs,
           );
-          const expiredNativeTool = nativeTools.find(
-            (tool) => stalledAt - tool.since > nativeBudgetMs,
-          );
+          const expiredNativeTool = nativeTools.find((tool) => {
+            const wait = nativePipeWait?.get(tool.key);
+            const excluded = wait?.since === tool.since ? wait.excluded : 0;
+            return stalledAt - tool.since - excluded > nativeBudgetMs;
+          });
           if (!expiredTool && !expiredNativeTool) return;
           budgetKind = 'tool';
           budgetMs = expiredTool?.budgetMs ?? nativeBudgetMs;
@@ -934,6 +973,7 @@ export async function promptWithInactivity(
   } finally {
     clearInterval(interval);
     unsubscribePending?.();
+    unsubscribePipeFlow?.();
     unsubscribe();
     await teardownSubagentSession(session);
   }

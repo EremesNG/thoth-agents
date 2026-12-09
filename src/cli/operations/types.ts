@@ -5,6 +5,7 @@ import type {
 } from '../../harness/types';
 import type { HarnessInstallCompletionResult } from '../install-completion';
 import { type InstallHarnessId, readInstallLedger } from '../install-ledger';
+import type { InstallScope } from '../install-scope';
 import type { EffortSelection } from '../model-effort';
 import { resolveExecutingPackageVersion } from '../package-version';
 
@@ -132,12 +133,16 @@ export function getInstallCompletionEvidence(
 
 export function getCliManagedInstallVersionTarget(
   harness: InstallHarnessId,
-  context: Pick<OperationContext, 'env'> & { homeDir?: string } = {},
+  context: Pick<OperationContext, 'env' | 'scope' | 'projectRoot'> & {
+    homeDir?: string;
+  } = {},
 ): ManagedTarget {
   const executing = resolveExecutingPackageVersion();
   const ledger = readInstallLedger({
     env: context.env,
     homeDir: context.homeDir,
+    scope: context.scope,
+    projectRoot: context.projectRoot,
   });
   const recordedVersion =
     ledger.status === 'valid'
@@ -309,6 +314,10 @@ export interface OperationApplyResult {
 export interface OperationContext {
   moveLegacyOpenCodeSkills?: boolean;
   cwd: string;
+  /** Install scope; absent means user. Project scope needs `projectRoot`. */
+  scope?: InstallScope;
+  /** Absolute project root; meaningful when `scope` is `project`. */
+  projectRoot?: string;
   env?: Readonly<Record<string, string | undefined>>;
 }
 

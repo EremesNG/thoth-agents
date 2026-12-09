@@ -902,13 +902,19 @@ ${current.context}`
         tokens,
         percent,
       } = this.contextFor(current);
+      const attempt =
+        typeof current.attempt === 'number' &&
+        Number.isFinite(current.attempt) &&
+        current.attempt >= 1
+          ? Math.floor(current.attempt)
+          : 1;
       const fields: [string, string][] = [
         ['Status', current.status],
         ['Agent', current.agent],
         ['Model', current.model ?? 'default/current'],
         ['Effort', current.effort ?? 'default/current'],
         [
-          'Turns',
+          `Turns (attempt ${attempt})`,
           String(current.usage?.turns ?? current.runtime_metrics?.turns ?? 0),
         ],
         ['Started', current.started_at ?? '—'],
@@ -919,11 +925,11 @@ ${current.context}`
           'Extensions',
           `${current.timeout_extensions_used ?? 0}/${current.timeout_max_extensions ?? '—'}`,
         ],
-        ['Input', formatTokens(current.usage?.input ?? 0)],
-        ['Output', formatTokens(current.usage?.output ?? 0)],
-        ['Cache read', formatTokens(current.usage?.cacheRead ?? 0)],
-        ['Cache write', formatTokens(current.usage?.cacheWrite ?? 0)],
-        ['Cost', `$${(current.usage?.cost ?? 0).toFixed(4)}`],
+        ['Input (session)', formatTokens(current.usage?.input ?? 0)],
+        ['Output (session)', formatTokens(current.usage?.output ?? 0)],
+        ['Cache read (session)', formatTokens(current.usage?.cacheRead ?? 0)],
+        ['Cache write (session)', formatTokens(current.usage?.cacheWrite ?? 0)],
+        ['Cost (session)', `$${(current.usage?.cost ?? 0).toFixed(4)}`],
         [
           'Context',
           `${formatTokens(tokens ?? 0)}${contextWindow ? ` / ${formatTokens(contextWindow)}` : ''}${percent === undefined ? '' : ` (${Math.round(percent)}%)`}`,
@@ -931,10 +937,18 @@ ${current.context}`
         ['Session', current.session_id ?? '—'],
         ['Task id', current.id],
       ];
+      const labelWidth = Math.max(
+        14,
+        ...fields.map(([label]) => label.length + 2),
+      );
       return fields.flatMap(([label, value]) =>
-        this.wrap(value, Math.max(1, width - 14)).map((text, index) => ({
-          text: themeDim(this.theme, (index ? '' : label).padEnd(14)) + text,
-        })),
+        this.wrap(value, Math.max(1, width - labelWidth)).map(
+          (text, index) => ({
+            text:
+              themeDim(this.theme, (index ? '' : label).padEnd(labelWidth)) +
+              text,
+          }),
+        ),
       );
     }
     // A retained textual transcript is execution detail too; only Tools requires a structured snapshot.

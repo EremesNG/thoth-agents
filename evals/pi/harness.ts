@@ -125,6 +125,8 @@ export interface EvaluationOptions {
   model: { provider: string; id: string };
   offline?: boolean;
   provider?: ProviderConfig;
+  /** For test fixtures that serve children through a parent-registered provider. */
+  isolation?: 'inline';
   answers?: readonly ScriptedQuestionAnswer[];
   authSource?: string;
   /** Read-only external required skill source, resolved before leasing HOME. */
@@ -462,6 +464,15 @@ export async function runEvaluation(
     execFileSync('git', ['init', '--quiet'], { cwd });
     execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd });
     options.prepare?.(cwd);
+    if (options.isolation) {
+      const pi = path.join(cwd, '.pi');
+      fs.mkdirSync(pi, { recursive: true });
+      fs.writeFileSync(
+        path.join(pi, 'subagents.json'),
+        JSON.stringify({ isolation: options.isolation }),
+        { flag: 'wx' },
+      );
+    }
     if (options.reviewedRecordPath) {
       const record = fs.readFileSync(
         path.join(cwd, options.reviewedRecordPath),

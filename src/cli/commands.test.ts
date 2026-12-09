@@ -957,3 +957,115 @@ describe('explicit operation commands', () => {
     }
   });
 });
+
+describe('scope handling', () => {
+  const codexScopeMessage = 'Codex supports only user (global) scope';
+
+  function spyServices() {
+    const codexExecutor = vi.fn(() => ({
+      exitCode: 0,
+      stdout: '{}',
+      stderr: '',
+    }));
+    const applyOperationPlan = vi.fn();
+    const operationContext = vi.fn(() => ({
+      cwd: process.cwd(),
+      codexPluginCommandExecutor: codexExecutor,
+    }));
+    return {
+      codexExecutor,
+      applyOperationPlan,
+      operationContext,
+      services: {
+        operationContext,
+        modelRoles: () => [],
+        modelOptions: async () => [],
+        applyOperationPlan,
+      } as unknown as TestModelServices,
+    };
+  }
+
+  test.each([
+    ['install', ['install', '--agent=codex', '--scope=project']],
+    ['update', ['update', '--agent=codex', '--scope=project', '--apply']],
+    ['sync', ['sync', '--agent=codex', '--scope=project']],
+    ['status', ['status', '--agent=codex', '--scope=project']],
+    ['doctor', ['doctor', '--agent=codex', '--scope=project']],
+    ['uninstall', ['uninstall', '--agent=codex', '--scope=project']],
+  ])('rejects Codex project scope for %s with zero executor calls', async (_command, args) => {
+    const spies = spyServices();
+    const result = await captureCommand(args, spies.services);
+
+    expect(result.code).toBe(1);
+    expect(result.errors).toContain(codexScopeMessage);
+    expect(spies.codexExecutor).not.toHaveBeenCalled();
+    expect(spies.applyOperationPlan).not.toHaveBeenCalled();
+    expect(spies.operationContext).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['doctor', 'doctor'],
+    ['uninstall', 'uninstall'],
+    ['status', 'status'],
+    ['sync', 'sync'],
+    ['update', 'update'],
+  ] as const)('command layer rejects a hand-built Codex project %s', async (command) => {
+    const spies = spyServices();
+    const errors: string[] = [];
+    const originalError = console.error;
+    console.error = (message?: unknown) => errors.push(String(message));
+    try {
+      const code = await runCliCommand(
+        {
+          command,
+          operationArgs: { harness: 'codex', scope: 'project', roles: [] },
+        },
+        spies.services as never,
+      );
+      expect(code).toBe(1);
+    } finally {
+      console.error = originalError;
+    }
+    expect(errors.join('\n')).toContain(codexScopeMessage);
+    expect(spies.codexExecutor).not.toHaveBeenCalled();
+  });
+
+  test('project status without a harness never includes Codex', async () => {
+    const spies = spyServices();
+    const result = await captureCommand(
+      ['status', '--scope=project'],
+      spies.services,
+    );
+    expect(result.errors).not.toContain('Codex');
+    expect(spies.codexExecutor).not.toHaveBeenCalled();
+  });
+
+  test('explicit user scope behaves like the default', async () => {
+    const services = {
+      operationContext: () => ({ cwd: process.cwd() }),
+      modelRoles: () => [],
+      modelOptions: async () => [],
+    } as unknown as TestModelServices;
+    const result = await captureCommand(
+      ['status', '--harness=opencode', '--scope=user'],
+      services,
+    );
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('OpenCode');
+  });
+
+  test('help documents scope options and Codex global-only', () => {
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (message?: unknown) => lines.push(String(message));
+    try {
+      printHelp();
+    } finally {
+      console.log = original;
+    }
+    const help = lines.join('\n');
+    expect(help).toContain('--scope=user|project');
+    expect(help).toContain('--project-root=PATH');
+    expect(help).toContain('Codex supports only user (global) scope');
+  });
+});

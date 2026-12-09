@@ -74,6 +74,15 @@ Progress (2026-12-08):
   - check:ci: 0 errors.
   - `pnpm run build`: ok.
   - src/cli + src/opencode + src/config + Pi runtime tests: 1881/1883. The two failures were load timeouts: the known pre-existing `operations/pi.test.ts` flake, plus a TUI Claude-routing test that passes alone (23/23) and passed in a rerun of src/cli (1515/1516, only the known flake).
+- Final verification round 1 was FAIL (valid verdict, recordDigest match, task subtask_thoth-oracle_1796790395887_cdcc62df). R-2 and R-4 passed. Open outcomes:
+  - F1 (R-1, S-4/S-7): project paths are joined lexically, so a `.opencode`/`.thoth-agents` (or other project dir) symlink or junction can redirect writes into global state. Repair: preflight physical containment of every project destination and reject global overlaps before mutation, with a linked-root test.
+  - F2 (R-3, S-4): the OpenCode detector reads only the first existing project config, while native OpenCode merges `opencode.json` and `opencode.jsonc` plugin entries. Repair: follow the native union.
+  - F3 (R-3, S-5): the Pi runtime does not check `ctx.isProjectTrusted()` before project sync or overlay migration. Repair: keep the project classification (no global fallback), but require native trust for project writes.
+- Round-1 repairs are in 80837b90.
+  - F1: a shared physical-containment preflight in `src/cli/install-scope.ts`, applied before every project apply. It rejects links that escape the root and roots that overlap the user ledger, the OpenCode config dir, the Pi agent dir, the Claude config dir or the XDG mcp dir. A junction isolation test covers it.
+  - F2: OpenCode project scope is detected if either `opencode.json` or `opencode.jsonc` declares Thoth; an unparseable config suppresses global writes.
+  - F3: declared Pi projects require `ctx.isProjectTrusted()` before project sync or overlay migration. The undeclared user path is unchanged (deliberate legacy).
+  - Root checks: 82 files, 1830/1831 passing (only the known pre-existing flake); typecheck clean; check:ci 0 errors.
 - S-5 repair accepted as 91907051. `PiCommandExecutor` gained `options.cwd`. Project-scope Pi commands and the first-party native probe (isolated home and flags unchanged) now run from the project root. The isolation test asserts this with `--project-root` ≠ cwd. Root verification: 5 files, 256 passed / 1 todo (S-8b provider); typecheck clean.
   - Earlier note (superseded by S-6) — known R-1 gap until S-6/S-8: project install still runs the global `skills add` and provider calls.
 

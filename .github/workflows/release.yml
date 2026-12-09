@@ -178,8 +178,9 @@ jobs:
         run: |
           set -uo pipefail
           failed=0
-          # Share one propagation deadline across all workspace packages.
-          publish_deadline=$((SECONDS + ${PI_PUBLISH_WAIT_SECONDS:-300}))
+          # Share one propagation deadline across packages that need reconciliation.
+          publish_wait_seconds=${PI_PUBLISH_WAIT_SECONDS:-900}
+          publish_deadline=$((SECONDS + publish_wait_seconds))
           notes_file="$(mktemp)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -191,12 +192,17 @@ jobs:
             version="$(node -p "require('./${manifest}').version")"
             tag="${name}@${version}"
 
+            if [ -n "$(git ls-remote --tags origin "refs/tags/${tag}")" ] &&
+              gh release view "${tag}" > /dev/null 2>&1; then
+              continue
+            fi
+
             published=""
             while true; do
               npm_timeout=10
               if [ "$PI_PUBLISH_OUTCOME" = "success" ]; then
                 remaining=$((publish_deadline - SECONDS))
-                # Once expired, skip checks for all remaining packages (no extra waits).
+                # Once expired, don't start more npm checks.
                 if [ "$remaining" -le 0 ]; then break; fi
                 if [ "$remaining" -lt "$npm_timeout" ]; then npm_timeout=$remaining; fi
               fi
@@ -217,7 +223,7 @@ jobs:
 
             if [ "$published" != "$version" ]; then
               if [ "$PI_PUBLISH_OUTCOME" = "success" ]; then
-                echo "Timed out waiting for ${tag}: not visible on npm within the shared 5-minute deadline after successful Pi publish."
+                echo "Timed out waiting for ${tag}: not visible on npm within the shared ${publish_wait_seconds}-second deadline after successful Pi publish."
                 failed=1
               else
                 echo "Skipping ${tag}: not published to npm."
@@ -225,6 +231,7 @@ jobs:
               continue
             fi
 
+            # Recheck after waiting in case another run reconciled this package.
             if [ -z "$(git ls-remote --tags origin "refs/tags/${tag}")" ]; then
               git tag -a "${tag}" -m "Release ${tag}" "$GITHUB_SHA" &&
                 git push origin "refs/tags/${tag}" || {

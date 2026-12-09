@@ -824,10 +824,13 @@ After the gate:
    yet on npm, via trusted publishing.
 2. **Reconcile Pi releases**: create the per-package tag `<name>@<version>` and a
    GitHub release for each published version, with notes from commits touching
-   that package directory. Reconciliation is idempotent; rerunning the workflow
-   fills in whatever is missing. After a successful Pi publish, reconciliation
-   waits up to five shared minutes for npm propagation and fails if any expected
-   version remains missing.
+   that package directory. Rerunning fills in whatever is missing and skips
+   versions that already have both a remote tag and a GitHub release without
+   querying npm. After a successful Pi publish, the remaining versions share a
+   900-second npm propagation deadline (`PI_PUBLISH_WAIT_SECONDS` can override
+   it). Reconciliation fails if any of those versions is still missing on npm
+   at the deadline. If Pi publish did not succeed, unpublished versions are
+   skipped without waiting for propagation.
 3. **Root notes** exclude Pi-only commits and list the released Pi versions
    (`scripts/generate-release-notes.ts` flags `--tag-prefix`, `--path`,
    `--exclude-path`, `--package-tags`).

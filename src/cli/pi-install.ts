@@ -22,6 +22,7 @@ import {
   PI_ROOT_END,
   PI_ROOT_START,
 } from '../harness/writers/pi-agent';
+import type { InstallScope } from './install-scope';
 import { findPackageRoot } from './package-root';
 import {
   inspectPiExternalPackage,
@@ -61,6 +62,36 @@ import {
 export const PI_MINIMUM_VERSION = '1.5.0';
 export const PI_NODE_MINIMUM = '22.19.0';
 export const PI_COMMAND_TIMEOUT_MS = 120_000;
+
+/**
+ * Native trust/scope flags per install scope. Project scope writes the local
+ * `.pi/settings.json` with `-l`; `-l --no-approve` is rejected by Pi, so the
+ * invocation uses one-shot `--approve` trust, which Pi never persists.
+ */
+export function piScopeFlags(scope: InstallScope): string[] {
+  return scope === 'project' ? ['-l', '--approve'] : ['--no-approve'];
+}
+function piListArgs(scope: InstallScope): string[] {
+  return ['list', scope === 'project' ? '--approve' : '--no-approve'];
+}
+function piRemoveCommand(source: string, scope: InstallScope): string {
+  return `pi remove ${source} ${scope === 'project' ? '--local --approve' : '--no-approve'}`;
+}
+/**
+ * Pi external-package inspection is written for the user scope. For a project
+ * install the project entries are the target scope and user entries are out of
+ * scope, so relabel the former and drop the latter.
+ */
+function inTargetScope<T extends { scope: InstallScope }>(
+  packages: readonly T[],
+  scope: InstallScope,
+): T[] {
+  return scope === 'project'
+    ? packages
+        .filter((candidate) => candidate.scope === 'project')
+        .map((candidate) => ({ ...candidate, scope: 'user' as const }))
+    : [...packages];
+}
 export interface PiSetupPackageSpec extends PiExternalPackageSpec {
   id: string;
   preserveUserCopy?: boolean;
@@ -165,6 +196,7 @@ export interface PiSetupOptions extends PiPathOptions {
     installSource: string;
     version: string;
     packageRoot: string;
+    scope?: InstallScope;
   }) =>
     | { success: true; receipt: PiPackageReceipt }
     | { success: false; error: string };
@@ -233,6 +265,7 @@ export function verifyPiFirstPartyPackage(input: {
   installSource: string;
   version: string;
   packageRoot: string;
+  scope?: InstallScope;
 }):
   | { success: true; receipt: PiPackageReceipt }
   | { success: false; error: string } {
@@ -322,7 +355,7 @@ export function verifyPiFirstPartyPackage(input: {
       receipt: {
         schemaVersion: 1,
         owner: 'thoth-agents',
-        scope: 'user',
+        scope: input.scope ?? 'user',
         packageName: 'thoth-agents',
         source: input.source,
         installSource: input.installSource,
@@ -381,10 +414,12 @@ function hasPiResourceSelection(value: Record<string, unknown>): boolean {
 }
 
 export function inspectPiSetupPackage(
-  packages: readonly PiConfiguredPackage[],
+  allPackages: readonly PiConfiguredPackage[],
   spec: PiSetupPackageSpec,
   requireManagedSource = true,
+  scope: InstallScope = 'user',
 ): PiExternalPackageEvidence {
+  const packages = inTargetScope(allPackages, scope);
   if (spec.preserveUserCopy) {
     // An unidentified configured copy could be this package under any local,
     // git, or aliased npm source. Never turn unreadable identity into absence.
@@ -478,13 +513,12 @@ function piReplacedPackageIdentityBlockers(
     // A previously identified local/git incumbent remains relevant even if
     // its manifest disappears between preview and any apply-time inspection.
     const previewedPackage =
-      candidate.scope === 'user' &&
+      candidate.scope === (plan?.paths.scope ?? 'user') &&
       plan?.items.some(
         ({ command }) =>
           command?.command === 'pi' &&
           command.args[0] === 'remove' &&
-          command.args[1] === candidate.source &&
-          command.args[2] === '--no-approve',
+          command.args[1] === candidate.source,
       );
     if (manifest && !previewedPackage) return [];
     if (
@@ -508,21 +542,19 @@ function piUnpreviewedPackageRecovery(
 ): string | undefined {
   const previewed = new Set(
     plan.items.flatMap(({ command }) =>
-      command?.command === 'pi' &&
-      command.args[0] === 'remove' &&
-      command.args[2] === '--no-approve'
+      command?.command === 'pi' && command.args[0] === 'remove'
         ? [command.args[1]]
         : [],
     ),
   );
   const unpreviewed = packages.filter(
-    ({ scope, source }) => scope === 'user' && !previewed.has(source),
+    ({ scope, source }) => scope === plan.paths.scope && !previewed.has(source),
   );
   if (unpreviewed.length === 0) return undefined;
   return unpreviewed
     .map(
       ({ source }) =>
-        `Pi replaced-package migration blocked: incumbent ${source} was not previewed for removal. Review its ownership, then manually run: pi remove ${source} --no-approve. Verify with pi list, then rerun setup preview; no unpreviewed incumbent may be removed automatically.`,
+        `Pi replaced-package migration blocked: incumbent ${source} was not previewed for removal. Review its ownership, then manually run: ${piRemoveCommand(source, plan.paths.scope)}. Verify with pi list, then rerun setup preview; no unpreviewed incumbent may be removed automatically.`,
     )
     .join('\n');
 }
@@ -757,8 +789,11 @@ function resolvePiListedPackages(
   output: string,
   options: PiSetupOptions,
 ): PiConfiguredPackage[] {
-  const packages = parsePiPackageList(output);
   const paths = resolvePiPaths(options);
+  // A project install reads only the project entries of `pi list --approve`.
+  const packages = parsePiPackageList(output).filter(
+    ({ scope }) => paths.scope === 'user' || scope === 'project',
+  );
   const settings = readJsonObject(paths.settingsPath);
   const projectRoot = join(resolve(options.cwd ?? process.cwd()), '.pi');
   let projectSettings: Record<string, unknown> | undefined;
@@ -794,7 +829,9 @@ function resolvePiListedPackages(
   });
 }
 
-function readPiProjectPackages(options: PiPathOptions): PiConfiguredPackage[] {
+export function readPiProjectPackages(
+  options: PiPathOptions,
+): PiConfiguredPackage[] {
   const projectRoot = join(resolve(options.cwd ?? process.cwd()), '.pi');
   return resolvePiConfiguredPackages(
     readJsonObject(join(projectRoot, 'settings.json')),
@@ -809,14 +846,17 @@ export function resolvePiPreservationPackages(
 ): PiConfiguredPackage[] {
   const listed = resolvePiListedPackages(output, options);
   const paths = resolvePiPaths(options);
-  const configured = [
-    ...resolvePiConfiguredPackages(
-      readJsonObject(paths.settingsPath),
-      'user',
-      options,
-    ),
-    ...readPiProjectPackages(options),
-  ];
+  const configured =
+    paths.scope === 'project'
+      ? readPiProjectPackages(options)
+      : [
+          ...resolvePiConfiguredPackages(
+            readJsonObject(paths.settingsPath),
+            'user',
+            options,
+          ),
+          ...readPiProjectPackages(options),
+        ];
   // pi list may omit a broken configured source. Retain scoped declarations
   // so a disappeared/unreadable copy cannot be misclassified as absent.
   return [
@@ -1080,8 +1120,15 @@ function findAgentConflicts(paths: PiPaths): string[] {
   return conflicts;
 }
 
-export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
-  const paths = resolvePiPaths(options);
+export function buildPiSetupPlan(input: PiSetupOptions = {}): PiSetupPlan {
+  const paths = resolvePiPaths(input);
+  const scope = paths.scope;
+  const isProject = scope === 'project';
+  const flags = piScopeFlags(scope);
+  // Project-local discovery (settings, install roots) is anchored at the root.
+  const options: PiSetupOptions = isProject
+    ? { ...input, cwd: paths.projectRoot, projectRoot: paths.projectRoot }
+    : input;
   let packageRoot: string;
   let expectedVersion: string;
   try {
@@ -1155,7 +1202,7 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
     const incumbentBlockers: string[] = [];
     if (incumbentSource)
       incumbentBlockers.push(
-        `Incumbent delegation runtime ${incumbentSource} is configured in ${paths.settingsPath}. Review its ownership, then run: pi remove ${incumbentSource} --no-approve. Rerun setup after removing it; ${PI_PACKAGE_SPECS[0].source} cannot be loaded beside it.`,
+        `Incumbent delegation runtime ${incumbentSource} is configured in ${paths.settingsPath}. Review its ownership, then run: ${piRemoveCommand(incumbentSource, scope)}. Rerun setup after removing it; ${PI_PACKAGE_SPECS[0].source} cannot be loaded beside it.`,
       );
     const incumbentTodoSource = configuredPackageSource(
       userSettings,
@@ -1163,11 +1210,11 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
     );
     if (incumbentTodoSource)
       incumbentBlockers.push(
-        `Incumbent Pi task-list package ${incumbentTodoSource} is configured in ${paths.settingsPath} and conflicts with @thoth-agents/pi-todo. ${piIncumbentTodoRecovery(incumbentTodoSource, 'user')}`,
+        `Incumbent Pi task-list package ${incumbentTodoSource} is configured in ${paths.settingsPath} and conflicts with @thoth-agents/pi-todo. ${piIncumbentTodoRecovery(incumbentTodoSource, scope)}`,
       );
     if (incumbentBlockers.length > 0)
       throw new Error(incumbentBlockers.join('\n'));
-    userPackages = resolvePiConfiguredPackages(userSettings, 'user', options);
+    userPackages = resolvePiConfiguredPackages(userSettings, scope, options);
     blockers.push(...piReplacedPackageIdentityBlockers(userPackages));
     plannedPackageRemovals = findPiReplacedPackages(userPackages);
     subagentsConfigContent = `${JSON.stringify(
@@ -1188,9 +1235,12 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
     '.pi',
     'settings.json',
   );
+  // User scope guards against project-local shadows; project scope already
+  // holds its configured packages in `userPackages` and only scans for
+  // installed directories no settings entry maps to.
   let projectPackages: PiConfiguredPackage[] = [];
   try {
-    projectPackages = readPiProjectPackages(options);
+    if (!isProject) projectPackages = readPiProjectPackages(options);
   } catch (error) {
     blockers.push(error instanceof Error ? error.message : String(error));
   }
@@ -1198,7 +1248,10 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
     // Scan independently so malformed/missing settings cannot hide installed
     // incumbents from status. Inspection failures still block mutation.
     projectPackages.push(
-      ...scanPiProjectInstalledIncumbents(options, projectPackages),
+      ...scanPiProjectInstalledIncumbents(
+        options,
+        isProject ? userPackages : projectPackages,
+      ),
     );
   } catch (error) {
     blockers.push(error instanceof Error ? error.message : String(error));
@@ -1216,11 +1269,15 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
             installedPath !== undefined || sourceHintsAtPackage(source, pkg),
         ),
         pkg,
+        true,
+        scope,
       ),
     );
     if (recovery) blockers.push(recovery);
   }
-  const projectIncumbentTodos = findPiIncumbentTodos(projectPackages);
+  const projectIncumbentTodos = findPiIncumbentTodos(
+    isProject ? [...userPackages, ...projectPackages] : projectPackages,
+  );
   for (const incumbent of projectIncumbentTodos) {
     const location = incumbent.unmappedSource
       ? 'was found in the project install roots'
@@ -1264,15 +1321,14 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
       target: firstPartySource,
       command: {
         command: 'pi',
-        args: ['install', firstPartySource, '--no-approve'],
+        args: ['install', firstPartySource, ...flags],
       },
     },
     ...plannedPackageRemovals.map(({ source }) => ({
       kind: 'preflight' as const,
-      description:
-        'Remove the replaced user package through native Pi removal after root-package verification',
+      description: `Remove the replaced ${isProject ? 'project' : 'user'} package through native Pi removal after root-package verification`,
       target: source,
-      command: { command: 'pi', args: ['remove', source, '--no-approve'] },
+      command: { command: 'pi', args: ['remove', source, ...flags] },
     })),
     ...getPiExternalPackageSpecs(options).map((pkg) => ({
       kind: 'package' as const,
@@ -1280,14 +1336,14 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
         ? `Install Pi package ${pkg.source} if absent; otherwise preserve and verify its user copy`
         : `Install and verify Pi package ${pkg.source}`,
       target: pkg.source,
-      command: { command: 'pi', args: ['install', pkg.source, '--no-approve'] },
+      command: { command: 'pi', args: ['install', pkg.source, ...flags] },
     })),
     ...(codemodeSettingsContent === undefined
       ? []
       : [
           {
             kind: 'settings' as const,
-            description: 'Fill absent global codemode defaults',
+            description: `Fill absent ${isProject ? 'project' : 'global'} codemode defaults`,
             target: paths.settingsPath,
             content: codemodeSettingsContent,
           },
@@ -1297,8 +1353,7 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
       : [
           {
             kind: 'settings' as const,
-            description:
-              'Configure global subagent lean resources and disable continuation',
+            description: `Configure ${isProject ? 'project' : 'global'} subagent lean resources and disable continuation`,
             target: paths.subagentsConfigPath,
             content: subagentsConfigContent,
           },
@@ -1308,8 +1363,7 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
       : [
           {
             kind: 'mcp' as const,
-            description:
-              'Merge attributable global grep.app and Context7 MCP entries',
+            description: `Merge attributable ${isProject ? 'project' : 'global'} grep.app and Context7 MCP entries`,
             target: paths.mcpConfigPath,
             content: mcpContent,
           },
@@ -1334,8 +1388,15 @@ export function buildPiSetupPlan(options: PiSetupOptions = {}): PiSetupPlan {
     disclaimers: [
       "Pi extensions execute with the invoking user's system permissions; package minimums and tool allowlists are not a security sandbox.",
       'Web access is a native Pi extension; Context7 and grep.app use lazy pi-mcp-adapter entries with directTools intentionally omitted.',
-      'Project-local resources require Pi trust and may shadow global resources.',
-      'Global subagents.json requests lean session resources; project-local subagents.json may override it, and full child resource mode is unsupported.',
+      ...(isProject
+        ? [
+            'Project scope writes only under the project root. Native commands use --approve, which trusts the project for that invocation only; no trust decision is saved.',
+            'Project subagents.json requests lean session resources, and full child resource mode is unsupported.',
+          ]
+        : [
+            'Project-local resources require Pi trust and may shadow global resources.',
+            'Global subagents.json requests lean session resources; project-local subagents.json may override it, and full child resource mode is unsupported.',
+          ]),
     ],
     options: { ...options, expectedVersion, packageRoot, firstPartySource },
   };
@@ -1640,6 +1701,23 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
   if (plan.dryRun)
     return { success: true, changed: [], diagnostics, installedPackages: [] };
   const execute = plan.options.commandExecutor ?? defaultCommandExecutor;
+  const scope = plan.paths.scope;
+  const isProject = scope === 'project';
+  const flags = piScopeFlags(scope);
+  const listArgs = piListArgs(scope);
+  const classify = (
+    receipt: ReturnType<typeof readPiPackageReceipt>,
+    packages: readonly PiConfiguredPackage[],
+  ) =>
+    classifyPiPackageOwnership({
+      receipt,
+      globalPackages: packages.filter((candidate) => candidate.scope === scope),
+      // A project install ignores user-scope copies; a user install still
+      // treats a project-local first-party copy as a conflict.
+      projectPackages: isProject
+        ? []
+        : packages.filter(({ scope: other }) => other === 'project'),
+    });
   const changed: string[] = [];
   const installedPackages: string[] = [];
   let receiptCommitted = false;
@@ -1676,15 +1754,18 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
     const desiredSource =
       plan.options.firstPartySource ??
       getPiFirstPartySource(plan.options.expectedVersion ?? '');
-    const before = execute('pi', ['list', '--no-approve']);
+    const before = execute('pi', listArgs);
     if (before.exitCode !== 0)
       throw new Error(
         `Unable to inspect Pi package ownership before mutation: ${before.stderr}`,
       );
-    const receiptOptions = {
+    const receiptOptions: PiPackageReceiptOptions = {
       homeDir: plan.paths.homeDir,
       env: plan.options.env,
       ...plan.options.receiptOptions,
+      ...(isProject
+        ? { scope: 'project' as const, projectRoot: plan.paths.projectRoot }
+        : {}),
     };
     const receipt = readPiPackageReceipt(receiptOptions);
     let configuredBefore: PiConfiguredPackage[];
@@ -1710,6 +1791,13 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
           configuredProjectPackages,
         ),
       );
+      // The project install's own packages are already in `configuredBefore`
+      // from native listing; keep only entries it omitted.
+      if (isProject)
+        configuredProjectPackages = configuredProjectPackages.filter(
+          (candidate) =>
+            !configuredBefore.some(({ source }) => source === candidate.source),
+        );
     } catch (error) {
       return {
         success: false,
@@ -1720,10 +1808,18 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
         installedPackages,
       };
     }
-    const projectReplacedPackages = findPiReplacedPackages([
-      ...configuredBefore.filter(({ scope }) => scope === 'project'),
-      ...configuredProjectPackages,
-    ]);
+    // A project install removes its own replaced packages; only installed
+    // directories that no settings entry maps to cannot be removed by source.
+    const projectReplacedPackages = findPiReplacedPackages(
+      isProject
+        ? configuredProjectPackages.filter(
+            ({ unmappedSource }) => unmappedSource,
+          )
+        : [
+            ...configuredBefore.filter(({ scope }) => scope === 'project'),
+            ...configuredProjectPackages,
+          ],
+    );
     if (projectReplacedPackages.length > 0) {
       const recovery = projectReplacedPackages
         .map(piProjectReplacedPackageConflict)
@@ -1793,17 +1889,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
       configuredBefore,
       knownReceiptSource,
     );
-    const globalPackages = firstPartyBefore.filter(
-      ({ scope }) => scope === 'user',
-    );
-    const projectPackages = firstPartyBefore.filter(
-      ({ scope }) => scope === 'project',
-    );
-    const ownership = classifyPiPackageOwnership({
-      receipt,
-      globalPackages,
-      projectPackages,
-    });
+    const ownership = classify(receipt, firstPartyBefore);
     if (
       ownership.state === 'configured-unowned' ||
       ownership.state === 'conflicting'
@@ -1833,7 +1919,12 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
     );
     for (const pkg of getPiExternalPackageSpecs(plan.options)) {
       if (!pkg.preserveUserCopy) continue;
-      const evidence = inspectPiSetupPackage(preservationPackages, pkg, false);
+      const evidence = inspectPiSetupPackage(
+        preservationPackages,
+        pkg,
+        false,
+        scope,
+      );
       const recovery = piPreservedPackageRecovery(pkg, evidence);
       if (recovery)
         return {
@@ -1847,14 +1938,14 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
         };
     }
 
-    const installed = execute('pi', ['install', desiredSource, '--no-approve']);
+    const installed = execute('pi', ['install', desiredSource, ...flags]);
     if (installed.exitCode !== 0)
       throw new Error(
         `Failed to install ${desiredSource}: ${installed.stderr.trim() || 'unknown Pi error'}`,
       );
     installedPackages.push(desiredSource);
     try {
-      const listed = execute('pi', ['list', '--no-approve']);
+      const listed = execute('pi', listArgs);
       const configuredAfter = parsePiPackageList(listed.stdout);
       const firstPartyAfter = getPiFirstPartyPackages(
         configuredAfter.filter(
@@ -1864,11 +1955,12 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
         ),
         knownReceiptSource,
       );
-      const projectCandidates = firstPartyAfter.filter(
-        ({ scope }) => scope === 'project',
-      );
+      // User-scope copies are out of scope for a project install.
+      const projectCandidates = isProject
+        ? []
+        : firstPartyAfter.filter(({ scope: other }) => other === 'project');
       const globalCandidates = firstPartyAfter.filter(
-        ({ scope }) => scope === 'user',
+        ({ scope: other }) => other === scope,
       );
       const candidates = globalCandidates.filter((candidate) =>
         matchesInstallSource(candidate, desiredSource),
@@ -1902,6 +1994,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
         installSource: desiredSource,
         version: plan.options.expectedVersion ?? packageVersionFor(packageRoot),
         packageRoot,
+        scope,
       });
       if (!verified.success) throw new Error(verified.error);
       const committed = writePiPackageReceipt(verified.receipt, receiptOptions);
@@ -1917,9 +2010,9 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
           ? receipt.receipt.installSource
           : undefined;
       const rollback = restoreSource
-        ? execute('pi', ['install', restoreSource, '--no-approve'])
-        : execute('pi', ['remove', desiredSource, '--no-approve']);
-      const afterRollback = execute('pi', ['list', '--no-approve']);
+        ? execute('pi', ['install', restoreSource, ...flags])
+        : execute('pi', ['remove', desiredSource, ...flags]);
+      const afterRollback = execute('pi', listArgs);
       const rollbackPackages = parsePiPackageList(afterRollback.stdout);
       const restored = (() => {
         if (rollback.exitCode !== 0 || afterRollback.exitCode !== 0)
@@ -1929,17 +2022,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
             rollbackPackages,
             receipt.receipt.source,
           );
-          return (
-            classifyPiPackageOwnership({
-              receipt,
-              globalPackages: priorPackages.filter(
-                ({ scope }) => scope === 'user',
-              ),
-              projectPackages: priorPackages.filter(
-                ({ scope }) => scope === 'project',
-              ),
-            }).state === 'owned-current'
-          );
+          return classify(receipt, priorPackages).state === 'owned-current';
         }
         return !rollbackPackages.some((candidate) =>
           matchesInstallSource(candidate, desiredSource),
@@ -1955,8 +2038,8 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
           installedPackages,
           rollbackFailed: true,
           manualRecovery: restoreSource
-            ? `pi install ${restoreSource} --no-approve`
-            : `pi remove ${desiredSource} --no-approve`,
+            ? `pi install ${restoreSource} ${flags.join(' ')}`
+            : `pi remove ${desiredSource} ${flags.join(' ')}`,
         };
       return {
         success: false,
@@ -1974,16 +2057,20 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
 
     if (!configuredPackageRoot)
       throw new Error('Verified Pi package root is unavailable.');
-    const migration = migrateLegacyPiResources({
-      packageRoot: configuredPackageRoot,
-      piRoot: plan.paths.piRoot,
-    });
-    diagnostics.push(...migration.manualActions);
-    if (!migration.success)
-      throw new Error(migration.error ?? 'Pi legacy migration failed.');
-    changed.push(...migration.changed);
+    // Legacy APPEND_SYSTEM and skill retirement concern the user's Pi agent
+    // directory; a project install never reads or rewrites it.
+    if (!isProject) {
+      const migration = migrateLegacyPiResources({
+        packageRoot: configuredPackageRoot,
+        piRoot: plan.paths.piRoot,
+      });
+      diagnostics.push(...migration.manualActions);
+      if (!migration.success)
+        throw new Error(migration.error ?? 'Pi legacy migration failed.');
+      changed.push(...migration.changed);
+    }
 
-    const replacementListing = execute('pi', ['list', '--no-approve']);
+    const replacementListing = execute('pi', listArgs);
     if (replacementListing.exitCode !== 0)
       throw new Error(
         `Unable to inspect replaced Pi packages: ${replacementListing.stderr.trim() || 'pi list unavailable'}`,
@@ -1992,9 +2079,11 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
       replacementListing.stdout,
       plan.options,
     );
-    const freshProjectReplacements = findPiReplacedPackages(
-      replacementPackages,
-    ).filter(({ scope }) => scope === 'project');
+    const freshProjectReplacements = isProject
+      ? []
+      : findPiReplacedPackages(replacementPackages).filter(
+          ({ scope: other }) => other === 'project',
+        );
     const replacementRecovery =
       freshProjectReplacements.length > 0
         ? freshProjectReplacements
@@ -2014,7 +2103,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
     }
     const incumbentReplacements = findPiReplacedPackages(
       replacementPackages,
-    ).filter(({ scope }) => scope === 'user');
+    ).filter(({ scope: other }) => other === scope);
     for (const incumbent of incumbentReplacements) {
       // Authorize each actual command as well as the batch precheck: identity
       // reads can race, but no removal source may escape the approved preview.
@@ -2023,18 +2112,14 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
         manualRecovery = unpreviewed;
         throw new Error(unpreviewed);
       }
-      const removed = execute('pi', [
-        'remove',
-        incumbent.source,
-        '--no-approve',
-      ]);
+      const removed = execute('pi', ['remove', incumbent.source, ...flags]);
       if (removed.exitCode !== 0)
         throw new Error(
           `Failed to remove replaced Pi package ${incumbent.source}: ${removed.stderr.trim() || 'unknown Pi error'}`,
         );
     }
     if (incumbentReplacements.length > 0) {
-      const afterRemoval = execute('pi', ['list', '--no-approve']);
+      const afterRemoval = execute('pi', listArgs);
       const remaining = resolvePiListedPackages(
         afterRemoval.stdout,
         plan.options,
@@ -2050,24 +2135,24 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
       if (
         afterRemoval.exitCode !== 0 ||
         findPiReplacedPackages(remaining).some(
-          ({ scope }) => scope === 'user',
+          ({ scope: other }) => other === scope,
         ) ||
         remaining.some(
-          ({ scope, source }) =>
-            scope === 'user' &&
+          ({ scope: other, source }) =>
+            other === scope &&
             incumbentReplacements.some(
               (incumbent) => incumbent.source === source,
             ),
         )
       )
         throw new Error(
-          'Pi did not verify removal of the replaced user package; rerun pi list and remove it before retrying setup.',
+          `Pi did not verify removal of the replaced ${scope} package; rerun pi list and remove it before retrying setup.`,
         );
     }
 
     for (const pkg of getPiExternalPackageSpecs(plan.options)) {
       const preserveUserCopy = pkg.preserveUserCopy === true;
-      const beforeInstall = execute('pi', ['list', '--no-approve']);
+      const beforeInstall = execute('pi', listArgs);
       if (beforeInstall.exitCode !== 0)
         throw new Error(
           `Unable to inspect ${pkg.packageName} before installation: ${beforeInstall.stderr.trim() || 'pi list unavailable'}`,
@@ -2078,6 +2163,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
           : parsePiPackageList(beforeInstall.stdout),
         pkg,
         false,
+        scope,
       );
       const recovery = piPreservedPackageRecovery(pkg, prior);
       if (recovery) {
@@ -2098,13 +2184,13 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
         );
       const preserving = preserveUserCopy && prior.state === 'installed';
       if (!preserving && !priorSourceMatches) {
-        const result = execute('pi', ['install', pkg.source, '--no-approve']);
+        const result = execute('pi', ['install', pkg.source, ...flags]);
         if (result.exitCode !== 0)
           throw new Error(
             `Failed to install ${pkg.source}: ${result.stderr.trim() || 'unknown Pi error'}`,
           );
       }
-      const listed = execute('pi', ['list', '--no-approve']);
+      const listed = execute('pi', listArgs);
       const verified =
         listed.exitCode === 0
           ? inspectPiSetupPackage(
@@ -2112,6 +2198,8 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
                 ? resolvePiPreservationPackages(listed.stdout, plan.options)
                 : parsePiPackageList(listed.stdout),
               pkg,
+              true,
+              scope,
             )
           : {
               state: 'drift' as const,
@@ -2126,16 +2214,15 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
       ) {
         const restoreSource =
           prior.source ?? `npm:${pkg.packageName}@${prior.version}`;
-        const restored = execute('pi', [
-          'install',
-          restoreSource,
-          '--no-approve',
-        ]);
-        const restoredListing = execute('pi', ['list', '--no-approve']);
+        const restored = execute('pi', ['install', restoreSource, ...flags]);
+        const restoredListing = execute('pi', listArgs);
         const restoredEvidence =
           restored.exitCode === 0 && restoredListing.exitCode === 0
             ? inspectPiExternalPackage(
-                parsePiPackageList(restoredListing.stdout),
+                inTargetScope(
+                  parsePiPackageList(restoredListing.stdout),
+                  scope,
+                ),
                 pkg,
                 false,
               )
@@ -2144,7 +2231,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
           restoredEvidence?.state === 'installed' &&
           restoredEvidence.source === prior.source &&
           restoredEvidence.version === prior.version;
-        const recoveryGuidance = `Manual recovery: run pi install ${restoreSource} --no-approve, then verify with pi list and the installed package manifest.`;
+        const recoveryGuidance = `Manual recovery: run pi install ${restoreSource} ${flags.join(' ')}, then verify with pi list and the installed package manifest.`;
         manualRecovery = recoveryGuidance;
         throw new Error(
           `Pi attempted to downgrade ${pkg.packageName} from ${prior.version} to ${verified.version}; exact-version recovery ${recoverySucceeded ? 'verified' : 'failed or unverifiable'}. ${recoveryGuidance}`,

@@ -195,7 +195,7 @@ function claudeCodeConfig(
     dryRun,
     reset: false,
     scope: context.scope ?? 'user',
-    projectRoot: context.cwd,
+    projectRoot: context.projectRoot ?? context.cwd,
     commandExecutor: context.commandExecutor,
     refresh,
   };
@@ -383,6 +383,15 @@ function statusFromSetupPlan(
         code: 'claude-code-diagnostic',
       })),
       ...requiredSkills.diagnostics,
+      ...(plan.scope === 'project'
+        ? [
+            {
+              severity: 'minor' as const,
+              message: `Claude Code scope: project (${plan.projectRoot}).`,
+              code: 'claude-code-scope',
+            },
+          ]
+        : []),
     ],
     actions: claudeCodeActions,
     disclaimers: [
@@ -443,12 +452,17 @@ function planItemFromSetup(item: ClaudeCodeSetupPlanItem): OperationPlanItem {
 function claudeLedgerOptions(
   context: ClaudeCodeOperationContext,
 ): InstallLedgerOptions {
-  return (
-    context.installLedgerOptions ?? {
-      env: context.env,
-      homeDir: context.homeDir,
-    }
-  );
+  const options = context.installLedgerOptions ?? {
+    env: context.env,
+    homeDir: context.homeDir,
+  };
+  return context.scope === 'project'
+    ? {
+        ...options,
+        scope: 'project',
+        projectRoot: context.projectRoot ?? context.cwd,
+      }
+    : options;
 }
 
 function planFromSetup(

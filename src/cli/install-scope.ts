@@ -29,9 +29,9 @@ export const CODEX_GLOBAL_ONLY_MESSAGE =
  * Codex stays `false` permanently: it is global-only.
  */
 export const PROJECT_SCOPE_SUPPORT: Record<ScopedHarnessId, boolean> = {
-  claude: false,
-  opencode: false,
-  pi: false,
+  claude: true,
+  opencode: true,
+  pi: true,
   codex: false,
 };
 

@@ -1,4 +1,10 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -288,5 +294,205 @@ describe('claude-code-install', () => {
     expect(result.success).toBe(false);
     expect(result.error).toContain('exited with code 17');
     expect(existsSync(join(projectRoot, '.claude', 'skills'))).toBe(false);
+  });
+
+  describe('project scope', () => {
+    const SOURCE = 'https://github.com/EremesNG/thoth-plugins.git';
+    let home: string;
+    let savedHome: Record<string, string | undefined>;
+    let calls: { args: string; cwd: string }[];
+
+    function userSettings() {
+      return join(home, '.claude', 'settings.json');
+    }
+
+    function declare(source = SOURCE) {
+      mkdirSync(join(projectRoot, '.claude'), { recursive: true });
+      writeFileSync(
+        join(projectRoot, '.claude', 'settings.json'),
+        JSON.stringify({
+          extraKnownMarketplaces: {
+            'thoth-plugins': { source: { source: 'git', url: source } },
+          },
+        }),
+      );
+    }
+
+    /** Simulates native `--scope project`: declares in the project settings. */
+    function projectExecutor(
+      fetched: boolean,
+      plugin: { enabled: boolean; projectPath?: string } | null,
+    ): ClaudeCommandExecutor {
+      const state = { fetched, plugin };
+      return (_command, args, options) => {
+        const key = args.join(' ');
+        calls.push({ args: key, cwd: options.cwd });
+        if (key === 'plugin marketplace list --json') {
+          return {
+            exitCode: 0,
+            stdout: JSON.stringify(
+              state.fetched
+                ? [{ name: 'thoth-plugins', source: 'github', repo: SOURCE }]
+                : [],
+            ),
+            stderr: '',
+          };
+        }
+        if (key === 'plugin list --json') {
+          return {
+            exitCode: 0,
+            stdout: JSON.stringify(
+              state.plugin
+                ? [
+                    {
+                      id: 'thoth-agents@thoth-plugins',
+                      scope: 'project',
+                      projectPath: state.plugin.projectPath ?? projectRoot,
+                      enabled: state.plugin.enabled,
+                    },
+                  ]
+                : [],
+            ),
+            stderr: '',
+          };
+        }
+        if (key.startsWith('plugin marketplace add ')) {
+          state.fetched = true;
+          declare();
+        }
+        if (key.startsWith('plugin install ')) {
+          state.plugin = { enabled: true };
+        }
+        if (key.startsWith('plugin enable ')) {
+          state.plugin = {
+            enabled: true,
+            projectPath: state.plugin?.projectPath,
+          };
+        }
+        return { exitCode: 0, stdout: 'ok', stderr: '' };
+      };
+    }
+
+    function projectConfig(
+      commandExecutor: ClaudeCommandExecutor,
+      overrides: Partial<ClaudeCodeInstallConfig> = {},
+    ): ClaudeCodeInstallConfig {
+      return {
+        dryRun: false,
+        reset: false,
+        scope: 'project',
+        projectRoot,
+        commandExecutor,
+        ...overrides,
+      };
+    }
+
+    beforeEach(() => {
+      calls = [];
+      home = mkdtempSync(join(tmpdir(), 'cc-native-home-'));
+      savedHome = {
+        HOME: process.env.HOME,
+        USERPROFILE: process.env.USERPROFILE,
+      };
+      process.env.HOME = home;
+      process.env.USERPROFILE = home;
+    });
+
+    afterEach(() => {
+      for (const [key, value] of Object.entries(savedHome)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      rmSync(home, { recursive: true, force: true });
+    });
+
+    test('install runs native --scope project commands with cwd=root and never touches user settings', () => {
+      const plan = buildClaudeCodeSetupPlan(
+        projectConfig(projectExecutor(false, null)),
+      );
+      expect(plan.items.map((item) => item.command.args.join(' '))).toEqual([
+        `plugin marketplace add ${SOURCE} --scope project`,
+        'plugin install thoth-agents@thoth-plugins --scope project',
+      ]);
+      expect(plan.items.every((item) => item.command.cwd === projectRoot)).toBe(
+        true,
+      );
+
+      const result = applyClaudeCodeSetup(plan);
+      expect(result.success).toBe(true);
+      const mutations = calls.filter(
+        (call) => !call.args.endsWith('list --json'),
+      );
+      expect(mutations).toHaveLength(2);
+      expect(mutations.every((call) => call.cwd === projectRoot)).toBe(true);
+      expect(calls.every((call) => call.cwd === projectRoot)).toBe(true);
+      expect(existsSync(userSettings())).toBe(false);
+      expect(existsSync(join(home, '.claude'))).toBe(false);
+    });
+
+    test('a fetched marketplace that is not declared in the project is still added with project scope', () => {
+      const plan = buildClaudeCodeSetupPlan(
+        projectConfig(projectExecutor(true, null)),
+      );
+      expect(plan.items.map((item) => item.action)).toEqual([
+        'register-marketplace',
+        'install-plugin',
+      ]);
+    });
+
+    test('a declared marketplace and matching enabled plugin is a no-op', () => {
+      declare();
+      const plan = buildClaudeCodeSetupPlan(
+        projectConfig(projectExecutor(true, { enabled: true })),
+      );
+      expect(plan.items).toEqual([]);
+      expect(applyClaudeCodeSetup(plan).success).toBe(true);
+    });
+
+    test('a plugin entry whose projectPath is another root does not count', () => {
+      declare();
+      const plan = buildClaudeCodeSetupPlan(
+        projectConfig(
+          projectExecutor(true, {
+            enabled: true,
+            projectPath: join(tmpdir(), 'some-other-project'),
+          }),
+        ),
+      );
+      expect(plan.items.map((item) => item.action)).toEqual(['install-plugin']);
+    });
+
+    test('update and enable carry --scope project', () => {
+      declare();
+      const disabled = buildClaudeCodeSetupPlan(
+        projectConfig(projectExecutor(true, { enabled: false }), {
+          refresh: true,
+        }),
+      );
+      expect(disabled.items.map((item) => item.command.args.join(' '))).toEqual(
+        [
+          'plugin enable thoth-agents@thoth-plugins --scope project',
+          'plugin update thoth-agents@thoth-plugins --scope project',
+        ],
+      );
+    });
+
+    test('a project declaration from a different source fails closed', () => {
+      declare('https://github.com/other/thoth-plugins.git');
+      const plan = buildClaudeCodeSetupPlan(
+        projectConfig(projectExecutor(true, null)),
+      );
+      expect(plan.ready).toBe(false);
+      expect(plan.items).toEqual([]);
+    });
+
+    test('malformed project settings fail closed', () => {
+      mkdirSync(join(projectRoot, '.claude'), { recursive: true });
+      writeFileSync(join(projectRoot, '.claude', 'settings.json'), '{nope');
+      const plan = buildClaudeCodeSetupPlan(
+        projectConfig(projectExecutor(true, null)),
+      );
+      expect(plan.ready).toBe(false);
+    });
   });
 });

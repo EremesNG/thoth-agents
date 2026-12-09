@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findPackageRoot } from './cli/package-root';
 import { resolvePiPaths } from './cli/pi-paths';
+import { inspectPiProjectScope } from './cli/pi-project-scope';
 import {
   RETIRED_PI_BACKUP_WARNING,
   syncPiSpecialists,
@@ -209,16 +210,35 @@ export default function thothAgentsPiExtension(
       const packageRoot =
         options.packageRoot ??
         findPackageRoot(dirname(fileURLToPath(import.meta.url)));
-      const piRoot = globalPiRoot(options);
+      // D-5: a directory whose own .pi/settings.json declares thoth-agents is
+      // project-scoped. No global Thoth write happens then (no specialist sync,
+      // no global librarian migration); specialists sync into <cwd>/.pi/agents
+      // only when a valid project receipt matches the declaration.
+      const project = ctx?.cwd
+        ? inspectPiProjectScope(ctx.cwd, packageRoot ?? undefined)
+        : undefined;
+      const projectScoped = project?.declared === true;
+      const piRoot =
+        projectScoped && ctx?.cwd
+          ? join(ctx.cwd, '.pi')
+          : globalPiRoot(options);
       const sync = packageRoot
-        ? syncPiSpecialists({
-            packageRoot,
-            piRoot,
-            projectRoots: ctx?.cwd
-              ? resolvePiPaths({ cwd: ctx.cwd }).projectAgentRoots
-              : undefined,
-            inspectProjectOverlays: false,
-          })
+        ? !projectScoped
+          ? syncPiSpecialists({
+              packageRoot,
+              piRoot,
+              projectRoots: ctx?.cwd
+                ? resolvePiPaths({ cwd: ctx.cwd }).projectAgentRoots
+                : undefined,
+              inspectProjectOverlays: false,
+            })
+          : project.receipt === 'matching'
+            ? syncPiSpecialists({
+                packageRoot,
+                piRoot,
+                inspectProjectOverlays: false,
+              })
+            : undefined
         : undefined;
       const projectWarning = ctx?.cwd
         ? migratePiProjectLibrarianTools({ cwd: ctx.cwd, piRoot })
@@ -238,6 +258,8 @@ export default function thothAgentsPiExtension(
               ? `${sync.error} Conflicts: ${sync.conflicts.join(', ')}`
               : sync.error,
           );
+        if (project?.declared && project.diagnostic)
+          warnings.push(project.diagnostic);
         if (projectWarning) warnings.push(projectWarning);
         for (const warning of warnings) {
           if (shownSyncWarnings.has(warning)) continue;

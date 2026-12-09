@@ -1030,24 +1030,6 @@ describe('scope handling', () => {
     expect(spies.codexExecutor).not.toHaveBeenCalled();
   });
 
-  test.each([
-    'claude',
-    'opencode',
-    'pi',
-  ] as const)('fails cleanly before mutation when %s lacks project support', async (harness) => {
-    for (const command of ['status', 'update', 'sync'] as const) {
-      const spies = spyServices();
-      const result = await captureCommand(
-        [command, `--harness=${harness}`, '--scope=project', '--apply'],
-        spies.services,
-      );
-      expect(result.code).toBe(1);
-      expect(result.errors).toContain('not yet supported');
-      expect(spies.applyOperationPlan).not.toHaveBeenCalled();
-      expect(result.output).toBe('');
-    }
-  });
-
   test('project status without a harness never includes Codex', async () => {
     const spies = spyServices();
     const result = await captureCommand(

@@ -44,7 +44,7 @@ import {
   type ExecutingPackageVersionResult,
   resolveExecutingPackageVersion,
 } from './package-version';
-import { getExistingLiteConfigPath } from './paths';
+import { getExistingLiteConfigPath, type OpenCodePathScope } from './paths';
 import {
   applyPiSetup,
   buildPiSetupPlan,
@@ -203,8 +203,10 @@ function formatConfigSummary(dryRun: boolean | undefined): string {
 function installOwnedSkillsForOpenCode(
   dryRun: boolean | undefined,
   dependencies: InstallDependencies,
+  target: OpenCodePathScope = {},
 ): boolean {
   const result = syncOpenCodeOwnedSkills({
+    ...target,
     dryRun,
     moveLegacyOpenCodeSkills: dependencies.moveLegacyOpenCodeSkills,
     homeDir: dependencies.homeDir ?? homedir(),
@@ -363,7 +365,11 @@ async function runInstall(
   dependencies: InstallDependencies,
   pluginVersion: string,
 ): Promise<number> {
-  const detected = detectCurrentConfig();
+  const target: OpenCodePathScope =
+    config.scope === 'project'
+      ? { scope: 'project', projectRoot: config.projectRoot }
+      : {};
+  const detected = detectCurrentConfig(target);
   const isUpdate = detected.isInstalled;
 
   printHeader(isUpdate);
@@ -392,6 +398,7 @@ async function runInstall(
     const mainConfigResult = updateMainConfig({
       ensurePlugin: true,
       pluginVersion,
+      ...target,
     });
     if (!handleStepResult(mainConfigResult, 'Main config updated')) return 1;
   }
@@ -402,7 +409,7 @@ async function runInstall(
     printInfo('Dry run mode - configuration that would be written:');
     console.log(`\n${JSON.stringify(liteConfig, null, 2)}\n`);
   } else {
-    const configPath = getExistingLiteConfigPath();
+    const configPath = getExistingLiteConfigPath(target);
     const configExists = existsSync(configPath);
 
     if (configExists && !config.reset) {
@@ -430,15 +437,20 @@ async function runInstall(
     totalSteps,
     'Inspecting package-provided thoth-owned OpenCode skills...',
   );
+  // Project scope never inspects or moves the global legacy skill copies.
   dependencies = {
     ...dependencies,
-    moveLegacyOpenCodeSkills: await requestOpenCodeSkillMoveConsent({
-      dryRun: config.dryRun,
-      homeDir: dependencies.homeDir,
-      moveLegacyOpenCodeSkills: dependencies.moveLegacyOpenCodeSkills,
-    }),
+    moveLegacyOpenCodeSkills:
+      config.scope === 'project'
+        ? false
+        : await requestOpenCodeSkillMoveConsent({
+            dryRun: config.dryRun,
+            homeDir: dependencies.homeDir,
+            moveLegacyOpenCodeSkills: dependencies.moveLegacyOpenCodeSkills,
+          }),
   };
-  if (!installOwnedSkillsForOpenCode(config.dryRun, dependencies)) return 1;
+  if (!installOwnedSkillsForOpenCode(config.dryRun, dependencies, target))
+    return 1;
 
   printStep(step++, totalSteps, 'Installing required external skills...');
   if (
@@ -494,10 +506,14 @@ async function runPiInstall(
 ): Promise<number> {
   const buildPlan = dependencies.buildPiSetupPlan ?? buildPiSetupPlan;
   const applyPlan = dependencies.applyPiSetup ?? applyPiSetup;
+  // Project scope anchors every managed path and native `-l` command at the root.
+  const projectRoot =
+    config.scope === 'project' ? (config.projectRoot ?? cwd()) : undefined;
   const plan = buildPlan({
     dryRun: config.dryRun,
     homeDir: dependencies.homeDir ?? homedir(),
-    cwd: cwd(),
+    cwd: projectRoot ?? cwd(),
+    ...(projectRoot ? { scope: 'project' as const, projectRoot } : {}),
     commandExecutor: dependencies.piCommandExecutor,
     expectedVersion: packageVersion,
     packageRoot: executingPackageRoot,
@@ -507,9 +523,15 @@ async function runPiInstall(
     ...(config.localPiRuntimeRoot
       ? { runtimePackageRoot: config.localPiRuntimeRoot }
       : {}),
-    receiptOptions: dependencies.installLedgerOptions,
+    receiptOptions: projectRoot
+      ? { ...dependencies.installLedgerOptions, scope: 'project', projectRoot }
+      : dependencies.installLedgerOptions,
     verifyFirstParty: dependencies.verifyPiFirstParty,
   });
+  if (projectRoot)
+    printInfo(
+      `Pi project scope: native packages use -l with one-shot --approve trust (nothing is saved); managed files are written only under ${projectRoot}.`,
+    );
   console.log(formatPiSetupPlan(plan));
   for (const diagnostic of [...plan.diagnostics, ...plan.disclaimers]) {
     printInfo(diagnostic);
@@ -701,8 +723,8 @@ export async function install(
     const plan = buildClaudeCodeSetupPlan({
       dryRun: config.dryRun,
       reset: config.reset,
-      scope: 'user',
-      projectRoot: cwd(),
+      scope: config.scope ?? 'user',
+      projectRoot: config.projectRoot ?? cwd(),
     });
     console.log(formatClaudeCodeSetupPlan(plan));
     const result = applyClaudeCodeSetup(plan);

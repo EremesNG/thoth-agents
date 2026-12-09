@@ -10,7 +10,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { THOTH_OWNED_SKILL_NAMES } from '../harness/core/owned-skills';
-import { applyClaudeCodeSetup } from './claude-code-install';
+import {
+  applyClaudeCodeSetup,
+  buildClaudeCodeSetupPlan,
+} from './claude-code-install';
 import { buildCodexSetupPlan } from './codex-install';
 import {
   applyCodexPluginSetup,
@@ -1210,9 +1213,6 @@ describe('install scope', () => {
 
   test.each([
     ['codex', 'Codex supports only user (global) scope'],
-    ['claude', 'not yet supported'],
-    ['opencode', 'not yet supported'],
-    ['pi', 'not yet supported'],
   ] as const)('install --scope=project for %s fails before any work', async (agent, message) => {
     const lines: string[] = [];
     const log = vi.spyOn(console, 'log').mockImplementation((m?: unknown) => {
@@ -1240,6 +1240,40 @@ describe('install scope', () => {
       expect(installRequiredSkill).not.toHaveBeenCalled();
     } finally {
       log.mockRestore();
+    }
+  });
+});
+
+describe('claude project-scope install', () => {
+  test('passes project scope and root to the native plan', async () => {
+    vi.clearAllMocks();
+    const projectRoot = resolve(tmpdir());
+    const originalLog = console.log;
+    console.log = () => undefined;
+    try {
+      await install(
+        {
+          agent: 'claude',
+          tui: false,
+          dryRun: true,
+          scope: 'project',
+          projectRoot,
+        },
+        {
+          resolveExecutingPackageVersion: () => ({
+            ok: true,
+            version: '0.4.8',
+            packageRoot: process.cwd(),
+          }),
+          runThothMemSetup: ({ dryRun }) =>
+            providerResult('claude', dryRun ? 'planned' : 'complete'),
+        },
+      );
+      expect(buildClaudeCodeSetupPlan).toHaveBeenCalledWith(
+        expect.objectContaining({ scope: 'project', projectRoot }),
+      );
+    } finally {
+      console.log = originalLog;
     }
   });
 });

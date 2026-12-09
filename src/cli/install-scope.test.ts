@@ -10,6 +10,7 @@ import {
   getProjectStateDir,
   getScopeError,
   type InstallScopeArgs,
+  PROJECT_SCOPE_SUPPORT,
   parseProjectRootValue,
   parseScopeValue,
   resolveInstallScope,
@@ -73,8 +74,7 @@ describe('install scope', () => {
     expect(getScopeError('claude', 'user')).toBeUndefined();
     expect(getScopeError('claude', undefined)).toBeUndefined();
     expect(getScopeError('codex', 'project')).toBe(CODEX_GLOBAL_ONLY_MESSAGE);
-    for (const harness of ['claude', 'opencode', 'pi'] as const) {
-      expect(getScopeError(harness, 'project')).toContain('not yet supported');
-    }
+    expect(PROJECT_SCOPE_SUPPORT.pi).toBe(true);
+    expect(getScopeError('pi', 'project')).toBeUndefined();
   });
 });

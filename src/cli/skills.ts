@@ -33,7 +33,12 @@ export interface RequiredSkillInstallResult {
 
 interface InstallRequiredSkillOptions extends NpxCommandOptions {
   homeDir?: string;
+  /** Install into this project root instead of the user's global roots. */
+  projectRoot?: string;
 }
+
+/** Install command; `cwd` is set only for project-scope installs. */
+export type RequiredSkillInstallCommand = NpxCommand & { cwd?: string };
 
 const SKILLS_CLI_AGENT: Record<SkillInstallHarness, string> = {
   opencode: 'opencode',
@@ -53,6 +58,25 @@ const GLOBAL_SKILL_ROOTS: Record<
   codex: [['.agents', 'skills']],
   claude: [['.claude', 'skills']],
   pi: [['.pi', 'agent', 'skills']],
+};
+
+/** Project root a scoped operation installs skills into; undefined for user scope. */
+export function requiredSkillProjectRoot(context: {
+  scope?: 'user' | 'project';
+  projectRoot?: string;
+  cwd: string;
+}): string | undefined {
+  return context.scope === 'project'
+    ? (context.projectRoot ?? context.cwd)
+    : undefined;
+}
+
+/** Project destinations written by `skills add` without `--global`. */
+const PROJECT_SKILL_ROOTS: Record<SkillInstallHarness, readonly string[]> = {
+  opencode: ['.agents', 'skills'],
+  codex: ['.agents', 'skills'],
+  claude: ['.claude', 'skills'],
+  pi: ['.agents', 'skills'],
 };
 
 export const REQUIRED_SKILLS: readonly RequiredSkill[] = [
@@ -85,21 +109,30 @@ export const REQUIRED_SKILLS: readonly RequiredSkill[] = [
 export function getRequiredSkillPaths(
   skill: RequiredSkill,
   harness: SkillInstallHarness,
-  homeDir = homedir(),
+  homeDir?: string,
+  projectRoot?: string,
 ): string[] {
-  return GLOBAL_SKILL_ROOTS[harness].map((root) =>
-    join(homeDir, ...root, skill.skillName, 'SKILL.md'),
-  );
+  const roots = projectRoot
+    ? [PROJECT_SKILL_ROOTS[harness]]
+    : GLOBAL_SKILL_ROOTS[harness];
+  const base = projectRoot ?? homeDir ?? homedir();
+  return roots.map((root) => join(base, ...root, skill.skillName, 'SKILL.md'));
 }
 
 export function getRequiredSkillPath(
   skill: RequiredSkill,
   harness: SkillInstallHarness,
-  homeDir = homedir(),
+  homeDir?: string,
+  projectRoot?: string,
 ): string {
-  const [primaryPath] = getRequiredSkillPaths(skill, harness, homeDir);
+  const [primaryPath] = getRequiredSkillPaths(
+    skill,
+    harness,
+    homeDir,
+    projectRoot,
+  );
   if (!primaryPath) {
-    throw new Error(`No global skill root is configured for ${harness}.`);
+    throw new Error(`No skill root is configured for ${harness}.`);
   }
   return primaryPath;
 }
@@ -107,10 +140,11 @@ export function getRequiredSkillPath(
 export function getInstalledRequiredSkillPath(
   skill: RequiredSkill,
   harness: SkillInstallHarness,
-  homeDir = homedir(),
+  homeDir?: string,
+  projectRoot?: string,
 ): string | undefined {
-  return getRequiredSkillPaths(skill, harness, homeDir).find((path) =>
-    existsSync(path),
+  return getRequiredSkillPaths(skill, harness, homeDir, projectRoot).find(
+    (path) => existsSync(path),
   );
 }
 
@@ -120,16 +154,22 @@ export function isRequiredSkillInstalled(
   options: InstallRequiredSkillOptions = {},
 ): boolean {
   return Boolean(
-    getInstalledRequiredSkillPath(skill, harness, options.homeDir),
+    getInstalledRequiredSkillPath(
+      skill,
+      harness,
+      options.homeDir,
+      options.projectRoot,
+    ),
   );
 }
 
 export function getRequiredSkillInstallCommand(
   skill: RequiredSkill,
   harness: SkillInstallHarness,
-  options: NpxCommandOptions = {},
-): NpxCommand {
-  return getNpxCommand(
+  options: NpxCommandOptions & { projectRoot?: string } = {},
+): RequiredSkillInstallCommand {
+  const { projectRoot, ...npxOptions } = options;
+  const command = getNpxCommand(
     [
       '--yes',
       'skills',
@@ -137,27 +177,30 @@ export function getRequiredSkillInstallCommand(
       skill.repo,
       '--skill',
       skill.skillName,
-      '--global',
+      ...(projectRoot ? [] : ['--global']),
       '--agent',
       SKILLS_CLI_AGENT[harness],
       '--yes',
       ...(harness === 'pi' ? ['--copy'] : []),
     ],
-    options,
+    npxOptions,
   );
+  return projectRoot ? { ...command, cwd: projectRoot } : command;
 }
 
-/** Install one mandatory skill into the selected harness's global skill root. */
+/** Install one mandatory skill into the harness's global (or project) skill root. */
 export function installRequiredSkill(
   skill: RequiredSkill,
   harness: SkillInstallHarness,
   options: InstallRequiredSkillOptions = {},
 ): RequiredSkillInstallResult {
-  const skillPath = getRequiredSkillPath(skill, harness, options.homeDir);
+  const { homeDir, projectRoot } = options;
+  const skillPath = getRequiredSkillPath(skill, harness, homeDir, projectRoot);
   const installedPath = getInstalledRequiredSkillPath(
     skill,
     harness,
-    options.homeDir,
+    homeDir,
+    projectRoot,
   );
   if (installedPath) {
     return {
@@ -168,7 +211,7 @@ export function installRequiredSkill(
     };
   }
 
-  const { command, args } = getRequiredSkillInstallCommand(
+  const { command, args, cwd } = getRequiredSkillInstallCommand(
     skill,
     harness,
     options,
@@ -177,6 +220,7 @@ export function installRequiredSkill(
     const result = spawnSync(command, args, {
       windowsHide: true,
       stdio: 'inherit',
+      ...(cwd ? { cwd } : {}),
     });
     if (result.status === 0) {
       return {
@@ -184,14 +228,15 @@ export function installRequiredSkill(
         harness,
         status: 'installed',
         skillPath:
-          getInstalledRequiredSkillPath(skill, harness, options.homeDir) ??
+          getInstalledRequiredSkillPath(skill, harness, homeDir, projectRoot) ??
           skillPath,
       };
     }
     const recoveredPath = getInstalledRequiredSkillPath(
       skill,
       harness,
-      options.homeDir,
+      homeDir,
+      projectRoot,
     );
     if (recoveredPath) {
       return {

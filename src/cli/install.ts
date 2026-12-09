@@ -232,15 +232,23 @@ function installOwnedSkillsForOpenCode(
   return true;
 }
 
+/** Project root for project-scope skill installs; undefined for user scope. */
+function projectRootFor(config: InstallConfig): string | undefined {
+  return config.scope === 'project' ? (config.projectRoot ?? cwd()) : undefined;
+}
+
 function installRequiredSkillsForHarness(
   harness: SkillInstallHarness,
   dryRun: boolean | undefined,
   homeDir = homedir(),
+  projectRoot?: string,
 ): boolean {
   if (dryRun) {
     printInfo(`Dry run mode - required ${harness} skills:`);
     for (const skill of REQUIRED_SKILLS) {
-      const { command, args } = getRequiredSkillInstallCommand(skill, harness);
+      const { command, args } = getRequiredSkillInstallCommand(skill, harness, {
+        projectRoot,
+      });
       printInfo(`  - ${skill.name}: ${command} ${args.join(' ')}`);
     }
     printSuccess(`Required external skills planned for ${harness}`);
@@ -251,7 +259,10 @@ function installRequiredSkillsForHarness(
   let alreadyInstalled = 0;
   for (const skill of REQUIRED_SKILLS) {
     printInfo(`Installing required skill ${skill.name} for ${harness}...`);
-    const result = installRequiredSkill(skill, harness, { homeDir });
+    const result = installRequiredSkill(skill, harness, {
+      homeDir,
+      projectRoot,
+    });
     if (result.status === 'failed') {
       printError(`Failed to install required skill: ${skill.name}`);
       return false;
@@ -458,6 +469,7 @@ async function runInstall(
       'opencode',
       config.dryRun,
       dependencies.homeDir ?? homedir(),
+      projectRootFor(config),
     )
   )
     return 1;
@@ -575,7 +587,14 @@ async function runPiInstall(
   }
 
   if (config.dryRun) {
-    if (!installRequiredSkillsForHarness('pi', true, dependencies.homeDir)) {
+    if (
+      !installRequiredSkillsForHarness(
+        'pi',
+        true,
+        dependencies.homeDir,
+        projectRootFor(config),
+      )
+    ) {
       return 1;
     }
   } else {
@@ -584,6 +603,7 @@ async function runPiInstall(
     for (const skill of REQUIRED_SKILLS) {
       const result = installSkill(skill, 'pi', {
         homeDir: dependencies.homeDir ?? homedir(),
+        projectRoot: projectRootFor(config),
       });
       if (result.status === 'failed') {
         printError(`Failed to install required Pi skill: ${skill.name}`);
@@ -738,6 +758,7 @@ export async function install(
         'claude',
         config.dryRun,
         dependencies.homeDir ?? homedir(),
+        projectRootFor(config),
       )
     )
       return 1;

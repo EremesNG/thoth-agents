@@ -29,6 +29,7 @@ import {
   getRequiredSkillPath,
   installRequiredSkill,
   REQUIRED_SKILLS,
+  requiredSkillProjectRoot,
 } from '../skills';
 import { getThothMemSetupCommand } from '../thoth-mem-install';
 import type {
@@ -313,15 +314,21 @@ function claudeCodeRequiredSkillStatus(context: ClaudeCodeOperationContext): {
   targets: ManagedTarget[];
   diagnostics: OperationWarning[];
 } {
+  const projectRoot = requiredSkillProjectRoot(context);
   const targets: ManagedTarget[] = REQUIRED_SKILLS.map((skill) => {
-    const path = getRequiredSkillPath(skill, 'claude', context.homeDir);
+    const path = getRequiredSkillPath(
+      skill,
+      'claude',
+      context.homeDir,
+      projectRoot,
+    );
     const installed = existsSync(path);
     return {
       kind: 'skill',
       path,
       label: `Claude Code required skill: ${skill.name}`,
       state: installed ? 'installed' : 'missing',
-      expected: 'required global Claude Code skill',
+      expected: `required ${projectRoot ? 'project' : 'global'} Claude Code skill`,
       observed: installed ? 'installed' : 'missing',
     };
   });
@@ -340,7 +347,9 @@ function claudeCodeRequiredSkillStatus(context: ClaudeCodeOperationContext): {
   };
 }
 
-function claudeCodeRequiredSkillPlanItem(): OperationPlanItem {
+function claudeCodeRequiredSkillPlanItem(
+  projectRoot?: string,
+): OperationPlanItem {
   return {
     title: 'Install required external skills for Claude Code',
     target: {
@@ -351,7 +360,7 @@ function claudeCodeRequiredSkillPlanItem(): OperationPlanItem {
     preview: JSON.stringify(
       REQUIRED_SKILLS.map((skill) => ({
         name: skill.name,
-        ...getRequiredSkillInstallCommand(skill, 'claude'),
+        ...getRequiredSkillInstallCommand(skill, 'claude', { projectRoot }),
       })),
       null,
       2,
@@ -545,7 +554,7 @@ function planFromSetup(
     },
     items: [
       ...nativeSetupItems,
-      claudeCodeRequiredSkillPlanItem(),
+      claudeCodeRequiredSkillPlanItem(requiredSkillProjectRoot(context)),
       ...completionItems,
     ],
     warnings: status.diagnostics,
@@ -739,6 +748,7 @@ export function applyClaudeCodePlan(plan: OperationPlan): OperationApplyResult {
     for (const skill of REQUIRED_SKILLS) {
       const installed = installSkill(skill, 'claude', {
         homeDir: source.context.homeDir,
+        projectRoot: requiredSkillProjectRoot(source.context),
       });
       const success = installed.status !== 'failed';
       requiredSkillTargets.push({

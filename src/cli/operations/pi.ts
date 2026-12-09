@@ -76,6 +76,7 @@ import {
   getRequiredSkillInstallCommand,
   installRequiredSkill,
   REQUIRED_SKILLS,
+  requiredSkillProjectRoot,
 } from '../skills';
 import { getThothMemSetupCommand } from '../thoth-mem-install';
 import type {
@@ -950,7 +951,9 @@ function piPlan(
         target: { kind: 'skill', label: 'Pi required external skills' },
         preview: JSON.stringify(
           REQUIRED_SKILLS.map((skill) =>
-            getRequiredSkillInstallCommand(skill, 'pi'),
+            getRequiredSkillInstallCommand(skill, 'pi', {
+              projectRoot: requiredSkillProjectRoot(context),
+            }),
           ),
           null,
           2,
@@ -1426,6 +1429,7 @@ export function applyPiPlan(plan: OperationPlan): OperationApplyResult {
     for (const skill of REQUIRED_SKILLS) {
       const installed = installSkill(skill, 'pi', {
         homeDir: source.context.homeDir,
+        projectRoot: requiredSkillProjectRoot(source.context),
       });
       if (installed.status === 'failed')
         return reject(`Failed to install required Pi skill: ${skill.name}.`, [

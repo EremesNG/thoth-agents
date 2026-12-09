@@ -574,6 +574,27 @@ describe('claude project scope operations', () => {
         `Claude Code scope: project (${projectRoot}).`,
       );
       expect(existsSync(join(home, '.claude', 'settings.json'))).toBe(false);
+      // Required skills are planned and verified at project destinations.
+      const skillItem = plan.items.find((item) =>
+        item.title.includes('required external skills'),
+      );
+      const commands = JSON.parse(skillItem?.preview ?? '[]') as {
+        args: string[];
+        cwd?: string;
+      }[];
+      expect(commands.length).toBeGreaterThan(0);
+      for (const command of commands) {
+        expect(command.args.join(' ')).not.toContain('--global');
+        expect(command.cwd).toBe(projectRoot);
+      }
+      const skillTargets = status.targets.filter(
+        (target) => target.kind === 'skill',
+      );
+      expect(skillTargets.length).toBeGreaterThan(0);
+      for (const target of skillTargets)
+        expect(
+          target.path?.startsWith(join(projectRoot, '.claude', 'skills')),
+        ).toBe(true);
     } finally {
       rmSync(projectRoot, { recursive: true, force: true });
     }

@@ -454,6 +454,14 @@ describe('Pi project-scope install command', () => {
       .map((call) => call.slice(1));
     expect(mutations[0]).toEqual(['install', SOURCE, '-l', '--approve']);
     for (const call of native.calls) expect(call).not.toContain('--no-approve');
+    // Required external skills install into the project, never the user home.
+    expect(installSkill).toHaveBeenCalled();
+    for (const call of installSkill.mock.calls as unknown as [
+      unknown,
+      unknown,
+      { homeDir: string; projectRoot?: string },
+    ][])
+      expect(call[2].projectRoot).toBe(paths.projectRoot);
     expect(
       readPiPackageReceipt({ scope: 'project', projectRoot: paths.projectRoot })
         .status,

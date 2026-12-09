@@ -18,6 +18,7 @@ import { writePiPackageReceipt } from '../pi-package-receipt';
 import { PI_SPECIALIST_NAMES } from '../pi-resources';
 import {
   applyPiPlan,
+  buildPiInstallPlan,
   buildPiSyncPlan,
   getPiStatus,
   type PiOperationContext,
@@ -197,6 +198,26 @@ describe('Pi project-scope operations', () => {
         (target) => target.label === 'First-party Pi ownership receipt',
       )?.state,
     ).toBe('missing');
+  });
+
+  test('install plans required skills without --global at the project root', () => {
+    const fixture = projectFixture();
+
+    const plan = buildPiInstallPlan(fixture.context);
+
+    const item = plan.items.find((candidate) =>
+      candidate.title.includes('required external skills'),
+    );
+    const commands = JSON.parse(item?.preview ?? '[]') as {
+      args: string[];
+      cwd?: string;
+    }[];
+    expect(commands.length).toBeGreaterThan(0);
+    for (const command of commands) {
+      expect(command.args.join(' ')).not.toContain('--global');
+      expect(command.args.join(' ')).toContain('--copy');
+      expect(command.cwd).toBe(fixture.projectRoot);
+    }
   });
 
   test('sync writes MCP and specialists under the project and skips global migrations', () => {

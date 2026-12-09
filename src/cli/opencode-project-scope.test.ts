@@ -107,17 +107,19 @@ describe('OpenCode project scope', () => {
     env: { HOME: home, USERPROFILE: home },
     runThothMemSetup: provider,
   });
-  // Required external skills stay global until the skills unit; satisfy them so
-  // the status gate reflects only the project-scope surfaces under test.
+  // Required external skills install into the project; owned skills are
+  // satisfied separately. Seed both so the status gate reflects only the
+  // surfaces under test.
   function seedRequiredSkills(): void {
-    for (const skill of [
-      ...REQUIRED_SKILLS.map(({ skillName }) => skillName),
-      ...THOTH_OWNED_SKILL_NAMES,
-    ]) {
-      const dir = join(home, '.config', 'opencode', 'skills', skill);
+    const seed = (base: string, skill: string) => {
+      const dir = join(base, skill);
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${skill}\n---\n`);
-    }
+    };
+    for (const { skillName } of REQUIRED_SKILLS)
+      seed(join(root, '.agents', 'skills'), skillName);
+    for (const skill of THOTH_OWNED_SKILL_NAMES)
+      seed(join(home, '.config', 'opencode', 'skills'), skill);
   }
   const noGlobalWrites = () => {
     expect(listTree(globalDir)).toEqual([]);
@@ -148,6 +150,37 @@ describe('OpenCode project scope', () => {
     expect(Object.keys(profiles.profiles)).toContain('openai');
     expect(existsSync(getProjectInstallLedgerPath(root))).toBe(true);
     noGlobalWrites();
+  });
+
+  test('required skills install into and verify the project, never the home', () => {
+    const plan = buildOpenCodeInstallPlan(context());
+    const item = plan.items.find((candidate) =>
+      candidate.title.includes('required external skills'),
+    );
+    const commands = JSON.parse(item?.preview ?? '[]') as {
+      args: string[];
+      cwd?: string;
+    }[];
+    expect(commands.length).toBe(REQUIRED_SKILLS.length);
+    for (const command of commands) {
+      expect(command.args.join(' ')).not.toContain('--global');
+      expect(command.cwd).toBe(root);
+    }
+    applyOpenCodePlan(plan);
+    for (const call of installRequiredSkillMock.mock.calls)
+      expect(call[2]).toMatchObject({ projectRoot: root });
+    const skillPaths = getOpenCodeStatus(context())
+      .targets.filter((target) => target.kind === 'skill')
+      .map((target) => target.path);
+    for (const { skillName } of REQUIRED_SKILLS)
+      expect(skillPaths).toContain(
+        join(root, '.agents', 'skills', skillName, 'SKILL.md'),
+      );
+    // Removing the project copies reports them missing even though the home has none.
+    rmSync(join(root, '.agents'), { recursive: true });
+    expect(
+      getOpenCodeStatus(context()).diagnostics.map((d) => d.code),
+    ).toContain('opencode-required-skills-missing');
   });
 
   test('sync and status resolve the same project paths', () => {

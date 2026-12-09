@@ -57,6 +57,7 @@ import {
   getRequiredSkillPath,
   installRequiredSkill,
   REQUIRED_SKILLS,
+  requiredSkillProjectRoot,
 } from '../skills';
 import {
   getOpenCodeVersionSync,
@@ -478,24 +479,27 @@ function openCodeSkillTargets(context: OperationContext): {
   diagnostics: OperationWarning[];
 } {
   const homeDir = homeDirFromContext(context);
+  const projectRoot = requiredSkillProjectRoot(context);
   const requiredTargets: ManagedTarget[] = REQUIRED_SKILLS.map((skill) => {
     const installedPath = getInstalledRequiredSkillPath(
       skill,
       'opencode',
       homeDir,
+      projectRoot,
     );
     const path =
-      installedPath ?? getRequiredSkillPath(skill, 'opencode', homeDir);
+      installedPath ??
+      getRequiredSkillPath(skill, 'opencode', homeDir, projectRoot);
     const installed = installedPath !== undefined;
     return {
       kind: 'skill',
       path,
       label: titleCaseSkillName(skill.skillName),
       state: installed ? 'installed' : 'missing',
-      expected: 'required global OpenCode skill',
+      expected: `required ${projectRoot ? 'project' : 'global'} OpenCode skill`,
       observed: installed
-        ? 'required global skill installed'
-        : 'required global skill missing',
+        ? `required ${projectRoot ? 'project' : 'global'} skill installed`
+        : `required ${projectRoot ? 'project' : 'global'} skill missing`,
     };
   });
   // Project scope never inspects or migrates the global legacy skill copies.
@@ -1363,7 +1367,9 @@ function buildOpenCodeCompletePlan(
         preview: JSON.stringify(
           REQUIRED_SKILLS.map((skill) => ({
             name: skill.name,
-            ...getRequiredSkillInstallCommand(skill, 'opencode'),
+            ...getRequiredSkillInstallCommand(skill, 'opencode', {
+              projectRoot: requiredSkillProjectRoot(context),
+            }),
           })),
           null,
           2,
@@ -1467,7 +1473,9 @@ export function buildOpenCodeSyncPlan(
         preview: JSON.stringify(
           REQUIRED_SKILLS.map((skill) => ({
             name: skill.name,
-            ...getRequiredSkillInstallCommand(skill, 'opencode'),
+            ...getRequiredSkillInstallCommand(skill, 'opencode', {
+              projectRoot: requiredSkillProjectRoot(context),
+            }),
           })),
           null,
           2,
@@ -1851,7 +1859,10 @@ function applyRequiredSkills(context: OpenCodeOperationContext): {
   const installSkill = context.installRequiredSkill ?? installRequiredSkill;
   for (const skill of REQUIRED_SKILLS) {
     try {
-      const result = installSkill(skill, 'opencode', { homeDir });
+      const result = installSkill(skill, 'opencode', {
+        homeDir,
+        projectRoot: requiredSkillProjectRoot(context),
+      });
       if (result.status !== 'failed') continue;
       warnings.push({
         severity: 'critical',

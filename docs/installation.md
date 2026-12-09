@@ -960,9 +960,8 @@ Codex. Use --scope=user or omit --scope.`
   own project trust and MCP approval.
 - **Mixed installs.** User and project installs follow each host's merge
   behavior: Pi prefers the project declaration; OpenCode and Claude Code merge.
-- **Memory provider.** Project scope depends on a pending thoth-mem release
-  (minimum version TBD). <!-- TODO(S-8): thoth-mem min version --> The agreed
-  contract is `thoth-mem setup <host> --scope=project --project-root=<root>`
+- **Memory provider.** Project scope requires `thoth-mem@>=0.9.0`.
+  The contract is `thoth-mem setup <host> --scope=project --project-root=<root>`
   with receipts in `<root>/.thoth-mem/`. If the host already has a user-scope
   activation, thoth-mem reports `user-scope-active` and that global activation
   already provides memory.

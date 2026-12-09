@@ -179,7 +179,10 @@ function handleStepResult(
   return true;
 }
 
-function formatConfigSummary(dryRun: boolean | undefined): string {
+function formatConfigSummary(
+  dryRun: boolean | undefined,
+  projectScope: boolean,
+): string {
   const lines: string[] = [];
   lines.push(`${BOLD}Configuration Summary${RESET}`);
   lines.push('');
@@ -189,9 +192,11 @@ function formatConfigSummary(dryRun: boolean | undefined): string {
   lines.push(
     `  ${SYMBOLS.check} Proportional SDD and ID-named substantial-change records`,
   );
-  lines.push(
-    `  ${SYMBOLS.check} ${dryRun ? 'thoth-mem setup plan confirmed' : 'thoth-mem setup completed through its provider-owned installer'}`,
-  );
+  if (!projectScope) {
+    lines.push(
+      `  ${SYMBOLS.check} ${dryRun ? 'thoth-mem setup plan confirmed' : 'thoth-mem setup completed through its provider-owned installer'}`,
+    );
+  }
   lines.push(
     `  ${DIM}○ thoth-mem remains the owner of hooks, MCP, skill, lifecycle, persistence, receipts, and recovery.${RESET}`,
   );
@@ -300,9 +305,11 @@ function printThothMemSetupResult(
   }
 
   printSuccess(
-    dryRun
-      ? 'thoth-mem setup plan confirmed'
-      : 'thoth-mem setup complete through its provider-owned installer',
+    result.status === 'user-scope-active'
+      ? 'thoth-mem requirement satisfied by the existing global activation'
+      : dryRun
+        ? 'thoth-mem setup plan confirmed'
+        : 'thoth-mem setup complete through its provider-owned installer',
   );
   return true;
 }
@@ -315,15 +322,17 @@ function finalizeInstallForHarness(
 ): boolean {
   const finalize =
     dependencies.finalizeHarnessInstall ?? finalizeHarnessInstall;
+  const ledgerOptions = dependencies.installLedgerOptions ?? {
+    homeDir: dependencies.homeDir ?? homedir(),
+  };
   const result: HarnessInstallCompletionResult = finalize({
     harness,
     version,
     dryRun,
-    cwd: cwd(),
+    cwd:
+      (ledgerOptions.scope === 'project' && ledgerOptions.projectRoot) || cwd(),
     runThothMemSetup: dependencies.runThothMemSetup,
-    ledgerOptions: dependencies.installLedgerOptions ?? {
-      homeDir: dependencies.homeDir ?? homedir(),
-    },
+    ledgerOptions,
   });
   const providerComplete = printThothMemSetupResult(result.provider, dryRun);
   if (!providerComplete) return false;
@@ -488,7 +497,7 @@ async function runInstall(
 
   // Summary
   console.log();
-  console.log(formatConfigSummary(config.dryRun));
+  console.log(formatConfigSummary(config.dryRun, config.scope === 'project'));
   console.log();
 
   const statusMsg = isUpdate
@@ -624,10 +633,13 @@ async function runPiInstall(
   if (!finalized) {
     return 1;
   }
+  const localProviderNote = config.localPackageRoot
+    ? '; thoth-mem remains a separate local install'
+    : '';
   printSuccess(
     config.dryRun
-      ? `Pi dry-run complete; no packages, files, provider state, or ledger state changed${config.localPackageRoot ? '; thoth-mem remains a separate local install' : ''}`
-      : `Complete Pi native package, agent, skill, research, and ledger setup applied${config.localPackageRoot ? '; thoth-mem remains a separate local install' : ', including provider setup'}`,
+      ? `Pi dry-run complete; no packages, files, provider state, or ledger state changed${localProviderNote}`
+      : `Complete Pi native package, agent, skill, research, and ledger setup applied${localProviderNote || (projectRoot ? ', including provider evidence' : ', including provider setup')}`,
   );
   return 0;
 }

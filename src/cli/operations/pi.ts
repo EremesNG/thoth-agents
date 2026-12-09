@@ -948,6 +948,9 @@ function piPlan(
       : 'unavailable until the first-party Pi package is receipt-validated',
   });
   if (complete) {
+    const providerCommand = getThothMemSetupCommand('pi', true, {
+      projectRoot: setup.paths.projectRoot,
+    });
     items.push(
       {
         title: 'Install four required external skills for Pi',
@@ -965,10 +968,7 @@ function piPlan(
       {
         title: 'Run provider-owned thoth-mem setup pi',
         target: { kind: 'surface', label: 'Provider setup' },
-        preview: (() => {
-          const cmd = getThothMemSetupCommand('pi', true);
-          return `${cmd.command} ${cmd.args.join(' ')}`;
-        })(),
+        preview: `${providerCommand.command} ${providerCommand.args.join(' ')}`,
       },
       {
         title: 'Record completed Pi CLI install',

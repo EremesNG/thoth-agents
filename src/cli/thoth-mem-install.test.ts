@@ -1,4 +1,11 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -227,6 +234,147 @@ describe('thoth-mem setup adapter', () => {
     expect(result.error).toMatch(/timed out/i);
     expect(result.error).toContain(String(THOTH_MEM_SETUP_TIMEOUT_MS));
     expect(result.error).toContain('exceeded its execution budget');
+  });
+});
+
+describe('thoth-mem 0.9 project contract', () => {
+  const projectRoot = process.cwd();
+  const projectJson = {
+    ...JSON.parse(providerJson('planned')),
+    host: 'opencode',
+    scope: 'project',
+    projectRoot: realpathSync.native(projectRoot),
+    skillPath: null,
+    providerConfigPath: null,
+    actions: [],
+  };
+  const conflictJson = {
+    host: 'opencode',
+    scope: 'project',
+    projectRoot: projectJson.projectRoot,
+    status: 'user-scope-active',
+    changed: false,
+    actions: [],
+    receiptPath: null,
+    recovered: false,
+    warnings: ['opencode already has a user-scope thoth-mem activation'],
+  };
+
+  test('binds a project plan to the realpath of the requested root', () => {
+    const temp = mkdtempSync(join(tmpdir(), 'thoth-mem-project-'));
+    const alias = join(temp, 'linked project');
+    try {
+      symlinkSync(projectRoot, alias, 'junction');
+      const result = runThothMemSetup({
+        harness: 'opencode',
+        projectRoot: alias,
+        dryRun: true,
+        commandExecutor: (_command, _args, options) => {
+          expect(options.cwd).toBe(alias);
+          return {
+            exitCode: 0,
+            stdout: JSON.stringify(projectJson),
+            stderr: '',
+          };
+        },
+      });
+      expect(result).toMatchObject({
+        success: true,
+        evidenceValid: true,
+        status: 'planned',
+        changed: false,
+        actions: [],
+      });
+    } finally {
+      rmSync(temp, { force: true, recursive: true });
+    }
+  });
+
+  test.each([
+    ['scope', 'user'],
+    ['scope', undefined],
+    ['projectRoot', tmpdir()],
+    ['projectRoot', undefined],
+    ['host', 'pi'],
+    ['host', undefined],
+  ])('rejects an incorrect project %s (%s)', (field, value) => {
+    const stdout = JSON.stringify({ ...projectJson, [field]: value });
+    expect(
+      runThothMemSetup({
+        harness: 'opencode',
+        projectRoot,
+        dryRun: true,
+        commandExecutor: executorReturning(0, stdout),
+      }),
+    ).toMatchObject({
+      success: false,
+      evidenceValid: false,
+      status: 'invalid',
+    });
+  });
+
+  test.each([
+    false,
+    true,
+  ])('accepts exit 1 as an existing global activation (dry-run: %s)', (dryRun) => {
+    expect(
+      runThothMemSetup({
+        harness: 'opencode',
+        projectRoot,
+        dryRun,
+        commandExecutor: executorReturning(1, JSON.stringify(conflictJson)),
+      }),
+    ).toMatchObject({
+      success: true,
+      evidenceValid: true,
+      status: 'user-scope-active',
+      changed: false,
+      actions: [],
+      warnings: conflictJson.warnings,
+      receipt: null,
+      exitCode: 1,
+    });
+  });
+
+  test.each([
+    ['user-scope call', undefined, 1, {}],
+    ['unexpected exit', projectRoot, 0, {}],
+    ['wrong root', projectRoot, 1, { projectRoot: tmpdir() }],
+    ['claimed mutation', projectRoot, 1, { changed: true }],
+    ['missing warning', projectRoot, 1, { warnings: [] }],
+  ] as const)('rejects global activation evidence: %s', (_name, root, exit, patch) => {
+    expect(
+      runThothMemSetup({
+        harness: 'opencode',
+        projectRoot: root,
+        commandExecutor: executorReturning(
+          exit,
+          JSON.stringify({ ...conflictJson, ...patch }),
+        ),
+      }),
+    ).toMatchObject({ success: false, evidenceValid: false });
+  });
+
+  test('adds the project flags without a shell on POSIX', () => {
+    const root = '/tmp/project & team';
+    expect(
+      getThothMemSetupCommand('pi', true, {
+        projectRoot: root,
+        platform: 'linux',
+      }),
+    ).toEqual({
+      command: 'npx',
+      args: [
+        '-y',
+        'thoth-mem@>=0.9.0',
+        'setup',
+        'pi',
+        '--scope=project',
+        `--project-root=${root}`,
+        '--plan',
+        '--json',
+      ],
+    });
   });
 });
 
@@ -554,6 +702,44 @@ describe('thoth-mem 0.7 contract matrix', () => {
     ).toBe(true);
   });
 });
+
+test.skipIf(process.platform !== 'win32')(
+  'Windows executor preserves a project root with spaces and cmd metacharacters',
+  () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'thoth-mem-argv-'));
+    try {
+      const observer = join(cwd, 'observer.cmd');
+      writeFileSync(
+        observer,
+        `@"${process.execPath}" -e "console.log(JSON.stringify(process.argv.slice(1)))" -- %*\r\n`,
+      );
+      const projectRoot = join(cwd, 'project & %TEMP% !');
+      const { command, args } = getThothMemSetupCommand('opencode', true, {
+        projectRoot,
+      });
+      const observed = executeThothMemCommand(
+        command,
+        args.map((arg) => arg.replace('npx ', `"${observer}" `)),
+        { cwd, timeoutMs: 10000 },
+      );
+      expect(observed.error).toBeUndefined();
+      expect(observed.exitCode).toBe(0);
+      expect(JSON.parse(observed.stdout)).toEqual([
+        '-y',
+        'thoth-mem@>=0.9.0',
+        'setup',
+        'opencode',
+        '--scope=project',
+        `--project-root=${projectRoot}`,
+        '--plan',
+        '--json',
+      ]);
+      expect(existsSync(join(cwd, '=0.9.0'))).toBe(false);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  },
+);
 
 test.skipIf(process.platform !== 'win32')(
   'Windows executor passes the selector literally without redirection',

@@ -1323,7 +1323,9 @@ function buildOpenCodeCompletePlan(
     homeDir: homeDirFromContext(context),
     ...target,
   });
-  const providerCommand = getThothMemSetupCommand('opencode', true);
+  const providerCommand = getThothMemSetupCommand('opencode', true, {
+    projectRoot: target.projectRoot,
+  });
   const ledgerPath = getInstallLedgerPath(ledgerOptionsForContext(context));
   const { plan, status } = planFromItems(
     `opencode-${action}-preview`,

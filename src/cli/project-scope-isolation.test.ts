@@ -16,6 +16,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -45,7 +46,7 @@ const native = vi.hoisted(() => ({
       }),
 }));
 
-// Single native boundary for Claude, Pi and `npx skills`.
+// Single native boundary for Claude, Pi, `npx skills` and `npx thoth-mem`.
 vi.mock('node:child_process', async (importOriginal) => ({
   ...(await importOriginal<typeof import('node:child_process')>()),
   spawnSync: (
@@ -93,7 +94,6 @@ import {
   REQUIRED_SKILLS,
   type SkillInstallHarness,
 } from './skills';
-import type { ThothMemSetupOptions } from './thoth-mem-install';
 
 const EXECUTING = resolveExecutingPackageVersion();
 if (!EXECUTING.ok) throw new Error(EXECUTING.error.message);
@@ -322,6 +322,8 @@ const commandLine = (call: Pick<NativeCall, 'command' | 'args'>): string =>
   [call.command, ...call.args].join(' ');
 const isSkillsCall = (call: NativeCall): boolean =>
   /\bskills add\b/.test(commandLine(call));
+const isProviderCall = (call: NativeCall): boolean =>
+  /\bthoth-mem@/.test(commandLine(call));
 const isPiProbe = ({ command, args }: NativeCall): boolean =>
   command === 'pi' && args[0] === '--mode';
 
@@ -430,7 +432,12 @@ function fakePi(sandbox: Sandbox) {
           JSON.stringify({ name: spec.packageName, version: spec.version }),
         );
       }
-      installed.set(source, path);
+      // Pi serializes a local path relative to the project settings dir.
+      const configuredSource =
+        source === sandbox.packageRoot
+          ? relative(dirname(settingsPath), source)
+          : source;
+      installed.set(configuredSource, path);
       writeSettings();
     }
     if (args[0] === 'remove') {
@@ -451,47 +458,86 @@ function fakePi(sandbox: Sandbox) {
   };
 }
 
-function nativeHandler(sandbox: Sandbox, host: Host) {
+function globalProviderWarning(host: Host): string {
+  return `${host} already has a user-scope thoth-mem activation; project scope setup was not applied`;
+}
+
+function fakeProvider(
+  sandbox: Sandbox,
+  host: Host,
+  call: NativeCall,
+  globalActive: boolean,
+) {
+  const plan = commandLine(call).includes(' --plan ');
+  const core = {
+    host,
+    scope: 'project',
+    projectRoot: realpathSync.native(sandbox.project),
+    changed: false,
+    actions: [],
+    recovered: false,
+    receiptPath: null,
+  };
+  if (globalActive) {
+    return {
+      ...ok(
+        JSON.stringify({
+          ...core,
+          status: 'user-scope-active',
+          warnings: [globalProviderWarning(host)],
+        }),
+      ),
+      status: 1,
+    };
+  }
+  const nativePackage = { source: 'thoth-mem', version: '0.9.0' };
+  const fields = {
+    opencode: {
+      plugin: 'thoth-mem@0.9.0',
+      opencodeVersion: '2.3.0',
+      configPath: join(sandbox.project, 'opencode.json'),
+      skillPath: null,
+      providerConfigPath: null,
+    },
+    claude: {
+      ...nativePackage,
+      strategy: 'plugin_manager',
+      diagnostics: [],
+      restartRequired: false,
+      verification: { marketplace: true, plugin: true, enabled: true },
+    },
+    pi: {
+      ...nativePackage,
+      piVersion: '1.5.0',
+      verification: { package: true, source: true, manifest: true },
+    },
+  };
+  return ok(
+    JSON.stringify({
+      ...core,
+      ...fields[host],
+      status: plan ? 'planned' : 'complete',
+      warnings: [],
+    }),
+  );
+}
+
+function nativeHandler(
+  sandbox: Sandbox,
+  host: Host,
+  globalProviderActive = false,
+) {
   const claude = fakeClaude(sandbox);
   const pi = fakePi(sandbox);
   return (call: NativeCall) => {
+    if (isProviderCall(call))
+      return fakeProvider(sandbox, host, call, globalProviderActive);
     if (isSkillsCall(call)) return fakeSkillsCli(sandbox, host, call);
     if (call.command === 'claude') return claude(call);
     if (call.command === 'pi' || call.command === 'node') return pi(call);
     if (call.command === 'where.exe') return { ...ok(), status: 1 };
     return ok();
   };
-}
-
-// ---------------------------------------------------------------------------
-// Provider (thoth-mem) seam
-// ---------------------------------------------------------------------------
-
-interface ProviderCall {
-  options: ThothMemSetupOptions;
-}
-
-function providerSeam() {
-  const calls: ProviderCall[] = [];
-  const run = (options: ThothMemSetupOptions) => {
-    calls.push({ options });
-    return {
-      success: true,
-      evidenceValid: true,
-      status: 'complete' as const,
-      changed: false,
-      harness: options.harness,
-      warnings: [],
-      restartRequired: false,
-      diagnostics: [],
-      actions: [],
-      receipt: null,
-      command: 'npx',
-      args: ['thoth-mem', 'setup', options.harness],
-      exitCode: 0,
-    };
-  };
-  return { calls, run };
 }
 
 // ---------------------------------------------------------------------------
@@ -507,14 +553,9 @@ function scopeArgs(sandbox: Sandbox, host: Host): string[] {
 }
 
 /** Dependencies for `install()`. */
-function installDependencies(
-  sandbox: Sandbox,
-  provider: ReturnType<typeof providerSeam>,
-  host: Host,
-) {
+function installDependencies(sandbox: Sandbox, host: Host) {
   return {
     homeDir: sandbox.home,
-    runThothMemSetup: provider.run,
     resolveExecutingPackageVersion: () => ({
       ok: true as const,
       version: VERSION,
@@ -532,34 +573,32 @@ function installDependencies(
 async function runInstall(
   sandbox: Sandbox,
   host: Host,
-  provider: ReturnType<typeof providerSeam>,
+  ...extraArgs: string[]
 ): Promise<number> {
   const parsed = parseCliArgs([
     'install',
     ...scopeArgs(sandbox, host),
     '--no-tui',
+    ...extraArgs,
   ]);
   if (parsed.command !== 'install') throw new Error('Expected install args');
-  return install(
-    parsed.installArgs,
-    installDependencies(sandbox, provider, host),
-  );
+  return install(parsed.installArgs, installDependencies(sandbox, host));
 }
 
 /** `update --apply` / `sync --apply` through `runCliCommand`. */
 async function runOperation(
   sandbox: Sandbox,
   host: Host,
-  command: 'update' | 'sync',
-  provider: ReturnType<typeof providerSeam>,
+  command: 'update' | 'sync' | 'status',
+  apply = true,
 ): Promise<number> {
   const parsed = parseCliArgs([
     command,
     ...scopeArgs(sandbox, host),
-    '--apply',
+    ...(apply ? ['--apply'] : []),
   ]);
   const operationContext = () => ({
-    cwd: host === 'pi' ? process.cwd() : sandbox.project,
+    cwd: process.cwd(),
     env: {
       HOME: sandbox.home,
       USERPROFILE: sandbox.home,
@@ -567,7 +606,6 @@ async function runOperation(
       PI_CODING_AGENT_DIR: sandbox.piDir,
     },
     homeDir: sandbox.home,
-    runThothMemSetup: provider.run,
     ...(host === 'pi'
       ? {
           packageRoot: sandbox.packageRoot,
@@ -596,7 +634,11 @@ function projectFiles(sandbox: Sandbox): string[] {
   );
 }
 
-function expectProjectFiles(sandbox: Sandbox, host: Host): void {
+function expectProjectFiles(
+  sandbox: Sandbox,
+  host: Host,
+  piSource = PI_SOURCE,
+): void {
   const files = projectFiles(sandbox);
   const expectFile = (path: string) =>
     expect(files, `missing project file ${path}`).toContain(path);
@@ -644,7 +686,7 @@ function expectProjectFiles(sandbox: Sandbox, host: Host): void {
       JSON.parse(
         readFileSync(join(sandbox.project, '.pi', 'settings.json'), 'utf8'),
       ).packages,
-    ).toContain(PI_SOURCE);
+    ).toContain(piSource);
   }
 }
 
@@ -718,7 +760,7 @@ beforeEach(() => {
   native.calls.length = 0;
   native.handler = undefined;
   for (const spy of Object.values(quiet))
-    spy.mockImplementation(() => undefined);
+    spy.mockClear().mockImplementation(() => undefined);
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -731,14 +773,13 @@ describe.each(HOSTS)('project-scope isolation: %s', (host) => {
   test('install, update (apply) and sync write only under the project root', async () => {
     const sandbox = createSandbox();
     expect(sandbox.project).not.toBe(process.cwd());
-    const provider = providerSeam();
     native.handler = nativeHandler(sandbox, host);
     const before = digest(sandbox.userRoot);
     expect(Object.keys(before).length).toBeGreaterThan(0);
 
     const steps: Array<[string, () => Promise<number>]> = [
-      ['install', () => runInstall(sandbox, host, provider)],
-      ['update', () => runOperation(sandbox, host, 'update', provider)],
+      ['install', () => runInstall(sandbox, host)],
+      ['update', () => runOperation(sandbox, host, 'update')],
       [
         'sync',
         async () => {
@@ -754,7 +795,7 @@ describe.each(HOSTS)('project-scope isolation: %s', (host) => {
               ),
               { recursive: true, force: true },
             );
-          return runOperation(sandbox, host, 'sync', provider);
+          return runOperation(sandbox, host, 'sync');
         },
       ],
     ];
@@ -772,15 +813,11 @@ describe.each(HOSTS)('project-scope isolation: %s', (host) => {
     expectProjectFiles(sandbox, host);
     expectNativeCommandsAreProjectScoped(sandbox, host, native.calls);
 
-    // The provider ran for each completed flow, for this host.
-    expect(provider.calls.length).toBeGreaterThan(0);
-    for (const { options } of provider.calls)
-      expect(options.harness).toBe(host);
+    expectProviderCalls(sandbox, host, [false, false]);
   });
 
   test('the global ledger is untouched while the project ledger records the install', async () => {
     const sandbox = createSandbox();
-    const provider = providerSeam();
     native.handler = nativeHandler(sandbox, host);
     const globalLedger = join(
       sandbox.xdgConfig,
@@ -789,7 +826,7 @@ describe.each(HOSTS)('project-scope isolation: %s', (host) => {
     );
     const globalBefore = readFileSync(globalLedger, 'utf8');
 
-    expect(await runInstall(sandbox, host, provider)).toBe(0);
+    expect(await runInstall(sandbox, host)).toBe(0);
 
     expect(readFileSync(globalLedger, 'utf8')).toBe(globalBefore);
     expect(
@@ -804,7 +841,7 @@ test('Pi first-party native verification uses --project-root without changing pr
   expect(sandbox.project).not.toBe(process.cwd());
   native.handler = nativeHandler(sandbox, 'pi');
 
-  expect(await runInstall(sandbox, 'pi', providerSeam())).toBe(0);
+  expect(await runInstall(sandbox, 'pi')).toBe(0);
 
   const probes = native.calls.filter(isPiProbe);
   expect(probes).toEqual([
@@ -872,9 +909,8 @@ describe('project-scope isolation: runtime startup', () => {
 
   test('OpenCode: startup after a full project install leaves global files byte-identical', async () => {
     const sandbox = createSandbox();
-    const provider = providerSeam();
     native.handler = nativeHandler(sandbox, 'opencode');
-    expect(await runInstall(sandbox, 'opencode', provider)).toBe(0);
+    expect(await runInstall(sandbox, 'opencode')).toBe(0);
     const before = digest(sandbox.userRoot);
 
     startOpenCode(sandbox);
@@ -903,9 +939,8 @@ describe('project-scope isolation: runtime startup', () => {
 
   test('Pi: startup after a full project install keeps global agents and APPEND_SYSTEM byte-identical', async () => {
     const sandbox = createSandbox();
-    const provider = providerSeam();
     native.handler = nativeHandler(sandbox, 'pi');
-    expect(await runInstall(sandbox, 'pi', provider)).toBe(0);
+    expect(await runInstall(sandbox, 'pi')).toBe(0);
     const before = digest(sandbox.userRoot);
 
     startPi(sandbox);
@@ -918,21 +953,120 @@ describe('project-scope isolation: runtime startup', () => {
   });
 });
 
-describe('project-scope isolation: provider contract', () => {
-  // TODO(S-8b): the provider call is still the user-scope `thoth-mem setup`;
-  // tests only observe which host/cwd it receives. Replace this placeholder
-  // with an assertion that the provider is invoked with the published
-  // project-scope contract (scope flag + project root) and writes nothing
-  // under the user roots once S-8b lands.
-  test.todo('provider uses project-scope thoth-mem contract (S-8b)');
+function expectProviderCalls(sandbox: Sandbox, host: Host, dryRuns: boolean[]) {
+  const calls = native.calls.filter(isProviderCall);
+  expect(calls).toHaveLength(dryRuns.length);
+  for (const [index, dryRun] of dryRuns.entries()) {
+    const call = calls[index];
+    expect(call.cwd).toBe(sandbox.project);
+    const tail = [
+      `--scope=project`,
+      `--project-root=${sandbox.project}`,
+      ...(dryRun ? ['--plan'] : []),
+      '--json',
+    ];
+    if (process.platform === 'win32') {
+      expect(call.args).toEqual([
+        expect.stringContaining(
+          `npx -y "thoth-mem@>=0.9.0" setup ${host} ${tail.map((arg) => (arg.startsWith('--project-root=') ? `"${arg}"` : arg)).join(' ')}"`,
+        ),
+      ]);
+    } else {
+      expect(call.command).toBe('npx');
+      expect(call.args).toEqual([
+        '-y',
+        'thoth-mem@>=0.9.0',
+        'setup',
+        host,
+        ...tail,
+      ]);
+    }
+  }
+}
 
-  test.each(
-    HOSTS,
-  )('%s: the provider seam is invoked once per completed install with the host id', async (host) => {
+function consoleOutput(): string {
+  return Object.values(quiet)
+    .flatMap((spy) => spy.mock.calls)
+    .flat()
+    .join('\n');
+}
+
+test('explicit local Pi project install omits provider setup and still records completion', async () => {
+  const sandbox = createSandbox();
+  native.handler = nativeHandler(sandbox, 'pi');
+  expect(
+    await runInstall(
+      sandbox,
+      'pi',
+      `--local-package-root=${sandbox.packageRoot}`,
+    ),
+    consoleOutput(),
+  ).toBe(0);
+  expectProviderCalls(sandbox, 'pi', []);
+  expect(consoleOutput()).toContain(
+    'Local thoth-agents install omits thoth-mem setup',
+  );
+  expectProjectFiles(
+    sandbox,
+    'pi',
+    join('npm', 'node_modules', 'thoth-agents'),
+  );
+});
+
+describe.each(HOSTS)('project-scope provider contract: %s', (host) => {
+  test('reports existing global activation and records install and update completion', async () => {
     const sandbox = createSandbox();
-    const provider = providerSeam();
+    native.handler = nativeHandler(sandbox, host, true);
+    const before = digest(sandbox.userRoot);
+    expect(await runInstall(sandbox, host), consoleOutput()).toBe(0);
+    expect(consoleOutput()).toContain(globalProviderWarning(host));
+    expect(consoleOutput()).not.toContain(
+      'thoth-mem setup completed through its provider-owned installer',
+    );
+    expect(consoleOutput()).not.toContain(
+      'thoth-mem setup complete through its provider-owned installer',
+    );
+    expectProjectFiles(sandbox, host);
+
+    rmSync(getProjectInstallLedgerPath(sandbox.project));
+    for (const spy of Object.values(quiet)) spy.mockClear();
+    expect(await runOperation(sandbox, host, 'update'), consoleOutput()).toBe(
+      0,
+    );
+    expect(consoleOutput()).toContain('user-scope-active');
+    expect(consoleOutput()).toContain(globalProviderWarning(host));
+    expectProjectFiles(sandbox, host);
+    expectProviderCalls(sandbox, host, [false, false]);
+    expectNoGlobalWrites(sandbox, before);
+  });
+
+  test('dry-run probes with --plan without recording completion', async () => {
+    const sandbox = createSandbox();
     native.handler = nativeHandler(sandbox, host);
-    expect(await runInstall(sandbox, host, provider)).toBe(0);
-    expect(provider.calls.map((call) => call.options.harness)).toEqual([host]);
+    expect(await runInstall(sandbox, host, '--dry-run'), consoleOutput()).toBe(
+      0,
+    );
+    expectProviderCalls(sandbox, host, [true]);
+    expect(existsSync(getProjectInstallLedgerPath(sandbox.project))).toBe(
+      false,
+    );
+  });
+
+  test('operation preview displays the project probe without running it', async () => {
+    const sandbox = createSandbox();
+    native.handler = nativeHandler(sandbox, host);
+    expect(
+      await runOperation(sandbox, host, 'update', false),
+      consoleOutput(),
+    ).toBe(0);
+    expect(consoleOutput()).toContain('thoth-mem@>=0.9.0');
+    expect(consoleOutput()).toContain(`--project-root=${sandbox.project}`);
+    expect(consoleOutput()).toMatch(/--scope=project.*--plan --json/);
+    expectProviderCalls(sandbox, host, []);
+    expect(
+      await runOperation(sandbox, host, 'status', false),
+      consoleOutput(),
+    ).toBe(0);
+    expectProviderCalls(sandbox, host, []);
   });
 });

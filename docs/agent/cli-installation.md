@@ -229,10 +229,10 @@ execution does not.
   OpenCode runtime detection uses the project `opencode.json(c)` plugin
   declaration; Pi uses `.pi/settings.json` plus a matching receipt; global Thoth
   files are read-only there. The TUI Scope menu does not change Models, which
-  edit user config. Project-scope provider setup awaits the thoth-mem release
+  edit user config. Project-scope provider setup requires `thoth-mem@>=0.9.0`
   (`setup <host> --scope=project --project-root=<root>`, receipts in
   `<root>/.thoth-mem/`, `user-scope-active` means satisfied by the global
-  activation). <!-- TODO(S-8): thoth-mem min version -->
+  activation).
 - CLI changes require parser/help/tests and public docs in the same change.
 
 ## Verification

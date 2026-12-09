@@ -487,7 +487,10 @@ function planFromSetup(
   const missingSkills = status.targets.some(
     (target) => target.kind === 'skill' && target.state === 'missing',
   );
-  const providerCommand = getThothMemSetupCommand('claude', true);
+  const providerCommand = getThothMemSetupCommand('claude', true, {
+    projectRoot:
+      setupPlan.scope === 'project' ? setupPlan.projectRoot : undefined,
+  });
   const nativeSetupItems: OperationPlanItem[] =
     setupPlan.items.length > 0
       ? setupPlan.items.map(planItemFromSetup)

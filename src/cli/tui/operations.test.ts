@@ -39,8 +39,8 @@ vi.mock('../operations/opencode', async (importOriginal) => {
     await importOriginal<typeof import('../operations/opencode')>();
   return {
     ...original,
-    buildOpenCodeUpdatePlan: () => {
-      operationDispatchSpies.opencodeUpdate();
+    buildOpenCodeUpdatePlan: (context?: unknown) => {
+      operationDispatchSpies.opencodeUpdate(context);
       return completeDispatchPlan('opencode');
     },
     applyOpenCodePlan: (
@@ -59,8 +59,8 @@ vi.mock('../operations/codex', async (importOriginal) => {
   const original = await importOriginal<typeof import('../operations/codex')>();
   return {
     ...original,
-    buildCodexUpdatePlan: () => {
-      operationDispatchSpies.codexUpdate();
+    buildCodexUpdatePlan: (context?: unknown) => {
+      operationDispatchSpies.codexUpdate(context);
       return completeDispatchPlan('codex');
     },
     applyCodexPlan: (plan: Parameters<typeof original.applyCodexPlan>[0]) => {
@@ -78,8 +78,8 @@ vi.mock('../operations/claude-code', async (importOriginal) => {
     await importOriginal<typeof import('../operations/claude-code')>();
   return {
     ...original,
-    buildClaudeCodeUpdatePlan: () => {
-      operationDispatchSpies.claudeUpdate();
+    buildClaudeCodeUpdatePlan: (context?: unknown) => {
+      operationDispatchSpies.claudeUpdate(context);
       return completeDispatchPlan('claude');
     },
     applyClaudeCodePlan: (
@@ -98,12 +98,12 @@ vi.mock('../operations/pi', async (importOriginal) => {
   const original = await importOriginal<typeof import('../operations/pi')>();
   return {
     ...original,
-    buildPiInstallPlan: () => {
-      operationDispatchSpies.piInstall();
+    buildPiInstallPlan: (context?: unknown) => {
+      operationDispatchSpies.piInstall(context);
       return completeDispatchPlan('pi', 'install');
     },
-    buildPiUpdatePlan: () => {
-      operationDispatchSpies.piUpdate();
+    buildPiUpdatePlan: (context?: unknown) => {
+      operationDispatchSpies.piUpdate(context);
       return completeDispatchPlan('pi');
     },
     applyPiPlan: (plan: Parameters<typeof original.applyPiPlan>[0]) => {
@@ -529,6 +529,42 @@ describe('TUI operations', () => {
     const result = defaultTuiOperations.apply(dispatchPlan);
     expect(operationDispatchSpies[applySpy]).toHaveBeenCalledWith(dispatchPlan);
     expect(result.summary).toContain('shared apply boundary reached');
+  });
+
+  test.each([
+    ['opencode', 'opencodeUpdate'],
+    ['claude', 'claudeUpdate'],
+    ['pi', 'piUpdate'],
+  ] as const)('passes project scope and root into the %s context', async (harness, planSpy) => {
+    const { defaultTuiOperations } = await import('./operations');
+    const projectRoot = join(tmpdir(), 'tui-project-root');
+
+    defaultTuiOperations.plan(harness, 'update', {
+      scope: { scope: 'project', projectRoot },
+    });
+    expect(operationDispatchSpies[planSpy]).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scope: 'project', projectRoot }),
+    );
+
+    operationDispatchSpies[planSpy].mockClear();
+    defaultTuiOperations.plan(harness, 'update');
+    const userContext = operationDispatchSpies[planSpy].mock.calls[0]?.[0] as
+      | { scope?: string; projectRoot?: string }
+      | undefined;
+    expect(userContext?.scope ?? 'user').toBe('user');
+    expect(userContext?.projectRoot).toBeUndefined();
+  });
+
+  test('never passes project scope to Codex', async () => {
+    const { defaultTuiOperations } = await import('./operations');
+
+    defaultTuiOperations.plan('codex', 'update', {
+      scope: { scope: 'project', projectRoot: join(tmpdir(), 'x') },
+    });
+    const codexContext = operationDispatchSpies.codexUpdate.mock
+      .calls[0]?.[0] as { scope?: string; projectRoot?: string } | undefined;
+    expect(codexContext?.scope).not.toBe('project');
+    expect(codexContext?.projectRoot).toBeUndefined();
   });
 
   test('routes Pi Install planning and apply through Pi instead of Codex', async () => {

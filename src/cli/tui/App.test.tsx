@@ -10,7 +10,7 @@ import type {
 } from '../operations';
 import { App } from './App';
 import type { ModelOption } from './model-catalog';
-import type { TuiAction, TuiOperations } from './operations';
+import type { TuiAction, TuiOperations, TuiScope } from './operations';
 
 const codexModelCatalogNote = [
   'This list may not include every available model.',
@@ -1757,7 +1757,7 @@ describe('interactive TUI', () => {
     await press(stdin, '\u001B');
     expect(lastFrame()).toContain('Interactive setup');
 
-    for (let index = 0; index < 2; index += 1) await press(stdin, 'j');
+    for (let index = 0; index < 3; index += 1) await press(stdin, 'j');
     expect(lastFrame()).toContain('> Exit');
   });
 
@@ -1873,5 +1873,192 @@ describe('restore defaults menu', () => {
     await chooseRestore(stdin, lastFrame);
     await press(stdin, 'a');
     expect(ops.applied).toEqual([]);
+  });
+});
+
+describe('scope selection', () => {
+  const projectRoot = 'C:\\work\\demo-project';
+
+  function scopedOperations() {
+    const base = operations();
+    const planCalls: Array<{
+      harness: string;
+      action: string;
+      scope?: TuiScope;
+    }> = [];
+    const statusScopes: Array<TuiScope | undefined> = [];
+    const ops: TuiOperations = {
+      ...base,
+      status(harness, evidence, scope) {
+        statusScopes.push(scope);
+        return base.status(harness, evidence);
+      },
+      plan(harness, action, options) {
+        planCalls.push({ harness, action, scope: options?.scope });
+        return base.plan(harness, action);
+      },
+    };
+    return { ops, planCalls, statusScopes };
+  }
+
+  async function chooseProject(stdin: { write(input: string): void }) {
+    await press(stdin, 'j');
+    await press(stdin, 'j');
+    await press(stdin, 'j');
+    await press(stdin, '\r');
+    await press(stdin, 'j');
+    await press(stdin, '\r');
+  }
+
+  async function updateHarness(
+    stdin: { write(input: string): void },
+    index: number,
+  ) {
+    await press(stdin, 'k'); // Scope -> Sync / Update
+    await press(stdin, '\r');
+    await press(stdin, '\r'); // Update
+    for (let step = 0; step < index; step += 1) await press(stdin, 'j');
+    await press(stdin, '\r');
+  }
+
+  test('root shows the scope choice with User as the default', async () => {
+    const { lastFrame, stdin } = render(
+      <App
+        operations={operations()}
+        projectRoot={projectRoot}
+        exitOnQuit={false}
+      />,
+    );
+    expect(lastFrame()).toContain('Scope: User (global)');
+
+    await press(stdin, 'j');
+    await press(stdin, 'j');
+    await press(stdin, 'j');
+    await press(stdin, '\r');
+    expect(lastFrame()).toContain('User (global)');
+    expect(lastFrame()).toContain('Project');
+    expect(lastFrame()).toContain('files only under');
+    expect(lastFrame()).toContain(projectRoot);
+    expect(lastFrame()).toContain('--project-root');
+    expect(lastFrame()).toContain('Codex supports only user (global) scope');
+  });
+
+  test('default user flow passes no scope to plans or status', async () => {
+    const { ops, planCalls, statusScopes } = scopedOperations();
+    const { stdin } = render(
+      <App operations={ops} projectRoot={projectRoot} exitOnQuit={false} />,
+    );
+    await press(stdin, 'j');
+    await press(stdin, 'j'); // Sync / Update
+    await press(stdin, '\r');
+    await press(stdin, '\r');
+    await press(stdin, '\r'); // OpenCode
+    expect(planCalls.at(-1)).toEqual({
+      harness: 'opencode',
+      action: 'update',
+      scope: undefined,
+    });
+    expect(statusScopes.every((scope) => scope === undefined)).toBe(true);
+  });
+
+  test.each([
+    ['opencode', 0],
+    ['claude', 2],
+    ['pi', 3],
+  ] as const)('Project scope passes scope and projectRoot for %s', async (harness, index) => {
+    const { ops, planCalls } = scopedOperations();
+    const { lastFrame, stdin } = render(
+      <App operations={ops} projectRoot={projectRoot} exitOnQuit={false} />,
+    );
+    await chooseProject(stdin);
+    expect(lastFrame()).toContain('Scope: Project');
+
+    await updateHarness(stdin, index);
+    expect(planCalls.at(-1)).toEqual({
+      harness,
+      action: 'update',
+      scope: { scope: 'project', projectRoot },
+    });
+    expect(lastFrame()).toContain(`files only under ${projectRoot}`);
+  });
+
+  test('Project scope passes scope to status for non-Codex harnesses', async () => {
+    const { ops, statusScopes } = scopedOperations();
+    const { stdin } = render(
+      <App operations={ops} projectRoot={projectRoot} exitOnQuit={false} />,
+    );
+    await chooseProject(stdin);
+    await press(stdin, 'k');
+    await press(stdin, 'k');
+    await press(stdin, 'k'); // Status
+    await press(stdin, '\r');
+    await press(stdin, '\r'); // OpenCode status
+    expect(statusScopes.at(-1)).toEqual({ scope: 'project', projectRoot });
+  });
+
+  test('Codex stays locked to user scope with an explanation', async () => {
+    const { ops, planCalls, statusScopes } = scopedOperations();
+    const { lastFrame, stdin } = render(
+      <App operations={ops} projectRoot={projectRoot} exitOnQuit={false} />,
+    );
+    await chooseProject(stdin);
+    await press(stdin, 'k'); // Sync / Update
+    await press(stdin, '\r');
+    await press(stdin, '\r'); // Update
+    expect(lastFrame()).toContain('Codex supports only user (global) scope');
+    await press(stdin, 'j'); // Codex
+    await press(stdin, '\r');
+    await press(stdin, '\r'); // hook trust: No
+    expect(planCalls.at(-1)).toEqual({
+      harness: 'codex',
+      action: 'update',
+      scope: undefined,
+    });
+    expect(lastFrame()).toContain('Codex supports only user (global) scope');
+
+    // Codex status never receives a project scope either.
+    await press(stdin, 'c');
+    expect(statusScopes.some((scope) => scope && scope.scope !== 'user')).toBe(
+      false,
+    );
+  });
+
+  test('Models flow is labelled user (global) while Project is selected', async () => {
+    const { lastFrame, stdin } = render(
+      <App
+        operations={operations()}
+        projectRoot={projectRoot}
+        exitOnQuit={false}
+      />,
+    );
+    // Default user scope: no label.
+    await press(stdin, 'j');
+    await press(stdin, '\r');
+    await press(stdin, '\r');
+    expect(lastFrame()).not.toContain('Models edit user (global)');
+    const project = render(
+      <App
+        operations={operations()}
+        projectRoot={projectRoot}
+        exitOnQuit={false}
+      />,
+    );
+    const stdinP = project.stdin;
+    await chooseProject(stdinP);
+    await press(stdinP, 'k');
+    await press(stdinP, 'k'); // Manage Harnesses
+    await press(stdinP, '\r');
+    await press(stdinP, '\r'); // OpenCode
+    expect(project.lastFrame()).toContain('Configure models');
+    expect(project.lastFrame()).toContain(
+      'Models edit user (global) configuration',
+    );
+
+    for (let step = 0; step < 3; step += 1) await press(stdinP, 'j');
+    await press(stdinP, '\r'); // Configure models
+    expect(project.lastFrame()).toContain('OpenCode Models');
+    expect(project.lastFrame()).toContain(
+      'Models edit user (global) configuration',
+    );
   });
 });

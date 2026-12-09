@@ -367,28 +367,31 @@ describe("Background Work panel provider", () => {
 
 it('shows provider status and timing instead of commands with semantic name, status and elapsed roles', async () => {
   const host = lifecycleHost('panel-status-hierarchy', true);
-  const now = Date.now();
-  const watch = task(host, 'bg_panel_watch_status', 'running');
-  writeMeta({ ...watch, name: 'watch tests', kind: 'command_watch', intervalMs: 20_000, deadlineAt: now + 587_000 });
-  const failed = task(host, 'bg_panel_failed_status', 'failed');
-  writeMeta({ ...failed, name: 'failed build', result: { reason: 'result' } });
-  const styled: Array<[string, string]> = [];
-  host.panel.ui.theme.fg = (role, text) => { styled.push([role, text]); return text; };
+  const watchId = 'bg_panel_watch_status';
+  const failedId = 'bg_panel_failed_status';
+  vi.useFakeTimers({ toFake: ['Date'] });
   try {
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    const watch = task(host, watchId, 'running');
+    writeMeta({ ...watch, name: 'watch tests', kind: 'command_watch', intervalMs: 20_000, deadlineAt: Date.now() + 587_000 });
+    const failed = task(host, failedId, 'failed');
+    writeMeta({ ...failed, name: 'failed build', result: { reason: 'result' } });
+    const styled: Array<[string, string]> = [];
+    host.panel.ui.theme.fg = (role, text) => { styled.push([role, text]); return text; };
     await host.emit('session_start');
-    writeMeta({ ...failed, name: 'failed build', result: { reason: 'result' }, endedAt: Date.now() });
     const text = host.panel.render().join('\n');
     expect(text).toContain('every 20s');
-    expect(text).toMatch(/9m (46|47)s left/);
+    expect(text).toContain('9m 47s left');
     expect(text).toContain('result');
     expect(text).not.toContain('pnpm build');
     expect(styled).toContainEqual(['toolTitle', 'watch tests']);
-    expect(styled.some(([role, value]) => role === 'text' && value.includes('every 20s'))).toBe(true);
-    expect(styled.some(([role, value]) => role === 'dim' && value.includes('1s'))).toBe(true);
+    expect(styled).toContainEqual(['text', ' · every 20s · 9m 47s left']);
+    expect(styled).toContainEqual(['dim', ' · 1s']);
     expect(styled).toContainEqual(['error', '✗1']);
   } finally {
+    vi.useRealTimers();
     await host.emit('session_shutdown', 'reload');
-    for (const meta of [watch, failed]) rmSync(taskDir(meta.id), { recursive: true, force: true });
+    for (const id of [watchId, failedId]) rmSync(taskDir(id), { recursive: true, force: true });
   }
 });
 

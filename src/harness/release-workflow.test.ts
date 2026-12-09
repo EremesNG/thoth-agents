@@ -35,6 +35,27 @@ const hasGnuTimeout =
     timeout: 30000,
   }).stdout?.includes('GNU coreutils') ?? false;
 
+const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+const macosStarvation = {
+  name: 'packages-macos',
+  status: 'completed',
+  conclusion: 'cancelled',
+  runner_name: '',
+  steps: [],
+};
+const readClassification = `node -e '
+  const {starvationOnly, failedJobs} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  const values = process.argv[1] === ".starvationOnly" ? [starvationOnly] : failedJobs;
+  for (const value of values) console.log(value);
+' "$2"`;
+const linuxFailure = {
+  name: 'packages-linux (claude)',
+  status: 'completed',
+  conclusion: 'failure',
+  runner_name: 'GitHub Actions 42',
+  steps: [{ name: 'Test' }],
+};
+
 function runReconcile({
   npmScript,
   packageCount = 9,
@@ -239,15 +260,15 @@ describe('release workflow CI gate', () => {
   function runWait({
     status = 'completed',
     conclusion = 'success',
-    failedJobs = '',
+    jobs = [] as unknown[],
     found = true,
     runId = '42',
+    runAttempt = 1,
+    rerunStarts = true,
     jobsError = false,
     waitAttempts = 270,
   } = {}) {
-    // Mock CLI responses, not the workflow's control flow. jq is not installed
-    // on every development host; selection/filter expressions are pinned below.
-    const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+    // Mock GitHub and the selected-run jq fields, but run the real classifier.
     return spawnSync(
       'bash',
       ['--noprofile', '--norc', '-e', '-o', 'pipefail'],
@@ -256,25 +277,39 @@ describe('release workflow CI gate', () => {
         timeout: 30000,
         input: `
 HEAD_SHA=tagged-sha RELEASE_BRANCH=master GITHUB_REPOSITORY=owner/repo GITHUB_OUTPUT=/dev/null
-status=${quote(status)} conclusion=${quote(conclusion)} failed_jobs_fixture=${quote(failedJobs)}
+status=${quote(status)} conclusion=${quote(conclusion)} run_attempt_fixture=${runAttempt}
 run_id_fixture=${quote(runId)} CI_WAIT_ATTEMPTS=${waitAttempts}
 gh() {
-  if [ "$1" = api ]; then echo fixture; return; fi
-  echo jobs-request >&2
-  ${jobsError ? 'return 1' : 'printf \'%s\' "$failed_jobs_fixture"'}
+  [ "$1" = api ] || return 2
+  case "$2" in
+    *"/actions/workflows/ci.yml/runs?"*) echo fixture ;;
+    "/repos/owner/repo/actions/runs/$run_id_fixture/attempts/$run_attempt_fixture/jobs?per_page=100")
+      echo "jobs-request $run_attempt_fixture" >&2
+      ${jobsError ? 'return 1' : `echo ${quote(JSON.stringify({ total_count: jobs.length, jobs }))}`} ;;
+    *) return 2 ;;
+  esac
 }
 jq() {
+  case "$2" in
+    .starvationOnly|'.failedJobs[]')
+      ${readClassification}
+      return ;;
+  esac
   while IFS= read -r line; do :; done
   if [ "$1" != -r ]; then ${found ? 'echo selected-run' : ':'}; return; fi
   case "$2" in
     .status) echo "$status" ;;
     '.conclusion // empty') echo "$conclusion" ;;
     '.id // empty') echo "$run_id_fixture" ;;
+    '.run_attempt // empty') echo "$run_attempt_fixture" ;;
     .html_url) echo https://example.test/run/42 ;;
     *) exit 2 ;;
   esac
 }
-sleep() { echo "sleep $*" >&2; status=completed; conclusion=success; }
+sleep() {
+  echo "sleep $*" >&2
+  ${rerunStarts ? 'status=completed; conclusion=success; run_attempt_fixture=2' : ':'}
+}
 ${script}`,
       },
     );
@@ -287,18 +322,27 @@ ${script}`,
       expect(result.error).toBeUndefined();
       expect(result.status).toBe(0);
       expect(result.stderr.trim().split('\n')).toEqual([
-        'jobs-request',
+        'jobs-request 1',
         'sleep 10',
       ]);
     },
   );
 
-  test
-    .skipIf(!hasGnuTimeout)
-    .each(['failure', 'cancelled', 'timed_out', 'neutral', 'skipped', ''])(
-    'fails immediately for completed conclusion %s',
-    (conclusion) => {
-      const result = runWait({ conclusion });
+  test.skipIf(!hasGnuTimeout).each([
+    ['failure', 2],
+    ['cancelled', 1],
+    ['timed_out', 1],
+    ['neutral', 1],
+    ['skipped', 1],
+    ['', 1],
+  ] as const)(
+    'fails immediately for completed conclusion %s on attempt %i',
+    (conclusion, runAttempt) => {
+      const result = runWait({
+        conclusion,
+        runAttempt,
+        jobs: [macosStarvation],
+      });
       expect(result.error).toBeUndefined();
       expect(result.status).toBe(1);
       expect(result.stdout).toContain(
@@ -314,13 +358,13 @@ ${script}`,
       const result = runWait({
         status: 'in_progress',
         conclusion: '',
-        failedJobs: 'Linux: failure',
+        jobs: [macosStarvation, linuxFailure],
       });
       expect(result.error).toBeUndefined();
       expect(result.status).toBe(1);
       expect(result.stdout).toContain('CI jobs did not pass for tagged-sha');
-      expect(result.stdout).toContain('Linux: failure');
-      expect(result.stderr.trim()).toBe('jobs-request');
+      expect(result.stdout).toContain('packages-linux (claude): failure');
+      expect(result.stderr.trim()).toBe('jobs-request 1');
     },
   );
 
@@ -330,7 +374,7 @@ ${script}`,
       const inspection = runWait({ status: 'in_progress', jobsError: true });
       expect(inspection.error).toBeUndefined();
       expect(inspection.status).toBe(1);
-      expect(inspection.stderr.trim()).toBe('jobs-request');
+      expect(inspection.stderr.trim()).toBe('jobs-request 1');
       const missingId = runWait({ runId: '' });
       expect(missingId.status).toBe(1);
       expect(missingId.stdout).toContain('CI run id was missing');
@@ -372,37 +416,155 @@ ${script}`,
     expect(script).toContain('echo "run_id=${run_id}" >> "$GITHUB_OUTPUT"');
   });
 
-  test('rejects completed non-success runs before checking jobs or sleeping', () => {
-    expect(script).toMatch(
-      /if \[ "\$status" = "completed" \]; then\s+if \[ "\$conclusion" = "success" \]; then[\s\S]+?exit 0\s+fi\s+echo "CI did not pass for \$\{HEAD_SHA\}: \$\{conclusion:-unknown\} \(\$\{url\}\)"\s+exit 1\s+fi/,
-    );
-    expect(script.indexOf('CI did not pass')).toBeLessThan(
-      script.indexOf('gh run view'),
-    );
-  });
+  test.skipIf(!hasGnuTimeout).each(['completed', 'in_progress'])(
+    'waits for a rerun when only the macOS runner starved on attempt 1 (%s)',
+    (status) => {
+      const result = runWait({
+        status,
+        conclusion: status === 'completed' ? 'failure' : '',
+        jobs: [macosStarvation],
+      });
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('Waiting for automatic CI rerun');
+      expect(result.stderr.trim().split('\n')).toEqual([
+        'jobs-request 1',
+        'sleep 10',
+      ]);
+    },
+  );
 
-  test('rejects failed jobs while the rest of CI is still running', () => {
+  test.skipIf(!hasGnuTimeout)(
+    'rejects a completed first-attempt run with a real failure alongside starvation',
+    () => {
+      const result = runWait({
+        conclusion: 'failure',
+        jobs: [macosStarvation, linuxFailure],
+      });
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain(
+        'CI did not pass for tagged-sha: failure',
+      );
+      expect(result.stderr.trim()).toBe('jobs-request 1');
+    },
+  );
+
+  test.skipIf(!hasGnuTimeout)(
+    'rejects an unfinished rerun with runner starvation before sleeping',
+    () => {
+      const result = runWait({
+        status: 'in_progress',
+        conclusion: '',
+        runAttempt: 2,
+        jobs: [macosStarvation],
+      });
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain('packages-macos: cancelled');
+      expect(result.stderr.trim()).toBe('jobs-request 2');
+    },
+  );
+
+  test.skipIf(!hasGnuTimeout)(
+    'does not extend the polling budget if automatic recovery never starts',
+    () => {
+      const result = runWait({
+        conclusion: 'failure',
+        jobs: [macosStarvation],
+        rerunStarts: false,
+        waitAttempts: 2,
+      });
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain('Timed out waiting for CI to complete');
+      expect(result.stderr.trim().split('\n')).toEqual([
+        'jobs-request 1',
+        'sleep 10',
+        'jobs-request 1',
+        'sleep 10',
+      ]);
+    },
+  );
+
+  test('classifies jobs from the selected attempt, not from an earlier attempt', () => {
     expect(script).toContain(
-      'gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json jobs',
+      `/actions/runs/\${run_id}/attempts/\${run_attempt}/jobs?per_page=100`,
     );
-    expect(script).toContain('.status == "completed"');
-    for (const conclusion of [
-      'failure',
-      'cancelled',
-      'timed_out',
-      'action_required',
-      'startup_failure',
-      'stale',
-    ]) {
-      expect(script).toContain(`.conclusion == "${conclusion}"`);
-    }
-    // Skipped/neutral jobs need not prevent a successful workflow run.
-    expect(script).not.toContain('.conclusion == "skipped"');
-    expect(script).not.toContain('.conclusion == "neutral"');
-    expect(script).toMatch(
-      /if \[ -n "\$failed_jobs" \]; then\s+echo "CI jobs did not pass[^\n]+\n\s+echo "\$failed_jobs"\s+exit 1\s+fi\s+sleep 10/,
-    );
+    expect(script).toContain('scripts/ci-runner-starvation.mjs');
   });
+});
+
+describe('automatic CI rerun command', () => {
+  function runRecovery(jobs: unknown[], liveState: string) {
+    const recovery = parse(
+      readFileSync('.github/workflows/ci-rerun-starved.yml', 'utf8'),
+    );
+    const script = recovery.jobs.rerun.steps.find(
+      (step: Step) => step.run,
+    )?.run;
+    expect(script).toBeTruthy();
+    return spawnSync(
+      'bash',
+      ['--noprofile', '--norc', '-e', '-o', 'pipefail'],
+      {
+        encoding: 'utf8',
+        timeout: 30000,
+        input: `
+CI_RUN_ID=42 CI_RUN_ATTEMPT=1 GITHUB_REPOSITORY=owner/repo
+gh() {
+  case "$*" in
+    'api /repos/owner/repo/actions/runs/42/attempts/1/jobs?per_page=100')
+      echo jobs-request >&2
+      echo ${quote(JSON.stringify({ total_count: jobs.length, jobs }))} ;;
+    'api /repos/owner/repo/actions/runs/42 --jq [.run_attempt, .status, .conclusion] | @tsv')
+      echo state-request >&2
+      printf '%s\\n' ${quote(liveState)} ;;
+    'run rerun 42 --repo owner/repo --failed') echo rerun-request >&2 ;;
+    *) echo "Unexpected gh request: $*" >&2; return 2 ;;
+  esac
+}
+jq() { ${readClassification}; }
+${script}`,
+      },
+    );
+  }
+
+  test.skipIf(!hasGnuTimeout)(
+    'reruns only failed jobs after detecting starvation in the current first attempt',
+    () => {
+      const result = runRecovery([macosStarvation], '1\tcompleted\tfailure');
+      expect(result.status).toBe(0);
+      expect(result.stderr.trim().split('\n')).toEqual([
+        'jobs-request',
+        'state-request',
+        'rerun-request',
+      ]);
+    },
+  );
+
+  test.skipIf(!hasGnuTimeout)(
+    'does not retry a real failure alongside starvation',
+    () => {
+      const result = runRecovery(
+        [macosStarvation, linuxFailure],
+        '1\tcompleted\tfailure',
+      );
+      expect(result.status).toBe(0);
+      expect(result.stderr.trim()).toBe('jobs-request');
+    },
+  );
+
+  test
+    .skipIf(!hasGnuTimeout)
+    .each(['2\tcompleted\tfailure', '1\tcompleted\tsuccess'])(
+    'does not retry a stale completed event (live state: %j)',
+    (state) => {
+      const result = runRecovery([macosStarvation], state);
+      expect(result.status).toBe(0);
+      expect(result.stderr.trim().split('\n')).toEqual([
+        'jobs-request',
+        'state-request',
+      ]);
+    },
+  );
 });
 
 describe('release workflow OpenCode packages', () => {

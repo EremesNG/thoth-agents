@@ -7,10 +7,10 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import {
   getProjectInstallLedgerPath,
+  getUserInstallLedgerPath,
   type InstallScope,
 } from './install-scope';
 import { isValidPackageVersion } from './package-version';
@@ -122,12 +122,7 @@ export function getInstallLedgerPath(
     }
     return getProjectInstallLedgerPath(options.projectRoot);
   }
-  const env = options.env ?? process.env;
-  const configuredRoot = env.XDG_CONFIG_HOME?.trim();
-  const homeDir = options.homeDir ?? env.HOME ?? env.USERPROFILE ?? homedir();
-  const configRoot =
-    options.configRoot ?? (configuredRoot || join(homeDir, '.config'));
-  return join(configRoot, 'thoth-agents', 'install-state.json');
+  return getUserInstallLedgerPath(options);
 }
 
 export function readInstallLedger(

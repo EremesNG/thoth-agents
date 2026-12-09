@@ -9,7 +9,9 @@ import {
   resolve,
   sep,
 } from 'node:path';
-import type { InstallLedgerOptions } from './install-ledger';
+import { getClaudeUserSettingsDir } from './claude-code-paths';
+import { getConfigDir, getDefaultOpenCodeConfigDir } from './paths';
+import { resolvePiPaths } from './pi-paths';
 
 export type InstallScope = 'user' | 'project';
 export type ScopedHarnessId = 'opencode' | 'codex' | 'claude' | 'pi';
@@ -26,6 +28,7 @@ export interface InstallScopeSelection {
   projectRoot: string;
 }
 
+const USER_STATE_DIR_NAME = 'thoth-agents';
 export const PROJECT_STATE_DIR_NAME = '.thoth-agents';
 export const PROJECT_LEDGER_FILE_NAME = 'install-state.json';
 export const PROJECT_PI_RECEIPT_FILE_NAME = 'pi-package.json';
@@ -139,25 +142,62 @@ export function getProjectApplyDestinations(
   return destinations;
 }
 
-type ProjectContainmentOptions = Pick<
-  InstallLedgerOptions,
-  'configRoot' | 'env' | 'homeDir'
->;
+interface UserInstallStatePathOptions {
+  configRoot?: string;
+  env?: Readonly<Record<string, string | undefined>>;
+  homeDir?: string;
+}
 
-function protectedGlobalDirs(options: ProjectContainmentOptions): string[] {
+export function getUserInstallLedgerPath(
+  options: UserInstallStatePathOptions,
+): string {
   const env = options.env ?? process.env;
-  const home = options.homeDir ?? env.HOME ?? env.USERPROFILE ?? homedir();
-  const xdg = env.XDG_CONFIG_HOME?.trim() || join(home, '.config');
-  return [
-    join(options.configRoot ?? xdg, 'thoth-agents'),
-    join(env.XDG_CONFIG_HOME || xdg, 'opencode'),
-    join(home, '.pi', 'agent'),
-    join(home, '.claude'),
-    join(xdg, 'mcp'),
-    ...[env.OPENCODE_CONFIG_DIR, env.PI_CODING_AGENT_DIR, env.CLAUDE_CONFIG_DIR]
-      .map((dir) => dir?.trim())
-      .filter((dir): dir is string => Boolean(dir)),
-  ];
+  const configuredRoot = env.XDG_CONFIG_HOME?.trim();
+  const homeDir = options.homeDir ?? env.HOME ?? env.USERPROFILE ?? homedir();
+  const configRoot =
+    options.configRoot ?? (configuredRoot || join(homeDir, '.config'));
+  return join(configRoot, USER_STATE_DIR_NAME, PROJECT_LEDGER_FILE_NAME);
+}
+
+export function getUserPiPackageReceiptPath(
+  options: UserInstallStatePathOptions,
+): string {
+  const env = options.env ?? process.env;
+  const configRoot =
+    options.configRoot ??
+    env.XDG_CONFIG_HOME?.trim() ??
+    join(options.homeDir ?? homedir(), '.config');
+  return join(configRoot, USER_STATE_DIR_NAME, PROJECT_PI_RECEIPT_FILE_NAME);
+}
+
+function protectedGlobalDirs(options: UserInstallStatePathOptions): string[] {
+  const env = options.env ?? process.env;
+  // Native homedir() and HOME can disagree, especially on Windows. Run the
+  // writer resolvers for each home source without changing their usual defaults.
+  const homes = new Set([
+    homedir(),
+    env.HOME,
+    env.USERPROFILE,
+    options.homeDir,
+  ]);
+  const directories = [];
+  for (const homeDir of homes) {
+    if (homeDir === undefined) continue;
+    const paths = resolvePiPaths({ env, homeDir });
+    const stateOptions = { env, homeDir, configRoot: options.configRoot };
+    directories.push(
+      getConfigDir(homeDir, env),
+      getDefaultOpenCodeConfigDir(homeDir, env),
+      paths.piRoot,
+      paths.defaultPiRoot,
+      dirname(paths.mcpConfigPath),
+      getClaudeUserSettingsDir(homeDir, env),
+      getClaudeUserSettingsDir(homeDir, {}),
+      dirname(getUserInstallLedgerPath(stateOptions)),
+      dirname(getUserPiPackageReceiptPath(stateOptions)),
+    );
+  }
+  return directories;
 }
 
 /** Resolve an existing path, or resolve its nearest existing ancestor first. */
@@ -180,7 +220,7 @@ function isWithin(root: string, path: string): boolean {
 export function assertProjectContainment(
   projectRoot: string,
   destinations: readonly string[],
-  options: ProjectContainmentOptions = {},
+  options: UserInstallStatePathOptions = {},
 ): void {
   try {
     const root = resolve(projectRoot);

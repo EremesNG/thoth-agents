@@ -89,6 +89,7 @@ import { readInstallLedger } from './install-ledger';
 import { getProjectInstallLedgerPath } from './install-scope';
 import { resolveExecutingPackageVersion } from './package-version';
 import { parseCliArgs } from './parser';
+import { getConfigDir } from './paths';
 import { PI_PACKAGE_SPECS } from './pi-install';
 import { readPiPackageReceipt } from './pi-package-receipt';
 import { PI_SPECIALIST_NAMES } from './pi-resources';
@@ -896,6 +897,38 @@ test.each(
   expectNoGlobalWrites(sandbox, before);
   expect(digest(sandbox.project)).toEqual(beforeProject);
 });
+
+test
+  .runIf(process.platform === 'win32')
+  .each(['equal to', 'inside', 'containing'])(
+  'rejects an OpenCode project install %s the USERPROFILE config when HOME differs',
+  async (overlap) => {
+    const sandbox = createSandbox();
+    native.handler = nativeHandler(sandbox, 'opencode');
+    const profile = join(sandbox.userRoot, 'windows-profile');
+    vi.stubEnv('USERPROFILE', profile);
+    vi.stubEnv('OPENCODE_CONFIG_DIR', undefined);
+    vi.stubEnv('XDG_CONFIG_HOME', undefined);
+    const globalConfig = getConfigDir();
+    expect(globalConfig).toBe(join(profile, '.config', 'opencode'));
+    put(join(globalConfig, 'opencode.json'), '{"theme":"user"}\n');
+    sandbox.project =
+      overlap === 'equal to'
+        ? globalConfig
+        : overlap === 'inside'
+          ? join(globalConfig, 'nested-project')
+          : dirname(globalConfig);
+    mkdirSync(sandbox.project, { recursive: true });
+    const before = digest(sandbox.userRoot);
+    const beforeEntries = readdirSync(sandbox.project).sort();
+
+    expect(await runInstall(sandbox, 'opencode')).toBe(1);
+    expect(consoleOutput()).toContain('overlaps protected global directory');
+    expectNoGlobalWrites(sandbox, before);
+    expect(readdirSync(sandbox.project).sort()).toEqual(beforeEntries);
+    expect(native.calls).toEqual([]);
+  },
+);
 
 test('Pi first-party native verification uses --project-root without changing probe isolation', async () => {
   const sandbox = createSandbox();

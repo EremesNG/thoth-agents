@@ -151,6 +151,26 @@ describe('install scope', () => {
       }
     });
 
+    test.each([
+      '.config/opencode',
+      '.pi/agent',
+      '.claude',
+      '.config/thoth-agents',
+      '.config/mcp',
+    ])('protects %s under both HOME and USERPROFILE', (relativePath) => {
+      const env = {
+        HOME: join(root, 'home'),
+        USERPROFILE: join(root, 'profile'),
+      };
+      for (const home of [env.HOME, env.USERPROFILE]) {
+        const globalDir = join(home, relativePath);
+        mkdirSync(globalDir, { recursive: true });
+        expect(() => assertProjectContainment(globalDir, [], { env })).toThrow(
+          'overlaps protected global directory',
+        );
+      }
+    });
+
     test('rejects projects physically enclosing a missing protected directory', () => {
       const project = join(root, 'project');
       const xdg = join(root, 'xdg');

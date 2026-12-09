@@ -3,17 +3,13 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { InstallScope } from './install-scope';
 
-function getDefaultOpenCodeConfigDir(homeDir: string): string {
-  const userConfigDir = process.env.XDG_CONFIG_HOME
-    ? process.env.XDG_CONFIG_HOME
-    : join(homeDir, '.config');
+type OpenCodePathEnv = Readonly<Record<string, string | undefined>>;
 
-  return join(userConfigDir, 'opencode');
-}
-
-function getCustomOpenCodeConfigDir(): string | undefined {
-  const configDir = process.env.OPENCODE_CONFIG_DIR?.trim();
-  return configDir || undefined;
+export function getDefaultOpenCodeConfigDir(
+  homeDir = homedir(),
+  env: OpenCodePathEnv = process.env,
+): string {
+  return join(env.XDG_CONFIG_HOME || join(homeDir, '.config'), 'opencode');
 }
 
 /**
@@ -24,13 +20,13 @@ function getCustomOpenCodeConfigDir(): string | undefined {
  * 2. XDG_CONFIG_HOME/opencode
  * 3. ~/.config/opencode
  */
-export function getConfigDir(homeDir = homedir()): string {
-  const customConfigDir = getCustomOpenCodeConfigDir();
-  if (customConfigDir) {
-    return customConfigDir;
-  }
-
-  return getDefaultOpenCodeConfigDir(homeDir);
+export function getConfigDir(
+  homeDir = homedir(),
+  env: OpenCodePathEnv = process.env,
+): string {
+  return (
+    env.OPENCODE_CONFIG_DIR?.trim() || getDefaultOpenCodeConfigDir(homeDir, env)
+  );
 }
 
 /**

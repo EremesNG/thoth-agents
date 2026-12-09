@@ -6,10 +6,10 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, normalize, resolve } from 'node:path';
+import { dirname, isAbsolute, normalize, resolve } from 'node:path';
 import {
   getProjectPiPackageReceiptPath,
+  getUserPiPackageReceiptPath,
   type InstallScope,
 } from './install-scope';
 
@@ -75,12 +75,7 @@ export function getPiPackageReceiptPath(
     }
     return getProjectPiPackageReceiptPath(options.projectRoot);
   }
-  const env = options.env ?? process.env;
-  const root =
-    options.configRoot ??
-    env.XDG_CONFIG_HOME?.trim() ??
-    join(options.homeDir ?? homedir(), '.config');
-  return join(root, 'thoth-agents', 'pi-package.json');
+  return getUserPiPackageReceiptPath(options);
 }
 
 function parse(

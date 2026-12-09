@@ -317,7 +317,7 @@ separate, consented check.
 Every job checks out the repository and uses `.github/actions/setup/action.yml`:
 Node `22.19`, pnpm `11.2.2`, Bun `1.3.14`, cached pnpm store and frozen installation.
 The root install includes all eleven `pi-packages/*` members and
-`opencode-packages/opencode-multi-codex`. The parallel graph has 19 job instances:
+`opencode-packages/opencode-multi-codex`. The parallel graph has 20 job instances:
 
 - `static` on Linux: `pnpm run check:ci`, `pnpm run typecheck`, all twelve package
   typechecks (Linux only), and the PR-only version-bump warning.
@@ -335,7 +335,9 @@ The root install includes all eleven `pi-packages/*` members and
   `!cancelled()`-guarded step so failures do not hide later packages. Every package
   runs `test`, except Claude runs offline `test:unit` (never its live `test`).
   OpenCode multi-codex also builds on both OSes.
-- `ci-ok`: always runs after all five job groups and fails unless every result is
+- `packages-macos`: checks process-host containment, marker sweep, and the
+  packed process host on macOS.
+- `ci-ok`: always runs after all six job groups and fails unless every result is
   `success`, including when a dependency was skipped or cancelled.
 
 All matrices use `fail-fast: false`, all jobs have timeouts, and workflow permissions
@@ -354,9 +356,14 @@ rather than relying on retries. `workflow_dispatch` allows manual CI runs (for
 example repeated Windows stability checks); `release.yml` only waits for `push` runs
 at the tagged SHA on the verified release branch, never manual runs. It polls
 up to 270 times at 10-second intervals (roughly 45 minutes), within a 90-minute
-publish-job timeout. It fails immediately on a completed non-success CI run or
-a completed failed/cancelled/timed-out job while other CI jobs are still running;
-skipped/neutral jobs alone do not fail the gate.
+publish-job timeout. The only retry exception is first-attempt macOS runner
+starvation: `ci-rerun-starved.yml` retries failed jobs once if a `packages-macos`
+job failed or was cancelled with no steps and no runner assigned, and no other
+job besides `ci-ok` failed to succeed. The release gate keeps polling in that
+case, including if it first sees starvation before CI has finished. The rerun
+must pass normal CI; the gate still fails fast for real failures and does not
+give the rerun a fresh polling budget. Skipped/neutral jobs alone do not fail the
+gate while CI is still running.
 The shared setup provisions Bun for the pi-subagents Bun runtime compatibility test.
 
 CI also runs a PR-only, non-blocking "Pi version bump" warning step

@@ -91,12 +91,20 @@ jobs:
 
       - name: Wait for CI
         id: wait-ci
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.sha }}
           RELEASE_BRANCH: ${{ steps.release-branch.outputs.name }}
         run: |
-          # Allow roughly 45 minutes for both Linux and Windows CI jobs.
+          classify_ci_jobs() {
+            # Fetch the selected attempt so a rerun cannot change the job snapshot.
+            local jobs
+            jobs=$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/attempts/${run_attempt}/jobs?per_page=100") || return
+            node scripts/ci-runner-starvation.mjs "$@" <<< "$jobs"
+          }
+
+          # Allow roughly 45 minutes for CI, including a possible automatic rerun.
           wait_attempts=${CI_WAIT_ATTEMPTS:-270}
           for ((attempt = 1; attempt <= wait_attempts; attempt++)); do
             runs=$(
@@ -123,6 +131,7 @@ jobs:
             status=$(jq -r '.status' <<< "$run")
             conclusion=$(jq -r '.conclusion // empty' <<< "$run")
             run_id=$(jq -r '.id // empty' <<< "$run")
+            run_attempt=$(jq -r '.run_attempt // empty' <<< "$run")
             url=$(jq -r '.html_url' <<< "$run")
 
             echo "CI status: ${status:-unknown} ${conclusion:-pending} (${url})"
@@ -138,25 +147,32 @@ jobs:
                 exit 0
               fi
 
+              # Only a first-attempt failure can trigger the recovery workflow.
+              if [ "$conclusion" = "failure" ] && [ "$run_attempt" = "1" ]; then
+                classification=$(classify_ci_jobs)
+                if [ "$(jq -r '.starvationOnly' <<< "$classification")" = "true" ]; then
+                  echo "Waiting for automatic CI rerun after runner starvation (${url})."
+                  sleep 10
+                  continue
+                fi
+              fi
+
               echo "CI did not pass for ${HEAD_SHA}: ${conclusion:-unknown} (${url})"
               exit 1
             fi
 
-            # A failed job cannot be rescued by other jobs still running.
-            # Skipped/neutral jobs do not necessarily fail the workflow.
-            failed_jobs=$(
-              gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json jobs \
-                --jq '.jobs[]
-                  | select(.status == "completed")
-                  | select(.conclusion == "failure" or .conclusion == "cancelled"
-                    or .conclusion == "timed_out" or .conclusion == "action_required"
-                    or .conclusion == "startup_failure" or .conclusion == "stale")
-                  | "\(.name): \(.conclusion)"'
-            )
+            # Fail fast on real failures, but let attempt 1 finish so CI can
+            # schedule recovery if a starved job was the only failure.
+            classification=$(classify_ci_jobs --pending)
+            failed_jobs=$(jq -r '.failedJobs[]' <<< "$classification")
             if [ -n "$failed_jobs" ]; then
-              echo "CI jobs did not pass for ${HEAD_SHA} (${url}):"
-              echo "$failed_jobs"
-              exit 1
+              if [ "$run_attempt" = "1" ] && [ "$(jq -r '.starvationOnly' <<< "$classification")" = "true" ]; then
+                echo "Waiting for automatic CI rerun after runner starvation (${url})."
+              else
+                echo "CI jobs did not pass for ${HEAD_SHA} (${url}):"
+                echo "$failed_jobs"
+                exit 1
+              fi
             fi
 
             sleep 10

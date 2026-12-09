@@ -41,6 +41,32 @@ const packages = ['pi-packages', 'opencode-packages'].flatMap((root) =>
     }),
 );
 
+describe('runner starvation recovery workflow', () => {
+  test('handles only first-attempt CI failures with write access to Actions', () => {
+    const recovery = parse(
+      readFileSync('.github/workflows/ci-rerun-starved.yml', 'utf8'),
+    );
+    expect(recovery.on).toEqual({
+      workflow_run: { workflows: ['CI'], types: ['completed'] },
+    });
+    expect(recovery.permissions).toEqual({
+      actions: 'write',
+      contents: 'read',
+    });
+    const job = recovery.jobs.rerun;
+    expect(job.if).toMatch(
+      /github\.event\.workflow_run\.conclusion == 'failure'\s*&&\s*github\.event\.workflow_run\.run_attempt == 1/,
+    );
+    expect(job.steps[0]).toMatchObject({
+      uses: 'actions/checkout@v4',
+      with: {
+        ref: '${{ github.event.repository.default_branch }}',
+        'persist-credentials': false,
+      },
+    });
+  });
+});
+
 describe('parallel CI workflow', () => {
   test('cancels only superseded PR runs, never push or dispatch runs', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' });
@@ -68,6 +94,9 @@ describe('parallel CI workflow', () => {
       expect(job.steps[1].uses, name).toBe('./.github/actions/setup');
     }
     expect(count).toBeLessThanOrEqual(20);
+    expect(workflow.jobs['packages-macos']).not.toHaveProperty(
+      'continue-on-error',
+    );
     const aggregate = workflow.jobs['ci-ok'];
     expect(aggregate.if).toBe('always()');
     expect(aggregate.needs?.toSorted()).toEqual(

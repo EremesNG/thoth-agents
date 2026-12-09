@@ -812,10 +812,13 @@ ranges.
 Its CI gate selects the latest `push` run at the tagged SHA on the verified
 main/master release branch; manual CI does not satisfy it. Polling allows roughly
 45 minutes (270 attempts, 10-second sleeps), with a 90-minute publish-job timeout
-leaving room for build and publishing. Completed non-success runs fail immediately.
-While CI is still running, `gh run view --json jobs` also rejects completed jobs
+leaving room for build and publishing. Completed non-success runs fail immediately
+unless the first attempt failed only because no macOS runner was assigned.
+In that case `ci-rerun-starved.yml` reruns failed jobs once, and the gate keeps
+polling without resetting its budget. While CI is still running, the gate inspects
+that attempt’s job details and applies the same exception. Other completed jobs
 with failure, cancelled, timed_out, action_required, startup_failure or stale
-conclusions, reporting the job names and CI URL without waiting for other jobs.
+conclusions fail the gate immediately, with job names and the CI URL.
 Skipped/neutral jobs do not by themselves block a successful run.
 
 After the gate:

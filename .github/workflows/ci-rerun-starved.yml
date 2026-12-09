@@ -1,0 +1,52 @@
+name: Recover CI runner starvation
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun:
+    # Keep the first-attempt limit in sync with the release gate.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # This workflow has a write token. Never execute code from the triggering PR.
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19
+      - name: Rerun failed jobs only for runner starvation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          CI_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          jobs=$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${CI_RUN_ID}/attempts/${CI_RUN_ATTEMPT}/jobs?per_page=100")
+          classification=$(node scripts/ci-runner-starvation.mjs <<< "$jobs")
+          if [ "$(jq -r '.starvationOnly' <<< "$classification")" != "true" ]; then
+            echo "CI run ${CI_RUN_ID}: failure was not runner starvation only. Not rerunning."
+            exit 0
+          fi
+
+          # The event can be stale if someone already reran CI manually.
+          live_state=$(
+            gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${CI_RUN_ID}" \
+              --jq '[.run_attempt, .status, .conclusion] | @tsv'
+          )
+          if [ "$live_state" != $'1\tcompleted\tfailure' ]; then
+            echo "CI run ${CI_RUN_ID}: no longer a completed first-attempt failure. Not rerunning."
+            exit 0
+          fi
+
+          echo "CI run ${CI_RUN_ID}: runner starvation only. Rerunning failed jobs once."
+          gh run rerun "$CI_RUN_ID" --repo "$GITHUB_REPOSITORY" --failed

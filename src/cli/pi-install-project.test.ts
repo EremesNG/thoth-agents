@@ -17,6 +17,7 @@ import {
   applyPiSetup,
   buildPiSetupPlan,
   PI_PACKAGE_SPECS,
+  type PiCommandExecutor,
   type PiSetupOptions,
 } from './pi-install';
 import { readPiPackageReceipt } from './pi-package-receipt';
@@ -171,12 +172,12 @@ function nativePi(paths: Sandbox, { userCopy = false } = {}) {
 
 function projectOptions(
   paths: Sandbox,
-  executor: (command: string, args: readonly string[]) => never,
+  executor: PiCommandExecutor,
 ): PiSetupOptions {
   return {
     scope: 'project',
     projectRoot: paths.projectRoot,
-    cwd: paths.projectRoot,
+    cwd: paths.base,
     homeDir: paths.homeDir,
     env: paths.env,
     packageRoot: paths.packageRoot,
@@ -197,7 +198,7 @@ function projectOptions(
         extensionSha256: 'b'.repeat(64),
       },
     }),
-  } as PiSetupOptions;
+  };
 }
 
 const inside = (root: string, path: string) =>
@@ -208,9 +209,7 @@ describe('Pi project-scope setup', () => {
   test('plans native -l installs and project-only targets', () => {
     const paths = sandbox();
     const native = nativePi(paths);
-    const plan = buildPiSetupPlan(
-      projectOptions(paths, native.executor as never),
-    );
+    const plan = buildPiSetupPlan(projectOptions(paths, native.executor));
 
     expect(plan.blockers).toEqual([]);
     const commands = plan.items.flatMap((item) =>
@@ -255,7 +254,7 @@ describe('Pi project-scope setup', () => {
     };
 
     const result = applyPiSetup(
-      buildPiSetupPlan(projectOptions(paths, native.executor as never)),
+      buildPiSetupPlan(projectOptions(paths, native.executor)),
     );
 
     expect(result.error).toBeUndefined();
@@ -324,7 +323,7 @@ describe('Pi project-scope setup', () => {
     const before = snapshot(paths.piAgentDir);
 
     const result = applyPiSetup(
-      buildPiSetupPlan(projectOptions(paths, native.executor as never)),
+      buildPiSetupPlan(projectOptions(paths, native.executor)),
     );
 
     expect(result.error).toBeUndefined();
@@ -366,9 +365,8 @@ describe('Pi project-scope setup', () => {
     writeFileSync(userSettings, JSON.stringify({ packages: [incumbent] }));
     const before = snapshot(paths.piAgentDir);
 
-    const plan = buildPiSetupPlan(
-      projectOptions(paths, native.executor as never),
-    );
+    const execute = vi.fn<PiCommandExecutor>(native.executor);
+    const plan = buildPiSetupPlan(projectOptions(paths, execute));
     expect(plan.blockers).toEqual([]);
     expect(
       plan.items.filter((item) => item.command?.args[0] === 'remove'),
@@ -384,8 +382,14 @@ describe('Pi project-scope setup', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.success).toBe(true);
-    expect(native.calls.filter((call) => call[1] === 'remove')).toEqual([
-      ['pi', 'remove', incumbent, '-l', '--approve'],
+    expect(
+      execute.mock.calls.filter(([, args]) => args[0] === 'remove'),
+    ).toEqual([
+      [
+        'pi',
+        ['remove', incumbent, '-l', '--approve'],
+        { cwd: paths.projectRoot },
+      ],
     ]);
     expect(snapshot(paths.piAgentDir)).toEqual(before);
   });
@@ -400,8 +404,7 @@ describe('Pi project-scope install command', () => {
       xdg: snapshot(paths.xdg),
       home: snapshot(paths.homeDir),
     };
-    const verify = projectOptions(paths, native.executor as never)
-      .verifyFirstParty as never;
+    const { verifyFirstParty: verify } = projectOptions(paths, native.executor);
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const installSkill = vi.fn(() => ({
       status: 'installed' as const,

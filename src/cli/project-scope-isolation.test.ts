@@ -29,42 +29,35 @@ import { loadOpenCodeDependencies } from '../opencode/context';
 import piExtension from '../pi';
 
 type NativeCall = {
-  /** Which seam captured the call. */
-  seam: 'spawn' | 'pi-executor';
   command: string;
   args: string[];
   cwd?: string;
+  piHome?: string;
 };
 const native = vi.hoisted(() => ({
-  calls: [] as {
-    seam: string;
-    command: string;
-    args: string[];
-    cwd?: string;
-  }[],
+  calls: [] as NativeCall[],
   handler: undefined as
     | undefined
-    | ((call: {
-        seam: string;
-        command: string;
-        args: string[];
-        cwd?: string;
-      }) => { status: number; stdout: string; stderr: string }),
+    | ((call: NativeCall) => {
+        status: number;
+        stdout: string;
+        stderr: string;
+      }),
 }));
 
-// Single native boundary for claude, `npx skills` and any default executor.
+// Single native boundary for Claude, Pi and `npx skills`.
 vi.mock('node:child_process', async (importOriginal) => ({
   ...(await importOriginal<typeof import('node:child_process')>()),
   spawnSync: (
     command: string,
     args: readonly string[] = [],
-    options: { cwd?: string | URL } = {},
+    options: { cwd?: string | URL; env?: NodeJS.ProcessEnv } = {},
   ) => {
     const call = {
-      seam: 'spawn',
       command,
       args: [...args],
-      ...(options.cwd !== undefined ? { cwd: String(options.cwd) } : {}),
+      cwd: options.cwd?.toString(),
+      piHome: options.env?.PI_CODING_AGENT_DIR,
     };
     native.calls.push(call);
     const result = native.handler?.(call) ?? {
@@ -92,7 +85,7 @@ import { readInstallLedger } from './install-ledger';
 import { getProjectInstallLedgerPath } from './install-scope';
 import { resolveExecutingPackageVersion } from './package-version';
 import { parseCliArgs } from './parser';
-import { buildPiSetupPlan, PI_PACKAGE_SPECS } from './pi-install';
+import { PI_PACKAGE_SPECS } from './pi-install';
 import { readPiPackageReceipt } from './pi-package-receipt';
 import { PI_SPECIALIST_NAMES } from './pi-resources';
 import {
@@ -329,6 +322,8 @@ const commandLine = (call: Pick<NativeCall, 'command' | 'args'>): string =>
   [call.command, ...call.args].join(' ');
 const isSkillsCall = (call: NativeCall): boolean =>
   /\bskills add\b/.test(commandLine(call));
+const isPiProbe = ({ command, args }: NativeCall): boolean =>
+  command === 'pi' && args[0] === '--mode';
 
 /** `npx skills add ...`: writes the skill where the CLI would for this scope. */
 function fakeSkillsCli(sandbox: Sandbox, host: Host, call: NativeCall) {
@@ -406,6 +401,18 @@ function fakePi(sandbox: Sandbox) {
     const { command, args } = call;
     if (command === 'node') return ok('v22.19.0');
     if (args[0] === '--version') return ok('1.5.0');
+    if (args[0] === '--mode') {
+      const hash = (path: string) =>
+        createHash('sha256').update(readFileSync(path)).digest('hex');
+      return ok(
+        JSON.stringify({
+          systemPrompt: `${PI_ROOT_START}probe${PI_ROOT_END}`,
+          hookCount: 1,
+          manifestSha256: hash(join(sandbox.packageRoot, 'package.json')),
+          extensionSha256: hash(join(sandbox.packageRoot, 'dist', 'pi.js')),
+        }),
+      );
+    }
     if (args[0] === 'install') {
       const source = args[1] ?? '';
       const spec = PI_PACKAGE_SPECS.find((pkg) => pkg.source === source);
@@ -515,61 +522,11 @@ function installDependencies(
     }),
     ...(host === 'pi'
       ? {
-          piCommandExecutor: piExecutor(sandbox),
           inspectPiPackageSkills: () =>
             ({ success: true, skills: [], issues: [] }) as never,
-          verifyPiFirstParty: verifyPiPackage,
         }
       : {}),
   };
-}
-
-/**
- * Stand-in for the real-Pi load probe (a native `pi` execution). Hashes are
- * computed from the sandbox package so later receipt checks stay truthful.
- */
-function verifyPiPackage(input: {
-  source: string;
-  installSource: string;
-  version: string;
-  packageRoot: string;
-  scope?: 'user' | 'project';
-}) {
-  const hash = (path: string) =>
-    createHash('sha256').update(readFileSync(path)).digest('hex');
-  return {
-    success: true as const,
-    receipt: {
-      schemaVersion: 1 as const,
-      owner: 'thoth-agents' as const,
-      scope: input.scope ?? ('user' as const),
-      packageName: 'thoth-agents' as const,
-      source: input.source,
-      installSource: input.installSource,
-      version: input.version,
-      manifestSha256: hash(join(input.packageRoot, 'package.json')),
-      extensionSha256: hash(join(input.packageRoot, 'dist', 'pi.js')),
-    },
-  };
-}
-
-/** Pi's own seam (no cwd in its signature); recorded alongside spawn calls. */
-function piExecutor(sandbox: Sandbox) {
-  const fake = fakePi(sandbox);
-  return ((command: string, args: readonly string[]) => {
-    const call: NativeCall = {
-      seam: 'pi-executor',
-      command,
-      args: [...args],
-    };
-    native.calls.push(call);
-    const result = fake(call);
-    return {
-      exitCode: result.status,
-      stdout: result.stdout,
-      stderr: result.stderr,
-    };
-  }) as never;
 }
 
 async function runInstall(
@@ -577,13 +534,14 @@ async function runInstall(
   host: Host,
   provider: ReturnType<typeof providerSeam>,
 ): Promise<number> {
+  const parsed = parseCliArgs([
+    'install',
+    ...scopeArgs(sandbox, host),
+    '--no-tui',
+  ]);
+  if (parsed.command !== 'install') throw new Error('Expected install args');
   return install(
-    {
-      tui: false,
-      agent: host,
-      scope: 'project',
-      projectRoot: sandbox.project,
-    } as never,
+    parsed.installArgs,
     installDependencies(sandbox, provider, host),
   );
 }
@@ -601,7 +559,7 @@ async function runOperation(
     '--apply',
   ]);
   const operationContext = () => ({
-    cwd: sandbox.project,
+    cwd: host === 'pi' ? process.cwd() : sandbox.project,
     env: {
       HOME: sandbox.home,
       USERPROFILE: sandbox.home,
@@ -613,9 +571,6 @@ async function runOperation(
     ...(host === 'pi'
       ? {
           packageRoot: sandbox.packageRoot,
-          piCommandExecutor: piExecutor(sandbox),
-          buildPiSetupPlan: (options: Parameters<typeof buildPiSetupPlan>[0]) =>
-            buildPiSetupPlan({ ...options, verifyFirstParty: verifyPiPackage }),
           inspectPiPackageSkills: () => ({
             success: true,
             skills: [],
@@ -706,7 +661,7 @@ function expectNativeCommandsAreProjectScoped(
   for (const call of calls) {
     const line = commandLine(call);
     expect(line, line).not.toContain('--global');
-    expect(line, line).not.toContain('--no-approve');
+    if (!isPiProbe(call)) expect(line, line).not.toContain('--no-approve');
     expect(line, line).not.toContain('--scope user');
     if (isSkillsCall(call)) {
       // npx skills add ... (project install: no --global, root-pinned)
@@ -721,6 +676,7 @@ function expectNativeCommandsAreProjectScoped(
       continue;
     }
     if (call.command === 'pi') {
+      expect(call.cwd, line).toBe(sandbox.project);
       const mutation = ['install', 'remove', 'update'].includes(
         call.args[0] ?? '',
       );
@@ -774,6 +730,7 @@ afterEach(() => {
 describe.each(HOSTS)('project-scope isolation: %s', (host) => {
   test('install, update (apply) and sync write only under the project root', async () => {
     const sandbox = createSandbox();
+    expect(sandbox.project).not.toBe(process.cwd());
     const provider = providerSeam();
     native.handler = nativeHandler(sandbox, host);
     const before = digest(sandbox.userRoot);
@@ -840,6 +797,27 @@ describe.each(HOSTS)('project-scope isolation: %s', (host) => {
         .status,
     ).toBe('valid');
   });
+});
+
+test('Pi first-party native verification uses --project-root without changing probe isolation', async () => {
+  const sandbox = createSandbox();
+  expect(sandbox.project).not.toBe(process.cwd());
+  native.handler = nativeHandler(sandbox, 'pi');
+
+  expect(await runInstall(sandbox, 'pi', providerSeam())).toBe(0);
+
+  const probes = native.calls.filter(isPiProbe);
+  expect(probes).toEqual([
+    expect.objectContaining({
+      cwd: sandbox.project,
+      args: expect.arrayContaining([
+        '--no-approve',
+        '--offline',
+        '--no-extensions',
+      ]),
+      piHome: expect.stringContaining('thoth-pi-observer-'),
+    }),
+  ]);
 });
 
 describe('project-scope isolation: runtime startup', () => {
@@ -947,10 +925,6 @@ describe('project-scope isolation: provider contract', () => {
   // project-scope contract (scope flag + project root) and writes nothing
   // under the user roots once S-8b lands.
   test.todo('provider uses project-scope thoth-mem contract (S-8b)');
-
-  test.todo(
-    'Pi native commands are pinned to the project root (cwd) - PiCommandExecutor carries no cwd today',
-  );
 
   test.each(
     HOSTS,

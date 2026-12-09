@@ -367,12 +367,12 @@ function piStatusExecutor(
     process.platform === 'win32'
       ? findPiWindowsCli({ env, timeout })
       : undefined;
-  return (command, args) => {
+  return (command, args, options) => {
     const cli = command === 'pi' ? windowsPiCli : undefined;
     const result = spawnSync(
       cli ? process.execPath : command,
       cli ? [cli, ...args] : [...args],
-      { windowsHide: true, encoding: 'utf8', timeout, env },
+      { windowsHide: true, encoding: 'utf8', timeout, env, cwd: options?.cwd },
     );
     return {
       exitCode: result.status,
@@ -449,7 +449,10 @@ function statusFromPlan(
     context.piCommandExecutor ??
     piStatusExecutor(context, isProject ? undefined : plan.paths.piRoot);
   const node = execute('node', ['--version']);
-  const pi = execute('pi', ['--version']);
+  const projectRoot = plan.paths.projectRoot;
+  const pi = projectRoot
+    ? execute('pi', ['--version'], { cwd: projectRoot })
+    : execute('pi', ['--version']);
   // Status is read-only: project scope reads the project settings instead of
   // asking Pi to trust the project through `pi list --approve`.
   const packages = isProject

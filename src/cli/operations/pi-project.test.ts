@@ -131,7 +131,11 @@ function projectFixture() {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
   }
-  const calls: string[][] = [];
+  const calls: Array<{
+    command: string;
+    args: readonly string[];
+    cwd?: string;
+  }> = [];
   const context: PiOperationContext = {
     cwd: base,
     scope: 'project',
@@ -139,8 +143,8 @@ function projectFixture() {
     homeDir,
     env: { PI_CODING_AGENT_DIR: piAgentDir, XDG_CONFIG_HOME: xdg },
     packageRoot,
-    piCommandExecutor: (command, args) => {
-      calls.push([command, ...args]);
+    piCommandExecutor: (command, args, options) => {
+      calls.push({ command, args, cwd: options?.cwd });
       if (command === 'node')
         return { exitCode: 0, stdout: 'v24.20.0', stderr: '' };
       return { exitCode: 0, stdout: '1.5.0', stderr: '' };
@@ -177,9 +181,10 @@ describe('Pi project-scope operations', () => {
     expect(byLabel('First-party Pi configured source')?.state).toBe(
       'installed',
     );
-    // Read-only: no native package listing, therefore no --approve trust.
-    expect(fixture.calls.some((call) => call.includes('list'))).toBe(false);
-    for (const call of fixture.calls) expect(call).not.toContain('--approve');
+    // Read-only: probe only the runtime, without native package listing or trust.
+    expect(fixture.calls.filter(({ command }) => command === 'pi')).toEqual([
+      { command: 'pi', args: ['--version'], cwd: fixture.projectRoot },
+    ]);
     // Managed targets are project-local.
     const mcp = status.targets.find((target) =>
       target.label?.includes('MCP entry'),

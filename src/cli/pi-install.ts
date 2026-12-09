@@ -181,6 +181,7 @@ export interface PiCommandResult {
 export type PiCommandExecutor = (
   command: string,
   args: readonly string[],
+  options?: { cwd?: string },
 ) => PiCommandResult;
 
 export interface PiSetupOptions extends PiPathOptions {
@@ -191,15 +192,7 @@ export interface PiSetupOptions extends PiPathOptions {
   runtimePackageRoot?: string;
   firstPartySource?: string;
   receiptOptions?: PiPackageReceiptOptions;
-  verifyFirstParty?: (input: {
-    source: string;
-    installSource: string;
-    version: string;
-    packageRoot: string;
-    scope?: InstallScope;
-  }) =>
-    | { success: true; receipt: PiPackageReceipt }
-    | { success: false; error: string };
+  verifyFirstParty?: typeof verifyPiFirstPartyPackage;
 }
 
 export interface PiSetupPlanItem {
@@ -266,6 +259,7 @@ export function verifyPiFirstPartyPackage(input: {
   version: string;
   packageRoot: string;
   scope?: InstallScope;
+  projectRoot?: string;
 }):
   | { success: true; receipt: PiPackageReceipt }
   | { success: false; error: string } {
@@ -343,10 +337,12 @@ export function verifyPiFirstPartyPackage(input: {
     // Pi supplies native peer modules through its extension loader. A bare
     // Node import is not a valid loadability check for a native extension;
     // the receipt-bound real-Pi observation below must prove successful loading.
+    // Its startup hooks still resolve project paths from cwd, even without -l.
     const observation = observePiNativeRoot({
       extensionPath,
       manifestSha256,
       extensionSha256,
+      cwd: input.scope === 'project' ? input.projectRoot : undefined,
     });
     if (observation.state !== 'observed-at-install')
       throw new Error(observation.basis.join('; '));
@@ -1654,10 +1650,7 @@ function matchesInstallSource(
     : candidate.source === installSource;
 }
 
-function defaultCommandExecutor(
-  command: string,
-  args: readonly string[],
-): PiCommandResult {
+const defaultCommandExecutor: PiCommandExecutor = (command, args, options) => {
   let executable = command;
   let executableArgs = [...args];
   if (process.platform === 'win32' && command === 'pi') {
@@ -1671,6 +1664,7 @@ function defaultCommandExecutor(
     windowsHide: true,
     encoding: 'utf8',
     timeout: PI_COMMAND_TIMEOUT_MS,
+    cwd: options?.cwd,
     // Like the SDK's cross-spawn, support npm/pnpm's Windows command shims
     // for the offline metadata queries used by package resolution.
     shell:
@@ -1683,7 +1677,7 @@ function defaultCommandExecutor(
     stderr: result.stderr ?? '',
     error: result.error,
   };
-}
+};
 
 export { writePiManagedText } from './pi-managed-write';
 
@@ -1703,6 +1697,11 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
   const execute = plan.options.commandExecutor ?? defaultCommandExecutor;
   const scope = plan.paths.scope;
   const isProject = scope === 'project';
+  const projectRoot = plan.paths.projectRoot;
+  const executePi = (args: readonly string[]) =>
+    projectRoot
+      ? execute('pi', args, { cwd: projectRoot })
+      : execute('pi', args);
   const flags = piScopeFlags(scope);
   const listArgs = piListArgs(scope);
   const classify = (
@@ -1742,7 +1741,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
       throw new Error(
         `Node.js >=${PI_NODE_MINIMUM} is required; observed ${node.stdout.trim() || node.stderr.trim() || 'unavailable'}.`,
       );
-    const pi = execute('pi', ['--version']);
+    const pi = executePi(['--version']);
     if (
       pi.exitCode !== 0 ||
       !isVersionAtLeast(pi.stdout.trim(), PI_MINIMUM_VERSION)
@@ -1754,7 +1753,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
     const desiredSource =
       plan.options.firstPartySource ??
       getPiFirstPartySource(plan.options.expectedVersion ?? '');
-    const before = execute('pi', listArgs);
+    const before = executePi(listArgs);
     if (before.exitCode !== 0)
       throw new Error(
         `Unable to inspect Pi package ownership before mutation: ${before.stderr}`,
@@ -1938,14 +1937,14 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
         };
     }
 
-    const installed = execute('pi', ['install', desiredSource, ...flags]);
+    const installed = executePi(['install', desiredSource, ...flags]);
     if (installed.exitCode !== 0)
       throw new Error(
         `Failed to install ${desiredSource}: ${installed.stderr.trim() || 'unknown Pi error'}`,
       );
     installedPackages.push(desiredSource);
     try {
-      const listed = execute('pi', listArgs);
+      const listed = executePi(listArgs);
       const configuredAfter = parsePiPackageList(listed.stdout);
       const firstPartyAfter = getPiFirstPartyPackages(
         configuredAfter.filter(
@@ -1995,6 +1994,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
         version: plan.options.expectedVersion ?? packageVersionFor(packageRoot),
         packageRoot,
         scope,
+        ...(projectRoot ? { projectRoot } : {}),
       });
       if (!verified.success) throw new Error(verified.error);
       const committed = writePiPackageReceipt(verified.receipt, receiptOptions);
@@ -2010,9 +2010,9 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
           ? receipt.receipt.installSource
           : undefined;
       const rollback = restoreSource
-        ? execute('pi', ['install', restoreSource, ...flags])
-        : execute('pi', ['remove', desiredSource, ...flags]);
-      const afterRollback = execute('pi', listArgs);
+        ? executePi(['install', restoreSource, ...flags])
+        : executePi(['remove', desiredSource, ...flags]);
+      const afterRollback = executePi(listArgs);
       const rollbackPackages = parsePiPackageList(afterRollback.stdout);
       const restored = (() => {
         if (rollback.exitCode !== 0 || afterRollback.exitCode !== 0)
@@ -2070,7 +2070,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
       changed.push(...migration.changed);
     }
 
-    const replacementListing = execute('pi', listArgs);
+    const replacementListing = executePi(listArgs);
     if (replacementListing.exitCode !== 0)
       throw new Error(
         `Unable to inspect replaced Pi packages: ${replacementListing.stderr.trim() || 'pi list unavailable'}`,
@@ -2112,14 +2112,14 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
         manualRecovery = unpreviewed;
         throw new Error(unpreviewed);
       }
-      const removed = execute('pi', ['remove', incumbent.source, ...flags]);
+      const removed = executePi(['remove', incumbent.source, ...flags]);
       if (removed.exitCode !== 0)
         throw new Error(
           `Failed to remove replaced Pi package ${incumbent.source}: ${removed.stderr.trim() || 'unknown Pi error'}`,
         );
     }
     if (incumbentReplacements.length > 0) {
-      const afterRemoval = execute('pi', listArgs);
+      const afterRemoval = executePi(listArgs);
       const remaining = resolvePiListedPackages(
         afterRemoval.stdout,
         plan.options,
@@ -2152,7 +2152,7 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
 
     for (const pkg of getPiExternalPackageSpecs(plan.options)) {
       const preserveUserCopy = pkg.preserveUserCopy === true;
-      const beforeInstall = execute('pi', listArgs);
+      const beforeInstall = executePi(listArgs);
       if (beforeInstall.exitCode !== 0)
         throw new Error(
           `Unable to inspect ${pkg.packageName} before installation: ${beforeInstall.stderr.trim() || 'pi list unavailable'}`,
@@ -2184,13 +2184,13 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
         );
       const preserving = preserveUserCopy && prior.state === 'installed';
       if (!preserving && !priorSourceMatches) {
-        const result = execute('pi', ['install', pkg.source, ...flags]);
+        const result = executePi(['install', pkg.source, ...flags]);
         if (result.exitCode !== 0)
           throw new Error(
             `Failed to install ${pkg.source}: ${result.stderr.trim() || 'unknown Pi error'}`,
           );
       }
-      const listed = execute('pi', listArgs);
+      const listed = executePi(listArgs);
       const verified =
         listed.exitCode === 0
           ? inspectPiSetupPackage(
@@ -2214,8 +2214,8 @@ export function applyPiSetup(plan: PiSetupPlan): PiApplyResult {
       ) {
         const restoreSource =
           prior.source ?? `npm:${pkg.packageName}@${prior.version}`;
-        const restored = execute('pi', ['install', restoreSource, ...flags]);
-        const restoredListing = execute('pi', listArgs);
+        const restored = executePi(['install', restoreSource, ...flags]);
+        const restoredListing = executePi(listArgs);
         const restoredEvidence =
           restored.exitCode === 0 && restoredListing.exitCode === 0
             ? inspectPiExternalPackage(

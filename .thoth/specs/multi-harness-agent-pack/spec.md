@@ -52,23 +52,23 @@ Before substantive execution, the root MUST shape bounded ready and blocked lane
 
 ### Requirement: Keep role permissions explicit
 
-The Pi extension and specialist definitions MUST apply the strongest native root and child tool controls available while stating that extension execution, root injection, resource materialization, process credentials, filesystem, and network access remain within the invoking user's privileges and are not an OS sandbox. Child tool registration filtered by `tools`, `disallowed_tools`, configuration and native `subagent_*` exclusions MAY be reported as runtime-verified registry filtering; all other role restrictions MUST be reported as instruction-level rather than unverified enforcement. Global @thoth-agents/pi-subagents configuration MUST request lean child resources and disabled continuation, preserving unrelated keys; project overrides can supersede global lean and full child resources are unsupported. Root-only lifecycle injection and synchronization MUST remain absent from lean children, while normal root injection remains singular and package skills remain manifest-discovered. Unowned specialist conflicts MUST be preserved/reported. Packed contents MUST remain thoth-owned without external implementations or provider assets, and non-Pi behavior MUST remain unchanged. Obsolete pi-subagents definition and builtin-disablement settings MUST NOT be presented as active @thoth-agents/pi-subagents controls.
+The Pi extension and specialist definitions MUST apply the strongest native root and child tool controls available while stating that extension execution, root injection, resource materialization, process credentials, filesystem, and network access remain within the invoking user's privileges and are not an OS sandbox. Child tool registration filtered by `tools`, `disallowed_tools`, configuration and native `subagent_*` exclusions MAY be reported as runtime-verified registry filtering; all other role restrictions MUST be reported as instruction-level rather than unverified enforcement. @thoth-agents/pi-subagents configuration at the install scope (global `subagents.json` in user scope, `<root>/.pi/subagents.json` in project scope) MUST request lean child resources and disabled continuation, preserving unrelated keys. Project overrides can supersede global lean, and full child resources are unsupported. Root-only lifecycle injection and synchronization MUST remain absent from lean children, while normal root injection remains singular and package skills remain manifest-discovered. Unowned specialist conflicts MUST be preserved/reported. Packed contents MUST remain thoth-owned without external implementations or provider assets, and non-Pi behavior MUST remain unchanged. Obsolete pi-subagents definition and builtin-disablement settings MUST NOT be presented as active @thoth-agents/pi-subagents controls.
 
 #### Scenario: Keep role permissions explicit
 
 - **GIVEN** supported @thoth-agents/pi-subagents configuration and an Oracle definition denying `ask_orchestrator`
-- **WHEN** definitions and guidance are generated
-- **THEN** the denial is described as registry filtering, behavioral role limits as instruction-level, and no unsupported control is claimed as enforced
+- **WHEN** definitions and guidance are generated for user or project scope
+- **THEN** the denial is described as registry filtering, behavioral role limits as instruction-level, lean settings land in that scope's `subagents.json`, and no unsupported control is claimed as enforced 
 
 ### Requirement: Publish a native Pi package with runtime-autonomous assets
 
-The published thoth-agents npm artifact MUST identify as a Pi package, MUST declare exactly one compiled native extension and the five packaged thoth-owned workflow skills through supported Pi manifest fields, MUST ship the four canonical specialist resources, and MUST remain usable from its installed package root without invoking the thoth-agents CLI or network during ordinary Pi runtime. Exactly four attributable specialists MUST be discoverable globally for @thoth-agents/pi-subagents, and the packed-package verifier MUST expect exactly those four; unowned canonical conflicts MUST be preserved/reported. Root injection MUST remain singular without persistent duplicate APPEND_SYSTEM.md, and manifest skills MUST not acquire global copies. Installation MUST verify the exact first-party package before downstream work, preserve zero-mutation preview, block unowned replacement and all downstream work on first-party failure, and restore/verify receipt-bound prior source and path on failed replacement. Explicit normalized local-package-root installation MUST match executing identity/version, verify Pi canonical source and resolved path, complete downstream packages/skills/ledger, omit provider setup and print separate local provider-install guidance.
+The published thoth-agents npm artifact MUST identify as a Pi package, MUST declare exactly one compiled native extension and the five packaged thoth-owned workflow skills through supported Pi manifest fields, MUST ship the four canonical specialist resources, and MUST remain usable from its installed package root without invoking the thoth-agents CLI or network during ordinary Pi runtime. Exactly four attributable specialists MUST be discoverable for @thoth-agents/pi-subagents in the install scope (globally in user scope, under `<root>/.pi/agents` in project scope), and the packed-package verifier MUST expect exactly those four. Unowned canonical conflicts MUST be preserved/reported. Root injection MUST remain singular without persistent duplicate APPEND_SYSTEM.md, and manifest skills MUST not acquire global copies. Installation MUST verify the exact first-party package before downstream work, preserve zero-mutation preview, block unowned replacement and all downstream work on first-party failure, and restore/verify receipt-bound prior source and path on failed replacement. Explicit normalized local-package-root installation MUST match executing identity/version, verify Pi canonical source and resolved path, complete downstream packages/skills/ledger, omit provider setup and print separate local provider-install guidance.
 
 #### Scenario: Publish a native Pi package with runtime-autonomous assets
 
 - **GIVEN** a built package
-- **WHEN** Pi assets are verified with the packed-package verifier
-- **THEN** exactly four @thoth-agents/pi-subagents-compatible definitions (explorer, oracle, designer, worker) ship without copied external implementation and no librarian definition is present
+- **WHEN** Pi assets are verified with the packed-package verifier and installed in user or project scope
+- **THEN** exactly four canonical specialists ship and become discoverable in that scope's agent directory without global copies of manifest skills 
 
 ### Requirement: Publish shared plugin bundles
 
@@ -100,13 +100,13 @@ Claude agents MUST be generated from `src/agents/`. The shared bundle MUST recei
 
 ### Requirement: Preserve native plugin-manager ownership
 
-Pi installation MUST install and verify the exact executing thoth-agents package through pi install before installing the selected compatible separately packaged `@thoth-agents/pi-subagents` and research packages; MUST treat one schema-validated thoth-agents Pi-package receipt as the sole authority for replacing or removing an existing global first-party source; MUST reject an unowned, ambiguous, project-local, or receipt-inconsistent first-party source before mutation; and MUST use external packages' public native surfaces without vendoring, patching, copying their internals, or reimplementing execution, concurrency, task/history, research, or provider lifecycle in the root package. The adopted runtime source is maintained separately under pi-packages and MUST remain outside the root packed artifact. Configured incompatible incumbents pi-subagents or pi-subagents-j0k3r MUST block before mutation with manual native recovery, never automatic removal. Dry-run MUST mutate nothing; first-party verification failure MUST block downstream steps; replacement failure MUST restore and verify the prior receipt-bound source and report compensation failure. Packed contents MUST remain thoth-owned root assets and external package references, and non-Pi installation/runtime behavior MUST remain unchanged. Explicit local runtime roots MUST be validated and installed through native package management without requiring npm publication or silently falling back to npm.
+Pi installation MUST install and verify the exact executing thoth-agents package through pi install, with native `-l` in project scope, before installing the selected compatible separately packaged `@thoth-agents/pi-subagents` and research packages in the same scope. It MUST treat one schema-validated thoth-agents Pi-package receipt for the install scope (user receipt for user scope, `<root>/.thoth-agents/pi-package.json` for project scope) as the sole authority for replacing or removing an existing first-party source in that scope. It MUST reject an unowned, ambiguous or receipt-inconsistent first-party source before mutation, and in user scope also a project-local one. It MUST use external packages' public native surfaces without vendoring, patching, copying their internals, or reimplementing execution, concurrency, task/history, research, or provider lifecycle in the root package. The adopted runtime source is maintained separately under pi-packages and MUST remain outside the root packed artifact. Configured incompatible incumbents pi-subagents or pi-subagents-j0k3r MUST block before mutation with manual native recovery, never automatic removal. Dry-run MUST mutate nothing; first-party verification failure MUST block downstream steps; replacement failure MUST restore and verify the prior receipt-bound source and report compensation failure. Packed contents MUST remain thoth-owned root assets and external package references, and non-Pi installation/runtime behavior MUST remain unchanged except for the shared scope option. Explicit local runtime roots MUST be validated and installed through native package management without requiring npm publication or silently falling back to npm.
 
 #### Scenario: Preserve native plugin-manager ownership
 
 - **GIVEN** the adopted runtime is available in the checkout
-- **WHEN** local Pi setup is planned and applied
-- **THEN** it installs and verifies that runtime by local path without resolving an unpublished npm package
+- **WHEN** local Pi setup is planned and applied in user or project scope
+- **THEN** it installs and verifies that runtime by local path in that scope without resolving an unpublished npm package, and a project-scope run records its receipt under `<root>/.thoth-agents/` 
 
 ### Requirement: Distinguish capability gaps from generation failure
 
@@ -126,13 +126,13 @@ evidence as supported, degraded, or unsupported.
 
 ### Requirement: Use OpenAI as the only OpenCode built-in profile
 
-Generated OpenCode model configuration MUST contain only the `openai` built-in profile for the five-role roster (orchestrator, explorer, oracle, designer, worker) in the global profiles file. It MUST NOT generate Kimi, Copilot, ZAI/GLM, or mixed-provider mappings, and MUST NOT write `preset` or `presets` keys.
+Generated OpenCode model configuration MUST contain only the `openai` built-in profile for the five-role roster (orchestrator, explorer, oracle, designer, worker) in the install scope's profiles file: the global profiles file in user scope, `<root>/.opencode/thoth/profiles.json` in project scope. It MUST NOT generate Kimi, Copilot, ZAI/GLM, or mixed-provider mappings, and MUST NOT write `preset` or `presets` keys.
 
 #### Scenario: Use OpenAI as the only OpenCode built-in profile
 
-- **GIVEN** a fresh OpenCode install
+- **GIVEN** a fresh OpenCode install in user or project scope
 - **WHEN** thoth-agents writes model configuration
-- **THEN** the global profiles file contains the `openai` profile for the five roles and no `librarian` entry, and thoth-agents.json contains no `preset` or `presets` key
+- **THEN** that scope's profiles file contains the `openai` profile for the five roles and no `librarian` entry, and that scope's thoth-agents.json contains no `preset` or `presets` key 
 
 ### Requirement: Bundle the proportional SDD contract
 
@@ -500,13 +500,13 @@ Default root and specialist instructions for every supported harness MUST state 
 
 ### Requirement: Migrate retired librarian tool customizations
 
-Configuration, profiles and tool overrides that still name `librarian` MUST NOT fail installation, loading or rendering. Librarian allowed tools MUST be merged into Explorer once and additively in Pi (every global definition `tools` entry absent from Explorer, shipped or custom, from a thoth-owned live file, edited or not, or retirement backup, recorded by source digest in the Explorer definition in the same write; and, at Pi startup, the startup project's `.pi/subagents.json` `tools.add`) and OpenCode (global and current project `tools.json` `allow` rules, placed before Explorer's own rules). Grants that Explorer's own restrictions deny MUST NOT be migrated or reported as effective; librarian restrictions MUST NOT be migrated; the retired overlay and `tools.json` entries MUST be removed in the same write that migrates them; every migration MUST warn with the file, added tools, blocked grants and unmigrated restrictions; a recorded migration MUST NOT reapply; malformed or unowned files MUST be left untouched with a diagnostic; other librarian fields such as models MUST be ignored with a warning stating that librarian was merged into explorer.
+Configuration, profiles and tool overrides that still name `librarian` MUST NOT fail installation, loading or rendering. Librarian allowed tools MUST be merged into Explorer once and additively in Pi and OpenCode. In Pi, the sources are every global definition `tools` entry absent from Explorer (shipped or custom, from a thoth-owned live file, edited or not, or retirement backup), recorded by source digest in the Explorer definition in the same write, and, at Pi startup, the startup project's `.pi/subagents.json` `tools.add`. In OpenCode, the sources are global and current project `tools.json` `allow` rules, placed before Explorer's own rules. When the runtime is project-scoped, both harnesses MUST migrate only project files and MUST leave global definitions and the global `tools.json` unchanged. Grants that Explorer's own restrictions deny MUST NOT be migrated or reported as effective; librarian restrictions MUST NOT be migrated; the retired overlay and `tools.json` entries MUST be removed in the same write that migrates them; every migration MUST warn with the file, added tools, blocked grants and unmigrated restrictions; a recorded migration MUST NOT reapply; malformed or unowned files MUST be left untouched with a diagnostic; other librarian fields such as models MUST be ignored with a warning stating that librarian was merged into explorer.
 
 #### Scenario: Migrate retired librarian tool customizations
 
-- **GIVEN** a Pi project whose `.pi/subagents.json` adds `powershell` to `thoth-librarian` and removes `bash`, a customized global Explorer without `web_search`, and a retired global `thoth-librarian.md.bak` listing `web_search` and `mcp__codegraph`
-- **WHEN** Pi starts in that project, the user removes `mcp__codegraph` from Explorer, and Pi starts again
-- **THEN** after the first start Explorer has `powershell` in the project overlay and `web_search` and `mcp__codegraph` in its global tools, keeps `bash`, the librarian overlay entry is gone, and file-scoped warnings list the global moves and the project moves with the unmigrated `bash` removal; the second start changes nothing and does not re-add `mcp__codegraph`
+- **GIVEN** a project-scoped OpenCode or Pi runtime whose global `tools.json` or global definitions contain migratable librarian grants
+- **WHEN** the runtime starts and refreshes
+- **THEN** only project files are migrated and the global files remain byte-identical, while a user-scope runtime keeps migrating global and project files as before 
 
 ### Requirement: Carry the user request to specialists
 

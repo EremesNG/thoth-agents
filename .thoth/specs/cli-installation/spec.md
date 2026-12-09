@@ -8,13 +8,13 @@ Durable behavioral contract for `cli-installation`.
 
 ### Requirement: Provider setup policy
 
-Published installers MUST invoke `npx -y thoth-mem@>=0.7.0 setup <opencode|codex|claude|pi> --json`, passing the package spec as one literal argument that no shell interprets as redirection, after thoth-agents-owned setup and mandatory external skills, adding `--plan` only for dry-run, and MUST NOT substitute `@latest` or pass the rejected `--scope` option; provider setup is globally scoped by thoth-mem. An explicit Pi `--local-package-root` install MUST omit provider setup, record only thoth-agents completion, and direct the operator to install thoth-mem separately from its own local checkout.
+Published user-scope installers MUST invoke `npx -y thoth-mem@>=0.7.0 setup <opencode|codex|claude|pi> --json`, passing the package spec as one literal argument that no shell interprets as redirection, after thoth-agents-owned setup and mandatory external skills, adding `--plan` only for dry-run, and MUST NOT substitute `@latest`; user-scope provider setup is globally scoped by thoth-mem. Published project-scope installers for Claude Code, OpenCode and Pi MUST invoke the released thoth-mem project-scope setup contract at its minimum version for the same project root. An explicit Pi `--local-package-root` install MUST omit provider setup, record only thoth-agents completion, and direct the operator to install thoth-mem separately from its own local checkout.
 
 #### Scenario: Provider setup policy
 
 - **GIVEN** any supported harness using its published install source
 - **WHEN** its installation reaches provider setup
-- **THEN** it runs `npx -y thoth-mem@>=0.7.0 setup <harness> --json` with the spec as one literal argument, with `--plan` only for dry-run, after thoth-agents-owned setup and required skills
+- **THEN** user scope runs `npx -y thoth-mem@>=0.7.0 setup <harness> --json` and project scope runs the released thoth-mem project-scope setup for the same root, each with `--plan` only for dry-run, after thoth-agents-owned setup and required skills 
 
 ### Requirement: Truthful provider outcome
 
@@ -62,13 +62,13 @@ README, CLI help/status, and routed installation documentation MUST distinguish 
 
 ### Requirement: Activate the applied agents profile
 
-Applying any valid OpenCode model configuration plan MUST materialize a complete `agents` profile in the global profiles file containing the changed assignment plus every unchanged effective role assignment, and MUST make it the global active profile.
+Applying any valid OpenCode model configuration plan MUST materialize a complete `agents` profile in the install scope's profiles file containing the changed assignment plus every unchanged effective role assignment, and MUST make it that scope's active profile. User scope uses the global profiles file and global active profile. Project scope uses `<root>/.opencode/thoth/profiles.json` and the project pin, and leaves the global profiles file unchanged.
 
 #### Scenario: Activate the applied agents profile
 
 - **GIVEN** the global active profile is `openai`
-- **WHEN** the user applies one edited role
-- **THEN** the global profiles file activates `agents` and its `agents` profile contains the change plus every unchanged effective role
+- **WHEN** the user applies one edited role in user scope, or in project scope for `<root>`
+- **THEN** the profiles file of that scope activates `agents` and its `agents` profile contains the change plus every unchanged effective role, and a project-scope apply leaves the global profiles file byte-identical 
 
 ### Requirement: Materialize the complete effective roster
 
@@ -326,13 +326,13 @@ CLI and TUI status, install, Update, Sync, and specialist model/effort operation
 
 ### Requirement: Provide a bounded hybrid research stack
 
-Complete Pi setup MUST install and verify pinned pi-web-access and pi-mcp-adapter. Web research MUST remain a native extension; the managed global grep entry MUST retain https://mcp.grep.app, legacy protocol, lazy lifecycle, and proxy-only tools, and the managed global context7 entry MUST use https://mcp.context7.com/mcp, auto protocol, lazy lifecycle, proxy-only tools and an optional `CONTEXT7_API_KEY` header read from the environment. Unrelated MCP configuration and operator credentials MUST remain untouched. Status MUST distinguish Context7, web access, and grep evidence independently, MUST NOT require EXA_API_KEY merely for web package availability, and MUST NOT infer live provider success from package or entry presence.
+Complete Pi setup MUST install and verify pinned pi-web-access and pi-mcp-adapter. Web research MUST remain a native extension. The managed grep entry, written to the global MCP config in user scope or to the pi-mcp-adapter project config under the project root in project scope, MUST retain https://mcp.grep.app, legacy protocol, lazy lifecycle, and proxy-only tools. The managed context7 entry, written to the same scope's config, MUST use https://mcp.context7.com/mcp, auto protocol, lazy lifecycle, proxy-only tools and an optional `CONTEXT7_API_KEY` header read from the environment. Unrelated MCP configuration and operator credentials MUST remain untouched, and project scope MUST NOT modify the global MCP config. Status MUST distinguish Context7, web access, and grep evidence independently, MUST NOT require EXA_API_KEY merely for web package availability, and MUST NOT infer live provider success from package or entry presence.
 
 #### Scenario: Provide a bounded hybrid research stack
 
 - **GIVEN** a global MCP config with an unrelated server
-- **WHEN** complete Pi setup runs
-- **THEN** context7 and grep entries are written, the unrelated server is unchanged and no Context7 extension package is requested
+- **WHEN** complete Pi setup runs in user scope or in project scope
+- **THEN** context7 and grep entries are written to that scope's config, the unrelated server is unchanged, a project-scope run leaves the global MCP config byte-identical, and no Context7 extension package is requested 
 
 ### Requirement: Install selected Pi interaction and web extensions
 
@@ -423,3 +423,23 @@ Pi managed agent sync MUST replace the retired Context7 grants `mcp__context7__q
 - **GIVEN** an installed managed explorer with tools `read, mcp__context7__query_docs, mcp__context7__resolve_library_id, mcp__context7, mcp, custom_tool`
 - **WHEN** Pi install sync runs
 - **THEN** the tools become `read, mcp__context7, mcp, custom_tool` and a backup of the previous file exists
+
+### Requirement: Project-scoped installation
+
+`install`, `update`, `sync` and `status` for Claude Code, OpenCode and Pi MUST accept `--scope=project` with an absolute project root (default cwd). They MUST write activation, configuration, specialists, external skills, research MCP, the ledger and receipts only under that root, with no Thoth-owned global write. Host- and package-owned caches and runtime preference stores are outside this guarantee.
+
+#### Scenario: Project-scoped installation
+
+- **GIVEN** isolated user config roots and a project directory
+- **WHEN** `thoth-agents install --agent=<claude-code|opencode|pi> --scope=project` is applied
+- **THEN** Thoth-owned state appears only under the project root and no Thoth-owned file under the user roots is created or modified 
+
+### Requirement: Codex is global-only
+
+Codex operations MUST reject `--scope=project` before any plan or mutation with an explicit message that Codex supports only user (global) scope.
+
+#### Scenario: Codex is global-only
+
+- **GIVEN** any Codex operation
+- **WHEN** `--scope=project` is supplied
+- **THEN** the CLI exits non-zero with the global-only message and performs no mutation 

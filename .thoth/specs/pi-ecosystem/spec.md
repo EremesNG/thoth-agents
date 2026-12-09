@@ -264,7 +264,7 @@ the Antigravity bridge MUST report an API-equivalent message cost from raw billi
 
 - **GIVEN** an Antigravity session on a slug absent from the bridge's former mapping (e.g. gemini-4-neon or gemini-pro-orchestrator-neon) and a Junie session
 - **WHEN** turns complete and the user runs `/claude quota` and `/junie quota`
-- **THEN** each Antigravity message cost equals catalog rates for its billing tokens (proxy model for Orchestrator), Junie message cost equals its usage delta, the status line marks both `(sub)`, and each quota command prints without sending a model prompt 
+- **THEN** each Antigravity message cost equals catalog rates for its billing tokens (proxy model for Orchestrator), Junie message cost equals its usage delta, the status line marks both `(sub)`, and each quota command prints without sending a model prompt
 
 ### Requirement: Thoth Pi sidebar
 
@@ -298,13 +298,13 @@ When Thoth theme tool rendering is enabled, the Pi `codemode` tool is drawn by t
 
 ### Requirement: Codemode default activation
 
-The Pi installer enables codemode with mode `on` in global settings unless the user already configured codemode.
+The Pi installer enables codemode with mode `on` in the install scope's settings (global settings in user scope, `<root>/.pi/settings.json` in project scope) unless the user already configured codemode in that scope.
 
 #### Scenario: Codemode default activation
 
-- **GIVEN** global settings without codemode configuration
-- **WHEN** thoth-agents installs for Pi
-- **THEN** `defaultTools` selects codemode (`+codemode` additively, or plain `codemode` in an empty or replacement list) and `codemode.mode` is `on`, while existing user codemode choices and unrelated settings are preserved
+- **GIVEN** settings of the install scope without codemode configuration
+- **WHEN** thoth-agents installs for Pi in user or project scope
+- **THEN** that scope's `defaultTools` selects codemode (`+codemode` additively, or plain `codemode` in an empty or replacement list) and `codemode.mode` is `on`, existing user codemode choices and unrelated settings are preserved, and a project-scope install leaves global settings unchanged 
 
 ### Requirement: Codemode in lean subagent children
 
@@ -944,7 +944,7 @@ The Antigravity bridge MUST set assistant `usage.totalTokens` to wire-reported c
 
 - **GIVEN** an ACP prompt whose usage_update reports used 4743 and whose prompt usage reports input 6781, output 177, thought 126, cacheRead 2476
 - **WHEN** the assistant message is emitted
-- **THEN** totalTokens is 4743, billing output is 303, and the context gauge does not exceed the window 
+- **THEN** totalTokens is 4743, billing output is 303, and the context gauge does not exceed the window
 
 ### Requirement: Subagent metrics label their scope
 
@@ -954,4 +954,4 @@ The `/subagents` Metrics view MUST label Turns with the current attempt and toke
 
 - **GIVEN** a continued subagent task on attempt 3
 - **WHEN** the user opens its Metrics tab
-- **THEN** Turns is labelled with attempt 3 and Input, Output, Cache and Cost are labelled as session totals 
+- **THEN** Turns is labelled with attempt 3 and Input, Output, Cache and Cost are labelled as session totals

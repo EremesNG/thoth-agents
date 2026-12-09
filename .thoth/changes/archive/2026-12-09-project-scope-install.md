@@ -368,23 +368,110 @@ Verdict: `PASS`; Reviewed record SHA-256: 64 lowercase hex characters hashing
 exact UTF-8 bytes before the case-sensitive `## Authorization` heading. Use
 exactly one SHA field line; put notes on separate lines below the fields.
 
-**Reviewer**: PENDING
-**Independent from implementer**: PENDING
-**Verdict**: PENDING
-**Reviewed record SHA-256**: PENDING
+**Reviewer**: oracle
+**Independent from implementer**: Yes
+**Verdict**: PASS
+**Reviewed record SHA-256**: dd43835ffe13f95684d7aadfa4475ba27ab97a5dae140d899f61c716ffefea6e
+
+Final verification history:
+- Round 1 FAIL (F1, F2, F3), task subtask_thoth-oracle_1796790395887_cdcc62df.
+- Round 2 FAIL (F1, split HOME/USERPROFILE).
+- Round 3 FAIL (F1, user skills root alias), task subtask_thoth-oracle_1796836393428_f63b2e4f. The user then amended R-1.
+- Round 4 PASS, task subtask_thoth-oracle_1796836996698_2746b57c, with a validated thoth-gate-verdict (recordDigest match).
 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. Amended R-1 explicitly excludes the user-created global-to-project skills link that caused the sole round-3 failure. No other round-3 evidence violates the amended requirement.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "record",
+      "locator": ".thoth/changes/project-scope-install.md:91-92,139",
+      "claim": "The recorded user decision and amended R-1 expressly allow global visibility through a user-created ~/.agents/skills link into the project.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "source",
+      "locator": "src/cli/skills.ts:109-119,166-188; src/cli/install-scope.ts:173-199,251-289",
+      "claim": "Project skills still install from the project root without --global. The omitted global alias is distinct from a project destination resolving outside the project, which the containment check still rejects.",
+      "basis": "observed",
+      "uncertainty": "Static inspection; native installation was not rerun."
+    },
+    {
+      "id": "E3",
+      "kind": "git",
+      "locator": "1cad586c..cc70b264",
+      "claim": "Only the record's Log and R-1 changed; there is no implementation repair diff to introduce a regression.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E4",
+      "kind": "command",
+      "locator": "skills/thoth-sdd/scripts/validate.mjs --through verify",
+      "claim": "Record validation exited 0, and the raw-byte prefix digest matched the bundled digest function.",
+      "basis": "observed",
+      "uncertainty": ""
+    }
+  ],
+  "verification": [
+    {
+      "check": "Round-3 finding and repair regressions",
+      "method": "Compare the finding with the amended R-1, the project skill write path, and the Git diff.",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2", "E3"],
+      "reason": "The finding is closed by the explicit exception, not by a code fix. No other round-3 evidence fails under that exception."
+    },
+    {
+      "check": "Record validation and binding",
+      "method": "Run the verify-stage validator and independently hash the exact bytes before the Authorization heading.",
+      "outcome": "pass",
+      "evidenceIds": ["E4"],
+      "reason": "Validator exited 0 and both digest calculations agreed."
+    },
+    {
+      "check": "Isolation and operation test rerun",
+      "method": "Reuse the supplied round-3 evidence.",
+      "outcome": "not-run",
+      "evidenceIds": ["E3"],
+      "reason": "The implementation and test inputs did not change."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "root",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/project-scope-install.md",
+    "reviewedRecordSha256": "dd43835ffe13f95684d7aadfa4475ba27ab97a5dae140d899f61c716ffefea6e"
+  }
+}
 ```
 
 After PASS, root pastes the Oracle's unchanged final-verification envelope here.
 
-- S-1: PENDING | check | evidence
+- S-1: PASS | parser/install-scope/operation vitest | scope flags and --project-root for the three hosts; user-scope plans unchanged; R-2 operation tests 123/123 in round 3 (a00f1385, b62145ea)
+- S-2: PASS | Codex operation and parser tests | `--scope=project` rejected before mutation with the global-only message; help and docs updated (a00f1385, ad9b59dc)
+- S-3: PASS | operations/claude-code tests + isolation test | native `--scope project` writes <root>/.claude/settings.json; status checks projectPath; ~/.claude untouched (a00f1385, 104bc7f6)
+- S-4: PASS | operations/opencode + opencode-project-scope tests | project pin/config/profiles; json+jsonc union detection; no global migration (a00f1385, 80837b90); Oracle R-3 PASS
+- S-5: PASS | operations/pi + Pi runtime tests | `-l` installs run from the project root; runtime sync to <root>/.pi/agents only with a matching receipt and isProjectTrusted (91907051, 80837b90); Oracle R-3 PASS
+- S-6: PASS | skills tests + isolation test | `npx skills add` without --global, cwd=root, project destinations verified (4a26346b); amended R-1 PASS in round 4
+- S-7: PASS | ledger/status tests + isolation digests | <root>/.thoth-agents ledger/receipt with scope project; user ledger byte-identical (b62145ea, a00f1385)
+- S-8: PASS | thoth-mem-install tests + live npm check | `thoth-mem@>=0.9.0 setup <host> --scope=project --project-root=<root> --json`, cwd=root; evidence validated against host/scope/root; thoth-mem 0.9.0 published (c54c3dec); Oracle R-4 PASS
+- S-9: PASS | src/cli/tui tests | scope step defaults to user; Codex locked (0fccf0b0)
+- S-10: PASS | src/cli/project-scope-isolation.test.ts | three hosts install/update/sync plus runtime with sandboxed roots; negative control failed as expected; junction and split HOME/USERPROFILE cases; 109 passed in round 3 (104bc7f6, 80837b90, 0d849290)
+- S-11: PASS | pnpm run check:ci 0 errors | README and routed docs describe --scope, --project-root, isolation boundary, .thoth-agents/, trust prompts, Codex global-only, thoth-mem >=0.9.0 (ad9b59dc, c54c3dec)
 - Source: .thoth/specs/cli-installation/spec.md | sha256:aaf855ad30e314e340cf63205261cbfb914b79404bdb41674e142f21f6e31406
 - Source: .thoth/specs/external-required-skills/spec.md | sha256:813ee94a57e8da214ef7e57a5ec76a2ec287b743b05a4cbf3a33e0bbee43f5d5
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:ada503f97cdf4288d634f6d183dedaa7c46541db421698e65805956a1a9ab334
 - Source: .thoth/specs/pi-ecosystem/spec.md | sha256:a2caa2067d182b8239d0786eacc9573378c695aa435637c6d3a3ed86b5cbe1d8
 
-**Archive**: PENDING
+**Archive**: READY

@@ -4,6 +4,12 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [3.1.3] - 2026-12-09
+
+### Fixed
+
+- Preserve the subagent host marker when launching the Codex app-server with a custom environment, so Linux cleanup can find the server even when it is detached.
+
 ## [3.1.2] - 2026-12-03
 
 ### Changed

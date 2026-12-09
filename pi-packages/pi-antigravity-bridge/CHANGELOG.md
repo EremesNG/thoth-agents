@@ -5,6 +5,8 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-09
+
 ### Changed
 
 - Explain how to order extensions when an Antigravity request from a compaction or tree hook has no live owner in a shared-runtime host. Requests without a live owner still fail without falling back to another session.

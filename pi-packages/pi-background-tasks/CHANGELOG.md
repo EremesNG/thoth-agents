@@ -4,6 +4,12 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-09
+
+### Fixed
+
+- Keep background task and command watch environment overrides from replacing the subagent host marker used by Linux process cleanup.
+
 ## [0.8.4] - 2026-12-03
 
 ### Fixed

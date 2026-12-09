@@ -5,6 +5,24 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-09
+
+### Added
+
+- Select the runner for each attempt using `isolation` in project or global `subagents.json`. Set it to `inline` to run children in the parent Pi process.
+
+### Changed
+
+- By default, run child attempts in a separate process so synchronous child work does not stall Pi. A Windows Job Object or POSIX supervisor handles cleanup; this is not a sandbox.
+- Keep one prewarmed host per session. If it fails before readiness, try a cold launch unless the builds differ. If the host cannot start, run the same attempt inline and report why in `subagent_result`. Cancellation and errors after readiness do not trigger inline fallback.
+- Use parent tool renderers for process-hosted tools, with generic rendering when a tool has no registered renderer.
+- Distinguish attempt turn counts from session token and cost totals in the subagent UI.
+
+### Fixed
+
+- Refuse hosts from a different build and parents that do not send a build ID. The attempt falls back inline with a diagnostic to restart Pi after an upgrade or rebuild.
+- Bound process-host output with backpressure and split large snapshot updates into smaller frames.
+
 ## [0.18.0] - 2026-12-03
 
 ### Added

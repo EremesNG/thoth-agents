@@ -4,6 +4,18 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-09
+
+### Added
+
+- Enable process-wide event-loop stall diagnostics with `PI_LAG_DEBUG=1`, including timing for instrumented synchronous work.
+- Add a best-effort sweep for marked subagent processes outside the host's process group. Linux verifies the marker before signaling; macOS reports unverified candidates without signaling them.
+
+### Fixed
+
+- Start the persistent Windows job helper outside the caller's workspace so it does not lock that directory. Jobs still run in their requested directories.
+- Make the marker sweep compatible with TypeScript consumers that enable `noImplicitReturns`.
+
 ## [0.11.0] - 2026-12-03
 
 ### Added

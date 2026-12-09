@@ -5,6 +5,12 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-09
+
+### Added
+
+- Attribute event-loop stalls to Claude transcript reads and history divergence checks when `PI_LAG_DEBUG=1` is enabled.
+
 ## [0.6.2] - 2026-12-03
 
 ### Changed

@@ -1,6 +1,4 @@
-import path from "node:path";
-import { readGlobalMcpConfig } from "../mcp-registration.js";
-import { isPiBridgeName } from "./home.js";
+import { isPiBridgeName, stagedAcpMcpConfig } from "./home.js";
 import type { AcpMcpServer } from "./connection.js";
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -12,18 +10,10 @@ function pairs(value: unknown = {}): Array<{ name: string; value: string }> {
 	return Object.entries(value).map(([name, value]) => ({ name, value: value as string }));
 }
 
-/** ACP does not discover the home's MCP config when session mcpServers is supplied.
- * Read only the effective isolated home; never fall back to the global config. */
+/** Forward only the snapshot captured for this home, never global MCPs on bypass. */
 export function stagedAcpMcpServers(home: string | undefined, log: (message: string) => void = () => {}): AcpMcpServer[] {
-	if (!home) return [];
-	let servers: unknown;
-	try {
-		servers = readGlobalMcpConfig(path.join(home, "config", "mcp_config.json")).mcpServers;
-		if (!record(servers)) throw new Error("invalid servers");
-	} catch {
-		log("mcp-config-skipped: cannot read staged MCP servers");
-		return [];
-	}
+	const servers = stagedAcpMcpConfig(home);
+	if (!servers) return [];
 	const result: AcpMcpServer[] = [];
 	for (const [name, entry] of Object.entries(servers)) {
 		if (isPiBridgeName(name) || (record(entry) && entry.disabled === true)) continue;

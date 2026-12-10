@@ -4,6 +4,10 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- Document batched AskCodex discovery with Pi's codemode `api()` and keep the fallback for older versions.
+
 ## [3.1.3] - 2026-12-09
 
 ### Fixed

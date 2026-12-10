@@ -39,17 +39,24 @@ export interface StageAgyHomeOptions {
 	/** Dir-name prefix: "acp-home" (ACP engine, default) or "agy-home"
 	 *  (stream-json). The sweep accepts both. */
 	prefix?: "acp-home" | "agy-home";
-	/** This session's bridge entry, written ENABLED straight into the staged
-	 *  config (issue #14). Never ride the suppression marker here: the marker
+	/** Stream-json's own bridge entry, written ENABLED into the staged config
+	 *  (issue #14). Never ride the suppression marker here: the marker
 	 *  hides bridges from an agy reading the GLOBAL config, and a private-home
 	 *  agy never reads global - a marker-disabled own entry would break G9
-	 *  silently inside our own home. Omit when the bridge is off. */
+	 *  silently inside our own home. ACP supplies its bridge via RPC instead. */
 	ownBridge?: OwnBridgeEntry;
 }
 
-/** Isolate a spawned agy from per-pid bridge entries in the global MCP
- *  config: the staged home carries the global servers minus every
- *  pi-bridge-*, plus (optionally) exactly this session's bridge entry. */
+// Keep the global snapshot for the life of the home, without publishing it
+// where agy can load it in addition to the ACP session RPC registration.
+const acpMcpSnapshots = new Map<string, Record<string, unknown>>();
+
+export function stagedAcpMcpConfig(home: string | undefined): Readonly<Record<string, unknown>> | undefined {
+	return home ? acpMcpSnapshots.get(home) : undefined;
+}
+
+/** Stage a private home. Stream-json discovers MCPs from the config file;
+ * ACP gets an empty server map there and registers them exclusively via RPC. */
 export function stageAgyHome(opts: StageAgyHomeOptions = {}): string {
 	const geminiHome = opts.geminiHome ?? path.join(os.homedir(), ".gemini");
 	const globalConfigDir = path.join(geminiHome, "config");
@@ -65,20 +72,19 @@ export function stageAgyHome(opts: StageAgyHomeOptions = {}): string {
 		}
 	}
 	const servers = record(config.mcpServers ?? {}, `${globalMcpPath} mcpServers`);
-	const filtered: Record<string, unknown> = Object.fromEntries(
-		Object.entries(servers).filter(([name]) => !isPiBridgeName(name)),
-	);
-	if (opts.ownBridge) {
-		filtered[opts.ownBridge.name] = ownBridgeValue(opts.ownBridge);
+	const prefix = opts.prefix ?? "acp-home";
+	let fileServers: Record<string, unknown> = {};
+	if (prefix === "agy-home") {
+		fileServers = Object.fromEntries(Object.entries(servers).filter(([name]) => !isPiBridgeName(name)));
+		if (opts.ownBridge) fileServers[opts.ownBridge.name] = ownBridgeValue(opts.ownBridge);
 	}
 
 	const parentDir = opts.parentDir ?? agyHomeStagingDir();
-	const prefix = opts.prefix ?? "acp-home";
 	fs.mkdirSync(parentDir, { recursive: true, mode: 0o700 });
 	const staged = fs.mkdtempSync(path.join(parentDir, `${prefix}-${process.pid}-`));
 	try {
 		fs.mkdirSync(path.join(staged, "config"), { mode: 0o700 });
-		fs.writeFileSync(path.join(staged, "config", "mcp_config.json"), JSON.stringify({ ...config, mcpServers: filtered }), { mode: 0o600 });
+		fs.writeFileSync(path.join(staged, "config", "mcp_config.json"), JSON.stringify({ ...config, mcpServers: fileServers }), { mode: 0o600 });
 
 		const appData = path.join(geminiHome, "antigravity-cli");
 		if (fs.existsSync(appData)) linkDirectory(appData, path.join(staged, "antigravity-cli"));
@@ -102,6 +108,7 @@ export function stageAgyHome(opts: StageAgyHomeOptions = {}): string {
 				else if (stat.isFile()) fs.copyFileSync(source, target);
 			}
 		}
+		if (prefix === "acp-home") acpMcpSnapshots.set(staged, servers);
 		return staged;
 	} catch (err) {
 		fs.rmSync(staged, { recursive: true, force: true });
@@ -154,8 +161,8 @@ export function sweepStagedAgyHomes(baseDir: string = agyHomeStagingDir(), alive
 	}
 }
 
-/** Add or refresh this session's own bridge entry in an ALREADY-STAGED
- *  home. Publish atomically because agy watches this config. */
+/** Add or refresh this session's own bridge entry in an already-staged
+ *  stream-json home. Publish atomically because agy watches this config. */
 export function writeOwnBridgeEntry(staged: string, entry: OwnBridgeEntry): void {
 	const cfgPath = path.join(staged, "config", "mcp_config.json");
 	const cfg = record(readGlobalMcpConfig(cfgPath), cfgPath);
@@ -173,6 +180,7 @@ export function writeOwnBridgeEntry(staged: string, entry: OwnBridgeEntry): void
 export function removeStagedAgyHome(staged: string): void {
 	const base = path.basename(staged);
 	if (!base.startsWith("acp-home-") && !base.startsWith("agy-home-")) return;
+	acpMcpSnapshots.delete(staged);
 	try {
 		if (!fs.lstatSync(staged).isDirectory()) return;
 		fs.rmSync(staged, { recursive: true, force: true });

@@ -121,7 +121,7 @@ const BACKGROUND_NAMESPACE = {
   description: "Background processes and watches; discover bg_task_list (inventory), bg_task_log (output), bg_task_stop (cancel), bg_task_clear (dismiss).",
   instructions: [
     ...BACKGROUND_ORCHESTRATION_GUIDELINES,
-    "Deferred tools: use tool_search, or codemode searchTools/describeTool, to discover and call them.",
+    "Deferred tools: use tool_search. In codemode, batch lookups with api('bg_tasks') when available; otherwise use searchTools/describeTool.",
     "bg_task_list lists newest tasks without blocking; nextCursor pages inventory, statusCursor tracks changes/failures.",
     "After a terminal callback, inspect bg_task_status first. Use bg_task_log only if insufficient: default 10-line tail; lines:0 pages retained raw bytes. Retention/capture loss cannot be recovered.",
     "bg_task_stop cancels a watcher or terminates an owned process; foreign/unverifiable ownership requires all:true.",

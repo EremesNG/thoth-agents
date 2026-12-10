@@ -8,7 +8,8 @@
 //   { "mcpServers": { "<name>": { "disabled": false,
 //        "headers": { "x-bridge-token": "..." }, "serverUrl": "http://..." } } }
 //
-// The ACP engine does not use this file (mcpServers ride session/new).
+// ACP snapshots this config while staging but registers MCP servers only via
+// session/new and session/load, leaving its own home MCP server list empty.
 //
 // Merge rules: foreign servers are preserved; corrupt JSON is refused (the
 // file is shared user config - never clobber); writes are atomic.

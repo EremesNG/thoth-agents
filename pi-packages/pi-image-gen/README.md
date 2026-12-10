@@ -29,6 +29,35 @@ Run `/image-gen setup` in a trusted project to pick a provider/model, and
 after editing settings; `/image-gen migrate --dry-run` previews legacy
 configuration migration.
 
+### Model discovery
+
+`setup` and `list` start with the bundled catalog. With an API key and the
+standard provider URL, they add models marked `(discovered)` from Gemini's
+paginated model list and OpenRouter's image model list. Gemini identifies
+candidates by `image` or `nano-banana` in the ID; this is a heuristic, not a
+provider guarantee. Discovered models use generic controls. Setup saves a
+provider-qualified model ID that still works after reload even when live
+discovery is unavailable. To select one manually, use the qualified form, e.g.
+`/image-gen use gemini-api gemini/<model-id>`.
+
+Successful lists are cached in memory for 10 minutes per provider and
+credential. Each lookup has a five-second deadline. Missing credentials, a
+changed base URL, or a request failure leaves the catalog available and shows
+a diagnostic. Discovery sends credentials only to the official Gemini and
+OpenRouter HTTPS endpoints and does not follow redirects. Set
+`pi-image-gen.modelDiscovery` to `false` to use only the catalog, or set
+`pi-image-gen.openRouterDiscovery` to `false` to disable just OpenRouter
+model and capability discovery. Neither setting disables generation.
+
+The bundled [Gemini Nano Banana 3 model][gemini-nano-banana-3] requires a paid
+Gemini API tier and accepts `1K`, `2K`, `4K`, and `8K` output sizes. The adapter
+does not expose Google's native alpha background setting. Large images still
+use the existing output byte limit, and an 8K original may exceed the local
+resize limit. If generation times out at 8K, increase `requestTimeoutMs` (Google
+recommends at least `300000` ms for large images at high thinking levels).
+
+### Settings and outputs
+
 Pi reads `pi-image-gen` settings from `~/.pi/agent/settings.json`, the active
 agent config directory (if different), and trusted project `.pi/settings.json`
 in that order. Put credentials in user or agent settings, or in the
@@ -80,6 +109,8 @@ new or changed inlined dependency.
   and the upstream skill evals.
 - Kept all generation providers, custom routes, both generation skills, and the
   setting-gated sprite tool. The MCP executable exposes generation only.
+- Added Nano Banana 3 to the Gemini catalog and combined the static catalog
+  with bounded live Gemini and OpenRouter discovery in Pi.
 - Replaced `@amaster.ai/pi-shared` with local settings and DNS-pinned HTTP
   helpers; reused the retained bounded response reader. Pi loads one extension
   bundle via its host aliases; the standalone MCP bundle inlines its SDK and
@@ -90,3 +121,4 @@ Licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 [upstream]: https://github.com/abhishek944/astack/tree/33a1cf4d512bd15c8da43441da6b87a69ea52b6c/packages/pi-image-gen
+[gemini-nano-banana-3]: https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3

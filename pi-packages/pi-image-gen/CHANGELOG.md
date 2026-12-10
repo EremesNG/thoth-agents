@@ -4,6 +4,11 @@ Upstream history is preserved separately in [UPSTREAM-CHANGELOG.md](UPSTREAM-CHA
 
 ## [Unreleased]
 
+### Added
+
+- Added paid-tier Gemini Nano Banana 3 to the bundled catalog with up to 8K output.
+- Merged live Gemini and OpenRouter image models into setup and list, with offline catalog fallback and persistent model selection.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

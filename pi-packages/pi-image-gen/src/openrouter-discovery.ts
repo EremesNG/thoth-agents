@@ -1,16 +1,7 @@
 // Modified by thoth-agents; see NOTICE for upstream provenance.
-import { createHash } from 'node:crypto';
-import { readResponseBytes } from './core/response.js';
 import { MAX_GENERATED_IMAGES } from './image-input.js';
-import { bearerHeaders, credentialRedirectMode } from './providers/openai.js';
-import { withDefaultPath } from './url.js';
+import { discoverProviderModels } from './thoth/model-discovery.js';
 import type { ImageModelCapabilities, ResolvedModel } from './types.js';
-
-const DISCOVERY_TIMEOUT_MS = 5_000;
-const CACHE_TTL_MS = 10 * 60_000;
-
-type CacheEntry = { expiresAt: number; capabilities: Partial<ImageModelCapabilities> };
-const cache = new Map<string, CacheEntry>();
 
 /**
  * Best-effort OpenRouter image capability discovery. Failure is deliberately
@@ -21,59 +12,12 @@ export async function discoverOpenRouterCapabilities(
   enabled = true,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Partial<ImageModelCapabilities> | undefined> {
-  const apiKey = resolved.provider.apiKey;
-  if (
-    !enabled ||
-    resolved.provider.api !== 'openrouter' ||
-    (resolved.provider.customAuth?.type !== 'none' && !apiKey)
-  ) return undefined;
-  const key = `${resolved.provider.baseUrl}\n${resolved.remoteId}\n${requestIdentity(resolved)}`;
-  const hit = cache.get(key);
-  if (hit && hit.expiresAt > Date.now()) return hit.capabilities;
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS);
-  try {
-    const base = withDefaultPath(resolved.provider.baseUrl, '/api/v1');
-    const headers = bearerHeaders(resolved.provider);
-    const response = await fetchImpl(`${base}/images/models`, {
-      headers,
-      signal: controller.signal,
-      redirect: credentialRedirectMode(resolved.provider),
-    });
-    if (!response.ok || !(response.headers.get('content-type') ?? '').includes('json')) {
-      await response.body?.cancel().catch(() => {});
-      return undefined;
-    }
-    const bytes = await readResponseBytes(response, 4 * 1024 * 1024);
-    const json = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
-    const rows = isRecord(json) && Array.isArray(json.data) ? json.data : [];
-    const row = rows.find((item) => isRecord(item) && item.id === resolved.remoteId);
-    if (!isRecord(row)) return undefined;
-    const parameters = collectSupportedParameters(row);
-    const capabilities = mapParameters(parameters);
-    cache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, capabilities });
-    return capabilities;
-  } catch {
-    return undefined;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function requestIdentity(resolved: ResolvedModel): string {
-  const headers = Object.entries(resolved.provider.headers ?? {})
-    .map(([name, value]) => [name.toLowerCase(), value] as const)
-    .sort(([left], [right]) => left.localeCompare(right));
-  return createHash('sha256')
-    .update(JSON.stringify({
-      providerId: resolved.provider.id,
-      builtIn: resolved.provider.builtIn,
-      auth: resolved.provider.customAuth ?? null,
-      apiKey: resolved.provider.apiKey ?? null,
-      headers,
-    }))
-    .digest('hex');
+  if (!enabled || resolved.provider.api !== 'openrouter') return undefined;
+  // Thoth discovery hook: share the canonical, bounded endpoint and catalog cache.
+  const result = await discoverProviderModels(resolved.provider, fetchImpl);
+  if ('reason' in result) return undefined;
+  const row = result.models.find(({ id }) => id === resolved.remoteId)?.metadata;
+  return row ? mapParameters(collectSupportedParameters(row)) : undefined;
 }
 
 function collectSupportedParameters(row: Record<string, unknown>): Map<string, unknown> {

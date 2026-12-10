@@ -1,3 +1,4 @@
+// Modified by thoth-agents; see NOTICE for upstream provenance.
 import type { ApiStyle, BuiltInProviderId, ImageModelCapabilities } from './types.js';
 
 export type ModelLifecycle = {
@@ -347,6 +348,27 @@ export const BUILT_IN_MODELS: BuiltInModelEntry[] = [
   //   Nano Banana 2 Lite   → gemini-3.1-flash-lite-image
   //   Nano Banana          → gemini-2.5-flash-image
   // Input formats PNG/JPEG/WEBP/HEIC/HEIF; inline requests cap at 20MB total.
+  // Thoth catalog addition: paid-tier GA on 2026-12-08.
+  // https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3
+  // Native alpha requires imageConfig.background, which our adapter does not send.
+  {
+    id: 'gemini-nano-banana-3',
+    aliases: ['nano-banana-3'],
+    provider: 'gemini',
+    capabilities: {
+      aspectRatios: GEMINI_ASPECTS_14,
+      imageSizes: ['1K', '2K', '4K', '8K'],
+      supportsThoughtOutput: true,
+      thinkingLevels: ['minimal', 'medium', 'high'],
+      supportsSearchGrounding: true,
+      supportsImageSearchGrounding: true,
+      nMax: 8,
+      nMaxSource: 'extension',
+      maxReferenceImages: 14,
+      inputFormats: GEMINI_INPUT_FORMATS,
+      inputMaxBytes: 20 * MB,
+    },
+  },
   {
     id: 'gemini-3-pro-image',
     aliases: ['nano-banana-pro'],

@@ -120,7 +120,9 @@ export type ImageGenSettings = {
   outputDir?: string;
   /** Request deadline in milliseconds. Default 120000; allowed 1000–900000. */
   requestTimeoutMs?: number;
-  /** Best-effort OpenRouter endpoint capability discovery. Default true. */
+  /** Thoth live discovery switch for Gemini and OpenRouter. Default true. */
+  modelDiscovery?: boolean;
+  /** Best-effort OpenRouter model and capability discovery. Default true. */
   openRouterDiscovery?: boolean;
   /** Per-built-in-provider overrides keyed by provider id. */
   providers?: Partial<Record<BuiltInProviderId, BuiltInProviderOverride>>;

@@ -35,6 +35,7 @@ import { formatAccounting } from './format-accounting.js';
 import { MAX_GENERATED_IMAGES, MAX_REFERENCE_IMAGE_INPUTS } from './image-input.js';
 import { buildImagePreviews } from './image-preview.js';
 import { discoverOpenRouterCapabilities } from './openrouter-discovery.js';
+import { loadProviderModelRows, plainModelRowLabel, supportsLiveModelDiscovery } from './thoth/model-rows.js';
 import { DEFAULT_IMAGE_OUTPUT_DIR } from './output-defaults.js';
 import { canUseMetaOAuth } from './providers/meta.js';
 import { SettingsWriteError, updateProjectImageGenSettings } from './settings-write.js';
@@ -225,9 +226,12 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
       if (model) {
         const resolved = resolveModel(model, nextSettings);
         if (!('error' in resolved)) {
+          // Thoth discovery hook: qualified pass-through picks keep generic capabilities.
+          const genericPick = resolved.provider.builtIn && resolved.provider.id === 'openrouter' &&
+            !resolved.capabilities && model.startsWith('openrouter/');
           nextDiscovered = await discoverOpenRouterCapabilities(
             resolved,
-            nextSettings.openRouterDiscovery !== false,
+            !genericPick && nextSettings.modelDiscovery !== false && nextSettings.openRouterDiscovery !== false,
           );
         }
       }
@@ -378,6 +382,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
         const login = discoverLoginRoutes(ctx.modelRegistry as unknown as ImageModelRegistry, settings);
         const routes = listProviderRoutes(settings).filter(
           (route) => route.configuredBySettings ||
+            supportsLiveModelDiscovery(route) || // Thoth: discovery routes remain available offline.
             (route.id === 'codex-subscription' && login.codex) ||
             (route.id === 'meta-subscription' && login.meta),
         );
@@ -396,15 +401,19 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
           ctx.ui.notify(`Azure uses your deployment name, which may differ from the catalog model name. Use /image-gen use ${route.id} <deployment-name>.`, 'info');
           return;
         }
-        const models = route.modelIds.length > 0 ? route.modelIds : [];
-        if (models.length === 0) {
+        // Thoth discovery hook: choose from the shared catalog/live row model.
+        const { rows, diagnostic } = await loadProviderModelRows(route, settings);
+        if (diagnostic) ctx.ui.notify(diagnostic, 'warning');
+        if (rows.length === 0) {
           ctx.ui.notify(`Provider ${routeId} accepts pass-through model ids. Use /image-gen use ${routeId} <model>.`, 'info');
           return;
         }
-        const model = await ctx.ui.select('Choose an image model', models);
-        if (!model) return;
-        if (!(await saveDefaults({ defaultProvider: routeId, defaultModel: model }))) return;
-        ctx.ui.notify(`Using ${routeId} with ${model}.`, 'info');
+        const labels = rows.map(plainModelRowLabel);
+        const choice = await ctx.ui.select('Choose an image model', labels);
+        const row = choice === undefined ? undefined : rows[labels.indexOf(choice)];
+        if (!row) return;
+        if (!(await saveDefaults({ defaultProvider: routeId, defaultModel: row.selectionId }))) return;
+        ctx.ui.notify(`Using ${routeId} with ${row.id}.`, 'info');
         return;
       }
 
@@ -494,29 +503,32 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
       }
 
       const registry = ctx.modelRegistry as unknown as ImageModelRegistry;
-      const loginStatus = discoverLoginRoutes(registry, settings);
-      const routes = listProviderRoutes(settings).map((route) => ({
+      const listSettings = settings;
+      const loginStatus = discoverLoginRoutes(registry, listSettings);
+      // Thoth discovery hook: merge live rows in parallel so one timeout bounds list latency.
+      const routes = await Promise.all(listProviderRoutes(listSettings).map(async (route) => ({
         ...route,
         configured:
           route.configuredBySettings ||
           (route.id === 'codex-subscription' && loginStatus.codex) ||
           (route.id === 'meta-subscription' && loginStatus.meta),
-      }));
+        ...await loadProviderModelRows(route, listSettings),
+      })));
       const configured = routes.filter((route) => route.configured);
-      const defaultModel = trimmedSetting(settings.defaultModel);
-      const resolvedDefault = defaultModel ? resolveModel(defaultModel, settings) : undefined;
-      const defaultProvider = describeDefaultProvider(settings, resolvedDefault, loginStatus.meta);
+      const defaultModel = trimmedSetting(listSettings.defaultModel);
+      const resolvedDefault = defaultModel ? resolveModel(defaultModel, listSettings) : undefined;
+      const defaultProvider = describeDefaultProvider(listSettings, resolvedDefault, loginStatus.meta);
       const defaultProblem = resolvedDefault && 'error' in resolvedDefault ? resolvedDefault.error : undefined;
-      const sprite = normalizeSpriteSettings(settings.spriteGeneration);
+      const sprite = normalizeSpriteSettings(listSettings.spriteGeneration);
       const lines = [
         'Image generation: enabled',
-        `Output directory: ${typeof settings.outputDir === 'string' && settings.outputDir.trim() ? settings.outputDir : DEFAULT_IMAGE_OUTPUT_DIR}`,
+        `Output directory: ${typeof listSettings.outputDir === 'string' && listSettings.outputDir.trim() ? listSettings.outputDir : DEFAULT_IMAGE_OUTPUT_DIR}`,
         `Sprite generation: ${sprite.enabled ? `enabled (${sprite.defaultRows}x${sprite.defaultColumns}, ${sprite.defaultFormat.toUpperCase()}, ${sprite.frameDurationMs} ms, ${sprite.strictValidation ? 'strict QC' : 'advisory QC'})` : 'disabled'}`,
         ...(sprite.enabled ? [`Sprite output directory: ${sprite.outputDir}`] : []),
-        `Config schema: ${settings.version ?? 'legacy/unversioned'} (current: ${IMAGE_CONFIG_VERSION})`,
+        `Config schema: ${listSettings.version ?? 'legacy/unversioned'} (current: ${IMAGE_CONFIG_VERSION})`,
         `Default provider: ${defaultProvider}`,
         `Default model: ${defaultModel ?? '(not set)'}`,
-        fallbackRouteSummary(settings),
+        fallbackRouteSummary(listSettings),
         ...(defaultProblem ? [`  ! ${defaultProblem}`] : []),
         '',
         'Configured providers:',
@@ -532,11 +544,9 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
         'Available providers and models:',
         ...routes.flatMap((route) => [
           `  ${route.label} (${route.id}) [${route.configured ? 'configured' : 'not configured'}]`,
-          ...(route.modelIds.length > 0
-            ? route.modelIds.map((model) => {
-                const lifecycle = route.modelLifecycle?.[model];
-                return `    - ${model}${lifecycle ? ` (${lifecycle})` : ''}`;
-              })
+          ...(route.diagnostic ? [`    ! ${route.diagnostic}`] : []),
+          ...(route.rows.length > 0
+            ? route.rows.map((row) => `    - ${plainModelRowLabel(row)}${row.lifecycle ? ` (${row.lifecycle})` : ''}`)
             : route.acceptsAnyModel
               ? ['    - <model-id> (pass-through; provider catalog is not fixed)']
               : ['    - (no models declared)']),

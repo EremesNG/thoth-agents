@@ -235,7 +235,8 @@ function malformedProjectNamespace(cwd: string): boolean {
   }
 }
 
-function buildBuiltInProvider(
+// Thoth live discovery hook: reuse the same trusted route/credential resolution.
+export function buildBuiltInProvider(
   id: BuiltInProviderId,
   settings: ImageGenSettings,
 ): ResolvedProvider | null {

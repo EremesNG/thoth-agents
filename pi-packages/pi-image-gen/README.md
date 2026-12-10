@@ -29,6 +29,14 @@ Run `/image-gen setup` in a trusted project to pick a provider/model, and
 after editing settings; `/image-gen migrate --dry-run` previews legacy
 configuration migration.
 
+### Thoth theme
+
+With `@thoth-agents/pi-thoth-theme` active, tool calls and results use its card
+frame, status footer and collapsed-row density; without it they use the native Pi
+tool colors. Inline image previews are unchanged. In an interactive session
+`/image-gen list`, `doctor` and the setup picker use the host theme and mark each
+model as `catalog` or `discovered`; plain text remains the fallback.
+
 ### Model discovery
 
 `setup` and `list` start with the bundled catalog. With an API key and the

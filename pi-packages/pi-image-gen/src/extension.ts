@@ -35,7 +35,14 @@ import { formatAccounting } from './format-accounting.js';
 import { MAX_GENERATED_IMAGES, MAX_REFERENCE_IMAGE_INPUTS } from './image-input.js';
 import { buildImagePreviews } from './image-preview.js';
 import { discoverOpenRouterCapabilities } from './openrouter-discovery.js';
-import { loadProviderModelRows, plainModelRowLabel, supportsLiveModelDiscovery } from './thoth/model-rows.js';
+import { loadProviderModelRows, supportsLiveModelDiscovery } from './thoth/model-rows.js';
+import { createImageToolRenderers } from './thoth/render.js';
+import { createCommandStyle, themeFromContext } from './thoth/ui.js';
+import {
+  publishToolDefinitions,
+  type ToolDefinitionHandle,
+  type ToolDefinitionLike,
+} from '@thoth-agents/pi-core';
 import { DEFAULT_IMAGE_OUTPUT_DIR } from './output-defaults.js';
 import { canUseMetaOAuth } from './providers/meta.js';
 import { SettingsWriteError, updateProjectImageGenSettings } from './settings-write.js';
@@ -98,6 +105,21 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
   let discoveredCapabilities: Partial<ImageModelCapabilities> | undefined;
   let discoveryRevision = 0;
 
+  // Thoth hook: publish tool definitions UI-only so viewers can render them,
+  // refreshing on every (re-)registration and withdrawing on shutdown.
+  const definitions = new Map<string, ToolDefinitionLike>();
+  let publication: ToolDefinitionHandle | undefined;
+  const routeLabel = (): string | undefined => {
+    const model = trimmedSetting(settings.defaultModel);
+    const provider = trimmedSetting(settings.defaultProvider);
+    return model ? [provider, model].filter(Boolean).join('/') : undefined;
+  };
+  const registerTool = (tool: Parameters<ExtensionAPI['registerTool']>[0]): void => {
+    pi.registerTool(tool);
+    definitions.set(tool.name, tool as unknown as ToolDefinitionLike);
+    publication?.publish([tool as unknown as ToolDefinitionLike]);
+  };
+
   // Single generate path shared by the tool's execute() and the /image-gen
   // generate command, so options construction and signal wiring can't drift
   // between the two. Callers layer their own result formatting / error surface
@@ -130,9 +152,10 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
   // otherwise have to reason about.
   const registerImageTool = (): void => {
     const caps = resolveImageToolCapabilities(settings, discoveredCapabilities);
-    pi.registerTool({
+    registerTool({
       name: 'image_generate',
       label: 'ImageGen',
+      ...(createImageToolRenderers({ title: 'ImageGen', route: routeLabel }) as object),
       description:
         'Generate or edit images. The primary route is configured in pi-image-gen.default (legacy defaultProvider/defaultModel also work), with optional ordered fallback routes for safely classified failures. This tool does not accept provider or model parameters. Pass `image` to do image-to-image / edit / style transfer / character preservation: a regular image file inside the session cwd (absolute or relative) or a public http(s) URL. To iterate on a previous result, pass its file path back when it is inside cwd. Do NOT pass base64 or data: URIs — write bytes to a file under cwd first. Saves the output to disk and returns the absolute path(s) with bounded inline image previews when available. Use saved originals, not preview copies, for edits or exact pixel inspection. When reporting the result to the user, copy the output lines from the tool result verbatim: raster and GIF lines are inline image Markdown, while SVG lines are ordinary file links and must stay links (never convert them into image embeds). Do not just paste the bare path. Run /image-gen list to see the active model.',
       promptSnippet:
@@ -172,9 +195,10 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
 
   const registerSpriteTool = (): void => {
     const caps = resolveImageToolCapabilities(settings, discoveredCapabilities);
-    pi.registerTool({
+    registerTool({
       name: SPRITE_TOOL,
       label: 'SpriteGen',
+      ...(createImageToolRenderers({ title: 'SpriteGen', route: routeLabel }) as object),
       description:
         'Generate one coherent transparent sprite sheet, then locally split, align, validate, and encode it. Disabled unless pi-image-gen.spriteGeneration.enabled is true. Uses the same configured provider/model, safe reference-image rules, and generation boundary as image_generate. One call makes exactly one image-generation request and never retries automatically.',
       promptSnippet: 'Generate one coherent action as a PNG sprite-sheet bundle and optional APNG or animated WebP.',
@@ -250,6 +274,14 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
   pi.on('session_start', async (_event: unknown, ctx: ExtensionContext) => {
     sessionCwd = ctx.cwd;
     await publishSettings(loadImageGenSettings(ctx.cwd, isProjectTrusted(ctx)));
+    if (ctx.hasUI && definitions.size) {
+      publication ??= publishToolDefinitions([...definitions.values()]);
+    }
+  });
+
+  pi.on('session_shutdown', () => {
+    publication?.withdraw();
+    publication = undefined;
   });
 
   pi.registerCommand('image-gen', {
@@ -290,7 +322,8 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
           ctx.cwd,
           ctx.modelRegistry as unknown as ImageModelRegistry,
         );
-        ctx.ui.notify(report.join('\n'), report.some((line) => line.startsWith('ERROR')) ? 'error' : 'info');
+        const doctorStyle = createCommandStyle(themeFromContext(ctx));
+        ctx.ui.notify(report.map((line, index) => doctorStyle.doctorLine(line, index)).join('\n'), report.some((line) => line.startsWith('ERROR')) ? 'error' : 'info');
         return;
       }
       if (tokens[0] === 'reload') {
@@ -390,25 +423,25 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
           ctx.ui.notify('No configured API-key or custom routes were found. Configure authentication, then run /image-gen setup again.', 'error');
           return;
         }
-        const routeChoice = await ctx.ui.select(
-          'Choose an image provider',
-          routes.map((route) => `${route.id} — ${route.label}`),
-        );
+        const style = createCommandStyle(themeFromContext(ctx));
+        const routeLabels = routes.map((route) => `${style.accent(route.id)} — ${route.label}`);
+        const routeChoice = await ctx.ui.select('Choose an image provider', routeLabels);
         if (!routeChoice) return;
-        const routeId = routeChoice.split(' — ')[0]!;
-        const route = routes.find((candidate) => candidate.id === routeId)!;
+        const route = routes[routeLabels.indexOf(routeChoice)];
+        if (!route) return;
+        const routeId = route.id;
         if (route.id === 'mai-api' || route.id === 'azure-openai-api') {
           ctx.ui.notify(`Azure uses your deployment name, which may differ from the catalog model name. Use /image-gen use ${route.id} <deployment-name>.`, 'info');
           return;
         }
         // Thoth discovery hook: choose from the shared catalog/live row model.
         const { rows, diagnostic } = await loadProviderModelRows(route, settings);
-        if (diagnostic) ctx.ui.notify(diagnostic, 'warning');
+        if (diagnostic) ctx.ui.notify(style.diagnostic(diagnostic), 'warning');
         if (rows.length === 0) {
           ctx.ui.notify(`Provider ${routeId} accepts pass-through model ids. Use /image-gen use ${routeId} <model>.`, 'info');
           return;
         }
-        const labels = rows.map(plainModelRowLabel);
+        const labels = rows.map((row) => style.modelRow(row));
         const choice = await ctx.ui.select('Choose an image model', labels);
         const row = choice === undefined ? undefined : rows[labels.indexOf(choice)];
         if (!row) return;
@@ -520,8 +553,9 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
       const defaultProvider = describeDefaultProvider(listSettings, resolvedDefault, loginStatus.meta);
       const defaultProblem = resolvedDefault && 'error' in resolvedDefault ? resolvedDefault.error : undefined;
       const sprite = normalizeSpriteSettings(listSettings.spriteGeneration);
+      const style = createCommandStyle(themeFromContext(ctx));
       const lines = [
-        'Image generation: enabled',
+        style.ok('Image generation: enabled'),
         `Output directory: ${typeof listSettings.outputDir === 'string' && listSettings.outputDir.trim() ? listSettings.outputDir : DEFAULT_IMAGE_OUTPUT_DIR}`,
         `Sprite generation: ${sprite.enabled ? `enabled (${sprite.defaultRows}x${sprite.defaultColumns}, ${sprite.defaultFormat.toUpperCase()}, ${sprite.frameDurationMs} ms, ${sprite.strictValidation ? 'strict QC' : 'advisory QC'})` : 'disabled'}`,
         ...(sprite.enabled ? [`Sprite output directory: ${sprite.outputDir}`] : []),
@@ -529,9 +563,9 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
         `Default provider: ${defaultProvider}`,
         `Default model: ${defaultModel ?? '(not set)'}`,
         fallbackRouteSummary(listSettings),
-        ...(defaultProblem ? [`  ! ${defaultProblem}`] : []),
+        ...(defaultProblem ? [style.error(`  ! ${defaultProblem}`)] : []),
         '',
-        'Configured providers:',
+        style.heading('Configured providers:'),
         ...(configured.length > 0
           ? configured.map(
               (route) =>
@@ -541,12 +575,12 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
               '  (none — set OPENAI_API_KEY / GEMINI_API_KEY / DASHSCOPE_API_KEY / OPENROUTER_API_KEY / ARK_API_KEY / META_API_KEY, or use /login for Meta/Codex)',
             ]),
         '',
-        'Available providers and models:',
+        style.heading('Available providers and models:'),
         ...routes.flatMap((route) => [
-          `  ${route.label} (${route.id}) [${route.configured ? 'configured' : 'not configured'}]`,
-          ...(route.diagnostic ? [`    ! ${route.diagnostic}`] : []),
+          `  ${route.label} (${route.id}) [${route.configured ? style.ok('configured') : style.dim('not configured')}]`,
+          ...(route.diagnostic ? [`    ${style.diagnostic(route.diagnostic)}`] : []),
           ...(route.rows.length > 0
-            ? route.rows.map((row) => `    - ${plainModelRowLabel(row)}${row.lifecycle ? ` (${row.lifecycle})` : ''}`)
+            ? route.rows.map((row) => `    - ${style.modelRow(row)}${row.lifecycle ? ` ${style.lifecycle(row.lifecycle)}` : ''}`)
             : route.acceptsAnyModel
               ? ['    - <model-id> (pass-through; provider catalog is not fixed)']
               : ['    - (no models declared)']),

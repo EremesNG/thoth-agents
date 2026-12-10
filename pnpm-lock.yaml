@@ -323,9 +323,15 @@ importers:
       '@earendil-works/pi-coding-agent':
         specifier: 1.9.0
         version: 1.9.0(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.22.1)(zod@4.6.7)
+      '@earendil-works/pi-tui':
+        specifier: 1.9.0
+        version: 1.9.0
       '@modelcontextprotocol/sdk':
         specifier: 1.32.1
         version: 1.32.1(zod@4.6.7)
+      '@thoth-agents/pi-core':
+        specifier: workspace:^
+        version: link:../pi-core
       '@types/node':
         specifier: ^22.10.0
         version: 22.19.19

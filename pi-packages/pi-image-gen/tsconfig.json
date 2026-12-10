@@ -9,8 +9,10 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true
+    // Modified by thoth-agents: the workspace pi-core sources are type-checked
+    // transitively and are not written for noUncheckedIndexedAccess or
+    // exactOptionalPropertyTypes, so those upstream flags are relaxed here.
+    "allowImportingTsExtensions": true
   },
   "include": ["src/**/*.ts"]
 }

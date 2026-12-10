@@ -8,6 +8,9 @@ Upstream history is preserved separately in [UPSTREAM-CHANGELOG.md](UPSTREAM-CHA
 
 - Added paid-tier Gemini Nano Banana 3 to the bundled catalog with up to 8K output.
 - Merged live Gemini and OpenRouter image models into setup and list, with offline catalog fallback and persistent model selection.
+- Rendered `image_generate` and `sprite_generate` calls and results through the Thoth render kit (native Pi fallback without it), keeping inline image previews and saved paths.
+- Themed `/image-gen` list, doctor and setup output, marking catalog and discovered models and showing discovery diagnostics.
+- Published both tool definitions UI-only so subagent viewers can render them; refreshed on re-registration and withdrawn on session shutdown.
 
 ## [0.1.0] - 2026-12-10
 

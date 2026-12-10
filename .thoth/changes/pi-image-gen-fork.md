@@ -19,6 +19,7 @@ Follow-up scope answers (verbatim):
 > Igual considera que asi como los otros paquetes que nacieron de forks, vamos a estar monitoreando el repo upstream para ir adoptando las actualizaciones que necesitemos sobre las nuestras.
 
 - Existing fork convention (root-checked): `pi-packages/pi-claude-bridge/README.md:9` "Upstream sync policy" lists sync base and skipped/ported upstream commits; `pi-packages/pi-antigravity-bridge/README.md:49` records the upstream sync base and ported commits; `pi-packages/pi-todo/README.md:16,27` pins the upstream source URL at a commit and lists "Differences from upstream"; `docs/agent/harness-packaging.md:867–872` puts new upstream ports under the local Unreleased section.
+- Final verification round 1 (Oracle `subtask_thoth-oracle_1796924115164_55481347`): FAIL on R-1/S-1 — `pi-packages/pi-image-gen/package.json` is modified from upstream but carries no in-file modification notice; R-2, R-3, R-4 passed. Open outcome: add a JSON-compatible modification notice that survives packing (owner: U1 Worker), then same-gate retry.
 - Kept parts: sprite_generate, skill image-gen, skill sprite-gen, CLI MCP ("Si ya lo tiene, lo podemos conservar, es trabajo ya hecho y que si podria agregar valor."). Durable export and public library: "Quitar los dos". Providers: "Mantener todos". Discovery: "Híbrido: catálogo + descubrimiento en vivo". Install: "Opcional/manual". `@amaster.ai/pi-shared`: "Reemplazarla con pi-core o código propio".
 
 Exploration (accepted Explorer results):

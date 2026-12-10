@@ -87,8 +87,11 @@ it('renders call and result through the kit as one card and leaves the result un
     expanded: false,
     part: 'full',
   });
-  expect(cards.at(-1)?.row?.tail).toContain('gemini/nano');
-  expect(cards.at(-1)?.row?.tail).toContain('2.5s');
+  expect(cards.at(-1)?.row?.summary).toBe(
+    '/out/cat.png · 1024×768 · gemini/nano',
+  );
+  // The theme already prepends elapsed time; no duplicate in the row.
+  expect(cards.at(-1)?.row?.tail ?? []).toEqual([]);
   // The call yields to the result card, so one card is drawn per call.
   expect(call.render(80)).toEqual([]);
   const expanded = r
@@ -100,6 +103,7 @@ it('renders call and result through the kit as one card and leaves the result un
     .join('\n');
   expect(expanded).toContain('/out/cat.png (1024×768)');
   expect(expanded).toContain('usage: total_tokens 42');
+  expect(expanded).toContain('duration: 2.5s');
   expect(result).toEqual(before);
 });
 
@@ -140,7 +144,7 @@ it('summarizes a sprite result', () => {
   );
   const text = done.render(80).join('\n');
   expect(text).toContain('3 frames');
-  expect(text).toContain('APNG a.png');
+  expect(text).toContain('APNG /out/run/a.png');
   expect(text).toContain('QC accepted');
 });
 
@@ -201,4 +205,81 @@ it('marks discovered models distinctly and degrades to plain text', () => {
   expect(themed.doctorLine('ERROR: nope', 1)).toBe('<error>ERROR:</> nope');
   expect(plain.doctorLine('ERROR: nope', 1)).toBe('ERROR: nope');
   expect(themed.diagnostic('x')).toContain('<warning>');
+});
+
+function rowSummary(
+  details: unknown,
+  cwd: string | undefined,
+  extra: Partial<{ expanded: boolean }> = {},
+) {
+  installKit();
+  const done = createImageToolRenderers({
+    title: 'ImageGen',
+    route: () => 'x/y',
+    cwd: () => cwd,
+  }).renderResult(
+    { content: [], details },
+    { expanded: Boolean(extra.expanded) },
+    theme,
+    { state: {}, args } as never,
+  );
+  const text = done.render(100).join('\n');
+  return { text, summary: cards.at(-1)?.row?.summary };
+}
+const det = (...paths: string[]) => ({
+  provider: 'gemini',
+  model: 'nano',
+  images: paths.map((path) => ({
+    path,
+    mimeType: 'image/png',
+    dimensions: { width: 2, height: 3 },
+  })),
+});
+
+it('shows paths relative inside cwd and absolute outside', () => {
+  const cwd = process.platform === 'win32' ? 'C:\\work\\app' : '/work/app';
+  const abs = (p: string) =>
+    process.platform === 'win32'
+      ? `C:\\work\\app\\${p.replace(/\//g, '\\')}`
+      : `/work/app/${p}`;
+  expect(rowSummary(det(abs('cat.png')), cwd).summary).toBe(
+    'cat.png · 2×3 · gemini/nano',
+  );
+  expect(rowSummary(det(abs('out/img/cat.png')), cwd).summary).toBe(
+    'out/img/cat.png · 2×3 · gemini/nano',
+  );
+  const outside =
+    process.platform === 'win32' ? 'C:\\other\\cat.png' : '/other/cat.png';
+  expect(rowSummary(det(outside), cwd).summary).toBe(
+    `${outside} · 2×3 · gemini/nano`,
+  );
+  expect(rowSummary(det(abs('my art/cat.png')), cwd).summary).toBe(
+    '"my art/cat.png" · 2×3 · gemini/nano',
+  );
+});
+
+it('shows +N more for several images and lists every path expanded', () => {
+  const r = rowSummary(det('/o/a.png', '/o/b.png', '/o/c.png'), undefined);
+  expect(r.summary).toBe('/o/a.png +2 more · 2×3 · gemini/nano');
+  const e = rowSummary(det('/o/a.png', '/o/b.png'), undefined, {
+    expanded: true,
+  });
+  expect(e.text).toContain('/o/a.png (2×3)');
+  expect(e.text).toContain('/o/b.png (2×3)');
+});
+
+it('puts the failure text in the row body instead of the placeholder source', () => {
+  installKit();
+  renderers()
+    .renderResult(
+      { content: [{ type: 'text', text: 'image_generate failed: no key' }] },
+      {},
+      theme,
+      { state: {}, args, isError: true } as never,
+    )
+    .render(80);
+  expect(cards.at(-1)?.row).toMatchObject({
+    summary: 'a cat on a mat',
+    body: ['image_generate failed: no key'],
+  });
 });

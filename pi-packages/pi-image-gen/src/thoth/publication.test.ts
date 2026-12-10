@@ -45,6 +45,26 @@ function host(cwd: string, hasUI: boolean, ui: Record<string, unknown> = {}) {
   };
 }
 
+it('registers both tools with renderers at load, before session_start', () => {
+  const tools: Array<{
+    name: string;
+    renderCall?: unknown;
+    renderResult?: unknown;
+  }> = [];
+  extension({
+    registerTool: (tool: never) => tools.push(tool),
+    registerCommand: vi.fn(),
+    on: vi.fn(),
+    getActiveTools: () => [],
+    setActiveTools: vi.fn(),
+  } as unknown as ExtensionAPI);
+  for (const name of ['image_generate', 'sprite_generate']) {
+    const tool = tools.find((candidate) => candidate.name === name);
+    expect(typeof tool?.renderCall).toBe('function');
+    expect(typeof tool?.renderResult).toBe('function');
+  }
+});
+
 const dirs: string[] = [];
 afterEach(() => {
   vi.unstubAllEnvs();

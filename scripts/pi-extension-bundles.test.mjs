@@ -70,7 +70,7 @@ const packages = {
   'pi-openai-fast': { event: 'before_provider_request' },
   'pi-image-gen': {
     command: 'image-gen',
-    tools: [], // Registers generation tools on session_start, not at load.
+    tools: ['image_generate', 'sprite_generate'], // Registered at load (renderers); activation follows settings on session_start.
     event: 'session_start',
     assets: [
       'dist/mcp-cli.mjs',

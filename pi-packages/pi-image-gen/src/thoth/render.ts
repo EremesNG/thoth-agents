@@ -1,5 +1,4 @@
 // Added by thoth-agents: Thoth render-kit presentation for pi-image-gen tools.
-import { basename } from 'node:path';
 import type { Theme } from '@earendil-works/pi-coding-agent';
 import { Box, type Component, Text } from '@earendil-works/pi-tui';
 import {
@@ -15,6 +14,7 @@ import {
 } from '@thoth-agents/pi-core';
 import type { SpriteGenerateResult } from '../sprite/types.js';
 import type { ImageGenResult } from '../types.js';
+import { displayPath } from './path-display.js';
 
 type ToolResult = {
   content?: Array<{ type: string; text?: string }>;
@@ -107,6 +107,7 @@ export function describeImageResult(
   state: { isPartial: boolean; isError: boolean },
   kit: ThothRenderKit | undefined,
   callInfo: { prompt: string[]; lines: string[] } = { prompt: [], lines: [] },
+  cwd?: string,
 ): CardSpec {
   const call = callInfo.prompt;
   const sep = icon(kit, 'separator');
@@ -120,8 +121,10 @@ export function describeImageResult(
       detail: [...callInfo.lines, ...(text ? text.split('\n') : [])],
       row: {
         title: toolTitle,
-        summary: [...callInfo.prompt, first].filter(Boolean).join(' · '),
-        body: [],
+        summary: callInfo.prompt.join(' · '),
+        // The kit shows the first body line as the error row; an empty body
+        // would render its "(no error output)" placeholder.
+        body: failed && first ? [first] : [],
       },
       status: state.isPartial ? 'running' : 'failed',
       isError: failed,
@@ -133,21 +136,26 @@ export function describeImageResult(
     | undefined;
   const duration = details?.metadata?.durationMs;
   const route = [details?.provider, details?.model].filter(Boolean).join('/');
-  const tail = duration === undefined ? [] : [formatDuration(duration)];
+  // The theme prepends the elapsed time to collapsed rows; keep ours expanded-only.
+  const durationLine =
+    duration === undefined ? [] : [`duration: ${formatDuration(duration)}`];
   if (Array.isArray(details?.images)) {
     const images = details.images;
     const paths = images.map((image) => {
       const size = image.dimensions
         ? ` (${image.dimensions.width}×${image.dimensions.height})`
         : '';
-      return `${image.path}${size}`;
+      return `${displayPath(image.path, cwd)}${size}`;
     });
     const usage = usageText(details.metadata);
     const detail = [
       ...paths,
       ...(route ? [`route: ${route}`] : []),
+      ...durationLine,
       ...images.flatMap((image) => [
-        ...(image.originalPath ? [`original: ${image.originalPath}`] : []),
+        ...(image.originalPath
+          ? [`original: ${displayPath(image.originalPath, cwd)}`]
+          : []),
         ...(image.resizeError ? [`resize failed: ${image.resizeError}`] : []),
         ...(image.revisedPrompt
           ? [`revised prompt: ${preview(image.revisedPrompt, 400)}`]
@@ -159,13 +167,17 @@ export function describeImageResult(
     const dims = first?.dimensions
       ? `${first.dimensions.width}×${first.dimensions.height}`
       : undefined;
-    const headline = [
-      pluralImages(images.length),
-      first ? basename(first.path) : undefined,
-      dims,
-    ]
-      .filter(Boolean)
-      .join(` ${sep} `);
+    // Path first and whole; secondary fields trail so narrow rows cut them first.
+    const more = images.length > 1 ? `+${images.length - 1} more` : undefined;
+    const headline = first
+      ? [
+          `${displayPath(first.path, cwd)}${more ? ` ${more}` : ''}`,
+          dims,
+          route || undefined,
+        ]
+          .filter(Boolean)
+          .join(` ${sep} `)
+      : pluralImages(images.length);
     return {
       title: toolTitle,
       summary: [...call, headline],
@@ -173,7 +185,6 @@ export function describeImageResult(
       row: {
         title: toolTitle,
         summary: headline,
-        tail: [...(route ? [route] : []), ...tail],
         body: [],
       },
       status: 'completed',
@@ -189,17 +200,24 @@ export function describeImageResult(
     const headline = [
       `${frames.length} frame${frames.length === 1 ? '' : 's'}`,
       details.animation
-        ? `${details.animation.format.toUpperCase()} ${basename(details.animation.path)}`
-        : undefined,
+        ? `${details.animation.format.toUpperCase()} ${displayPath(details.animation.path, cwd)}`
+        : details.runDirectory
+          ? displayPath(details.runDirectory, cwd)
+          : undefined,
     ]
       .filter(Boolean)
       .join(` ${sep} `);
     const qc = `QC ${accepted ? 'accepted' : 'not accepted'}${issues ? ` (${issues} issue${issues === 1 ? '' : 's'})` : ''}`;
     const detail = [
-      `run: ${details.runDirectory}`,
-      ...(details.normalizedSheet ? [`sheet: ${details.normalizedSheet}`] : []),
-      ...(details.animation ? [`animation: ${details.animation.path}`] : []),
+      `run: ${details.runDirectory ? displayPath(details.runDirectory, cwd) : ''}`,
+      ...(details.normalizedSheet
+        ? [`sheet: ${displayPath(details.normalizedSheet, cwd)}`]
+        : []),
+      ...(details.animation
+        ? [`animation: ${displayPath(details.animation.path, cwd)}`]
+        : []),
       ...(route ? [`route: ${route}`] : []),
+      ...durationLine,
       qc,
     ];
     return {
@@ -209,7 +227,7 @@ export function describeImageResult(
       row: {
         title: toolTitle,
         summary: headline,
-        tail: [qc, ...tail],
+        tail: [qc],
         body: [],
       },
       status: 'completed',
@@ -354,6 +372,8 @@ export function renderImageCard(
 export function createImageToolRenderers(options: {
   title: string;
   route: RouteLabel;
+  /** Session cwd used to show saved paths relative when inside it. */
+  cwd?: () => string | undefined;
 }) {
   return {
     renderShell: 'self' as const,
@@ -397,6 +417,7 @@ export function createImageToolRenderers(options: {
             { isPartial, isError },
             kit,
             describeImageCall(options.title, context?.args, options.route),
+            options.cwd?.(),
           ),
         'result',
         context,

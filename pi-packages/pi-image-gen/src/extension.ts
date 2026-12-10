@@ -112,8 +112,15 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
   let publication: ToolDefinitionHandle | undefined;
   const routeLabel = (): string | undefined => {
     const model = trimmedSetting(settings.defaultModel);
-    const provider = trimmedSetting(settings.defaultProvider);
-    return model ? [provider, model].filter(Boolean).join('/') : undefined;
+    if (!model) return undefined;
+    // Same `provider/model` ids as the result's details, so call, error and
+    // success rows name the route identically.
+    const resolved = resolveModel(model, settings);
+    if (!('error' in resolved)) {
+      const id = resolved.provider.builtIn ? resolved.provider.id : `${resolved.provider.id} (custom)`;
+      return `${id}/${resolved.requestedId}`;
+    }
+    return [trimmedSetting(settings.defaultProvider), model].filter(Boolean).join('/');
   };
   const registerTool = (tool: Parameters<ExtensionAPI['registerTool']>[0]): void => {
     pi.registerTool(tool);
@@ -156,7 +163,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
     registerTool({
       name: 'image_generate',
       label: 'ImageGen',
-      ...(createImageToolRenderers({ title: 'ImageGen', route: routeLabel }) as object),
+      ...(createImageToolRenderers({ title: 'ImageGen', route: routeLabel, cwd: () => sessionCwd }) as object),
       description:
         'Generate or edit images. The primary route is configured in pi-image-gen.default (legacy defaultProvider/defaultModel also work), with optional ordered fallback routes for safely classified failures. This tool does not accept provider or model parameters. Pass `image` to do image-to-image / edit / style transfer / character preservation: a regular image file inside the session cwd (absolute or relative) or a public http(s) URL. To iterate on a previous result, pass its file path back when it is inside cwd. Do NOT pass base64 or data: URIs — write bytes to a file under cwd first. Saves the output to disk and returns the absolute path(s) with bounded inline image previews when available. Use saved originals, not preview copies, for edits or exact pixel inspection. When reporting the result to the user, copy the output lines from the tool result verbatim: raster and GIF lines are inline image Markdown, while SVG lines are ordinary file links and must stay links (never convert them into image embeds). Do not just paste the bare path. Run /image-gen list to see the active model.',
       promptSnippet:
@@ -199,7 +206,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
     registerTool({
       name: SPRITE_TOOL,
       label: 'SpriteGen',
-      ...(createImageToolRenderers({ title: 'SpriteGen', route: routeLabel }) as object),
+      ...(createImageToolRenderers({ title: 'SpriteGen', route: routeLabel, cwd: () => sessionCwd }) as object),
       description:
         'Generate one coherent transparent sprite sheet, then locally split, align, validate, and encode it. Disabled unless pi-image-gen.spriteGeneration.enabled is true. Uses the same configured provider/model, safe reference-image rules, and generation boundary as image_generate. One call makes exactly one image-generation request and never retries automatically.',
       promptSnippet: 'Generate one coherent action as a PNG sprite-sheet bundle and optional APNG or animated WebP.',
@@ -271,6 +278,12 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
     syncToolActivation();
     return true;
   };
+
+  // Register with renderers at load so components built before the async
+  // settings work (history rebuilt on reload/resume) find a renderer. Session
+  // start refreshes the schema and owns activation.
+  registerImageTool();
+  registerSpriteTool();
 
   pi.on('session_start', async (_event: unknown, ctx: ExtensionContext) => {
     sessionCwd = ctx.cwd;

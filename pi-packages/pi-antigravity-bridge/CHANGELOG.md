@@ -5,6 +5,8 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-10
+
 ### Fixed
 
 - Prevent duplicate MCP servers on Antigravity ACP by registering the Pi bridge and forwarded servers only when starting or resuming an ACP session. Stream-json discovery is unchanged.

@@ -1,7 +1,7 @@
 {
   "//": "Modified by thoth-agents. Derived from abhishek944/astack packages/pi-image-gen at commit 33a1cf4d512bd15c8da43441da6b87a69ea52b6c; see NOTICE.",
   "name": "@thoth-agents/pi-image-gen",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Image and sprite generation for Pi, with a standalone generation MCP server.",
   "license": "Apache-2.0",
   "type": "module",

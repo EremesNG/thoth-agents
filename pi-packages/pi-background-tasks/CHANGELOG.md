@@ -4,6 +4,8 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-10
+
 ### Changed
 
 - Guide codemode agents to discover deferred background task tools together with `api()` when available, with the previous lookup helpers as fallback.

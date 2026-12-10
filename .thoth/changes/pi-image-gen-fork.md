@@ -62,6 +62,8 @@ Add `@thoth-agents/pi-image-gen` under `pi-packages/`: an attributed Apache-2.0 
 - Live discovery is limited to Gemini (name heuristic over models.list: ids containing `image` or `nano-banana`, excluding catalog ids) and OpenRouter (already exposes `/images/models`); other providers stay catalog-only.
 - `sharp` (native) stays an external runtime dependency declared as a per-package bundle exception if it cannot be inlined; other deps are inlined per the bundled-extension contract.
 - Upstream will be monitored for ports (same policy as the other forks): retained upstream modules keep their upstream paths and structure; thoth additions (discovery, rendering, pi-shared replacement) live in new files with minimal, clearly marked hook points in upstream files, so future upstream diffs apply with little conflict. Removed upstream surfaces are deleted wholesale (not partially edited) and listed in the README sync section so future ports can skip them.
+- Implementation note (U3): the package tsconfig drops upstream `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` because workspace pi-core sources are type-checked transitively and are not written for them (marked in the file); `sprite_generate` is always registered and published, with only its activation gated by the setting, matching upstream registration.
+- Implementation note (U2): `gemini-nano-banana-3` exposes 1K–8K output; native alpha is documented by Google but not exposed because the upstream Gemini adapter does not send a background option (follow-up candidate).
 - Implementation is test-first (upstream has no tests); tests are added for retained seams touched by this change, not for all upstream code.
 
 ## Risks
@@ -80,7 +82,7 @@ Add `@thoth-agents/pi-image-gen` under `pi-packages/`: an attributed Apache-2.0 
 
 Approach: Worker vendors the pinned upstream subtree into `pi-packages/pi-image-gen`, trims removed surfaces, replaces `pi-shared`, and wires packaging (U1). Worker then adds the nano-banana-3 catalog row and a provider discovery seam with Gemini/OpenRouter implementations, cache and timeout, merged into picker/list rows and resolution (U2). Designer then adds render-kit tool renderers and themed `/image-gen` output consuming U2's catalog/discovered marker (U3). Root commits each accepted unit on branch `feat/pi-image-gen`. Verification seams: package vitest, package typecheck, root `pnpm run build`, `pnpm run test:pi-extensions`, `pnpm run check:ci`, `pnpm run typecheck`, pack inspection.
 
-- [ ] S-1: Vendor, trim, de-pi-shared and register the package
+- [x] S-1: Vendor, trim, de-pi-shared and register the package
   - Outcome: buildable, bundled `@thoth-agents/pi-image-gen` with S-1/S-2/S-3/S-7 satisfied and tests passing
   - Known entrypoints: upstream https://github.com/abhishek944/astack/tree/33a1cf4d512bd15c8da43441da6b87a69ea52b6c/packages/pi-image-gen (installed copy C:\Users\EremesNG\.pi\agent\npm\node_modules\@abhishek944\pi-image-gen for reference only); `pi-packages/pi-openai-fast/` template; `scripts/build-pi-extensions.mjs:9–63`; `scripts/pi-extension-bundles.test.mjs:22–72,258–309`; `.github/workflows/ci.yml:60–61,143–145,201–203`; `README.md:162–204`; `docs/agent/harness-packaging.md:171–172,758–787,857–872`; `docs/agent/testing.md:391–399,480–485`
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -93,8 +95,8 @@ Approach: Worker vendors the pinned upstream subtree into `pi-packages/pi-image-
   - Focused check and PASS evidence: `pnpm --filter @thoth-agents/pi-image-gen test` and `typecheck` green (including tests for removed-tool absence, MCP tool list, pi-shared replacements); `pnpm run build` and `pnpm run test:pi-extensions` green with the new bundle loaded; `npm pack --dry-run` in the package lists LICENSE, THIRD_PARTY_NOTICES.md, NOTICE, UPSTREAM-CHANGELOG.md, CHANGELOG.md, skills, dist bundle and MCP bin; grep shows no `@amaster.ai/pi-shared`, `image_search`, `image_compare`, `durable` references in shipped sources/skills
   - Return milestone: package builds and focused checks pass
   - Stop / reassessment: sharp cannot be externalized under the bundle contract; pi-shared behavior with no safe equivalent; upstream sources not retrievable at the pinned SHA
-  - Commit: PENDING
-- [ ] S-2: Trim runtime surfaces to generation (no compare/search/durable/library) with MCP CLI limited to generation tools
+  - Commit: dbdfba63
+- [x] S-2: Trim runtime surfaces to generation (no compare/search/durable/library) with MCP CLI limited to generation tools
   - Outcome: registration and MCP tool list match S-2; all upstream providers still resolve
   - Known entrypoints: upstream `src/extension.ts:97–98,135–262,300–596`, `src/search/**`, `src/compare.ts`, `src/durable.ts`, `src/index.ts`, `src/core/index.ts`, `src/mcp-cli.ts`, `src/mcp-server.ts`, `src/mcp-tool-definitions.ts:143–186`, `src/providers/index.ts:22–45`
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -107,8 +109,8 @@ Approach: Worker vendors the pinned upstream subtree into `pi-packages/pi-image-
   - Focused check and PASS evidence: package tests asserting registered tools/commands (no compare/search), MCP tool list = generation tools, every upstream provider id resolves; grep of shipped sources shows no search/compare/durable modules; the MCP bin has its own Node build entry (not the Pi-alias externals) whose output contains no unresolvable `typebox`/`typebox/value` imports, and a packed-install smoke (added to `scripts/pi-extension-bundles.test.mjs`, run by the existing Windows+Linux bundle matrix) spawns the bin from an isolated install and gets MCP `initialize` plus a `tools/list` equal to the generation tools
   - Return milestone: with S-1 vendor unit
   - Stop / reassessment: a retained module depends on removed search/compare code in a non-trivial way
-  - Commit: PENDING
-- [ ] S-3: Replace @amaster.ai/pi-shared with pi-core or package-local code
+  - Commit: dbdfba63
+- [x] S-3: Replace @amaster.ai/pi-shared with pi-core or package-local code
   - Outcome: no pi-shared dependency; equivalent trusted-settings, bounded-read and safe-HTTP behavior tested
   - Known entrypoints: upstream `src/config.ts:3`, `src/desktop/host.ts:1`, `src/openrouter-discovery.ts:2`; pi-core sources under `pi-packages/pi-core/`; pi-shared published source (`TGYD-helige/pi/packages/shared`)
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -121,8 +123,8 @@ Approach: Worker vendors the pinned upstream subtree into `pi-packages/pi-image-
   - Focused check and PASS evidence: tests proving untrusted project settings cannot supply credentials/endpoints where pi-shared forbade it, oversized responses are cut at the cap, and unsafe URLs/redirects are rejected as before; package manifest and lockfile contain no `@amaster.ai/pi-shared`
   - Return milestone: with S-1 vendor unit
   - Stop / reassessment: a pi-shared protection cannot be reproduced without pi-core contract changes
-  - Commit: PENDING
-- [ ] S-7: Ship image-gen and sprite-gen skills without removed-tool guidance
+  - Commit: dbdfba63
+- [x] S-7: Ship image-gen and sprite-gen skills without removed-tool guidance
   - Outcome: both skills packaged and discoverable by Pi; no compare/search guidance
   - Known entrypoints: upstream `skills/image-gen/SKILL.md`, `skills/sprite-gen/SKILL.md`, `package.json:73–79`
   - SKILLS: none
@@ -135,8 +137,8 @@ Approach: Worker vendors the pinned upstream subtree into `pi-packages/pi-image-
   - Focused check and PASS evidence: grep of `skills/` shows no `image_compare`, `image_search`; `npm pack --dry-run` lists both SKILL.md files
   - Return milestone: with S-1 vendor unit
   - Stop / reassessment: none expected
-  - Commit: PENDING
-- [ ] S-4: Add gemini-nano-banana-3 to the static catalog
+  - Commit: dbdfba63
+- [x] S-4: Add gemini-nano-banana-3 to the static catalog
   - Outcome: catalog row with documented capabilities, selectable offline
   - Known entrypoints: `pi-packages/pi-image-gen/src/models.ts` (Gemini rows, upstream 342–435), `src/providers/gemini.ts`; Google Gemini changelog 2026-12-08 and model docs
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -149,8 +151,8 @@ Approach: Worker vendors the pinned upstream subtree into `pi-packages/pi-image-
   - Focused check and PASS evidence: package test asserting `gemini-nano-banana-3` is listed for Gemini, resolves bare and qualified, and validates 8K/alpha options per documented capability
   - Return milestone: together with S-5 unit
   - Stop / reassessment: documented capabilities unavailable or contradict adapter support
-  - Commit: PENDING
-- [ ] S-5: Hybrid live discovery for Gemini and OpenRouter
+  - Commit: fcbf9715
+- [x] S-5: Hybrid live discovery for Gemini and OpenRouter
   - Outcome: discovery seam merged into picker/list rows and resolution, cached and bounded
   - Known entrypoints: `pi-packages/pi-image-gen/src/config.ts` (upstream 501–548,584–628,697–749), `src/models.ts` (1274–1278), `src/extension.ts` (setup/list, upstream 422–455,586–623), `src/openrouter-discovery.ts`
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -163,8 +165,8 @@ Approach: Worker vendors the pinned upstream subtree into `pi-packages/pi-image-
   - Focused check and PASS evidence: mocked-fetch tests for pagination, heuristic filtering, catalog dedupe, discovered marker, TTL cache hit, timeout and error fallback with diagnostic, missing-credential catalog fallback, overridden-base-URL skip (no request issued), redirect rejection, key sent only to the canonical origin; an end-to-end test drives `/image-gen setup` selection of a discovered Gemini model, asserts the persisted value is `gemini/<id>`, runs `/image-gen reload`, then a mocked `image_generate` call reaches the Gemini adapter with that model
   - Return milestone: package tests and typecheck green
   - Stop / reassessment: discovered model cannot be generated through existing adapter without capability contract changes
-  - Commit: PENDING
-- [ ] S-6: Thoth-styled tool rendering and /image-gen UI
+  - Commit: fcbf9715
+- [x] S-6: Thoth-styled tool rendering and /image-gen UI
   - Outcome: render-kit renderers for both tools and themed command output with catalog/discovered distinction
   - Known entrypoints: `pi-packages/pi-image-gen/src/extension.ts`; exemplars `pi-packages/pi-askcodex/src/ask-tool.ts:98,146–179`, `pi-packages/pi-askcodex/src/render-tool-card.ts:67–103`, `pi-packages/pi-subagents/src/model-profiles/command.ts:1119–1122,1423–1432`; `docs/agent/harness-packaging.md:758–787`
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md; vitest C:\DEV\Proyectos\Webstorm\thoth-agents\.agents\skills\vitest\SKILL.md
@@ -177,7 +179,7 @@ Approach: Worker vendors the pinned upstream subtree into `pi-packages/pi-image-
   - Focused check and PASS evidence: render tests with and without an active render kit showing call/result lines, saved path and preserved image content; list/setup rendering test showing discovered marker; lifecycle tests showing UI-only publication of both tools, refreshed publication after re-registration, withdrawal on session shutdown, and headless (no UI) registration without failure; package typecheck; `pnpm run build` + `pnpm run test:pi-extensions` green
   - Return milestone: renderers wired and checks green
   - Stop / reassessment: picker styling requires pi-core contract changes
-  - Commit: PENDING
+  - Commit: 243620c7
 
 ## Authorization
 

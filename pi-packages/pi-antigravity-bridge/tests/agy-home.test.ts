@@ -21,9 +21,10 @@ function fixture() {
 	return { root, geminiHome, parentDir: path.join(root, "staging") };
 }
 
-test("ACP home preserves shared state but filters every bridge registration from MCP", () => {
+test("ACP home preserves shared state and config metadata without staging any MCP servers", () => {
 	const { geminiHome, parentDir } = fixture();
 	fs.writeFileSync(path.join(geminiHome, "config", "mcp_config.json"), JSON.stringify({
+		metadata: "keep",
 		mcpServers: {
 			"pi-bridge": { serverUrl: "http://127.0.0.1:1/mcp" },
 			"pi-agy-deadbeef": { serverUrl: "http://127.0.0.1:3/mcp" },
@@ -34,8 +35,7 @@ test("ACP home preserves shared state but filters every bridge registration from
 	}));
 	const staged = stageAgyHome({ geminiHome, parentDir });
 	const config = JSON.parse(fs.readFileSync(path.join(staged, "config", "mcp_config.json"), "utf8"));
-	assert.deepEqual(Object.keys(config.mcpServers), ["foreign"]);
-	assert.equal(config.mcpServers.foreign.headers.authorization, "secret");
+	assert.deepEqual(config, { metadata: "keep", mcpServers: {} });
 	assert.equal(fs.readFileSync(path.join(staged, "antigravity-cli", "settings.json"), "utf8"), '{"queuedMessages":"send-immediately"}\n');
 	assert.equal(fs.readFileSync(path.join(staged, "GEMINI.md"), "utf8"), "shared instructions\n");
 	if (process.platform !== "win32") assert.equal(fs.statSync(path.join(staged, "config", "mcp_config.json")).mode & 0o777, 0o600);
@@ -102,10 +102,10 @@ test("ACP home treats the CLI's empty MCP config as 'no config' (issue #11)", ()
 	}
 });
 
-test("ACP home parses a BOM-prefixed MCP config (issue #11)", () => {
+test("stream-json home parses a BOM-prefixed MCP config (issue #11)", () => {
 	const { geminiHome, parentDir } = fixture();
 	fs.writeFileSync(path.join(geminiHome, "config", "mcp_config.json"), "\uFEFF{\"mcpServers\": {\"keep\": {\"command\": \"x\"}}}");
-	const staged = stageAgyHome({ geminiHome, parentDir });
+	const staged = stageAgyHome({ geminiHome, parentDir, prefix: "agy-home" });
 	const stagedConfig = JSON.parse(fs.readFileSync(path.join(staged, "config", "mcp_config.json"), "utf8")) as { mcpServers: Record<string, unknown> };
 	assert.deepEqual(Object.keys(stagedConfig.mcpServers), ["keep"]);
 });
@@ -199,7 +199,7 @@ test("home removal refuses non-staged basenames", () => {
 test("writeOwnBridgeEntry adds the own entry to an already-staged bridgeless home", () => {
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "agy-home-late-entry-"));
 	try {
-		const staged = stageAgyHome({ geminiHome: home, parentDir: path.join(home, "staging") });
+		const staged = stageAgyHome({ geminiHome: home, parentDir: path.join(home, "staging"), prefix: "agy-home" });
 		writeOwnBridgeEntry(staged, { name: "pi-agy-aabbccdd", port: 5000, token: "tok", tokenHeader: "x-bridge-token" });
 		const raw = fs.readFileSync(path.join(staged, "config", "mcp_config.json"), "utf8");
 		const config = JSON.parse(raw) as { mcpServers: Record<string, { serverUrl: string; headers?: Record<string, string> }> };
@@ -211,19 +211,19 @@ test("writeOwnBridgeEntry adds the own entry to an already-staged bridgeless hom
 	}
 });
 
-test("same-PID sibling homes expose only their acquired identity and preserve unrelated servers", () => {
+test("same-PID stream-json sibling homes expose only their acquired identity and preserve unrelated servers", () => {
  const f = fixture();
  fs.writeFileSync(path.join(f.geminiHome, "config", "mcp_config.json"), JSON.stringify({
   mcpServers: { "pi-agy-aabbccdd": {}, "pi-agy-11223344": {}, "pi-bridge": {}, "pi-bridge-helper": { command: "keep" } }
  }));
  for (const name of ["pi-agy-aabbccdd", "pi-agy-11223344"]) {
-  const staged = stageAgyHome({ ...f, ownBridge: { name, port: 4321, token: "tok", tokenHeader: "x-bridge-token" } });
+  const staged = stageAgyHome({ ...f, prefix: "agy-home", ownBridge: { name, port: 4321, token: "tok", tokenHeader: "x-bridge-token" } });
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(staged, "config", "mcp_config.json"), "utf8")).mcpServers).sort(), [name, "pi-bridge-helper"].sort());
  }
 });
 
 test("own-entry refresh publishes atomically and keeps unrelated servers", () => {
- const f = fixture(); const staged = stageAgyHome(f);
+ const f = fixture(); const staged = stageAgyHome({ ...f, prefix: "agy-home" });
  const rename = vi.spyOn(fs, "renameSync");
  try {
   writeOwnBridgeEntry(staged, { name: "pi-agy-aabbccdd", port: 4321, token: "tok", tokenHeader: "x-bridge-token" });

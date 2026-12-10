@@ -453,8 +453,8 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 		}
 		if (process.env.AGY_AGENTS_ROOT) return undefined;
 		if (prefix === "agy-home" && !streamHomeSupported) return undefined;
-		const ownBridge: OwnBridgeEntry | undefined = mcpHandle ? {
-			name: bridgeDiscovery === "private" ? serverName : prefix === "acp-home" ? acpServerName : bridgeServerName(process.pid, instanceId),
+		const ownBridge: OwnBridgeEntry | undefined = prefix === "agy-home" && mcpHandle ? {
+			name: bridgeDiscovery === "private" ? serverName : bridgeServerName(process.pid, instanceId),
 			port: mcpHandle.port, token: mcpHandle.token, tokenHeader: TOKEN_HEADER,
 		} : undefined;
 		try {
@@ -521,12 +521,11 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 		fileLog.log(msg, data, expectedExit ? "debug" : acpFailures.has(msg) ? "warn" : msg === "turn-start" ? "info" : "debug");
 	};
 	function acpMcpServers(home: string | undefined, endpoint: McpServerHandle | null | undefined) {
-		// ACP receives its authenticated bridge per session; foreign staged
-		// servers are preserved, but never substitute for the owned endpoint.
+		// ACP registers its authenticated bridge and forwarded servers only via RPC.
 		return [
 			...(endpoint ? [{ name: acpServerName, type: "http" as const, url: `http://127.0.0.1:${endpoint.port}/mcp`,
 				headers: [{ name: TOKEN_HEADER, value: endpoint.token }] }] : []),
-			...stagedAcpMcpServers(home, acpLog),
+			...stagedAcpMcpServers(home, acpLog).filter(server => !endpoint || server.name !== acpServerName),
 		];
 	}
 	const acpDriver = new AcpDriver({
@@ -585,7 +584,10 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 			if (!disposing || openProcesses !== 0) return;
 			return release ??= (async () => {
 				try { await endpoint?.close(); }
-				finally { fs.rmSync(dir, { recursive: true, force: true }); }
+				finally {
+					if (carrier === "acp" && home) removeStagedAgyHome(home);
+					fs.rmSync(dir, { recursive: true, force: true });
+				}
 			})();
 		};
 		const onProcessStarted = (child: OwnedProcess) => {
@@ -619,7 +621,7 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 				if (!result.ok || !endpoint) throw new Error("Cannot open the isolated Antigravity helper endpoint");
 			}
 			signal.throwIfAborted();
-			const ownBridge = endpoint ? { name: acpServerName, port: endpoint.port, token: endpoint.token, tokenHeader: TOKEN_HEADER } : undefined;
+			const ownBridge = carrier === "stream-json" && endpoint ? { name: acpServerName, port: endpoint.port, token: endpoint.token, tokenHeader: TOKEN_HEADER } : undefined;
 			home = stageAgyHome({ prefix: carrier === "acp" ? "acp-home" : "agy-home", ownBridge, parentDir: dir });
 			const configFile = carrier === "acp" ? homeHooksFile(home) : hooksFilePath(dir);
 			// ACP accept-edits can bypass request_permission. Both helper carriers

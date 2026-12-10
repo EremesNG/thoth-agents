@@ -17,7 +17,7 @@ Both engines use the official **agy CLI**, resolved through `AGY_BIN` or PATH, a
 | Usage | CLI metrics | Exact prompt billing fields when available; labeled estimates otherwise |
 | Context gauge | CLI metrics | Observed `usage_update` occupancy, otherwise input + output + ceil(cacheRead / (toolBatches + 1)) |
 | Model / effort change | Recycle process | Per-turn `model` / `thought_level` configuration |
-| Pi tool bridge | Private additive `--add-dir` config | Bridge plus enabled isolated-home MCP servers on `session/new` and `session/load` |
+| Pi tool bridge | Private additive `--add-dir` config | Bridge plus enabled non-Pi-bridge servers in `session/new` and `session/load` RPCs only |
 | Native tool visibility | Read-only re-exec and display-only replay | Display-only native cards |
 | Permissions | CLI skip-permissions policy | Parked `session/request_permission`, fail-closed on timeout/teardown |
 | Process ownership | Owned process / Windows Job | Same owned process / Windows Job |
@@ -28,9 +28,9 @@ Provider plan turns and `readOnly` turns are refused before startup on both engi
 
 ## MCP isolation and fallbacks
 
-Unless `AGY_AGENTS_ROOT` selects legacy behavior, both engines stage a per-process MCP home sharing CLI app data/credentials/conversations. It preserves unrelated MCP servers and removes other Pi bridge registrations, including local `pi-agy-<8 hex>` and legacy `pi-bridge[-<pid>[-<uuid>]]`. The acquired instance entry is written enabled. Stream-json uses `--gemini_dir`; ACP uses `--gemini-dir`.
+Unless `AGY_AGENTS_ROOT` selects legacy behavior, both engines stage an isolated home sharing CLI app data, credentials and conversations. Stream-json uses `--gemini_dir`; its home config preserves unrelated MCP servers, filters other Pi bridges, and writes the acquired instance entry enabled.
 
-ACP forwards enabled non-Pi-bridge servers from the **staged** `config/mcp_config.json` on both session creation and load, in private and legacy-global discovery modes. Stdio commands/arguments are preserved, environment objects become ACP name/value arrays, and HTTP entries retain their headers. Disabled entries are skipped; malformed entries are skipped with debug diagnostics (no configuration values).
+ACP uses `--gemini-dir` and snapshots the global MCP config during staging. In both discovery modes, only `session/new` and `session/load` register the authenticated Pi bridge and enabled non-Pi-bridge servers. The staged `config/mcp_config.json` has an empty `mcpServers` object to prevent duplicate registrations on agy versions that also read the file. Stdio commands/arguments are preserved, environment objects become ACP name/value arrays, and HTTP entries retain their headers. Malformed entries are skipped with debug diagnostics (no configuration values).
 
 ACP also writes a minimal carrier inside the staged home and starts `agy acp --gemini-dir <home> --agent <carrier>`. Its shared stream-json frontmatter allowlist hides native delegation/interaction tools, including `invoke_subagent`, `swarm` and `ask_question`. The body is short and neutral: the Pi system prompt still arrives inline. The carrier stays fixed until the connection closes and is removed with the home; an inherited global agents link is replaced locally, never written through. Carrier write failure warns and launches without `--agent`. `/agy agent` remains stream-json-only. With `AGY_AGENTS_ROOT`, ACP keeps bridge-only forwarding and does not stage a carrier.
 

@@ -359,9 +359,13 @@ ${fs.readFileSync(path.join(import.meta.dirname, "helpers", "fake-acp-server.mjs
  const a = session("other"), b = session("other"); await extension(a.pi); await extension(b.pi);
  assert.deepEqual(await a.turn("isolation-a"), []); assert.deepEqual(await b.turn("isolation-b"), []);
  assert.equal(observed.length, 2); assert.notEqual(observed[0].home, observed[1].home);
- const ownNames = observed.map(({ servers }) => Object.keys(servers).find((name) => name.startsWith("pi-agy-"))!);
- assert.notEqual(ownNames[0], ownNames[1]);
- for (const [i, { servers }] of observed.entries()) assert.deepEqual(Object.keys(servers).sort(), [ownNames[i], "unrelated"].sort());
+ if (engine === "acp") {
+  for (const { servers } of observed) assert.deepEqual(servers, {});
+ } else {
+  const ownNames = observed.map(({ servers }) => Object.keys(servers).find((name) => name.startsWith("pi-agy-"))!);
+  assert.notEqual(ownNames[0], ownNames[1]);
+  for (const [i, { servers }] of observed.entries()) assert.deepEqual(Object.keys(servers).sort(), [ownNames[i], "unrelated"].sort());
+ }
  await a.emit("session_shutdown"); assert.equal(fs.existsSync(observed[0].home), false); assert.equal(fs.existsSync(observed[1].home), true);
  await b.emit("session_shutdown"); assert.equal(fs.existsSync(observed[1].home), false);
 });
@@ -1119,10 +1123,23 @@ test("captures structured prompt options afresh for each agent run", async () =>
 	assert.equal(deps.getSystemPromptOptions(), undefined, "missing options must not inherit the previous run");
 });
 
-test.each(["private", "legacy-global"])("ACP %s forwards staged MCP entries on new/load but bypass stays bridge-only", async (discovery) => {
+test.each(["private", "legacy-global"])("ACP %s registers MCP only through new/load RPCs; bypass stays bridge-only", async (discovery) => {
  fixture();
  const dir = path.dirname(process.env.AGY_BIN!);
  const bin = path.join(dir, "acp.mjs"); const log = path.join(dir, "forward-wire.jsonl");
+ const stagedServers: unknown[] = [];
+ const bridgeEntries: Array<{ name: string; type: "http"; url: string; headers: Array<{ name: string; value: string }> }> = [];
+ vi.mocked(ownedProcess.spawnOwnedProcess).mockImplementation((file, args, options) => {
+  if (file === bin) {
+   const homeFlag = args.indexOf("--gemini-dir");
+   if (homeFlag !== -1) stagedServers.push(JSON.parse(fs.readFileSync(path.join(args[homeFlag + 1], "config", "mcp_config.json"), "utf8")).mcpServers);
+   const { servers } = privateConfigs()[0];
+   const [name, endpoint] = Object.entries(servers)[0];
+   bridgeEntries.push({ name: discovery === "legacy-global" ? "pi-bridge" : name, type: "http", url: endpoint.serverUrl,
+    headers: [{ name: "x-bridge-token", value: endpoint.headers["x-bridge-token"] }] });
+  }
+  return spawnOwned(file, args, options);
+ });
  fs.writeFileSync(bin, "// pi-test-node-fixture\n" + fs.readFileSync(path.join(import.meta.dirname, "helpers", "fake-acp-server.mjs"), "utf8"), { mode: 0o755 });
  vi.stubEnv("AGY_ENGINE", "acp"); vi.stubEnv("AGY_BRIDGE_DISCOVERY", discovery);
  vi.stubEnv("AGY_BIN", bin); vi.stubEnv("ACP_FAKE_LOG", log);
@@ -1130,7 +1147,7 @@ test.each(["private", "legacy-global"])("ACP %s forwards staged MCP entries on n
  fs.writeFileSync(mcpConfigPath(), JSON.stringify({ mcpServers: {
   codegraph: { command: "node", args: ["graph.js"], env: { MODE: "local" } },
   web: { serverUrl: "https://example.test/mcp" }, disabled: { command: "off", disabled: true },
-  "pi-bridge-999": { command: "foreign" }, malformed: { command: 42 },
+  "pi-bridge": { command: "same-name-as-legacy-bridge" }, "pi-bridge-999": { command: "foreign" }, malformed: { command: 42 },
  } }));
  const s = session(); await extension(s.pi); await s.emit("session_start");
  assert.deepEqual(await s.turn(`forward-${discovery}`), []);
@@ -1140,13 +1157,15 @@ test.each(["private", "legacy-global"])("ACP %s forwards staged MCP entries on n
  await s.emit("session_start"); assert.deepEqual(await s.turn(`bypass-${discovery}`), []);
  const opens = fs.readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((r) => ["session/new", "session/load"].includes(r.method));
  assert.deepEqual(opens.map((r) => r.method), ["session/new", "session/load", "session/new"]);
- for (const request of opens.slice(0, 2)) {
-  assert.deepEqual(request.params.mcpServers.slice(1), [
+ for (const [i, request] of opens.slice(0, 2).entries()) {
+  assert.deepEqual(request.params.mcpServers, [
+   bridgeEntries[i],
    { name: "codegraph", command: "node", args: ["graph.js"], env: [{ name: "MODE", value: "local" }] },
    { name: "web", type: "http", url: "https://example.test/mcp", headers: [] },
   ]);
  }
- assert.equal(opens[2].params.mcpServers.length, 1);
+ assert.deepEqual(opens[2].params.mcpServers, [bridgeEntries[2]]);
+ assert.deepEqual(stagedServers, [{}, {}]);
 });
 
 test("/agy agent still refuses ACP user agents", async () => {

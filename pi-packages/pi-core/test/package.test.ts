@@ -8,9 +8,9 @@ function manifest(relativePath: string) {
 }
 
 const sdkVersions = {
-  '@earendil-works/pi-coding-agent': '1.8.0',
-  '@earendil-works/pi-tui': '1.8.0',
-  '@earendil-works/pi-ai': '1.8.0',
+  '@earendil-works/pi-coding-agent': '1.9.0',
+  '@earendil-works/pi-tui': '1.9.0',
+  '@earendil-works/pi-ai': '1.9.0',
 };
 
 describe('Pi ecosystem package manifests', () => {

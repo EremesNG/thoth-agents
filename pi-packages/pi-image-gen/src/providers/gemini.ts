@@ -1,3 +1,4 @@
+// Modified by thoth-agents; see NOTICE for upstream provenance.
 import {
   describeNetworkError,
   ImageGenError,
@@ -11,6 +12,7 @@ import { coreMetadata, parseReportedCost, preferredReportedCost } from '../core/
 import type {
   GenerateImageParams,
   ImageProviderAdapter,
+  ImageProviderRuntime,
   RawImageResult,
   ResolvedImageInput,
   ResolvedProvider,
@@ -33,6 +35,7 @@ export const geminiAdapter: ImageProviderAdapter = {
     fetchImpl: typeof fetch,
     signal?: AbortSignal,
     inputs?: ResolvedImageInput[],
+    runtime?: ImageProviderRuntime,
   ): Promise<RawImageResult[]> {
     if (!hasProviderAuthentication(provider)) {
       throw missingKeyError(provider);
@@ -76,6 +79,14 @@ export const geminiAdapter: ImageProviderAdapter = {
     const imageConfig: Record<string, string> = {};
     if (params.aspectRatio) imageConfig.aspectRatio = params.aspectRatio;
     if (params.imageSize) imageConfig.imageSize = params.imageSize;
+    // generateContent defaults to AUTO and returns PNG for TRANSPARENT without a MIME override.
+    const { background } = params;
+    if (
+      (background === 'transparent' || background === 'opaque') &&
+      runtime?.capabilities?.backgroundValues?.includes(background)
+    ) {
+      imageConfig.background = background.toUpperCase();
+    }
     // generateContent accepts thinkingConfig.thinkingLevel as an uppercase enum.
     // The public control stays lowercase to match the documented model table.
     const thinkingConfig: Record<string, string | boolean> = {};

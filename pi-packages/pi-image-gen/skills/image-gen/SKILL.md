@@ -134,6 +134,7 @@ Start from a clean base prompt, then make **one targeted change at a time** and 
 - `asyncMode`, `sequentialMaxImages` — `asyncMode` submits through a provider async task endpoint and polls: Alibaba Wan's `/tasks/{task_id}`, or Ideogram's `/v2/generations/{generation_id}`. `sequentialMaxImages` is Alibaba Wan image-set mode. The sync path remains the default.
 - `resolutionLevel`, `promptReasoner` — Adobe Firefly Image5 controls (`1MP`/`2.4MP`/`4MP`, and `speed`/`quality`).
 - `strength` — image-to-image influence for Stability/Comfy SD3 and Recraft image editing.
+- Gemini Nano Banana 3 (`gemini-nano-banana-3`) supports `background: "transparent"` for native RGBA PNGs, `"opaque"` to force an opaque background, and `"auto"` (the default). Leave `outputFormat` unset with Gemini; the model chooses it.
 - `operation`, `styleId`, `styleReferenceUrls`, `styleMatch`, `textLayout`, `colorControls`, `backgroundColor` — Recraft dedicated REST controls. They appear only on models whose official contract supports them; omit `operation` to infer generation, image-to-image, or inpaint from the supplied inputs.
 - `responseFormat` — OpenRouter, Recraft, and Together. `b64_json` returns inline bytes; `url` requests a temporary download link. OpenRouter expiry is reported as `metadata.expiresAt`. Both response shapes are parsed.
 - `seriesMaxImages` — coordinated related-image series, distinct from independent `n` variants: legacy Seedream models and Kling Image 4.0. On Kling it selects `result_type: "series"` with `series_amount` and must not be combined with `n`.

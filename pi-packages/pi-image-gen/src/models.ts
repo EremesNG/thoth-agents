@@ -350,7 +350,6 @@ export const BUILT_IN_MODELS: BuiltInModelEntry[] = [
   // Input formats PNG/JPEG/WEBP/HEIC/HEIF; inline requests cap at 20MB total.
   // Thoth catalog addition: paid-tier GA on 2026-12-08.
   // https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3
-  // Native alpha requires imageConfig.background, which our adapter does not send.
   {
     id: 'gemini-nano-banana-3',
     aliases: ['nano-banana-3'],
@@ -358,6 +357,7 @@ export const BUILT_IN_MODELS: BuiltInModelEntry[] = [
     capabilities: {
       aspectRatios: GEMINI_ASPECTS_14,
       imageSizes: ['1K', '2K', '4K', '8K'],
+      backgroundValues: ['auto', 'transparent', 'opaque'],
       supportsThoughtOutput: true,
       thinkingLevels: ['minimal', 'medium', 'high'],
       supportsSearchGrounding: true,

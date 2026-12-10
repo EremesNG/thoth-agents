@@ -1,3 +1,4 @@
+// Modified by thoth-agents; see NOTICE for upstream provenance.
 import { ImageGenError } from './errors.js';
 import {
   MAX_GENERATED_IMAGES,
@@ -85,7 +86,7 @@ export function capabilitiesForApi(
   if (api !== 'openai' && api !== 'openrouter' && api !== 'codex') {
     delete clean.qualityValues;
   }
-  if (api !== 'openai' && api !== 'openrouter' && api !== 'codex' && api !== 'ark' && api !== 'mai' && api !== 'ideogram') {
+  if (api !== 'openai' && api !== 'openrouter' && api !== 'codex' && api !== 'ark' && api !== 'mai' && api !== 'ideogram' && api !== 'gemini') {
     delete clean.backgroundValues;
   }
   if (api !== 'openrouter' && api !== 'recraft' && api !== 'together') delete clean.responseFormats;

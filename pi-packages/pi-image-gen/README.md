@@ -58,9 +58,11 @@ OpenRouter HTTPS endpoints and does not follow redirects. Set
 model and capability discovery. Neither setting disables generation.
 
 The bundled [Gemini Nano Banana 3 model][gemini-nano-banana-3] requires a paid
-Gemini API tier and accepts `1K`, `2K`, `4K`, and `8K` output sizes. The adapter
-does not expose Google's native alpha background setting. Large images still
-use the existing output byte limit, and an 8K original may exceed the local
+Gemini API tier and accepts `1K`, `2K`, `4K`, and `8K` output sizes. Use
+`background: "transparent"` for native RGBA PNGs or `background: "opaque"` to
+force an opaque background. Omit `background` or use `"auto"` to let Gemini
+choose. Leave `outputFormat` unset; Gemini selects the encoding. Large images
+still use the existing output byte limit, and an 8K original may exceed the local
 resize limit. If generation times out at 8K, increase `requestTimeoutMs` (Google
 recommends at least `300000` ms for large images at high thinking levels).
 

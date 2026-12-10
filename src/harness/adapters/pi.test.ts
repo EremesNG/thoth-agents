@@ -264,10 +264,13 @@ describe('Pi adapter', () => {
       /<pi-runtime>([\s\S]*?)<\/pi-runtime>/,
     )?.[1];
     expect(runtime).toContain(
-      'When `codemode` is available, batch independent reads, research and memory calls in one script',
+      'In `codemode`, batch independent reads, research and memory calls',
     );
     expect(runtime).toContain(
-      'delegation (`subagent_*`), child replies and user questions stay direct calls',
+      'Keep `subagent_*`, child replies and user questions direct',
+    );
+    expect(runtime).toContain(
+      'batch discovery with one `api(...)` call if available',
     );
     expect(runtime?.match(/codemode/g)).toHaveLength(1);
   });

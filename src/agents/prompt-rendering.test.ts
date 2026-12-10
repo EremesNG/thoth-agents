@@ -1401,7 +1401,7 @@ describe('AI-first prompt rendering', () => {
   test('keeps generated roots compact', () => {
     const piRoot = renderPiRootInstructions();
     expect(piRoot).toContain(
-      'When `codemode` is available, batch independent reads, research and memory calls in one script',
+      'In `codemode`, batch independent reads, research and memory calls',
     );
     const roots = [
       [String(renderOpenCodeAgentConfigs().orchestrator?.prompt ?? ''), 14_385],

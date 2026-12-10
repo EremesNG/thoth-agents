@@ -25,8 +25,8 @@ describe('background tool definition publication', () => {
         expect(definition.namespace.instructions).toContain(deferred);
       }
       expect(definition.namespace.instructions).toContain('tool_search');
-      expect(definition.namespace.instructions).toContain('searchTools');
-      expect(definition.namespace.instructions).toContain('describeTool');
+      expect(definition.namespace.instructions).toContain("batch lookups with api('bg_tasks') when available");
+      expect(definition.namespace.instructions).toContain('otherwise use searchTools/describeTool');
       expect(definition.namespace.instructions).toContain('terminal');
       expect(definition.namespace.instructions).toContain('all:true');
     }

@@ -304,7 +304,7 @@ The Pi installer enables codemode with mode `on` in the install scope's settings
 
 - **GIVEN** settings of the install scope without codemode configuration
 - **WHEN** thoth-agents installs for Pi in user or project scope
-- **THEN** that scope's `defaultTools` selects codemode (`+codemode` additively, or plain `codemode` in an empty or replacement list) and `codemode.mode` is `on`, existing user codemode choices and unrelated settings are preserved, and a project-scope install leaves global settings unchanged 
+- **THEN** that scope's `defaultTools` selects codemode (`+codemode` additively, or plain `codemode` in an empty or replacement list) and `codemode.mode` is `on`, existing user codemode choices and unrelated settings are preserved, and a project-scope install leaves global settings unchanged
 
 ### Requirement: Codemode in lean subagent children
 
@@ -955,3 +955,13 @@ The `/subagents` Metrics view MUST label Turns with the current attempt and toke
 - **GIVEN** a continued subagent task on attempt 3
 - **WHEN** the user opens its Metrics tab
 - **THEN** Turns is labelled with attempt 3 and Input, Output, Cache and Cost are labelled as session totals
+
+### Requirement: Thoth Pi image generation extension
+
+The `@thoth-agents/pi-image-gen` package, an attributed Apache-2.0 fork of upstream pi-image-gen, MUST register `image_generate`, a setting-gated `sprite_generate` and the `/image-gen` command without image search or comparison tools, MUST resolve every retained generation provider, MUST list catalog models merged with live-discovered Gemini and OpenRouter image models marked as discovered, using cached, timeout-bounded requests that send credentials only to the canonical HTTPS provider origins without redirects and fall back to the catalog on failure, MUST persist route-qualified ids for selected discovered models, MUST render its tool calls and results through the pi-core render kit with native-theme fallback while preserving image previews and publish them UI-only through the pi-core tool-definition registry, and MUST ship a standalone MCP bin exposing only its generation tools.
+
+#### Scenario: Thoth Pi image generation extension
+
+- **GIVEN** the fork installed with a Gemini API key and a newly released Gemini image model absent from the catalog
+- **WHEN** the user runs `/image-gen setup` and selects that model, then asks for an image
+- **THEN** the picker lists the model as discovered next to catalog models, generation succeeds through the Gemini adapter, and when discovery fails the picker still lists the catalog with a diagnostic 

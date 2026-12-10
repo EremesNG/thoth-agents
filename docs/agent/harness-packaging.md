@@ -174,6 +174,13 @@
   (including extension providers such as `openai-codex-2`); agent-loop requests
   routed through them send `service_tier: "priority"`, while compaction and
   other direct requests keep the standard tier.
+  The optional/manual [`@thoth-agents/pi-image-gen`](../../pi-packages/pi-image-gen/README.md)
+  is a generation-only fork, not in `PI_PACKAGE_SPECS`. It ships two skills, a
+  single Pi-aliased extension bundle, and a separate standalone MCP executable
+  that inlines its schema and protocol dependencies without Pi aliases. Both
+  builds keep `sharp` external as a declared runtime exception for its native
+  binaries. The Linux and Windows bundle lane starts the packaged MCP server
+  to check `initialize` and its generation-only `tools/list`.
   Generated definitions use supported `model` and `effort` fields; they do not
   claim fresh-context or depth enforcement. Omitted invocation mode runs in
   background for launches and continuations; waiting requires explicit
@@ -911,7 +918,7 @@ npm view @thoth-agents/<pkg> version
 
 Order: pi-core, pi-subagents, pi-questions-user, pi-todo, pi-antigravity-bridge,
 pi-background-tasks, pi-claude-bridge, pi-askcodex, pi-openai-fast, pi-thoth-theme,
-pi-sidebar, pi-contained-shell, pi-junie-bridge.
+pi-sidebar, pi-contained-shell, pi-junie-bridge, pi-image-gen.
 
 The contained-shell package starts at 0.1.0 and follows the same manual first
 publish and trusted-publisher setup. Installer-managed npm setup cannot complete

@@ -162,7 +162,7 @@ API keys and the newer ChatGPT token-sharing flow are not supported.
 ### Optional Pi extensions (manual install)
 
 The installer does **not** install or manage the Claude/Antigravity/Junie bridges,
-pi-openai-fast, or pi-askcodex. Install only those you want, then restart Pi:
+pi-openai-fast, pi-image-gen, or pi-askcodex. Install only those you want, then restart Pi:
 
 ```bash
 pi install npm:@thoth-agents/pi-claude-bridge
@@ -175,6 +175,10 @@ pi install npm:@thoth-agents/pi-askcodex
 `pi-askcodex` adds the `AskCodex` delegation tool, not a model provider, and
 requires Codex Desktop with a working Codex login. See its
 [package guide](pi-packages/pi-askcodex/README.md) for requirements and approvals.
+
+`pi-image-gen` adds generation tools and a standalone MCP executable. It is a
+fork of abhishek944's [pi-image-gen](https://github.com/abhishek944/astack/tree/main/packages/pi-image-gen).
+See its [package guide](pi-packages/pi-image-gen/README.md) for manual installation.
 
 Authenticate Claude Code or the `agy` CLI separately. Claude rate-limit events
 from root and child sessions share pi-core's process-wide, account-wide registry
@@ -190,7 +194,7 @@ and logged in with a JetBrains Account; `/junie models` refreshes its catalog an
 
 ### Pi package inventory
 
-The thirteen first-party `@thoth-agents/pi-*` packages are:
+The fourteen first-party `@thoth-agents/pi-*` packages are:
 
 | Package | Setup |
 | --- | --- |
@@ -200,6 +204,7 @@ The thirteen first-party `@thoth-agents/pi-*` packages are:
 | [`@thoth-agents/pi-claude-bridge`](pi-packages/pi-claude-bridge/README.md) | Optional/manual |
 | [`@thoth-agents/pi-contained-shell`](pi-packages/pi-contained-shell/README.md) | Installer-managed |
 | [`@thoth-agents/pi-core`](pi-packages/pi-core/README.md) | Shared library; not installer-managed |
+| [`@thoth-agents/pi-image-gen`](pi-packages/pi-image-gen/README.md) | Optional/manual |
 | [`@thoth-agents/pi-junie-bridge`](pi-packages/pi-junie-bridge/README.md) | Optional/manual |
 | [`@thoth-agents/pi-openai-fast`](pi-packages/pi-openai-fast/README.md) | Optional/manual |
 | [`@thoth-agents/pi-questions-user`](pi-packages/pi-questions-user/README.md) | Installer-managed |

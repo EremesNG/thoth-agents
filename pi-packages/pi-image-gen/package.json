@@ -1,0 +1,84 @@
+{
+  "//": "Modified by thoth-agents. Derived from abhishek944/astack packages/pi-image-gen at commit 33a1cf4d512bd15c8da43441da6b87a69ea52b6c; see NOTICE.",
+  "name": "@thoth-agents/pi-image-gen",
+  "version": "0.1.0",
+  "description": "Image and sprite generation for Pi, with a standalone generation MCP server.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "image-generation",
+    "sprite-generation",
+    "mcp"
+  ],
+  "bin": {
+    "pi-image-gen-mcp": "./dist/mcp-cli.mjs"
+  },
+  "pi": {
+    "extensions": [
+      "./dist/index.ts"
+    ],
+    "skills": [
+      "./skills"
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EremesNG/thoth-agents.git",
+    "directory": "pi-packages/pi-image-gen"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node ../../scripts/build-pi-extensions.mjs pi-image-gen"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "BUNDLED_DEPENDENCY_LICENSES.txt",
+    "UPSTREAM-CHANGELOG.md",
+    "CHANGELOG.md"
+  ],
+  "dependencies": {
+    "sharp": "^0.35.5"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": ">=1.9.0",
+    "@earendil-works/pi-coding-agent": ">=1.9.0",
+    "typebox": "^1.1.38"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-ai": {
+      "optional": true
+    },
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "typebox": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.9.0",
+    "@earendil-works/pi-coding-agent": "1.9.0",
+    "@earendil-works/pi-tui": "1.9.0",
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "@thoth-agents/pi-core": "workspace:^",
+    "@types/node": "^22.10.0",
+    "typebox": "1.3.27",
+    "typescript": "^5.8.0",
+    "upng-js": "^2.1.0",
+    "vitest": "^4.1.9"
+  }
+}

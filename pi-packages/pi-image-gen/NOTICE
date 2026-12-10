@@ -1,0 +1,14 @@
+Thoth Pi image generation extension
+
+Derived from astack's packages/pi-image-gen (upstream version 0.14.0),
+commit 33a1cf4d512bd15c8da43441da6b87a69ea52b6c:
+https://github.com/abhishek944/astack/tree/33a1cf4d512bd15c8da43441da6b87a69ea52b6c/packages/pi-image-gen
+
+Modified by thoth-agents: removed the non-generation surfaces, adapted
+settings and outbound HTTP, and changed build and packaging.
+See LICENSE and THIRD_PARTY_NOTICES.md for license and attribution details.
+
+The package-local settings and HTTP helpers are adapted from TGYD-helige/pi
+packages/shared v0.1.10 (Apache-2.0), commit
+dc7ddcd43cfafc018f307c7d11b553468e23b3b1.
+https://github.com/TGYD-helige/pi/tree/dc7ddcd43cfafc018f307c7d11b553468e23b3b1/packages/shared

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -14,6 +14,7 @@ import {
 import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
+import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import '../pi-packages/pi-subagents/test/packed-process-host.mjs';
@@ -67,27 +68,43 @@ const packages = {
     assets: ['CHANGELOG.md'],
   },
   'pi-openai-fast': { event: 'before_provider_request' },
+  'pi-image-gen': {
+    command: 'image-gen',
+    tools: [], // Registers generation tools on session_start, not at load.
+    event: 'session_start',
+    assets: [
+      'dist/mcp-cli.mjs',
+      'LICENSE',
+      'NOTICE',
+      'THIRD_PARTY_NOTICES.md',
+      'BUNDLED_DEPENDENCY_LICENSES.txt',
+      'UPSTREAM-CHANGELOG.md',
+      'CHANGELOG.md',
+      'skills/image-gen/SKILL.md',
+      'skills/sprite-gen/SKILL.md',
+    ],
+  },
   'pi-thoth-theme': { event: 'session_start' },
   'pi-sidebar': { command: 'sidebar', event: 'session_start' },
 };
 const hostPackages = ['pi-coding-agent', 'pi-agent-core', 'pi-ai', 'pi-tui'];
 
-function copyPackedPackage(name, install) {
+function copyPackedPackage(name, install, { archive = false } = {}) {
   const source = join(workspace, 'pi-packages', name);
-  // Listing is offline and ignores lifecycle scripts (publication does too).
+  const args = ['pack', '--json', '--ignore-scripts', '--offline'];
+  if (!archive) args.push('--dry-run');
+  else mkdirSync(install, { recursive: true });
   const listing = JSON.parse(
     execFileSync(
       process.platform === 'win32' ? 'cmd.exe' : 'npm',
       process.platform === 'win32'
-        ? [
-            '/d',
-            '/s',
-            '/c',
-            'npm pack --dry-run --json --ignore-scripts --offline',
-          ]
-        : ['pack', '--dry-run', '--json', '--ignore-scripts', '--offline'],
+        ? ['/d', '/s', '/c', `npm ${args.join(' ')}`]
+        : args,
       {
         cwd: source,
+        ...(archive && {
+          env: { ...process.env, npm_config_pack_destination: install },
+        }),
         encoding: 'utf8',
         timeout: 10_000,
         stdio: 'pipe',
@@ -112,10 +129,22 @@ function copyPackedPackage(name, install) {
   }
 
   const destination = join(install, 'node_modules', manifest.name);
-  for (const file of files) {
-    const target = join(destination, file);
-    mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(join(source, file), target);
+  if (archive) {
+    mkdirSync(destination, { recursive: true });
+    // Feed the archive over stdin: GNU tar interprets Windows drive letters
+    // in -f arguments as remote archive addresses.
+    execFileSync('tar', ['-xzf', '-', '--strip-components=1'], {
+      cwd: destination,
+      input: readFileSync(join(install, packed[0].filename)),
+      timeout: 10_000,
+      stdio: 'pipe',
+    });
+  } else {
+    for (const file of files) {
+      const target = join(destination, file);
+      mkdirSync(dirname(target), { recursive: true });
+      copyFileSync(join(source, file), target);
+    }
   }
   // Supply only declared runtime exceptions from the frozen workspace install.
   // Inlined dependencies and host SDK peers are deliberately not installed.
@@ -195,6 +224,126 @@ async function loadPackage(
     throw error;
   }
 }
+
+test(
+  'packed image MCP starts without Pi aliases and lists generation tools',
+  { timeout: 45_000 },
+  async () => {
+    const temporary = mkdtempSync(join(tmpdir(), 'thoth-image-mcp-'));
+    try {
+      const cwd = join(temporary, 'project');
+      const agentDir = join(temporary, 'agent');
+      mkdirSync(join(cwd, '.pi'), { recursive: true });
+      mkdirSync(agentDir);
+      // The standalone server must ignore this untrusted project file.
+      writeFileSync(
+        join(cwd, '.pi', 'settings.json'),
+        JSON.stringify({ 'pi-image-gen': { enabled: false } }),
+      );
+      const installed = copyPackedPackage(
+        'pi-image-gen',
+        join(temporary, 'install'),
+        { archive: true },
+      );
+      assertNoStandaloneHostSdk(installed);
+      const manifest = JSON.parse(
+        readFileSync(join(installed, 'package.json'), 'utf8'),
+      );
+      const entry = resolve(installed, manifest.bin['pi-image-gen-mcp']);
+      assert.ok(
+        readFileSync(entry, 'utf8').startsWith('#!/usr/bin/env node\n'),
+      );
+
+      const env = Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([key]) =>
+            ![
+              'NODE_OPTIONS',
+              'NODE_PATH',
+              'HOME',
+              'USERPROFILE',
+              'PI_CODING_AGENT_DIR',
+            ].includes(key.toUpperCase()),
+        ),
+      );
+      Object.assign(env, {
+        HOME: temporary,
+        USERPROFILE: temporary,
+        PI_CODING_AGENT_DIR: agentDir,
+      });
+      for (const enabled of [false, true]) {
+        writeFileSync(
+          join(agentDir, 'settings.json'),
+          JSON.stringify({ 'pi-image-gen': { spriteGeneration: { enabled } } }),
+        );
+        const child = spawn(process.execPath, [entry], {
+          cwd,
+          env,
+          timeout: 10_000,
+          killSignal: 'SIGKILL',
+        });
+        let stderr = '';
+        child.stderr.setEncoding('utf8').on('data', (chunk) => {
+          stderr += chunk;
+        });
+        child.on('error', (error) => {
+          stderr += error.message;
+        });
+        // Surface early child exit via the reader rather than an unhandled EPIPE.
+        child.stdin.on('error', (error) => {
+          stderr += error.message;
+        });
+        const closed = new Promise((resolve) => child.once('close', resolve));
+        const reader = createInterface({ input: child.stdout });
+        const lines = reader[Symbol.asyncIterator]();
+        const send = (message) =>
+          child.stdin.write(
+            `${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`,
+          );
+        const receive = async (id) => {
+          const line = await lines.next();
+          assert.ok(!line.done, `MCP exited without reply ${id}: ${stderr}`);
+          const response = JSON.parse(line.value);
+          assert.equal(response.id, id);
+          assert.ok(response.result, line.value);
+          return response.result;
+        };
+        try {
+          send({
+            id: 1,
+            method: 'initialize',
+            params: {
+              protocolVersion: '2025-11-25',
+              capabilities: {},
+              clientInfo: { name: 'bundle-test', version: '1.0.0' },
+            },
+          });
+          assert.deepEqual((await receive(1)).serverInfo, {
+            name: 'pi-image-gen',
+            version: manifest.version,
+          });
+          send({ method: 'notifications/initialized' });
+          send({ id: 2, method: 'tools/list' });
+          assert.deepEqual(
+            (await receive(2)).tools.map(({ name }) => name),
+            enabled
+              ? ['image_generate', 'sprite_generate']
+              : ['image_generate'],
+          );
+          child.stdin.end();
+          assert.equal(await closed, 0, stderr);
+        } finally {
+          reader.close();
+          if (child.exitCode === null && child.signalCode === null)
+            child.kill('SIGKILL');
+          await closed;
+        }
+      }
+    } finally {
+      rmSync(temporary, { recursive: true, force: true });
+    }
+  },
+);
 
 test(
   'published Pi bundles load offline using only the workspace host SDK',

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { randomUUID } from 'node:crypto';
 import { appendFile, copyFile, mkdir, rm } from 'node:fs/promises';
+import { isBuiltin } from 'node:module';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -58,6 +59,12 @@ const packages = {
     external: ['@anthropic-ai/claude-agent-sdk'],
   },
   'pi-openai-fast': { entry: 'src/index.ts' },
+  'pi-image-gen': {
+    entry: 'src/extension.ts',
+    standaloneEntry: 'src/mcp-cli.ts',
+    // sharp locates its platform-specific libvips binaries at runtime.
+    external: ['sharp'],
+  },
   'pi-thoth-theme': { entry: 'src/index.ts' },
   'pi-sidebar': { entry: 'src/index.ts' },
 };
@@ -114,6 +121,28 @@ for (const name of selected) {
       splitting: true,
       ...(buildStamp && { banner: { js: `// ${buildStamp}` } }),
     });
+  }
+  if (config.standaloneEntry) {
+    const { metafile } = await build({
+      ...bundleOptions,
+      entryPoints: [config.standaloneEntry],
+      outfile: join(dist, 'mcp-cli.mjs'),
+      // Unlike Pi entries, this executable starts directly in Node with no aliases.
+      external: config.external ?? [],
+      define: { __THOTH_IMAGE_GEN_STANDALONE__: 'true' },
+      banner: {
+        // Bundled CommonJS dependencies still use require() for Node builtins.
+        js: 'import { createRequire as __standaloneRequire } from "node:module";\nconst require = __standaloneRequire(import.meta.url);',
+      },
+      metafile: true,
+    });
+    for (const { imports } of Object.values(metafile.outputs)) {
+      for (const { path, external } of imports) {
+        if (external && !isBuiltin(path) && !config.external?.includes(path)) {
+          throw new Error(`${name}: unexpected standalone external ${path}`);
+        }
+      }
+    }
   }
   for (const asset of config.assets ?? []) {
     const file = join(dist, basename(asset));

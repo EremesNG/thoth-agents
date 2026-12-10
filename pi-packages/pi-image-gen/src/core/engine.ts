@@ -1,3 +1,4 @@
+// Modified by thoth-agents; see NOTICE for upstream provenance.
 import type { RawImageResult } from '../types/provider.js';
 import { outputImageLimit } from '../capabilities.js';
 import { MAX_CATALOG_RESPONSE_BYTES, runCatalog } from './catalog.js';
@@ -48,6 +49,8 @@ export async function generateImageCore<Stored>(
       markDispatched();
       const params = { ...request.effective,
         ...(request.effective.image ? { image: [...request.effective.image] } : {}) };
+      // Without a format knob, a validated format only confirms the fixed transparent encoding.
+      if (!request.route.capabilities.outputFormats?.length) delete params.outputFormat;
       raws = await awaitWithAbort(host.adapter!.generate(
         request.route.provider, request.route.remoteModelId, params,
         host.providerFetch ?? fetch, signal, images,

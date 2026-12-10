@@ -317,6 +317,12 @@ export function validateImageCount(params: GenerateImageParams): void {
   }
 }
 
+export function fixedTransparentOutputFormat(caps: ImageModelCapabilities) {
+  return !caps.outputFormats?.length && caps.backgroundValues?.includes('transparent')
+    ? caps.transparentOutputFormat
+    : undefined;
+}
+
 export function validateGenerateParams(
   params: GenerateImageParams,
   caps: ImageModelCapabilities,
@@ -345,8 +351,16 @@ export function validateGenerateParams(
       'aspect knobs unsupported by model',
     );
   }
+  const format = params.outputFormat;
+  const fixedFormat = params.background === 'transparent' ? fixedTransparentOutputFormat(caps) : undefined;
+  if (format !== undefined && fixedFormat && format !== fixedFormat) {
+    throw new ImageGenError(
+      `${modelId} transparent output is always ${fixedFormat}; omit outputFormat or use "${fixedFormat}".`,
+      'outputFormat conflicts with fixed transparent output',
+    );
+  }
   const unsupported: Array<[unknown, boolean | undefined, string]> = [
-    [params.outputFormat, Boolean(caps.outputFormats?.length), 'outputFormat'],
+    [format, Boolean(caps.outputFormats?.length || fixedFormat), 'outputFormat'],
     [params.responseFormat, Boolean(caps.responseFormats?.length), 'responseFormat'],
     [params.complexity, Boolean(caps.complexityValues?.length), 'complexity'],
     [params.frameCount, Boolean(caps.outputFormats?.includes('gif')), 'frameCount'],
@@ -388,8 +402,8 @@ export function validateGenerateParams(
       throw new ImageGenError(`${modelId} does not support ${name}.`, `${name} unsupported by model`);
     }
   }
-  if (params.outputFormat && !caps.outputFormats?.includes(params.outputFormat)) {
-    throw new ImageGenError(`${modelId} does not support output format ${params.outputFormat}.`, 'outputFormat invalid');
+  if (format && !fixedFormat && !caps.outputFormats?.includes(format)) {
+    throw new ImageGenError(`${modelId} does not support output format ${format}.`, 'outputFormat invalid');
   }
   if (params.responseFormat && !caps.responseFormats?.includes(params.responseFormat)) {
     throw new ImageGenError(`${modelId} does not support response format ${params.responseFormat}.`, 'responseFormat invalid');
@@ -424,7 +438,6 @@ export function validateGenerateParams(
   if (params.strength != null && (!Number.isFinite(params.strength) || params.strength < 0 || params.strength > 1)) {
     throw new ImageGenError('strength must be a number from 0 to 1.', 'strength invalid');
   }
-  const format = params.outputFormat;
   if (format === 'gif' && params.image && params.image.length > 0) {
     throw new ImageGenError(
       'GIF output is generation-only; the image edit endpoint does not support it.',

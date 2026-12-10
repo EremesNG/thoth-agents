@@ -9,6 +9,7 @@ import { Type, type TObject } from 'typebox';
 import {
   capabilitiesForApi,
   capabilitySizeDescription,
+  fixedTransparentOutputFormat,
   genericCapabilitiesForApi,
   hasAspectRatioKnob,
   MAX_GIF_FRAMES,
@@ -928,6 +929,7 @@ const IMAGE_PARAM_BASE =
  */
 export function buildImageToolParameters(caps: ImageToolCapabilities): TObject {
   const model = caps.model;
+  const transparentFormat = model && fixedTransparentOutputFormat(model);
   const aspectRatios = model && hasAspectRatioKnob(model) ? model.aspectRatios : undefined;
   const declaredImageSizes = model?.imageSizes;
   const tieredImageSizes = (declaredImageSizes?.length ?? 0) > 1 ? declaredImageSizes : undefined;
@@ -1014,7 +1016,11 @@ export function buildImageToolParameters(caps: ImageToolCapabilities): TObject {
       ? { outputFormat: Type.Optional(StringEnum(model.outputFormats, { description: 'Output image encoding. GIF is generation-only; SVG editing and batch support are model-specific.' })) }
       : {}),
     ...(model?.backgroundValues?.length
-      ? { background: Type.Optional(StringEnum(model.backgroundValues, { description: 'Background behavior. Transparent output requires a format that preserves alpha.' })) }
+      ? { background: Type.Optional(StringEnum(model.backgroundValues, {
+          description: transparentFormat
+            ? `Background behavior. Transparent output is automatically ${transparentFormat.toUpperCase()}; omit outputFormat.`
+            : 'Background behavior. Transparent output requires a format that preserves alpha.',
+        })) }
       : {}),
     ...(model?.responseFormats?.length
       ? {

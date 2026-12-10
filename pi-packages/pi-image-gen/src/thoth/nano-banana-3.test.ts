@@ -46,6 +46,7 @@ test('Nano Banana 3 exposes 8K and native background modes', () => {
     false,
   );
   expect(schema.properties).toHaveProperty('background');
+  expect(schema.properties).not.toHaveProperty('outputFormat');
   for (const background of ['auto', 'transparent', 'opaque']) {
     expect(Value.Check(schema, { prompt: 'Example', background })).toBe(true);
   }
@@ -108,9 +109,10 @@ function geminiImageResponse(png: Buffer) {
   });
 }
 
-test('transparent generation sends the Gemini background enum and saves the original RGBA PNG', async ({
-  onTestFinished,
-}) => {
+test.each([
+  undefined,
+  'png',
+] as const)('transparent generation (outputFormat: %s) sends only native Gemini controls and saves the original RGBA PNG', async (outputFormat) => {
   const cwd = mkdtempSync(join(tmpdir(), 'nano-banana-3-'));
   onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
   const png = await transparentPng();
@@ -118,13 +120,21 @@ test('transparent generation sends the Gemini background enum and saves the orig
     .fn<typeof fetch>()
     .mockResolvedValueOnce(geminiImageResponse(png));
   const result = await generateImage(
-    { prompt: 'Example', background: 'transparent', imageSize: '1K' },
+    {
+      prompt: 'Example',
+      background: 'transparent',
+      imageSize: '1K',
+      outputFormat,
+    },
     generationOptions(cwd, fetchImpl),
   );
   const [url, init] = fetchImpl.mock.calls[0] ?? [];
   expect(String(url)).toMatch(/\/gemini-nano-banana-3:generateContent$/);
-  expect(JSON.parse(String(init?.body))).toMatchObject({
+  expect(JSON.parse(String(init?.body))).toEqual({
+    contents: [{ role: 'user', parts: [{ text: 'Example' }] }],
     generationConfig: {
+      responseModalities: ['IMAGE'],
+      candidateCount: 1,
       imageConfig: { background: 'TRANSPARENT', imageSize: '1K' },
     },
   });
@@ -168,14 +178,40 @@ test.each([
   await expect(
     generateImage({ prompt: 'Example', background: 'transparent' }, options),
   ).rejects.toThrow('does not support background');
+  await expect(
+    generateImage(
+      { prompt: 'Example', background: 'transparent', outputFormat: 'png' },
+      options,
+    ),
+  ).rejects.toThrow('does not support outputFormat');
   expect(fetchImpl).not.toHaveBeenCalled();
 });
 
-test('Nano Banana 3 rejects an explicit JPEG override for transparent output', async () => {
+test.each([
+  'jpeg',
+  'webp',
+  'gif',
+  'svg',
+] as const)('Nano Banana 3 rejects %s for transparent output and explains the fixed format', async (outputFormat) => {
   const fetchImpl = vi.fn<typeof fetch>();
   await expect(
     generateImage(
-      { prompt: 'Example', background: 'transparent', outputFormat: 'jpeg' },
+      { prompt: 'Example', background: 'transparent', outputFormat },
+      generationOptions(tmpdir(), fetchImpl),
+    ),
+  ).rejects.toThrow(/transparent output is always png/i);
+  expect(fetchImpl).not.toHaveBeenCalled();
+});
+
+test.each([
+  undefined,
+  'auto',
+  'opaque',
+] as const)('Nano Banana 3 rejects explicit PNG with background %s', async (background) => {
+  const fetchImpl = vi.fn<typeof fetch>();
+  await expect(
+    generateImage(
+      { prompt: 'Example', background, outputFormat: 'png' },
       generationOptions(tmpdir(), fetchImpl),
     ),
   ).rejects.toThrow('does not support outputFormat');

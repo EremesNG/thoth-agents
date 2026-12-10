@@ -12,6 +12,10 @@ Upstream history is preserved separately in [UPSTREAM-CHANGELOG.md](UPSTREAM-CHA
 - Themed `/image-gen` list, doctor and setup output, marking catalog and discovered models and showing discovery diagnostics.
 - Published both tool definitions UI-only so subagent viewers can render them; refreshed on re-registration and withdrawn on session shutdown.
 
+### Fixed
+
+- Gemini Nano Banana 3 now accepts redundant `outputFormat: "png"` with `background: "transparent"`. Transparent output is always PNG; other formats are rejected before generation.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

@@ -358,6 +358,7 @@ export const BUILT_IN_MODELS: BuiltInModelEntry[] = [
       aspectRatios: GEMINI_ASPECTS_14,
       imageSizes: ['1K', '2K', '4K', '8K'],
       backgroundValues: ['auto', 'transparent', 'opaque'],
+      transparentOutputFormat: 'png',
       supportsThoughtOutput: true,
       thinkingLevels: ['minimal', 'medium', 'high'],
       supportsSearchGrounding: true,

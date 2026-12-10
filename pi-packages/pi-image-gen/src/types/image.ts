@@ -1,3 +1,4 @@
+// Modified by thoth-agents; see NOTICE for upstream provenance.
 export type ImageResize = { width: number; height: number; fit?: 'contain' | 'cover' };
 
 /** Provider output encodings the package can materialize, save and preview safely. */
@@ -224,6 +225,8 @@ export type ImageModelCapabilities = {
   /** Planning-effort vocabulary; absence means the model has no `complexity` knob. */
   complexityValues?: ImageComplexity[];
   backgroundValues?: Array<'auto' | 'transparent' | 'opaque'>;
+  /** Catalog-declared fixed encoding for transparent output without an outputFormat control. */
+  transparentOutputFormat?: 'png' | 'webp';
   /** OpenRouter response delivery modes accepted by the adapter. */
   responseFormats?: Array<'b64_json' | 'url'>;
   supportsOutputCompression?: boolean;

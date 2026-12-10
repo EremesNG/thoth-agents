@@ -5,20 +5,21 @@ Generate or edit images in Pi with `image_generate`, or enable
 Both skills ship with the extension. The standalone `pi-image-gen-mcp` bin
 makes the same generation tools available to MCP clients over stdio.
 
+This package is a fork of [`pi-image-gen`][upstream] by
+[abhishek944](https://github.com/abhishek944), from the
+[astack](https://github.com/abhishek944/astack) repository, licensed under
+Apache-2.0. See [Upstream sync policy](#upstream-sync-policy) for what changed.
+
 ## Install (optional)
 
-The thoth-agents installer does not manage this package. Once it is published,
-remove the original extension from any Pi scopes where it is installed before
-installing the fork. Both packages use the same tool and command names.
+The thoth-agents installer does not manage this package; install it with Pi:
 
 ```sh
-pi remove npm:@abhishek944/pi-image-gen
 pi install npm:@thoth-agents/pi-image-gen
 ```
 
-To try the workspace version before publication, run `pnpm run build` at the
-repository root and `pi install ./pi-packages/pi-image-gen`. Restart Pi after
-switching packages.
+To try the workspace version, run `pnpm run build` at the repository root and
+`pi install ./pi-packages/pi-image-gen`. Restart Pi after installing.
 
 ## Configure and use
 

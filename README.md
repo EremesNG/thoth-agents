@@ -176,9 +176,9 @@ pi install npm:@thoth-agents/pi-askcodex
 requires Codex Desktop with a working Codex login. See its
 [package guide](pi-packages/pi-askcodex/README.md) for requirements and approvals.
 
-`pi-image-gen` adds generation tools and a standalone MCP executable. See its
-[package guide](pi-packages/pi-image-gen/README.md) for manual installation;
-remove `npm:@abhishek944/pi-image-gen` before switching to avoid duplicate tools.
+`pi-image-gen` adds generation tools and a standalone MCP executable. It is a
+fork of abhishek944's [pi-image-gen](https://github.com/abhishek944/astack/tree/main/packages/pi-image-gen).
+See its [package guide](pi-packages/pi-image-gen/README.md) for manual installation.
 
 Authenticate Claude Code or the `agy` CLI separately. Claude rate-limit events
 from root and child sessions share pi-core's process-wide, account-wide registry

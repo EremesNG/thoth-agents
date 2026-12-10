@@ -199,28 +199,73 @@ Verdict: `PASS`; Reviewed record SHA-256: 64 lowercase hex characters hashing
 exact UTF-8 bytes before the case-sensitive `## Authorization` heading. Use
 exactly one SHA field line; put notes on separate lines below the fields.
 
-**Reviewer**: PENDING
-**Independent from implementer**: PENDING
-**Verdict**: PENDING
-**Reviewed record SHA-256**: PENDING
+**Reviewer**: oracle
+**Independent from implementer**: Yes
+**Verdict**: PASS
+**Reviewed record SHA-256**: 8b8fee728fb7e69925027dabacab8d321872de8da5b62c1e4026d59d93ea3920
 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS: The shipped manifest now carries a prominent modification notice. The prior R-1/S-1 blocker is closed, and no regression was found in the repair diff.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "manifest comparison",
+      "locator": "87fc604e:pi-packages/pi-image-gen/package.json:2",
+      "claim": "The first field names thoth-agents as the modifier and gives the exact upstream commit. Every preexisting manifest field is unchanged.",
+      "basis": "observed",
+      "uncertainty": "None."
+    },
+    {
+      "id": "E2",
+      "kind": "pack inspection",
+      "locator": "pi-packages/pi-image-gen npm pack dry-run; Worker tarball extraction",
+      "claim": "The independent dry-run listed 12 files, including the 2,022-byte manifest, both bundles, LICENSE, NOTICE, and THIRD_PARTY_NOTICES.md. The Worker confirmed the notice in the extracted manifest.",
+      "basis": "observed",
+      "uncertainty": "Tarball extraction was verified by the Worker, not repeated independently."
+    }
+  ],
+  "verification": [
+    {
+      "check": "R-1/S-1 manifest notice and repair regressions",
+      "method": "Parse and compare manifests, inspect the offline pack listing, and review the repair diff. Record validation and git diff --check passed.",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2"],
+      "reason": "The notice is present in the packed manifest without changing existing package metadata or removing packed assets."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root → record verdict and run archive-stage validation.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/pi-image-gen-fork.md",
+    "reviewedRecordSha256": "8b8fee728fb7e69925027dabacab8d321872de8da5b62c1e4026d59d93ea3920"
+  }
+}
 ```
 
 After PASS, root pastes the Oracle's unchanged final-verification envelope here.
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
-- S-4: PENDING | check | evidence
-- S-5: PENDING | check | evidence
-- S-6: PENDING | check | evidence
-- S-7: PENDING | check | evidence
+- S-1: PASS | `npm pack --dry-run` (12 files incl. LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, UPSTREAM-CHANGELOG.md, CHANGELOG.md), `pnpm run build`, `pnpm run test:pi-extensions` | 19/19 incl. packed bundle activation; Oracle round 2 PASS on R-1 manifest notice (87fc604e); PI_PACKAGE_SPECS untouched
+- S-2: PASS | package vitest + `test:pi-extensions` | registration tests (no compare/search); 'packed image MCP starts without Pi aliases and lists generation tools' pass; forbidden-reference grep empty; Oracle R-4 pass
+- S-3: PASS | package vitest + grep | settings/safe-http tests pass; no `@amaster.ai/pi-shared` in manifest/lockfile/sources; Oracle R-2 pass vs pi-shared 0.1.15
+- S-4: PASS | `src/thoth/nano-banana-3.test.ts` | listed offline, resolves bare and qualified, 1K–8K options validated (alpha not exposed: adapter lacks background option)
+- S-5: PASS | `src/thoth/model-discovery.test.ts`, `model-discovery-command.test.ts` | pagination, filter, dedupe, cache, timeout/error/no-key fallback, override skip, redirect rejection, canonical origin, setup→`gemini/<id>`→reload→mocked generation; Oracle R-3 pass
+- S-6: PASS | `src/thoth/render.test.ts`, `publication.test.ts`, build + `test:pi-extensions` | kit and native-fallback cards, preserved image content, discovered marker, UI-only publication/refresh/withdrawal/headless; live TUI not exercised
+- S-7: PASS | grep `skills/` + pack listing | no image_compare/image_search guidance; both SKILL.md packed
+- Source: pi-packages/pi-image-gen/package.json | sha256:3ef8b66bf7b8d69588b27e7a72a21cf3850b8a885f71fa043e643b95e6bbb2fd
+- Source: pi-packages/pi-image-gen/src/extension.ts | sha256:4ec545cd853750caca26ffc489f5bd277b94f60cd03414e7989951e2162b8ba4
+- Source: pi-packages/pi-image-gen/src/thoth/model-discovery.ts | sha256:9b4d9b3b55eb72c9575f629d7d7ace9ceb0c1042a39bd28064540c3593c47f4b
+- Source: pi-packages/pi-image-gen/src/thoth/render.ts | sha256:83be7461cf4c66073212e097a581b7bac0dfc619920aece9f8593838051a785c
 - Source: .thoth/specs/pi-ecosystem/spec.md | sha256:169949fee078d4ee8ec42a09798516870b8bd611ff22a02dfbe79853a61b1f56
 
 Set Archive to `READY` after recording the final PASS and evidence for every S-n.
 
-**Archive**: PENDING
+**Archive**: READY

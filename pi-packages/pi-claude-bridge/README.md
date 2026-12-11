@@ -194,6 +194,7 @@ Config: `~/.pi/agent/claude-bridge.json` (global only). A project `.pi/claude-br
 - `longContextExtraUsage` — set to `true` to enable 1M context models even if they cost money through Extra Usage on your plan. It enables Sonnet 4.6 with 1M on every plan and Opus 4.6 with 1M on Pro. Not needed for the measured Opus 4.7/4.8/5/5.5 models.
 - `forceTwoHundredK` — array of model ids to pin to 200K context (bare id, no `[1m]` suffix). Use if pi-ai declares a model at 1M but Claude Code won't serve it on your plan.
 - `strictMcpConfig` — block MCP servers from `~/.claude.json` / `.mcp.json` (default `true`). Cloud MCP (Gmail/Drive via claude.ai OAuth) is always blocked.
+- `disabledPlugins` — exact `plugin@marketplace` IDs to disable in bridge sessions (default `[]`). See [Hooks written for Claude Code](#hooks-written-for-claude-code).
 - `autoMemoryEnabled` — enable Claude Code's auto-memory system (default `false`)
 - `pathToClaudeCodeExecutable` — path to the `claude` binary. Useful if your OS/filesystem has the SDK's bundled musl/glibc binaries in a place where they can't run. For example, with Nix you can set the binary to e.g. `"/home/you/.nix-profile/bin/claude"`.
 
@@ -275,6 +276,18 @@ To add instructions, use `message`, `context`, or a system-message edit that kee
 ```sh
 [ -n "$PI_CODING_AGENT" ] && exit 0
 ```
+
+If a Claude Code plugin duplicates a Pi extension, disable that plugin for bridge turns and `/claude quota` without changing standalone Claude Code. For example, if you use thoth-mem in Pi, add this to `~/.pi/agent/claude-bridge.json` (or `claude-bridge.json` in `PI_CODING_AGENT_DIR` if set) and restart Pi:
+
+```json
+{
+  "provider": {
+    "disabledPlugins": ["thoth-mem@thoth-plugins"]
+  }
+}
+```
+
+Each ID must match the Claude Code installation exactly. For example, a local marketplace might use `thoth-mem@personal` instead. Other plugins and user settings are unaffected. Claude Code managed policy can still take precedence.
 
 Hooks do not fire on isolated summary queries.
 

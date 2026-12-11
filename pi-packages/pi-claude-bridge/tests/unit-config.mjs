@@ -29,6 +29,10 @@ describe("claudeCodeSettings", () => {
 		assert.deepEqual(claudeCodeSettings(), { autoMemoryEnabled: false });
 	});
 
+	it("does not override plugin settings for an empty disabledPlugins list", () => {
+		assert.deepEqual(claudeCodeSettings({ disabledPlugins: [] }), { autoMemoryEnabled: false });
+	});
+
 	it("allows auto-memory to be enabled", () => {
 		assert.deepEqual(claudeCodeSettings({ autoMemoryEnabled: true }), { autoMemoryEnabled: true });
 	});
@@ -45,6 +49,26 @@ describe("loadConfig", () => {
 		}), /fixture failure/);
 		assert.deepEqual(keys.map((key) => process.env[key]), previous);
 	});
+
+	it("keeps exact disabled plugin IDs and ignores invalid entries", () => withTempHome(() => {
+		const agentDir = getAgentDir();
+		mkdirSync(agentDir, { recursive: true });
+		writeFileSync(join(agentDir, "claude-bridge.json"), JSON.stringify({
+			provider: { disabledPlugins: ["probe@personal", null, "", "  ", 42, "@scope/plugin@npm"] },
+		}));
+
+		assert.deepEqual(loadConfig().provider?.disabledPlugins, ["probe@personal", "@scope/plugin@npm"]);
+	}));
+
+	it("ignores a non-array disabledPlugins option", () => withTempHome(() => {
+		const agentDir = getAgentDir();
+		mkdirSync(agentDir, { recursive: true });
+		writeFileSync(join(agentDir, "claude-bridge.json"), JSON.stringify({
+			provider: { disabledPlugins: "probe@personal" },
+		}));
+
+		assert.equal(loadConfig().provider?.disabledPlugins, undefined);
+	}));
 
 	it("never loads project provider settings", () => withTempHome(() => {
 		const cwd = mkdtempSync(join(tmpdir(), "claude-bridge-project-"));

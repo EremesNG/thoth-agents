@@ -246,7 +246,7 @@ it('handles stream and spawn errors without leaving a process or input open', as
   assert.deepEqual(await input, { value: undefined, done: true });
 });
 
-it('registers on-demand /claude quota in the session cwd and permits usage traffic only in its child', async (t) => {
+it('shares user settings overrides between bridge turns and on-demand /claude quota in the session cwd', async (t) => {
   const parentTraffic = process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC;
   const { globalConfigPath } = await import('../src/config.js');
   const configPath = globalConfigPath();
@@ -260,7 +260,11 @@ it('registers on-demand /claude quota in the session cwd and permits usage traff
   writeFileSync(
     configPath,
     JSON.stringify({
-      provider: { pathToClaudeCodeExecutable: 'configured-cli' },
+      provider: {
+        pathToClaudeCodeExecutable: 'configured-cli',
+        autoMemoryEnabled: true,
+        disabledPlugins: ['probe@personal', 'another@marketplace'],
+      },
     }),
   );
   const { default: activate, __test } = await import(
@@ -273,7 +277,10 @@ it('registers on-demand /claude quota in the session cwd and permits usage traff
   writeFileSync(
     join(cwd, CONFIG_DIR_NAME, 'claude-bridge.json'),
     JSON.stringify({
-      provider: { pathToClaudeCodeExecutable: 'wrong-cli' },
+      provider: {
+        pathToClaudeCodeExecutable: 'wrong-cli',
+        disabledPlugins: ['project@marketplace'],
+      },
     }),
   );
   let command;
@@ -358,6 +365,16 @@ it('registers on-demand /claude quota in the session cwd and permits usage traff
       { sessionId: 'command-session' },
     ).result();
     assert.equal(result.stopReason, 'stop', result.errorMessage);
+    for (const options of [ordinaryOptions, quotaOptions]) {
+      assert.deepEqual(options.settingSources, ['user']);
+      assert.deepEqual(options.settings.enabledPlugins, {
+        'probe@personal': false,
+        'another@marketplace': false,
+      });
+      assert.equal(options.settings.autoMemoryEnabled, true);
+      assert.equal(options.settings.includeGitInstructions, false);
+    }
+    assert.equal(ordinaryOptions.settings.outputStyle, 'default');
     assert.equal(ordinaryOptions.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, '1');
     assert.equal(process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, parentTraffic, 'activation never changes the parent traffic flag');
     assert.equal(

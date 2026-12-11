@@ -2,18 +2,18 @@
 //
 // The bridge's prompt-capture registry records ctx.getSystemPrompt(), which pi renders
 // from the canonical section builder (preamble, tools, rules, docs, addendum,
-// project_context, skills, cwd, then customs). The transcript replays section patches
+// project_context, skills, model, cwd, then customs). The transcript replays section patches
 // in Map order, where a deleted-then-re-added section (skills vanishes while `read` and
 // `bash` are both disabled, then returns) or a mid-session first appearance (skills
 // becomes loadable) lands at the tail instead of its canonical slot. Re-emitting in
 // canonical order keeps the replayed prompt byte-identical to the recorded key, so the
-// exact-match lookup never spuriously throws. A name pi does not rank — an extension's
-// custom section such as `mcp_servers`, or a future pi built-in — sorts after `cwd`, where
-// pi's builder puts every custom section.
+// exact-match lookup can succeed. Unlisted names such as `mcp_servers` sort after `cwd`,
+// where pi's builder puts custom sections.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { __test } from "../src/index.js";
+import { PromptCaptures } from "../src/prompt-capture.js";
 
 const { toBridgeContext } = __test;
 
@@ -38,8 +38,7 @@ const SKILLS_REORDERED = [
 	userMessage("go"),
 ];
 
-/** A section pi does not rank today (say a future `environment`) present from the first
- *  patch, where the replay would put it before `cwd`. */
+/** A custom section replayed before `cwd` must still render after it. */
 const UNKNOWN_SECTION_CANONICAL = [
 	systemMessage({ content: "", toolsAdded: [{ name: "read", description: "", parameters: {} }] }),
 	systemMessage({
@@ -83,12 +82,26 @@ describe("toBridgeContext section replay order", () => {
 	});
 
 	it("puts a late-introduced custom section after cwd, matching pi's builder order", () => {
-		// pi's buildSystemPrompt renders: preamble, tools, rules, docs, addendum,
-		// project_context, skills, cwd, then every custom section.
 		assert.equal(
 			replayedSystemPrompt(MCP_SECTION_LATE),
 			["P", "T", "R", "D", "A", "C", "S", "/w", "M"].join("\n\n"),
 		);
+	});
+
+	it("resolves a Pi 1.9.1 capture with model between skills and cwd", () => {
+		const skills = "<available_skills>\nA fixture skill\n</available_skills>";
+		const model = "<model>\nFixture model\n</model>";
+		const cwd = "<cwd>\n/workspace\n</cwd>";
+		const codemode = "<codemode>\nCustom instructions\n</codemode>";
+		const captured = [skills, model, cwd, codemode].join("\n\n");
+		const captures = new PromptCaptures();
+		captures.record(captured, { contextFiles: [], skills: [] });
+
+		const replayed = replayedSystemPrompt([
+			systemMessage({ sections: { skills, model, cwd, codemode } }),
+			userMessage("go"),
+		]);
+		assert.equal(captures.resolveOrDerive(replayed)?.assembledPrompt, captured);
 	});
 
 	it("renders the canonical head alone unchanged (fresh-session shape)", () => {

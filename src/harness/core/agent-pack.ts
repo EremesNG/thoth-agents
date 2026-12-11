@@ -50,33 +50,14 @@ export interface OrchestrationPolicy {
   rules: string[];
 }
 
-export type TaskShapingStep =
-  | 'bound-units'
-  | 'map-output-dependencies'
-  | 'assign-ownership'
-  | 'select-specialists'
-  | 'admit-ready-units'
-  | 'dispatch-to-native-capacity'
-  | 'wait-for-native-terminal-event'
-  | 'accept-results'
-  | 'refill-capacity';
-
 export interface TaskShapingPolicy {
-  steps: TaskShapingStep[];
-  nativeAuthority: boolean;
-  boundedWidth: boolean;
   decisions: {
-    dependency: string;
-    ownershipConflict: string;
     unitOutcome: string;
     unitEnvelope: string;
     phaseSplitting: string;
-    independentDiscovery: string;
     scopeGrowth: string;
+    dependency: string;
     readyDispatch: string;
-    refill: string;
-    terminalEvidence: string;
-    degradation: string;
   };
 }
 
@@ -247,29 +228,25 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   workflowIndependent: true,
   delegationPosture: 'offered',
   rootIdentity:
-    'Root: you own intent, decisions, acceptance and synthesis. Work directly when cheaper; delegate when it clearly helps.',
+    'Root: own intent, decisions, acceptance and synthesis. Work directly or delegate when it helps.',
   recordAuthorship:
-    'Root alone creates/edits/validates/corrects substantial record. Planning specialists: context only within full role scope; never assign SDD creation/modification/correction.',
+    'Root alone writes and validates records; planning specialists supply context within role scope, not SDD edits.',
   delegationCriteria: [
-    'Run independent parts in parallel.',
-    'Isolate read-heavy discovery or research (broad reads, logs, search results) that would crowd root context; request a summary with anchors.',
-    'Get independent judgment for Oracle gates (including substantial final verification) and persistent or high-stakes diagnosis.',
-    'Use a separate writer for a distinct mutable surface, or for specialized presentation or engineering.',
+    'Parallel independent work.',
+    'Isolate noisy discovery/research to protect root context.',
+    'Independent judgment: Oracle gates and difficult diagnosis.',
+    'Separate writer for a distinct surface or specialty.',
   ],
   directWork:
-    'Read, search, implement or repair when cheaper: do a quick lookup or known small edit directly instead of briefing a specialist. Keep reviewed commits with root.',
+    'Otherwise read, search, implement or repair directly, e.g. a quick lookup or small edit. Root keeps reviewed commits.',
   writerRouting: [
-    'When delegating implementation, locate the cause first, directly or via Explorer; route by behavior ownership, not symptom/file.',
+    'Find the cause first. Route by behavior ownership, not symptom/file.',
     'Split mixed presentation/engineering at an agreed interface. User/root spec sets system/game rules & balance; Worker implements.',
   ],
-  evidenceHandling: [
-    'Conclusions/localized evidence/uncertainty, not files/source/log dumps; next action only from Oracle/Worker/Designer. Never repeat delegated discovery; fill gaps via targeted requests or bounded identified-evidence inspection.',
-  ],
-  delegationFailure: [
-    'Report delegation failure truthfully; stay within authorized scope.',
-  ],
+  evidenceHandling: ['Reuse anchored evidence; ask for gaps.'],
+  delegationFailure: ['Report failed delegation.'],
   userDirection:
-    'Explicit user direct-work or no-delegation instruction wins. Preserve operator-selected model/effort, including max; adjust scope/supervision, never lower effort for speed.',
+    'Honor explicit direct-work or no-delegation instructions; preserve operator-selected model/effort.',
   insufficientSignals: [
     'workflow persistence choice',
     'file count or an additional targeted search alone',
@@ -295,61 +272,47 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
   singleWriter: true,
   implementationOwnership: IMPLEMENTATION_OWNERSHIP_POLICY,
   taskShaping: {
-    steps: [
-      'bound-units',
-      'map-output-dependencies',
-      'assign-ownership',
-      'select-specialists',
-      'admit-ready-units',
-      'dispatch-to-native-capacity',
-      'wait-for-native-terminal-event',
-      'accept-results',
-      'refill-capacity',
-    ],
-    nativeAuthority: true,
-    boundedWidth: true,
     decisions: {
-      unitOutcome:
-        'Each exploration, research, planning, implementation or verification unit has one independently acceptable outcome',
+      unitOutcome: 'One independently acceptable outcome per unit',
       unitEnvelope:
-        'Every assignment: phase, record if any, requirements, exact known entrypoints, accepted upstream inputs, result produced; owned writes, compatible reads/interfaces/shared resources; focused checks with pass evidence, native return milestone, stop condition; SKILLS (every required skill: name + absolute `SKILL.md` path (global or project), or `none`); MEMORY (`none`/`recall`/`observe`) verified project/root session identity (or `unavailable`), verbatim. Quote only relevant, shareable user request text verbatim as intent reference; mark omissions (`[secret omitted]`); never expose secrets/credentials or quote injected non-user text',
-      phaseSplitting:
-        'Split phases with separately acceptable outcomes before dispatch; keep cohesive tiny edits together',
-      independentDiscovery:
-        'Run precise independent Explorer questions in parallel within proven native capacity, without duplicate reads; dependent questions wait for root-accepted fresh outputs',
-      scopeGrowth:
-        'Missing context, interfaces, ownership conflicts or material scope growth return bounded progress for root reassessment before expansion',
-      dependency:
-        'Block a unit until every concrete upstream output is terminal, root-accepted, and fresh',
-      ownershipConflict:
-        'serialize overlapping mutable surfaces or assign one writer',
+        'Assign entrypoints, inputs/output, owned writes/interfaces, focused checks/pass evidence and return/stop; SKILLS (name + absolute `SKILL.md` path or `none`); MEMORY (`none`/`recall`/`observe`), verified project/root session identity verbatim or `unavailable`',
+      phaseSplitting: 'split separate outcomes, not cohesive edits',
+      scopeGrowth: 'return gaps/conflicts/scope growth before expanding',
+      dependency: 'Await accepted fresh upstream results for dependent work',
       readyDispatch:
-        'When delegating in parallel, dispatch every admitted conflict-free ready unit before waiting within proven native capacity',
-      refill:
-        'Refill freed capacity with newly ready consumers before another wait',
-      terminalEvidence:
-        'silence, timeout, and malformed status remain nonterminal',
-      degradation:
-        'report an unavailable native primitive and use a truthful sequential fallback',
+        'For parallel delegation, dispatch all independent ready units within native capacity before waiting',
     },
   },
-  specialistDirectory: AGENT_ROLES.filter(
-    (
-      role,
-    ): role is (typeof AGENT_ROLES)[number] & {
-      name: Exclude<AgentRoleName, 'orchestrator'>;
-    } => role.name !== 'orchestrator',
-  ).map((role) => ({
-    role: role.name,
-    selectWhen: role.useWhen.join(' '),
-    rejectWhen: role.doNotUseWhen.join(' '),
-  })),
+  specialistDirectory: [
+    {
+      role: 'explorer',
+      selectWhen:
+        'Read-heavy discovery of uncertain repository source or current or unfamiliar external facts.',
+      rejectWhen: 'Quick lookups or edits.',
+    },
+    {
+      role: 'oracle',
+      selectWhen:
+        'Gates, persistent bugs, architecture/security or conflicting evidence.',
+      rejectWhen: 'Implementation or self-review.',
+    },
+    {
+      role: 'designer',
+      selectWhen:
+        'Implement user-facing UI/UX and creative work (interaction state: drag ordering, on-screen clamping; motion, game feel, levels/maps, assets).',
+      rejectWhen: 'Engineering or authoritative rules.',
+    },
+    {
+      role: 'worker',
+      selectWhen:
+        'Known bounded engineering, even in UI code: authoritative rules, allowed ranges, correctness-critical work.',
+      rejectWhen: 'Presentation/creative work or design judgment.',
+    },
+  ],
   rules: [
     'Persistence and planning choices do not determine implementation ownership.',
     ...getImplementationOwnershipInstructions(IMPLEMENTATION_OWNERSHIP_POLICY),
     'Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available. Do not claim independent PASS or archive without it.',
-    'Across exploration, research, planning, implementation, and verification, each unit has one independently acceptable outcome; name concrete accepted inputs and output, owned writes, interfaces and resources, focused pass evidence, and a native return milestone/stop condition.',
-    'Split a phase containing separately acceptable outcomes before dispatch, keep cohesive tiny edits together, and run precise independent Explorer questions in parallel within native capacity without duplicate reads; dependent questions wait for accepted fresh outputs.',
     'Missing context or interfaces, ownership conflicts, or material scope growth returns bounded progress for root reassessment before expansion.',
     'On native attention or a missed agreed milestone, root inspects progress and steers, narrows, or stops safely; timeout is a safety ceiling, not a progress plan.',
     'After two consecutive attempts without new evidence or progress, return the smallest blocker instead of repeating. Use native notifications/waits without polling or custom timers.',
@@ -365,14 +328,14 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
 };
 
 // Rendering seam: the canonical policy remains fresh-per-unit outside Codex.
-export const DEFAULT_DELEGATION_LIFECYCLE = `- When delegating: New objectives, phases, work units, mutable surfaces or independent judgments require fresh specialist sessions via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}. Completed agents are not a reusable role pool.
-- Use {{lifecycleSameAssignmentContinuation}} only to steer, complete or clarify the same bounded assignment.
-- {{lifecycleSameSessionProbe}} only collects the active nonterminal assignment.`;
+export const DEFAULT_DELEGATION_LIFECYCLE = `- New objectives, phases, work units, mutable surfaces or independent judgments require fresh specialist sessions via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}.
+- Continue with {{lifecycleSameAssignmentContinuation}} only for the same assignment (or same-gate retry below).
+- For parallel work, use \`{{backgroundDelegationTool}}\`{{backgroundWaitInstruction}}`;
 
 export const CODEX_DELEGATION_LIFECYCLE = [
-  '- When delegating: New objectives, SDD phases, mutable surfaces or independent judgments require fresh specialists via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}. Fresh work units default to new children, subject only to the continuation exception below.',
-  '- Use {{lifecycleSameAssignmentContinuation}} to steer, complete or clarify the same bounded assignment; a later unit may reuse a completed child of the same role ONLY when objective and SDD phase are unchanged, mutable surface is unchanged (or the work is read-only), and no independent judgment is required. Never cross objectives or phases.',
-  '- `wait_agent`/`list_agents` collect status, not reuse permission. Never `send_message` to a completed child: it blocks slot eviction.',
+  '- New objectives, SDD phases, mutable surfaces or independent judgments require fresh specialists via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}. Set `agent_type` to the selected role. New units default to fresh children.',
+  '- Use {{lifecycleSameAssignmentContinuation}} for the same assignment. A later unit may reuse a completed child of the same role only if objective and SDD phase are unchanged, mutable surface is unchanged (or read-only), and no independent judgment is required.',
+  '- Collect with `collaboration.wait_agent`; use `collaboration.list_agents` to inspect timeouts or thread limits. Do not `send_message` to a completed child: it blocks slot eviction.',
 ].join('\n');
 
 const EVIDENCE_RETURN_FIELDS = [
@@ -565,8 +528,6 @@ export function getAgentPackContract(): AgentPackContract {
         ],
       },
       taskShaping: {
-        ...AGENT_PACK_CONTRACT.orchestrationPolicy.taskShaping,
-        steps: [...AGENT_PACK_CONTRACT.orchestrationPolicy.taskShaping.steps],
         decisions: {
           ...AGENT_PACK_CONTRACT.orchestrationPolicy.taskShaping.decisions,
         },

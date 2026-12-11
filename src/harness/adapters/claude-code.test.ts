@@ -42,7 +42,7 @@ describe('Claude Code adapter v0.3', () => {
     );
     expect(root).toMatch(/Root:.*work directly.*delegate when/i);
     expect(block).toContain('Delegate when worthwhile:');
-    expect(block).toMatch(/quick lookup or known small edit.*directly/i);
+    expect(block).toMatch(/directly, e\.g\. a quick lookup or small edit/i);
   });
   test('reports enforcement gaps truthfully', () => {
     expect(claudeCodeAdapter.id).toBe('claude');
@@ -129,7 +129,7 @@ describe('Claude Code adapter v0.3', () => {
   test('renders native root coordinator instructions with namespaced roles', () => {
     const instructions = renderClaudeCodeRootInstructions();
 
-    expect(instructions.length).toBeLessThanOrEqual(15_011);
+    expect(instructions.length).toBeLessThanOrEqual(8_500);
     expect(instructions).toContain('Root:');
     expect(instructions).toContain('<implementation-ownership>');
     expect(instructions).toContain('Delegate when worthwhile:');

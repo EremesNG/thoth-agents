@@ -122,13 +122,8 @@ export const CODEX_CAPABILITIES: HarnessCapabilities =
 function codexRuntimeGuidance(): string {
   return [
     '<codex-runtime>',
-    '- The ambient session is root; no orchestrator TOML. Use collaboration tools directly, never inside `functions.exec`.',
-    '- Set `spawn_agent.agent_type` to the selected canonical role; always set `fork_turns: "none"`.',
-    '- Bound parallel spawns by observed availability: never exceed free native capacity; refill as children complete. The thread limit is fixed per session, not guaranteed by config.',
-    '- On `agent thread limit reached`, inspect `list_agents`; prefer allowed reuse or wait for a running child to finish; report the limit truthfully; do not duplicate active work or replace independent judgment.',
-    '- A `wait_agent` timeout is nonterminal; inspect `list_agents` for the same task before rerouting or interrupting.',
-    '- For blocking choices use `request_user_input`; omit `autoResolutionMs` entirely.',
-    '- TOMLs carry model/sandbox defaults; permissions and role matching may be instruction-level. Installed provider guidance owns memory, persistence, hooks, MCP and recovery.',
+    '- The ambient session is root; no orchestrator TOML. Call collaboration tools directly, not inside `functions.exec`.',
+    '- Omit `autoResolutionMs` for `request_user_input`. TOMLs set model/sandbox defaults; role permissions may be instruction-level.',
     '</codex-runtime>',
   ].join('\n');
 }

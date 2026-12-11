@@ -25,7 +25,7 @@ describe('OpenCode harness adapter v0.3', () => {
     );
     expect(root).toMatch(/Root:.*work directly.*delegate when/i);
     expect(block).toContain('Delegate when worthwhile:');
-    expect(block).toMatch(/quick lookup or known small edit.*directly/i);
+    expect(block).toMatch(/directly, e\.g\. a quick lookup or small edit/i);
   });
   test('renders the canonical five-role roster without adaptation drift', () => {
     const rendered = renderOpenCodeAgentConfigs();
@@ -56,12 +56,8 @@ describe('OpenCode harness adapter v0.3', () => {
 
     expect(root).toContain('Root:');
     expect(root).toContain('.thoth/changes/<id>.md');
-    expect(root).toContain(
-      '`thoth-sdd`: phase/`templates/change.md`/validator',
-    );
-    expect(root).toContain(
-      'read-only subagent agent:"oracle" judges only R-n risks',
-    );
+    expect(root).toContain('Use `thoth-sdd`');
+    expect(root).toContain('read-only Oracle judges R-n risks');
     expect(root).toContain('small uses focused root verification');
     expect(root).not.toMatch(/@sdd-(?:specify|plan|tasks)/);
     expect(root).toContain('`subagent`');
@@ -80,10 +76,11 @@ describe('OpenCode harness adapter v0.3', () => {
 
     expect(root).toContain('agent, description, prompt; omit sessionID');
     expect(root).toContain(
-      'Use sessionID only to continue/clarify the same assignment, including while running',
+      'Use sessionID only for the same assignment or a same-gate retry',
     );
     expect(root).toContain('background:true');
-    expect(root).toContain('No status tool; never poll/sleep.');
+    expect(root).toContain('no status tool');
+    expect(root).toContain('No polling');
     expect(root).not.toContain('collaboration.followup_task');
     expect(root).not.toContain('SendMessage');
     expect(root).not.toContain('fork_turns');

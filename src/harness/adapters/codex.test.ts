@@ -48,7 +48,7 @@ describe('Codex adapter v0.3', () => {
     );
     expect(root).toMatch(/Root:.*work directly.*delegate when/i);
     expect(block).toContain('Delegate when worthwhile:');
-    expect(block).toMatch(/quick lookup or known small edit.*directly/i);
+    expect(block).toMatch(/directly, e\.g\. a quick lookup or small edit/i);
   });
   test('reports Codex capabilities and instruction-level boundaries', () => {
     expect(codexAdapter.id).toBe('codex');
@@ -78,7 +78,7 @@ describe('Codex adapter v0.3', () => {
   test('renders a compact Codex root coordinator', () => {
     const root = renderCodexRootInstructions();
 
-    expect(root.length).toBeLessThanOrEqual(15_617);
+    expect(root.length).toBeLessThanOrEqual(8_500);
     expect(root).toContain('Root:');
     expect(root).toContain('Delegate when worthwhile:');
     expect(root).toContain('<implementation-ownership>');
@@ -116,10 +116,8 @@ describe('Codex adapter v0.3', () => {
 
   test('selects the native role with history-free spawning', () => {
     const root = renderCodexRootInstructions();
-    expect(root).toContain(
-      '`spawn_agent.agent_type` to the selected canonical role',
-    );
-    expect(root).toContain('always set `fork_turns: "none"`');
+    expect(root).toContain('`agent_type` to the selected role');
+    expect(root).toContain('with `fork_turns: "none"`');
     expect(root).not.toContain('role-prefixed `task_name`');
   });
 
@@ -211,12 +209,12 @@ describe('Codex adapter v0.3', () => {
         .replace(/^<!-- thoth-agents:codex-root:start -->\n/, '')
         .replace(/\n<!-- thoth-agents:codex-root:end -->\n$/, ''),
     );
-    expect(root.length).toBeLessThanOrEqual(15_540);
+    expect(root.length).toBeLessThanOrEqual(8_500);
     for (const rule of [
-      'multi-agent v1 `wait_agent` + enabled/trusted plugin hooks only',
-      '`agent` = status-map key, not provenance',
-      'V2 `FINAL_ANSWER` inter-agent messages: no hook/verdict; use compact fallback.',
-      'unchanged result; it prints the compact summary',
+      'v1 `wait_agent` with enabled/trusted hooks',
+      '`agent` is a status-map key, not provenance',
+      'V2 `FINAL_ANSWER` has no hook/verdict; use fallback.',
+      '`validate-result.mjs` on unchanged result',
     ])
       expect(root).toContain(rule);
     expect(root).not.toContain('<!-- thoth-agents:codex-root:');

@@ -11,10 +11,10 @@ describe('agent-pack contract', () => {
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
     expect(ownership.recordAuthorship).toMatch(
-      /root alone creates\/edits\/validates\/corrects.*record/i,
+      /root alone writes and validates records/i,
     );
     expect(ownership.recordAuthorship).toMatch(
-      /Planning specialists: context only within full role scope; never assign SDD creation\/modification\/correction/,
+      /planning specialists supply context within role scope, not SDD edits/i,
     );
   });
 
@@ -55,7 +55,7 @@ describe('agent-pack contract', () => {
     });
     expect(ownership).not.toHaveProperty('defaultImplementationOwner');
     expect(ownership.userDirection).toMatch(
-      /no-delegation instruction wins.*preserve operator-selected model\/effort/i,
+      /honor explicit direct-work or no-delegation instructions.*preserve operator-selected model\/effort/i,
     );
     expect(ownership.insufficientSignals.join(' ')).toMatch(
       /file count.*targeted search/i,
@@ -73,58 +73,25 @@ describe('agent-pack contract', () => {
     ).toHaveLength(4);
   });
 
-  test('uses targeted evidence without repeating discovery or widening authority', () => {
+  test('reuses evidence and reports delegation failures', () => {
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
     expect(ownership.evidenceHandling.join(' ')).toMatch(
-      /conclusions.*localized evidence.*uncertainty.*next action only from Oracle\/Worker\/Designer/i,
-    );
-    expect(ownership.evidenceHandling.join(' ')).toMatch(
-      /never repeat delegated discovery.*gaps.*targeted request/i,
+      /reuse anchored evidence.*ask for gaps/i,
     );
     expect(ownership.delegationFailure.join(' ')).toMatch(
-      /report delegation failure truthfully.*authorized scope/i,
+      /report failed delegation/i,
     );
   });
 
-  test('defines continuous dependency-ready native dispatch', () => {
-    const policy = getAgentPackContract().orchestrationPolicy.taskShaping;
-    expect(policy.steps).toEqual([
-      'bound-units',
-      'map-output-dependencies',
-      'assign-ownership',
-      'select-specialists',
-      'admit-ready-units',
-      'dispatch-to-native-capacity',
-      'wait-for-native-terminal-event',
-      'accept-results',
-      'refill-capacity',
-    ]);
-    expect(policy.decisions.dependency).toMatch(/root-accepted.*fresh/i);
-    expect(policy.decisions.readyDispatch).toMatch(/before waiting/i);
-    expect(policy.decisions.refill).toMatch(/before another wait/i);
-    expect(policy.decisions.terminalEvidence).toMatch(/timeout.*nonterminal/i);
-    expect(policy.nativeAuthority).toBe(true);
-  });
-
-  test('shapes independently acceptable outcomes across every work stage', () => {
-    const decisions =
-      getAgentPackContract().orchestrationPolicy.taskShaping.decisions;
-
-    expect(decisions.unitOutcome).toMatch(
-      /exploration.*research.*planning.*implementation.*verification/i,
+  test('keeps parallel fan-out distinct from dependency readiness', () => {
+    const { decisions } =
+      getAgentPackContract().orchestrationPolicy.taskShaping;
+    expect(decisions.dependency).toMatch(
+      /accepted fresh upstream results for dependent work/i,
     );
-    expect(decisions.unitEnvelope).toMatch(
-      /accepted upstream inputs.*result produced.*owned writes.*interfaces.*shared resources.*focused checks.*pass evidence.*native return milestone.*stop condition/i,
-    );
-    expect(decisions.phaseSplitting).toMatch(
-      /split.*separately acceptable outcomes.*before dispatch.*cohesive tiny edits together/i,
-    );
-    expect(decisions.independentDiscovery).toMatch(
-      /precise independent Explorer questions.*parallel.*native capacity.*duplicate reads.*dependent questions.*root-accepted.*fresh/i,
-    );
-    expect(decisions.scopeGrowth).toMatch(
-      /missing context.*interfaces.*ownership conflicts.*material scope growth.*bounded progress.*root reassessment.*before expansion/i,
+    expect(decisions.readyDispatch).toMatch(
+      /dispatch all independent ready units within native capacity before waiting/i,
     );
   });
 

@@ -2332,8 +2332,8 @@ export class SubagentManager {
             signal: controller.signal,
             effectiveProfile: activeProfile,
             get timeBudget() {
-              // The process path reads this when it sends the start frame,
-              // after readiness (the root can extend during startup).
+              // Read at prompt assembly inline, or at start-frame send for
+              // the process host: the root can extend during startup.
               return {
                 startedAt: timeoutStartedAt,
                 deadlineAt: task.timeout_deadline_at!,
@@ -2348,14 +2348,30 @@ export class SubagentManager {
                   previous_snapshot: activePreviousSnapshot,
                 }
               : undefined,
-            registerLiveBridge: (bridge) =>
+            registerLiveBridge: (bridge, promptDeadlineAt) => {
+              if (!isCurrent()) return;
               this.registerLiveBridge(
                 id,
                 bridge,
                 parentSessionId,
-                task.attempt ?? 1,
-              ),
-            clearLiveBridge: () => this.clearLiveBridge(id, task.attempt ?? 1),
+                runnerAttempt ?? 1,
+              );
+              const deadline = task.timeout_deadline_at;
+              if (
+                parentSessionId &&
+                promptDeadlineAt !== undefined &&
+                deadline !== undefined &&
+                deadline !== promptDeadlineAt
+              ) {
+                void this.sendDeadlineNotice(
+                  task,
+                  parentSessionId,
+                  deadline,
+                  timeoutCeilingAt,
+                );
+              }
+            },
+            clearLiveBridge: () => this.clearLiveBridge(id, runnerAttempt ?? 1),
             onQueuedMessageStart: () => this.consumeQueuedMessage(id),
             orchestratorChannel:
               config.enable_ask_orchestrator !== false ||

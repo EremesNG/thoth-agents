@@ -309,6 +309,13 @@ it('sends the current deadline when a background task is extended before its hos
   const launched = deferred<void>();
   const ready = deferred<Ready>();
   const host = hostFixture(ready.promise);
+  host.run.mockImplementationOnce(async () => {
+    host.events.emit('bridge', {
+      supported: true,
+      detected_pi_version: '1.9.0',
+    });
+    return { result: 'ran in child', fallback_used: false };
+  });
   launch.mockImplementationOnce(async () => {
     launched.resolve();
     return host;
@@ -322,6 +329,67 @@ it('sends the current deadline when a background task is extended before its hos
   expect(host.run.mock.calls[0][0].timeBudget?.deadlineAt).toBe(
     extended.deadline_at,
   );
+  expect(host.steer).not.toHaveBeenCalled();
+});
+
+it.each([
+  1, 2,
+])('corrects a stale start payload when the process host for attempt %i becomes steerable', async (attempt) => {
+  const { manager, start, result } = await fixture();
+  const payloadSent = deferred<void>();
+  const bridgeReady = deferred<void>();
+  const host = hostFixture(Promise.resolve(readyFrame(attempt)));
+  host.steer.mockResolvedValue('queued');
+  host.run.mockImplementationOnce(async () => {
+    payloadSent.resolve();
+    await bridgeReady.promise;
+    host.events.emit('bridge', {
+      supported: true,
+      detected_pi_version: '1.9.0',
+    });
+    return {
+      result: 'ran in child',
+      model: 'local-fixture/fixture',
+      fallback_used: attempt === 2,
+    };
+  });
+  if (attempt === 2) {
+    const primary = hostFixture(Promise.resolve(readyFrame(1)));
+    primary.run.mockRejectedValueOnce(
+      new SubagentStructuredError({
+        version: 1,
+        category: 'provider_rate_limit',
+        message: 'fixture rate limited',
+        retryable: true,
+        partial_result_available: false,
+      }),
+    );
+    launch.mockResolvedValueOnce(primary);
+  }
+  launch.mockResolvedValueOnce(host);
+
+  const taskId = await start();
+  try {
+    await payloadSent.promise;
+    const budget = host.run.mock.calls[0][0].timeBudget;
+    if (!budget) throw new Error('Missing process-host start budget');
+    const first = manager.extendDeadline(taskId, 60_000, 'owner');
+    const extended = manager.extendDeadline(taskId, 120_000, 'owner');
+    expect(budget.deadlineAt).toBe(first.deadline_at - 60_000);
+    expect(await first.childNotice).toBe('skipped');
+    expect(await extended.childNotice).toBe('skipped');
+    expect(host.steer).not.toHaveBeenCalled();
+    bridgeReady.resolve();
+    expect(await result(taskId)).toMatchObject({
+      status: 'completed',
+      attempt,
+    });
+    expect(host.steer).toHaveBeenCalledExactlyOnceWith(
+      `Time budget updated: deadline extended to ${new Date(extended.deadline_at).toISOString()}; hard ceiling ${new Date(budget.ceilingAt).toISOString()}.`,
+    );
+  } finally {
+    bridgeReady.resolve();
+  }
 });
 
 it('closes a host that misses its ready deadline and runs the attempt inline', async () => {

@@ -960,7 +960,13 @@ export const sdkSubagentRunner: SubagentRunner = (input) =>
   runSdkSubagent(input);
 
 export async function runSdkSubagent(
-  {
+  input: Parameters<SubagentRunner>[0],
+  host?: {
+    virtualModel?: boolean;
+    waitForEventCapacity?: () => Promise<void> | undefined;
+  },
+): ReturnType<SubagentRunner> {
+  const {
     definition,
     task,
     taskId,
@@ -971,20 +977,14 @@ export async function runSdkSubagent(
     config,
     signal,
     effectiveProfile,
-    timeBudget,
     nested_session_path,
     continuation,
     registerLiveBridge,
     clearLiveBridge,
     onQueuedMessageStart,
     orchestratorChannel,
-    onActivity,
-  }: Parameters<SubagentRunner>[0],
-  host?: {
-    virtualModel?: boolean;
-    waitForEventCapacity?: () => Promise<void> | undefined;
-  },
-): ReturnType<SubagentRunner> {
+  } = input;
+  let { onActivity } = input;
   // Event processing emits cumulative transcript snapshots. Keep diagnostics in
   // each snapshot so later execution updates cannot overwrite their evidence.
   if (config.session_resources === 'lean') {
@@ -1069,16 +1069,14 @@ export async function runSdkSubagent(
   const systemPrompt = definition.instructions;
   const basePrompt =
     continuation?.prompt ?? buildPrompt(definition, task, context, tools);
-  const budget = budgetPrompt(timeBudget);
-  const prompt = budget ? `${basePrompt}\n\n${budget}` : basePrompt;
   onActivity?.({
     persist: true,
     message: continuation
       ? 'continuation prompt prepared'
       : 'orchestrator prompt prepared',
-    prompt,
+    prompt: basePrompt,
     system_prompt: systemPrompt,
-    transcript: `# system prompt\n\n${systemPrompt}\n\n# ${continuation ? 'continuation prompt' : 'delegated prompt'}\n\n${prompt}\n`,
+    transcript: `# system prompt\n\n${systemPrompt}\n\n# ${continuation ? 'continuation prompt' : 'delegated prompt'}\n\n${basePrompt}\n`,
     effort,
   });
 
@@ -1087,7 +1085,7 @@ export async function runSdkSubagent(
       persist: true,
       notify_orchestrator_available: false,
       message: `starting ${definition.name} with model ${modelLabel(model) ?? modelRefLabel(deferredModel?.ref) ?? 'unknown'}${effort ? ` effort ${effort}` : ''}`,
-      prompt,
+      prompt: basePrompt,
       system_prompt: systemPrompt,
       effort,
     });
@@ -1139,6 +1137,10 @@ export async function runSdkSubagent(
         typeof session.systemPrompt === 'string'
           ? session.systemPrompt
           : systemPrompt;
+      // The inline budget is a live getter: session creation may have taken
+      // long enough for the parent to extend the deadline.
+      const budget = budgetPrompt(input.timeBudget);
+      const prompt = budget ? `${basePrompt}\n\n${budget}` : basePrompt;
       const {
         result,
         usage,

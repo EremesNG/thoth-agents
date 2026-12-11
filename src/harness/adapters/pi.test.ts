@@ -123,7 +123,7 @@ describe('Pi adapter', () => {
       "If the tool is unavailable, use the return contract's `openQuestions`",
     );
     expect(contract).toContain('without opening a user dialog');
-    expect(contract).not.toContain('kind:');
+    expect(contract).not.toMatch(/ask_orchestrator\(\{[^}]*\bkind:/);
     if (role === 'explorer') {
       expect(contract).toContain('Questions and progress report facts only');
       expect(contract).toContain(
@@ -137,7 +137,7 @@ describe('Pi adapter', () => {
     'oracle',
     'designer',
     'worker',
-  ])('gives %s one-way progress without a root turn', (role) => {
+  ])('distinguishes progress from problem reports for %s', (role) => {
     const child = piAdapter
       .render({ projectRoot: process.cwd() })
       .artifacts.find(({ path }) => path === `agents/thoth-${role}.md`);
@@ -149,6 +149,9 @@ describe('Pi adapter', () => {
     );
     expect(child?.content).toContain('root still owns progress tracking');
     expect(child?.content).not.toContain('kind: "progress"');
+    expect(child?.content).toContain(
+      'If available, use `notify_orchestrator({ message, kind: "problem" })` for task or environment problems (missing file, broken credential, silently failing tool, environment blocker), not progress; keep working without waiting for a reply.',
+    );
   });
 
   test('leaves child tool configuration to the subagents-configuration skill', () => {

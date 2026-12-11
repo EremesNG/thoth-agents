@@ -98,6 +98,7 @@ function roleArtifacts(config?: PluginConfig): HarnessArtifact[] {
                 ]
               : []),
             '- Optional brief `notify_orchestrator({ message: "…" })` progress/checkpoint updates return immediately, are recorded on this task, and do not trigger a root turn; root still owns progress tracking.',
+            '- If available, use `notify_orchestrator({ message, kind: "problem" })` for task or environment problems (missing file, broken credential, silently failing tool, environment blocker), not progress; keep working without waiting for a reply.',
             ...(role.name === 'explorer'
               ? [
                   '- Questions and progress report facts only: include options and evidence without recommending fixes, designs, defaults, or next actions.',

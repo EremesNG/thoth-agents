@@ -1414,6 +1414,48 @@ describe('AI-first prompt rendering', () => {
   });
 });
 
+test.each([
+  ...ROOT_RENDERERS,
+  [
+    'Codex hook payload',
+    () =>
+      renderAgentArtifact(
+        codexAdapter,
+        '.codex-plugin/codex-hooks/payloads/root.md',
+      ),
+  ],
+] as const)('%s root keeps the required boundaries', (_harness, render) => {
+  const prompt = render();
+  const boundaries = {
+    'fresh independent Oracle and final verification':
+      /^(?=.*\bfirst judgment of each gate\b)(?=.*\bfresh independent Oracle\b)(?=.*\bmandatory final verification\b)/is,
+    'no self-approval': /\b(?:no self-approval|never self-approve)\b/i,
+    'validate gate verdicts before acting':
+      /^(?=.*\bthoth-gate-verdict\b[^\n]*\bbefore (?:approval|acting)\b)(?=.*\bvalid:true\b)/is,
+    'three gate rounds then ask the user':
+      /\b(?:three|3)\b[^\n.]*\b(?:REJECT|FAIL)\b[^\n.]*\brounds\b[^\n.]*\b(?:ask|escalate to) the user\b/i,
+    'one writer per surface': /\bone writer per (?:mutable )?surface\b/i,
+    'no nested delegation':
+      /\b(?:children never delegate|delegation depth ≤\s*1)\b/i,
+    'push, PR, and merge need user approval':
+      /\bpush\b[^\n.]*\bPR\b[^\n.]*\bmerge\b[^\n.]*\buser (?:approval|authorization)\b/i,
+    'verified memory identity, recall, and save':
+      /^(?=.*\bverified\b[^\n.]*\bidentity\b)(?=.*\brecall\b[^\n.]*\bmemory\b)(?=.*\bsave\b[^\n.]*\bdurable\b)/is,
+    'only terminal results, no polling':
+      /^(?=.*\bonly\b[^\n.]*\bterminal results\b)(?=.*\b(?:no|never|do not) poll(?:ing)?\b)/is,
+    'reply in the last human message language':
+      /\blast (?:real )?human message language\b|\blanguage of the last (?:real )?human message\b/i,
+  };
+  for (const [boundary, anchor] of Object.entries(boundaries)) {
+    expect
+      .soft(
+        anchor.test(prompt),
+        `Missing root boundary: ${boundary} (${anchor})`,
+      )
+      .toBe(true);
+  }
+});
+
 // Intentional gate-only results baseline across non-Pi harnesses.
 test('pins non-Pi gate-only result prompt snapshots', () => {
   const hashes = DIALECTS.map((dialect) => [

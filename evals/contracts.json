@@ -5,7 +5,7 @@
       "id": "gate-contrast-fail-owner-routing",
       "contract": "plan-authorization",
       "polarity": "positive",
-      "scenario": "REJECT repairs the record; FAIL routes implementation repairs to surface owners, including recordless small work and explicit direct-work boundaries.",
+      "scenario": "Root repairs plan REJECTs. After final FAIL, root can repair or delegate to a surface owner, but never self-approve.",
       "productPatterns": [
         {
           "source": "phases",
@@ -17,11 +17,11 @@
         },
         {
           "source": "phases",
-          "pattern": "owning Worker or Designer repairs each affected surface"
+          "pattern": "root may repair directly or route repairs to the owning Worker or Designer when worthwhile"
         },
         {
           "source": "phases",
-          "pattern": "Root does not implement the repair unless explicitly directed by the user; never self-approve and report unavailable independent review"
+          "pattern": "Retry independent verification"
         },
         {
           "source": "phases",
@@ -33,11 +33,13 @@
         }
       ],
       "rootPatterns": [
-        "Plan OKAY/REJECT judges record; on REJECT root repairs it and reruns affected checks",
-        "Final PASS/FAIL judges implementation.*On FAIL root logs open outcomes [(]record/small plan[)]; owning Worker/Designer repairs unless user explicitly directs root; reverify",
+        "Plan REJECT: root fixes record and rechecks",
+        "Final FAIL: log acceptance-linked repairs [(]record/small plan[)]; fix or delegate to owner",
         "Mandatory final verification:.*No self-approval;",
-        "Retry scope: prior findings ledger and repair-diff regressions.*After three consecutive REJECT/FAIL rounds on one gate, stop and ask the user",
-        "Material intent/scope/risk changes reopen understanding, classification and planning"
+        "After any gate repair, get an independent retry limited to the prior findings ledger and repair-diff regressions.*After three consecutive REJECT/FAIL rounds on one gate, stop and ask the user",
+        "if resumable; otherwise give a fresh Oracle the ledger|Give a fresh Oracle the ledger on retry",
+        "Settle intent/acceptance before classification; replan on material intent/scope/risk changes",
+        "Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available"
       ]
     },
     {
@@ -116,11 +118,11 @@
       "id": "verification-fresh-oracle",
       "contract": "independent-verification",
       "polarity": "positive",
-      "scenario": "Substantial final verification uses a fresh independent Oracle, not the plan reviewer reused.",
+      "scenario": "Substantial final verification uses a fresh independent Oracle even when root wrote the change, not the plan reviewer reused.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported"
+          "pattern": "The first judgment of each gate uses a fresh independent Oracle\\. After any gate repair, request an independent retry scoped to the prior findings ledger and repair-diff regressions; continue the same Oracle only when natively supported\\. Otherwise send the ledger to a fresh Oracle"
         },
         {
           "source": "workflow",
@@ -138,7 +140,7 @@
       "rootPatterns": [
         "The first judgment of each gate uses a fresh independent Oracle",
         "Mandatory final verification:.*No self-approval;",
-        "judges only R-n risks and regressions in what they touch; other S-n close with focused-check evidence"
+        "For substantial work, even if root wrote it, a read-only Oracle judges R-n risks and touched regressions; root checks remaining S-n"
       ],
       "input": {
         "classification": "substantial",
@@ -169,7 +171,7 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported"
+          "pattern": "The first judgment of each gate uses a fresh independent Oracle\\. After any gate repair, request an independent retry scoped to the prior findings ledger and repair-diff regressions; continue the same Oracle only when natively supported\\. Otherwise send the ledger to a fresh Oracle"
         },
         {
           "source": "workflow",
@@ -202,7 +204,7 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported"
+          "pattern": "The first judgment of each gate uses a fresh independent Oracle\\. After any gate repair, request an independent retry scoped to the prior findings ledger and repair-diff regressions; continue the same Oracle only when natively supported\\. Otherwise send the ledger to a fresh Oracle"
         },
         {
           "source": "workflow",
@@ -789,16 +791,16 @@
       "id": "root-exact-literal-label-edit",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Replace the exact label ‘Send form’ with ‘Submit form’: root may do the copy-only replacement when its one literal search finds exactly one occurrence, then verify without further discovery.",
+      "scenario": "Root may replace the label ‘Send form’ with ‘Submit form’ directly when delegation would not help.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "Literal edit: user-supplied exact old→new only[^\"]*one literal old-text search; exactly one occurrence → replace without logic/behavior change"
+          "pattern": "Otherwise read, search, implement or repair directly"
         }
       ],
       "rootPatterns": [
-        "Before first read/search/shell[^\\n]*or dispatch, except literal edit",
-        "Literal edit: user-supplied exact old→new only[^\\n]*one literal old-text search; exactly one occurrence → replace without logic/behavior change; focused verification, no follow-on discovery"
+        "Delegate when worthwhile",
+        "Otherwise read, search, implement or repair directly"
       ],
       "input": {
         "role": "orchestrator",
@@ -815,19 +817,17 @@
       ]
     },
     {
-      "id": "delegate-second-literal-label-edit",
+      "id": "second-label-edit-does-not-force-delegation",
       "contract": "delegated-memory",
       "polarity": "negative",
-      "scenario": "After using the root literal-edit exception for ‘Send form’ → ‘Submit form’, delegate the second replacement ‘Abandon form’ → ‘Cancel form’ in the same request instead of searching again.",
+      "scenario": "A second targeted lookup for a cohesive label edit does not, by itself, require delegation.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "Once per user request across items/subtasks: one literal old-text search[^\"]*Else delegate[^\"]*second search"
+          "pattern": "file count or an additional targeted search alone"
         }
       ],
-      "rootPatterns": [
-        "Once per user request across items/subtasks: one literal old-text search[^\\n]*Else delegate[^\\n]*second search"
-      ],
+      "rootPatterns": ["Otherwise read, search, implement or repair directly"],
       "input": {
         "role": "orchestrator",
         "authorization": "none"

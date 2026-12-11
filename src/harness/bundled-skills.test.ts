@@ -203,10 +203,8 @@ describe('canonical workflow bundle contracts', () => {
       'Final verification PASS/FAIL judges the implementation.',
       'A mode or binding mismatch is invalid: use the format-only repair path, never route it as findings or count it as a FAIL/REJECT round.',
       'On a validated FAIL, root records remaining acceptance-linked work in the substantial record when one exists, otherwise in the brief in-session small plan',
-      'owning Worker or Designer repairs each affected surface',
-      'root coordinates and does not repair implementation unless the user explicitly instructs direct work',
-      'never self-approve and report unavailable independent review',
-      'Retry independent verification at the required level',
+      'The writer cannot approve the repair.',
+      'Retry independent verification, scoped to the prior findings ledger and repair-diff regressions.',
       'Material changes in intent, scope or risk reopen understanding, classification and planning before further implementation',
     ])
       expect.soft(guidance).toContain(rule);
@@ -362,6 +360,58 @@ describe('canonical workflow bundle contracts', () => {
     expect(readSkill('plan-reviewer/SKILL.md')).toContain(
       'On selected plan-review `REJECT`, root repairs the same record and reruns affected checks.',
     );
+  });
+
+  test('offers direct work and worthwhile delegation without weakening independent review', () => {
+    const readGuidance = (path: string) =>
+      readFileSync(`skills/thoth-sdd/${path}.md`, 'utf8').replace(/\s+/g, ' ');
+    const sdd = readGuidance('SKILL');
+    const explore = readGuidance('references/phases/explore');
+    const implement = readGuidance('references/phases/implement');
+    const verify = readGuidance('references/phases/verify');
+
+    expect(sdd).toContain('Root owns user intent');
+    for (const guidance of [sdd, explore]) {
+      expect(guidance).toMatch(
+        /gather evidence directly or delegate when worthwhile/i,
+      );
+      expect(guidance).not.toMatch(
+        /specific discovery ownership|known-source question|unlocated discovery path/i,
+      );
+    }
+    expect(implement).toMatch(
+      /root may implement directly or delegate when worthwhile/i,
+    );
+    expect(implement).toMatch(
+      /Worker for engineering.*Designer for presentation or creative work/i,
+    );
+    for (const guidance of [sdd, implement]) {
+      expect(guidance).toMatch(
+        /explicit direct-work or no-delegation instructions win/i,
+      );
+      expect(guidance).toMatch(/preserve operator-selected model and effort/i);
+    }
+    for (const guidance of [sdd, verify]) {
+      expect(guidance).toMatch(
+        /first final judgment uses a fresh.*independent.*Oracle.*even if root wrote the change/i,
+      );
+      expect(guidance).toMatch(
+        /root may repair directly or route repairs to the owning Worker or Designer when worthwhile/i,
+      );
+      expect(guidance).toMatch(/no writer approves their own work/i);
+      expect(guidance).toMatch(
+        /independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available/i,
+      );
+      expect(guidance).toMatch(
+        /prior findings ledger and repair-diff regressions/i,
+      );
+      expect(guidance).toMatch(
+        /same-gate retry.*native continuation.*fresh Oracle the ledger/i,
+      );
+      expect(guidance).toMatch(
+        /three consecutive REJECT or FAIL rounds on one gate/i,
+      );
+    }
   });
 
   test('requires delivery verdicts with a compact fallback before acting on any Oracle gate', () => {
@@ -636,10 +686,6 @@ describe('canonical workflow bundle contracts', () => {
       );
       expect(sddSkill).toContain('`.thoth/changes/<id>.md`');
       expect(sddSkill).toMatch(/file count never classifies/i);
-      expect(sddSkill).toContain('Root owns user intent');
-      expect(sddSkill).toContain('completing understanding');
-      expect(sddSkill).toContain('specific discovery');
-      expect(sddSkill).toContain('determines who gathers evidence');
       expect(sddSkill).toMatch(/apply these rules across all workflow stages/i);
       const withoutExemptPhrases = (wording: string) =>
         wording.replace(
@@ -663,7 +709,6 @@ describe('canonical workflow bundle contracts', () => {
           .toBe(rejected);
       }
       for (const currentWording of [
-        'Root coordinates and does not repair implementation unless the user explicitly instructs direct work.',
         'During planning, specialists supply context within their full role scope; root never assigns them to create, modify or correct SDD files.',
         'Explicit direct-work or no-delegation instructions win.',
         'DIRECT WORK, DIRECT-WORK, FULL ROLE SCOPE.',

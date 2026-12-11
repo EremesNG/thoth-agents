@@ -3,12 +3,15 @@
 Every change needs final verification of the actual diff and focused checks
 against accepted outcomes. For small work use focused root verification, or an
 optional recordless Oracle judging the assigned outcomes. For substantial work
-the first final judgment uses a fresh read-only Oracle independent of the writer.
-Judge only the named R-n risks and regressions in what they touch; root closes other S-n outcomes with focused-check evidence.
-Inspect frozen inputs, decisive checks, and counterevidence to the writer's claims.
-Record-bound reviews return at most three blocking findings per round, each
-citing S-n or R-n; uncited issues are nonblocking cautions. Recordless findings
-need no citations. No writer approves their own work.
+the first final judgment uses a fresh independent read-only Oracle, even if root
+wrote the change. Judge only the named R-n risks and regressions in what they touch;
+root closes other S-n outcomes with focused-check evidence. Inspect frozen inputs,
+decisive checks, and counterevidence to the writer's claims. Record-bound reviews
+return at most three blocking findings per round, each citing S-n or R-n; uncited
+issues are nonblocking cautions. Recordless findings need no citations. No writer
+approves their own work. Report independent review as unavailable only if the user
+prohibits delegation or review, or no Oracle is available. Do not claim independent
+PASS or archive without required independent review.
 
 ## Request and validate the gate
 
@@ -72,13 +75,12 @@ is invalid: use the format-only repair path, never route it as findings or count
 it as a FAIL/REJECT round. Invalid results, FAIL, BLOCKED, and diagnosis/advice
 reviews do not authorize archive. On a validated FAIL, root records remaining
 acceptance-linked work in the substantial record when one exists, otherwise in
-the brief in-session small plan. The owning Worker or Designer repairs each affected surface;
-root coordinates and does not repair implementation unless the user explicitly instructs direct work.
-Even then, never self-approve and report unavailable independent review.
+the brief in-session small plan. Root may repair directly or route repairs to
+the owning Worker or Designer when worthwhile. The writer cannot approve the repair.
 
-Retry independent verification at the required level. For Oracle retries, judge
-only the prior findings ledger and repair-diff regressions. A same-gate retry
-may continue the same Oracle natively; otherwise give a fresh Oracle the ledger.
+Retry independent verification, scoped to the prior findings ledger and repair-diff
+regressions. A same-gate retry may continue the same Oracle only with native
+continuation; otherwise give a fresh Oracle the ledger.
 Stop after three consecutive REJECT or FAIL rounds on one gate; ask the user to
 amend S-n/R-n, split, accept risk, or continue. Material changes in intent, scope or risk
 reopen understanding, classification and planning before further implementation.

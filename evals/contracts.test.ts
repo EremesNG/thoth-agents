@@ -41,6 +41,19 @@ const productText = {
 };
 
 describe('versioned behavioral contracts', () => {
+  test('does not limit direct work to a single literal-edit exception', () => {
+    for (const [name, guidance] of Object.entries({
+      ...roots,
+      workflow: productText.workflow,
+      phases: productText.phases,
+      orchestration: productText.orchestration,
+    })) {
+      expect(guidance, name).not.toMatch(
+        /literal edit: user-supplied|one literal old-text search|consultation budget/i,
+      );
+    }
+  });
+
   test('the phase enum matches the workflow without legacy aliases', () => {
     expect(sddPhaseSchema.options).toEqual(
       getSddWorkflowContract().phases.map(({ id }) => id),

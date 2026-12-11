@@ -43,7 +43,7 @@ describe('proportional SDD phase protocols', () => {
     const explore = instructions('explore');
     expect(explore).toMatch(/repository evidence in proportion/i);
     expect(explore).toMatch(
-      /specific discovery ownership determines who gathers evidence/i,
+      /root owns completing understanding and acceptance.*gather evidence directly or delegate when worthwhile/i,
     );
     expect(explore).toMatch(/independent.*questions.*parallel/i);
     expect(explore).toMatch(/dependent.*wait.*accepted/i);
@@ -76,10 +76,7 @@ describe('proportional SDD phase protocols', () => {
     const plan = instructions('plan');
     expect(plan).toMatch(/Root alone creates, edits, validates and corrects/i);
     expect(plan).toMatch(
-      /no source discovery or substantive implementation permission/i,
-    );
-    expect(instructions('explore')).toMatch(
-      /never assign them to create, modify or correct SDD files/i,
+      /specialists supply only context within their role scope; never assign them to create, modify or correct SDD files/i,
     );
     expect(plan).toMatch(
       /only substantial work creates the `\.thoth\/changes\/<id>\.md` record/i,
@@ -156,6 +153,16 @@ describe('proportional SDD phase protocols', () => {
       /writers start only after authorization; never write .thoth\/changes\/ records/i,
     );
     expect(implement).toMatch(/one writer per mutable surface/i);
+    expect(implement).toMatch(
+      /root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a separate writer for a distinct surface/i,
+    );
+    expect(implement).toMatch(
+      /Worker for engineering.*Designer for presentation or creative work/i,
+    );
+    expect(implement).toMatch(
+      /explicit direct-work or no-delegation instructions win/i,
+    );
+    expect(implement).toMatch(/preserve operator-selected model and effort/i);
     expect(implement).toMatch(/test-first.*red before green/i);
     expect(implement).toMatch(
       /one local commit per verified task unit and records its SHA/i,
@@ -177,7 +184,7 @@ describe('proportional SDD phase protocols', () => {
       /focused root verification .* optional recordless Oracle verification; recordless findings do not require citations/i,
     );
     expect(verify).toMatch(
-      /first final judgment requires a fresh independent Oracle/i,
+      /first final judgment requires a fresh independent Oracle, even if root wrote the change/i,
     );
     expect(verify).toMatch(
       /only the named R-n risks and regressions in what they touch; prove other S-n outcomes with focused checks/i,
@@ -188,12 +195,19 @@ describe('proportional SDD phase protocols', () => {
     expect(verify).toMatch(
       /no implementation writer may approve its own work/i,
     );
-    expect(verify).toMatch(
-      /owning Worker or Designer repairs each affected surface/i,
-    );
-    expect(verify).toMatch(
-      /root does not implement the repair unless explicitly directed by the user/i,
-    );
+  });
+
+  test('allows root repairs without bypassing ledger-scoped independent re-verification', () => {
+    const workflow = getSddWorkflowContract().verificationRules.join('\n');
+    for (const guidance of [instructions('verify'), workflow]) {
+      expect(guidance).toMatch(
+        /root may repair directly or route repairs to the owning Worker or Designer when worthwhile/i,
+      );
+      expect(guidance).toMatch(/retry independent verification/i);
+      expect(guidance).toMatch(
+        /report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available/i,
+      );
+    }
   });
 
   test('archives only validated, hash-bound PASS and never asks Oracle to judge root bookkeeping', () => {

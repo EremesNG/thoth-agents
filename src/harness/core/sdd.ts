@@ -181,6 +181,12 @@ const GATE_RETRY_RULE =
   'Scope retries to the prior findings ledger and regressions introduced by the repair diff. Continue the same Oracle only if the harness supports native continuation; otherwise send the ledger to a fresh Oracle. After three consecutive REJECT or FAIL rounds on one gate, stop and escalate to the user with options to amend S-n/R-n, split, accept risk, or continue.';
 const BLOCKING_FINDINGS_RULE =
   'Record-bound gates return at most three blocking findings per round, each citing an R-n or S-n; uncited issues are nonblocking cautions.';
+const RECORD_AUTHORSHIP_RULE =
+  'Root alone creates, edits, validates and corrects the substantial change record. During planning, specialists supply only context within their role scope; never assign them to create, modify or correct SDD files.';
+const FINAL_FAILURE_RULE =
+  'Final PASS/FAIL judges implementation. On FAIL, root records acceptance-linked repair work in the record or small in-session plan. Root may repair directly or route repairs to the owning Worker or Designer when worthwhile. Retry independent verification after repairs; the writer cannot approve them.';
+const INDEPENDENT_REVIEW_UNAVAILABLE_RULE =
+  'Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available. Do not claim independent PASS or archive without required independent review.';
 
 export const SDD_PHASE_PROTOCOLS = [
   {
@@ -190,8 +196,7 @@ export const SDD_PHASE_PROTOCOLS = [
     requiredInputs: ['User intent and known repository context'],
     instructions: [
       'Inspect repository evidence in proportion to the request to identify behavior, constraints, risks, and safe assumptions.',
-      'Root owns completing understanding and acceptance; specific discovery ownership determines who gathers evidence, even when generic guidance permits direct exploration.',
-      'During planning, specialists supply only context within their full role scope; never assign them to create, modify or correct SDD files.',
+      'Root owns completing understanding and acceptance and may gather evidence directly or delegate when worthwhile.',
       'Give each evidence assignment one precise question and result. Independent questions may run in parallel within native capacity; dependent questions wait until the upstream output is accepted by root. Do not duplicate discovery.',
       'Complete this phase before resolving uncertainty. No document, agent, or interview is forced in this phase.',
     ],
@@ -258,7 +263,7 @@ export const SDD_PHASE_PROTOCOLS = [
       'Settled outcomes and constraints',
     ],
     instructions: [
-      'Root alone creates, edits, validates and corrects the substantial change record: coordination outside specialist-default execution, direct-work allowances and consultation budget; no source discovery or substantive implementation permission.',
+      RECORD_AUTHORSHIP_RULE,
       `Only substantial work creates the \`${recordPath}\` record. Start Log with the verbatim request; state outcomes as S-n in Specs and scope each named high risk as an R-n citing S-n.`,
       'Capture decisions, interfaces, owned writes, declared durable deltas, and focused verification seams.',
       'Keep one independently acceptable outcome per Plan task row, citing S-n. Name concrete inputs, outputs, dependencies, owner, owned writes, interface boundaries, focused checks with PASS evidence, and a meaningful return milestone and stop condition. Use none for read-only writes.',
@@ -296,7 +301,8 @@ export const SDD_PHASE_PROTOCOLS = [
     instructions: [
       'For small work, root states a brief in-session plan (scope, owner, focused verification) before delegation or implementation; no record and no separate plan phase.',
       'Implementation writers start only after authorization; never write .thoth/changes/ records.',
-      'Use one writer per mutable surface and choose an owner from task shape.',
+      'Root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a separate writer for a distinct surface. Route delegated implementation to Worker for engineering or Designer for presentation or creative work.',
+      'Explicit direct-work or no-delegation instructions win. Preserve operator-selected model and effort. Use one writer per mutable surface.',
       'Work only from accepted inputs and named dependencies within the assigned outcome and interface boundaries.',
       'Return bounded progress for root acceptance before dependent work starts.',
       'For substantial work, root makes one local commit per verified task unit and records its SHA in that Plan task row. Push, PR creation, and merge require separate explicit authorization.',
@@ -324,10 +330,11 @@ export const SDD_PHASE_PROTOCOLS = [
     ],
     instructions: [
       'Use focused root verification for small work or optional recordless Oracle verification; recordless findings do not require citations.',
-      'For substantial work, the first final judgment requires a fresh independent Oracle. Judge only the named R-n risks and regressions in what they touch; prove other S-n outcomes with focused checks. No implementation writer may approve its own work.',
+      'For substantial work, the first final judgment requires a fresh independent Oracle, even if root wrote the change. Judge only the named R-n risks and regressions in what they touch; prove other S-n outcomes with focused checks. No implementation writer may approve its own work.',
       BLOCKING_FINDINGS_RULE,
+      FINAL_FAILURE_RULE,
       GATE_RETRY_RULE,
-      'Final PASS/FAIL judges implementation. On FAIL, root records acceptance-linked repair work in the record or small in-session plan; the owning Worker or Designer repairs each affected surface. Root does not implement the repair unless explicitly directed by the user; never self-approve and report unavailable independent review.',
+      INDEPENDENT_REVIEW_UNAVAILABLE_RULE,
       'Before record-bound review, validate implementation-relevant structure without requiring root-owned archive bookkeeping.',
       'Keep root-owned Verification bookkeeping after Authorization and out of the Oracle judgment. Bind the record-bound PASS to the exact bytes before the ## Authorization heading.',
     ],
@@ -383,7 +390,7 @@ const workflow: SddWorkflowContract = {
   ],
   artifactRules: [
     'For small work, root states a brief in-session plan (scope, owner, focused verification) before delegation or implementation; no record and no separate plan phase. Test-first implementation and focused verification remain required.',
-    'Root alone creates, edits, validates and corrects the substantial change record: coordination outside specialist-default execution, root execution allowances and consultation budget; no source discovery or substantive implementation permission. During planning, specialists supply only context within their entire role scope; never assign them to create, modify or correct SDD files.',
+    RECORD_AUTHORSHIP_RULE,
     `Substantial work creates one \`${recordPath}\` record after classification, with Log, Specs, Decisions, Risks, Deltas, Plan, Authorization, and Verification.`,
     `Archive to \`${archivePath}\` after independent PASS. Preserve historical changes; collisions and symlinked ancestors fail closed.`,
     'No aliases, extra per-change files, reports, evidence directories, process tools, wrappers, or temporary generators are created.',
@@ -392,11 +399,12 @@ const workflow: SddWorkflowContract = {
   verificationRules: [
     'Every change is verified; small work uses focused root verification or optional recordless Oracle verification.',
     'Plan review is an optional gate inside plan, separate from Implement or Stop and final verification.',
-    'Substantial work requires a fresh independent Oracle for its first final judgment, scoped to named R-n risks and regressions in what they touch. No implementation writer may approve its own work.',
+    'Substantial work requires a fresh independent Oracle for its first final judgment, even if root wrote the change, scoped to named R-n risks and regressions in what they touch. No implementation writer may approve its own work.',
     BLOCKING_FINDINGS_RULE,
+    FINAL_FAILURE_RULE,
     GATE_RETRY_RULE,
+    INDEPENDENT_REVIEW_UNAVAILABLE_RULE,
     'Archive requires complete tasks, focused evidence, a validated record-bound PASS for the current digest, and archive bookkeeping after Authorization.',
-    'A verification failure blocks archive; owning writers repair actionable findings and root coordinates re-verification.',
   ],
 };
 

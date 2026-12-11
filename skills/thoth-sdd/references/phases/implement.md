@@ -18,9 +18,12 @@ No process tools, wrappers, reports, or temporary artifacts.
   restarting exploration, planning, or delegation. Small work has no automatic
   commit. Push, PR creation, and merge require separate explicit user
   authorization.
-- Explicit direct-work or no-delegation instructions win. Otherwise delegate for
-  a concrete discovery, implementation, parallelism, or judgment benefit. Another
-  targeted search or file count does not force a new agent.
+- Explicit direct-work or no-delegation instructions win. Otherwise root may
+  implement directly or delegate when worthwhile: parallel independent work,
+  isolating noisy or large context, independent judgment, or a separate writer
+  for a distinct surface. Choose Worker for engineering or Designer for
+  presentation or creative work. File count or another search does not force
+  delegation.
 - Preserve operator-selected model and effort, including max. Efficiency comes
   from bounded work and supervision, not changing those settings.
 - Each assignment delivers one independently acceptable outcome. Start from its
@@ -62,7 +65,7 @@ No process tools, wrappers, reports, or temporary artifacts.
 - Reconcile owned background commands before returning. The final handoff includes
   the actual outcome, changed surfaces, checks, limitations, and next action. A
   late notification must preserve that handoff, not replace it with an acknowledgment.
-- Final independent review remains separate. If explicitly prohibited, report
-  root-only checks and leave independent PASS/archive unavailable; no self-approval.
+- Final independent review remains separate, including after direct work. See
+  [verify](verify.md) for when independent review is required or unavailable.
 
 These are instruction-level safeguards, not a runtime scheduler or latency guarantee.

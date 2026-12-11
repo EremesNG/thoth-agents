@@ -30,6 +30,7 @@ Follow-up on unanswered questions (verbatim): "La finalidad de esos 3 intentos e
 - Repair ec5f85bf22758a414a5cc1e58ff23dc25f9918cc (Worker diff, committed by root): evidence coverage counts only column-zero list rows outside HTML comments, raw HTML blocks, fenced/indented code and the envelope; pipes inside inline code stay literal; 14 regressions; packaged copy byte-identical; harness 830/830 incl. parity, typecheck, check:ci, build pass; root rerun: sdd-validator + sdd-archive + evals 420/420 with --maxWorkers=3.
 - Final verification round 3 (same Oracle): FAIL, record sha256 ec152c7b…51ba. Remaining R-2/S-3 parser defects: comment state opened by a literal <!-- in the quoted Log suppresses all Verification coverage (valid record rejected); a markup-only evidence field (e.g. <br>) satisfies coverage. Three consecutive FAILs: escalated to the user.
 - User decision after escalation: "Una reparación acotada y fijar el alcance de R-2 (Recomendado)". S-3, R-2 and D-8 amended accordingly; one bounded parser repair, then round 4 with the same Oracle.
+- Repair ab5f791bc60f8518c9860f79cd736bf761115d0c (Worker diff, committed by root): coverage parsing confined to the Verification section; HTML tags/entities stripped before content checks; 6 regressions (Log comment/fence isolation, markup-only and entity-only evidence, wrapped placeholders, HTML-wrapped valid evidence); packaged copy identical; 408 tests in validator/archive/bundled-skills/validate-result/integration suites, typecheck, check:ci pass.
 
 ## Specs
 

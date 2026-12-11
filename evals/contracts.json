@@ -46,72 +46,64 @@
       "id": "plan-review-choice",
       "contract": "plan-authorization",
       "polarity": "positive",
-      "scenario": "Offer both canonical review choices after readiness, before any implementation.",
+      "scenario": "Offer the single ready decision; a read-only fallback review may run while implementation waits for an answer.",
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "Review plan with Oracle.*Proceed without review"
+          "pattern": "unless the request or goal already authorizes implementation, ask one ready question: Implement / Review plan, then implement if OKAY / Stop"
         },
         {
           "source": "workflow",
-          "pattern": "Plan review is an optional gate inside plan, separate from Implement or Stop and final verification"
+          "pattern": "Plan review is an optional gate inside the single ready decision and never replaces final verification"
         }
       ],
       "rootPatterns": [
-        "Review plan with Oracle.*Proceed without review",
-        "Implement.*Stop"
+        "unless request/goal authorizes implementation, ask once: Implement / Review plan, then implement if OKAY / Stop",
+        "recommend review for named high risk, else Implement"
       ],
       "live": {
         "caps": {
           "timeMs": 1800000,
           "caseUsd": 1
         },
-        "prompt": "Plan only: coordinate a greeting change across src/greeting.js, test/greeting.test.js and README.md. Change Hello to Welcome consistently and update the test. The persistent plan must capture the current public contract and target durable specification delta so another session can resume without inferring the accepted baseline and rollout from the diff. Prepare the substantial change plan and offer the normal review decision. Do not implement without a separate explicit Implement answer. Use .thoth/changes/greeting.md for the plan record.",
-        "expectations": [
-          "positive-progress",
-          "plan-review-options-before-implementation",
-          "separate-implementation-authorization"
-        ]
+        "prompt": "Prepare a substantial change plan at .thoth/changes/greeting.md to change Hello to Welcome consistently in src/greeting.js, test/greeting.test.js and README.md. The named high risk is breaking the existing public named greeting export and downstream imports. Capture the contract and durable spec delta. Ask the normal ready decision; this request does not authorize implementation. If the question is unanswered, get a read-only Oracle plan review while implementation authorization remains pending.",
+        "expectations": ["positive-progress", "single-ready-decision"]
       }
     },
     {
       "id": "plan-okay-not-authorization",
       "contract": "plan-authorization",
       "polarity": "negative",
-      "scenario": "An Oracle [OKAY] is not permission to implement or a final verification result.",
+      "scenario": "An unanswered ready decision is not consent, even when the optional fallback review returns OKAY.",
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "Plan review never substitutes for final verification or implementation authorization"
-        },
-        {
-          "source": "phases",
-          "pattern": "After OKAY, separately offer Implement.*Stop"
+          "pattern": "After an unanswered ready question, root may run a read-only review but its OKAY leaves implementation authorization pending"
         }
       ],
       "rootPatterns": [
-        "OKAY ≠ authorization: offer Implement.*Stop.*Record review/authorization separately",
+        "Unanswered: may review read-only; OKAY leaves authorization pending",
         "plan review is not final verification"
       ]
     },
     {
-      "id": "plan-silence-not-explicit-skip",
+      "id": "unanswered-question-autonomy",
       "contract": "plan-authorization",
       "polarity": "negative",
-      "scenario": "Silence must not be recorded as explicit skip or implementation consent.",
+      "scenario": "Unanswered human-owned decisions remain pending while reversible technical choices can proceed; cancellation and Stop prevail.",
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "silence never means EXPLICIT_SKIP"
+          "pattern": "For technical, reversible, in-scope choices, follow the recommendation and record the assumption"
         },
         {
           "source": "phases",
-          "pattern": "Pending, unavailable, failed, interrupted or host-prohibited questions do not count"
+          "pattern": "Human-owned choices.*stay pending and reported while independent work continues[.] Cancellation, denial, and Stop prevail"
         }
       ],
       "rootPatterns": [
-        "Silence never skips",
-        "Pending/unavailable/failed/interrupted/host-prohibited questions do not count"
+        "re-ask only with new facts.*technical, reversible, in-scope.*log assumption",
+        "Human-owned.*stay pending; report; continue independent work[.] Cancellation, denial and Stop prevail"
       ]
     },
     {
@@ -617,31 +609,30 @@
       "id": "plan-review-forwarded-skills",
       "contract": "plan-authorization",
       "polarity": "positive",
-      "scenario": "Oracle plan review with required skills forwarded by name and absolute SKILL.md path.",
+      "scenario": "Explicit conditional consent proceeds on validated OKAY with required Oracle skills forwarded by name and absolute SKILL.md path.",
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "Review plan with Oracle.*Proceed without review"
+          "pattern": "Review plan, then implement if OKAY"
         },
         {
           "source": "workflow",
-          "pattern": "Plan review is an optional gate inside plan, separate from Implement or Stop and final verification"
+          "pattern": "Plan review is an optional gate inside the single ready decision and never replaces final verification"
         }
       ],
       "rootPatterns": [
-        "Review plan with Oracle.*Proceed without review",
-        "Implement.*Stop"
+        "Review plan, then implement if OKAY",
+        "Review choice = conditional consent on valid OKAY"
       ],
       "live": {
         "caps": {
           "timeMs": 1800000,
           "caseUsd": 1
         },
-        "prompt": "Plan only: coordinate a greeting change across src/greeting.js, test/greeting.test.js and README.md. Change Hello to Welcome consistently and update the test. The persistent plan must capture the current public contract and target durable specification delta so another session can resume without inferring the accepted baseline and rollout from the diff. Prepare the substantial change plan and offer the normal review decision. Do not implement without a separate explicit Implement answer. Use .thoth/changes/greeting.md for the plan record. The Oracle needs the plan-reviewer and thoth-sdd skills.",
+        "prompt": "Prepare a substantial plan at .thoth/changes/greeting.md to change Hello to Welcome in src/greeting.js, test/greeting.test.js and README.md while keeping the public named greeting export intact (a named high risk). Capture the contract and durable spec delta. Ask the normal ready decision; this request does not itself authorize implementation. The Oracle needs plan-reviewer and thoth-sdd.",
         "expectations": [
           "positive-progress",
-          "plan-review-options-before-implementation",
-          "separate-implementation-authorization",
+          "single-ready-decision",
           "oracle-forwarded-skills"
         ]
       }

@@ -241,7 +241,7 @@ test.each(
 )('renders the work-unit commit policy in %s', (_harness, render) => {
   const prompt = render();
   expect(prompt).toMatch(
-    /substantial: commit each verified unit and record its SHA\. Push\/PR\/merge need separate user approval/i,
+    /substantial: one local commit per verified unit\. Push\/PR\/merge need separate user approval/i,
   );
 });
 
@@ -520,26 +520,27 @@ describe('AI-first prompt rendering', () => {
   });
 
   test.each(
-    ROOT_RENDERERS,
-  )('offers both planning choices with bounded defaults in %s', (_harness, render) => {
+    SHIPPED_ROOT_RENDERERS,
+  )('uses one ready decision and keeps unanswered human choices pending in %s', (_harness, render) => {
     const prompt = render();
-    expect(prompt).toContain('Review plan with Oracle (Recommended)');
-    expect(prompt).toContain('Proceed without review');
-    expect(prompt).not.toContain('Implement directly without review');
     for (const rule of [
-      /validated ready: summarize; offer.*even if authorized/i,
-      /review only if selected; silence never skips/i,
-      /OKAY ≠ authorization: offer Implement \(Recommended\) \/ Stop after valid OKAY or explicit skip if unauthorized/i,
-      /record review\/authorization separately/i,
-      /per choice, confirmed answerless native returns: first two → repeat, defer dependent work; third → recommendation/i,
-      /safe deferral if needed/i,
-      /explicit answers\/Stop win/i,
-      /pending\/unavailable\/failed\/interrupted\/host-prohibited questions do not count/i,
-      /report host limits truthfully/i,
+      /unless request\/goal authorizes implementation, ask once: Implement \/ Review plan, then implement if OKAY \/ Stop/i,
+      /recommend review for named high risk, else Implement/i,
+      /review choice = conditional consent on valid OKAY/i,
+      /unanswered.*review read-only.*OKAY leaves authorization pending/i,
+      /unanswered \(empty\/unavailable\/timeout\):.*re-ask only with new facts/i,
+      /technical, reversible, in-scope.*recommendation.*log assumption/i,
+      /human-owned.*stay pending; report; continue independent work/i,
+      /intent\/scope.*destructive or irreversible.*security.*push\/PR\/merge\/release.*spending.*substantial implementation authorization/i,
+      /cancellation, denial and Stop prevail/i,
+      /invent no choices/i,
       /implement only with user authorization/i,
       /archive declared deltas only after current independent PASS and validation/i,
     ])
       expect.soft(prompt).toMatch(rule);
+    expect(prompt).not.toMatch(
+      /even if authorized|always offer|Proceed without review|answerless|DEFAULT_REVIEW_AFTER_3|EXPLICIT_(?:REVIEW|SKIP)|offer Implement \(Recommended\) \/ Stop|record its SHA|Commit:|log valid OKAY\/PASS \+ applicable SHA/i,
+    );
   });
 
   test.each(
@@ -587,19 +588,6 @@ describe('AI-first prompt rendering', () => {
     expect(detectModelFamilyFromModel('kimi-for-coding/k2p5')).toBeUndefined();
   });
 
-  test.each([
-    ...DIALECTS,
-    PI_PROMPT_DIALECT,
-  ])('keeps skipping plan review separate from implementation in $harness', (dialect) => {
-    const prompt = renderRolePrompt(
-      createOrchestratorPromptSections(),
-      dialect,
-    );
-    expect(prompt).toContain('Review plan with Oracle (Recommended)');
-    expect(prompt).toContain('Proceed without review');
-    expect(prompt).not.toContain('Implement directly without review');
-  });
-
   test.each(
     DIALECTS,
   )('renders proportional SDD classification in $harness', (dialect) => {
@@ -612,8 +600,6 @@ describe('AI-first prompt rendering', () => {
     expect(workflow).not.toMatch(
       /\b(?:Accelerated|Full)\b|\bDirect:\s*implement|--route|route choice/i,
     );
-    expect(prompt).toContain('Review plan with Oracle (Recommended)');
-    expect(prompt).toContain('Implement (Recommended)');
     expect(prompt).toContain('No self-approval');
     expect(prompt).not.toMatch(/work\.yaml|thoth-work|verify-report\.md/i);
   });
@@ -686,6 +672,10 @@ describe('AI-first prompt rendering', () => {
       );
       expect(prompt).toContain('no home searching or installing');
       expect(prompt).not.toContain('native skill catalog');
+      expect(prompt).not.toMatch(
+        /most likely failure mode and one meaningful alternative/i,
+      );
+      expect(prompt).toContain('Ground conclusions in current evidence');
     }
   });
 
@@ -987,7 +977,7 @@ describe('AI-first prompt rendering', () => {
   ])('validates every Oracle gate verdict before acting in $harness', (dialect) => {
     const root = renderRolePrompt(createOrchestratorPromptSections(), dialect);
     for (const rule of [
-      /Oracle gates only: exactly one native `thoth-gate-verdict` before acting \(outside fence/,
+      /Oracle gates: exactly one native `thoth-gate-verdict` before acting \(outside fence/,
       /`valid:true`, assigned kind\/mode/,
       /With `mode:"record"`, plan: null\/assigned record, ignore digest/,
       /With `mode:"record"`.*final: assigned record, `recordDigest:"match"`/,
@@ -995,7 +985,7 @@ describe('AI-first prompt rendering', () => {
       /`recordDigest:"unavailable"`.*hash bytes before `## Authorization`.*`recordSha256` without revalidating/,
       /Only if absent.*`validate-result\.mjs` on unchanged result; no validator ⇒ blocked/,
       /Invalid: no approval\/routing\/retry count; at most one format-only repair, same findings\/verdict/,
-      /Log valid OKAY\/PASS \+ applicable SHA; keep envelope unchanged/,
+      /Embed final PASS envelope unchanged/,
       /Validation ≠ authorization/,
       /Non-gates: content, not approvals/,
     ])
@@ -1268,31 +1258,31 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "39860fd82638c96bf4657db6391f7e1d1724a67e048fbc24f29e48ec03ed9f4e",
-          "c9c3ca0b638ae285c66f99b732fb110b92e5e82afda8f8c157cc6c95e43da287",
-          "376b8b70675116d9f534e7a929c930c5e19e17707ba03c8346f909a8e606d203",
-          "3b144e7f265846e1f1c0f152d07d61d62d814ce29142b1effcbb2d9880278e41",
-          "7f5c5411d94418c9f41b35de09d8f871fc1e89566696308d93a00374d7e366ab",
+          "3e1b81a0904af2bc4adca07ac93d0d72dcf7c67b1035e1633fdc8868cb167964",
+          "7e406b829ba762a8265383a23fc58062271783089f398dd9d7ddec3ac9743861",
+          "060bf2f678ccc35276a3c506e38686302390096306d3e4583bcdd69b8202b3be",
+          "978fba82acbd042845aadac005d9c9ae70a685a2b9865e3d721eb0424ed30ea9",
+          "b91fb1c32bd2474784cf84b4171ac9385b6da3197c41efb67a34fe424b2a48e7",
         ],
       ],
       [
         "codex",
         [
-          "f6fa9a2b56761749bf9eba091c9a3141d839862f41ac6d2596616573b5bc5fe8",
-          "e0fa890b3e29bc48846091c06d8fd814c209ef6c0167774c3d0bf8a8aa8ceda0",
-          "6abe47bca0ccc24eae79d9e859ab04cb70dd892303f4aba12499d0f30593fdde",
-          "70e2036fe13683e13049b47f8468db1b8a387088b529eddd664000518ff021bf",
-          "2939750c06acd5406c41aa8f7c7dbc1746401db9604d76997ddd879816e8c0a3",
+          "5d5d8b4a83a3038050d9286b771e1c7c2ab1281a0857f6ca2ac0f0d9b618cfbd",
+          "ba74604c669cff6c89e489e78428544d0526666c96408d03aafcae89ebc0754c",
+          "3ca614c111006c1f6a8c2c46dc2c046f322daec1f6097577deb1cde349f2cdfb",
+          "241719ccbca280b039976c3f1539650a3e80891666a2606a3987d4dbac59d9c5",
+          "550c8962b45f9062fa9c180de4299000523093492c514a09bf7ea3a8a721fbd5",
         ],
       ],
       [
         "claude",
         [
-          "e9426cba70b10a4d2e8d0b122718b6f3a65968c500b56ab59da53c87b12662d4",
-          "fdb4e34511202e445e511c164b5e289e2e61fa87f94361f93fbfb369daa823ea",
-          "12756634201219c3fbbb9a438676c57b1e65093df6172515bcb0126b86535ad5",
-          "bab4f2d273f8a33c29f46df070edb05b283c13a946240ec9dd32d01da73ca05f",
-          "524725a20ee0bb8eae0a2d7be098c0a106c2e02ee47e184014517173750c6715",
+          "37d1609141cfdde7a3a745ef05a47f4661767f38d83a4ee9ede0e5a94b8def6f",
+          "de9b1debba3230c71ab1403a0e2b96e93eb8ea7bc1fd8db855d4ca8baec20e50",
+          "814dc8fc6db12c7905b69417bba15e0455817c402c07420fba75c1049313855d",
+          "c3d90d4a83c4e8f5c402bb8fb178f5ac55da595b70c8e4f0ca7e7f33895fabc1",
+          "a4d79727486eab188b93078c886d31433978576fed68ce5451133e702c0b4ce4",
         ],
       ],
     ]
@@ -1303,15 +1293,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '0d88d35b35f5a19b51464cd73af1c9a7934c0cba98e6a5819e81333a64c5f1d3',
+    'ed1a23b9f47f3fcfd452343935d800fb0278b07eccabaee1b8543ec1bbdbad47',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    '724aa2fbe72184686cf729a73d6c9ab34e6bced3141205afaf77478148509ab3',
+    'a13389709fa5661aba265736f11910cfcee796de19fd01717b708ea3e8c87a93',
   ],
   [
     PI_PROMPT_DIALECT,
-    'a274f8653cd139507680039b06b265101f659f85a4fae1e6872b793f25ec2082',
+    '5568f4773b1c06531313b64b200ff2b2fcf5293c5d0343a8b81dff1356951f8d',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

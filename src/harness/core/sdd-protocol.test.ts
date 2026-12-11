@@ -97,37 +97,40 @@ describe('proportional SDD phase protocols', () => {
     );
   });
 
-  test('keeps optional plan review separate from authorization and final verification', () => {
+  test('uses a single ready decision without inferring authorization', () => {
     const plan = instructions('plan');
-    expect(plan).toMatch(
+    for (const rule of [
       /optional plan review is a gate inside plan, not a phase/i,
-    );
-    expect(plan).toMatch(
-      /at ready, first show the user a concise plan summary.*then always offer.*Review plan with Oracle \(Recommended\).*Proceed without review/i,
-    );
-    expect(plan).toMatch(
-      /first and second confirmed empty native returns repeat the same question and do no dependent work/i,
-    );
-    expect(plan).toMatch(
-      /third confirmed empty native return choose the recommendation/i,
-    );
-    expect(plan).toMatch(
-      /unavailable, failed, interrupted or host-prohibited questions do not count/i,
-    );
-    expect(plan).toMatch(/host or tool rules prevent.*report the limitation/i);
-    expect(plan).toMatch(
-      /EXPLICIT_REVIEW, EXPLICIT_SKIP, or DEFAULT_REVIEW_AFTER_3 separately from implementation authorization/i,
-    );
-    expect(plan).toMatch(/silence never means EXPLICIT_SKIP/i);
-    expect(plan).toMatch(
-      /plan review never substitutes for final verification or implementation authorization/i,
-    );
-    expect(plan).toMatch(
-      /after OKAY, separately offer Implement \(Recommended\) \/ Stop.*prior explicit authorization/i,
-    );
-    expect(plan).toMatch(
+      /unless the request or goal already authorizes implementation, ask one ready question: Implement \/ Review plan, then implement if OKAY \/ Stop/i,
+      /recommend review when named high risks exist, otherwise Implement/i,
+      /explicitly selecting review is conditional consent.*OKAY.*without another question/i,
+      /unanswered ready question.*read-only review.*OKAY leaves implementation authorization pending/i,
+      /cancellation, denial, and Stop prevail/i,
+      /Plan review never replaces final verification/i,
       /OKAY\/REJECT judges the record; root repairs REJECT in the same record/i,
+    ])
+      expect.soft(plan).toMatch(rule);
+    expect(plan).not.toMatch(
+      /always offer|Proceed without review|answerless|EXPLICIT_SKIP|separately offer/i,
     );
+  });
+
+  test('applies unanswered-question autonomy before classification and at ready', () => {
+    for (const phase of ['resolve', 'plan'] as const) {
+      const guidance = instructions(phase);
+      expect(guidance).toMatch(
+        /unanswered.*empty, unavailable, or timed out.*do not repeat mechanically/i,
+      );
+      expect(guidance).toMatch(
+        /technical, reversible, in-scope.*recommendation.*record the assumption/i,
+      );
+      expect(guidance).toMatch(
+        /human-owned.*stay pending and reported while independent work continues/i,
+      );
+      expect(guidance).toMatch(
+        /never claim an explicit user choice that did not occur/i,
+      );
+    }
   });
 
   test.each([
@@ -165,7 +168,7 @@ describe('proportional SDD phase protocols', () => {
     expect(implement).toMatch(/preserve operator-selected model and effort/i);
     expect(implement).toMatch(/test-first.*red before green/i);
     expect(implement).toMatch(
-      /one local commit per verified task unit and records its SHA/i,
+      /one local commit per verified task unit; no commit SHA in the record/i,
     );
     expect(implement).toMatch(
       /push, PR creation, and merge require separate explicit authorization/i,
@@ -216,6 +219,10 @@ describe('proportional SDD phase protocols', () => {
       /Verification bookkeeping after Authorization and out of the Oracle judgment/i,
     );
     expect(verify).toMatch(/exact bytes before the ## Authorization heading/i);
+    expect(verify).toMatch(
+      /unchanged PASS envelope.*sole authority for verdict and digest/i,
+    );
+    expect(verify).toMatch(/evidence for every S-n.*may group/i);
     const archive = getSddPhaseProtocol('archive');
     expect(archive.requiredInputs).toContain(
       'Current, validated record-bound Oracle PASS',

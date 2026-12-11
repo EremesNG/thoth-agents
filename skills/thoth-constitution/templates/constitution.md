@@ -24,14 +24,8 @@ task by task → verify → archive.
 Explore and resolve uncertainty in proportion to the request before classifying.
 Material product, architecture, security, and destructive decisions
 remain human-owned; unresolved material intent blocks classification and
-implementation. Whenever an orchestrator presents a choice with a meaningful
-recommended action, it states that recommendation. For each choice separately,
-repeat the same question after the first and second confirmed answerless native
-returns without taking dependent action; after the third, select the
-recommendation. Explicit answers and `Stop` win. Pending, unavailable, failed,
-interrupted, or host-prohibited attempts do not count; report higher-priority
-host limits accurately. Never fabricate facts or secrets. A safe deferral may be
-the recommendation for unresolved human-owned intent and leaves it unresolved.
+implementation. Work that does not depend on an unresolved human-owned choice continues. Never
+fabricate missing facts or secrets.
 
 ### II. Minimal recoverable SDD
 
@@ -41,27 +35,47 @@ classification, and file count never classifies. Small work uses a brief
 in-session plan, test-first implementation and focused verification; no record
 or archive. Substantial work uses one `.thoth/changes/<id>.md` with the verbatim
 request first in Log, S-n acceptance in Specs, Decisions, Risks (R-n citing S-n),
-Deltas, Plan task rows, Authorization, and Verification. Material changes in
-intent, scope, or risk reopen understanding and classification. Avoid mandatory sidecar reports, evidence directories,
+Deltas, Plan (one task row per acceptable outcome), Authorization, and
+Verification. Root commits each verified substantial task unit locally without
+recording commit SHAs; push, PR, and merge require separate authorization.
+Material changes in intent, scope, or risk reopen understanding and classification.
+Avoid mandatory sidecar reports, evidence directories,
 worker packets, or generated process tools. Historical changes remain untouched.
 Provider memory is independent of project records.
 
 ### III. Bounded ownership and verification
 
-Delegation depth is one and each mutable surface has one writer. Root accepts
-terminal dependency results before releasing consumers. At substantial `ready`,
-root always offers Oracle plan review (Recommended) or `Proceed without review`,
-even if implementation was authorized; an unanswered offer never means skip.
-After `[OKAY]`, root separately offers the Implement (Recommended) / Stop choice,
-honors prior explicit authorization, and lets explicit Stop supersede it. Record
-selection provenance as `EXPLICIT_REVIEW`, `EXPLICIT_SKIP`, or
-`DEFAULT_REVIEW_AFTER_3`; only `EXPLICIT_SKIP` permits `SKIPPED`, and `OKAY`
-requires explicit review or the third-return recommendation. A plan review is not
-implementation authorization or final verification. Every change is verified;
+Explorer and Oracle are read-only. When work is delegated, Designer owns
+presentation and creative work; Worker owns bounded engineering. Root may write
+directly. Delegation depth is one and each mutable surface has one writer. Root
+accepts terminal dependency results before releasing consumers.
+
+For substantial work, unless the request or goal already authorizes
+implementation, root MUST ask one ready decision: `Implement`, `Review plan,
+then implement if OKAY`, or `Stop`, recommending review when named high risks
+exist and Implement otherwise. Explicitly choosing review is conditional consent:
+its read-only Oracle `OKAY` proceeds without another question; repair `REJECT`
+under bounded gate retries. A review run without an answer never authorizes implementation.
+
+Every orchestrator choice with a meaningful recommended action MUST state that
+recommendation. When a question gets no answer (empty, unavailable, or timed
+out), root MUST NOT repeat it mechanically: it proceeds with the recommendation
+for technical, reversible, in-scope choices and records the assumption; it MUST
+NOT choose human-owned decisions (unsettled intent or scope, destructive or
+irreversible actions, security, push/PR/merge/release, spending, implementation
+authorization of substantial work), which stay pending and reported while
+independent work continues. Cancellation, denial, and `Stop` always prevail.
+Root MUST NOT claim an explicit user choice that did not occur.
+
+At archive, record plan review `OKAY` or `NOT_REQUESTED` and implementation
+`AUTHORIZED`. Review never replaces final verification.
+
+Every change is verified;
 small work uses focused root checks (or optional recordless Oracle). Substantial
 work starts final verification with a fresh independent Oracle judging only R-n
-risks and regressions in what they touch. Other S-n close with focused evidence;
-no writer approves their own work. Record-bound gates allow up to three blockers
+risks and regressions in what they touch. Other S-n close with focused evidence; one row may cover several S-n. The
+embedded final-verification envelope is the sole authority for verdict and
+reviewed digest. No writer approves their own work. Record-bound gates allow up to three blockers
 citing S-n or R-n per round. Retry only the prior findings ledger and repair-diff
 regressions, using the same Oracle only for native same-gate continuation. After
 three consecutive REJECT or FAIL rounds on one gate, stop and escalate to the user.

@@ -159,10 +159,7 @@ describe('versioned behavioral contracts', () => {
             ...fixture.cases[0],
             live: {
               prompt: 'Implement this bounded change.',
-              expectations: [
-                'positive-progress',
-                'separate-implementation-authorization',
-              ],
+              expectations: ['positive-progress', 'single-ready-decision'],
             },
           },
         ],

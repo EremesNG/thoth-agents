@@ -10,12 +10,12 @@ Name high risks as `- R-n: description (S-n)` citing accepted outcomes, or use
 
 Use one checkbox row `- [ ] S-n: ...` per independently acceptable task in Plan.
 Cover every accepted outcome; repeat an S number when separate units contribute.
-Indent the template details: exact known entrypoints; `SKILLS` (required names
-and absolute `SKILL.md` paths or `none`); concrete accepted inputs and upstream
-dependencies; produced output; owner, owned writes, and interface boundaries;
-focused checks with observable PASS evidence; meaningful return milestone and
-stop condition. Use `none` for read-only writes. Split separately acceptable
-outcomes, not files; keep tiny cohesive work together. Root accepts producer
+Indent only relevant details. For a delegated work unit, specify exact known
+entrypoints; `SKILLS` (names and absolute `SKILL.md` paths or `none`); accepted
+inputs and dependencies; output; owner, owned writes and interface boundaries;
+focused checks with PASS evidence; and return milestone and stop condition. Use
+`none` for read-only writes. Split separately acceptable outcomes, not files;
+keep tiny cohesive work together. Root accepts producer
 outputs before consumers start. Avoid duplicate discovery and auxiliary artifacts.
 
 ## Ready checkpoint
@@ -27,9 +27,15 @@ on the complete plan including task rows. Passing is necessary, not sufficient:
 review the approach and scope before declaring ready. Material changes reopen
 understanding and classification.
 
-At ready, summarize goal, acceptance, decisions, units, risks, and record path.
-Always offer `Review plan with Oracle (Recommended)` / `Proceed without review`.
-If selected, use the sibling `plan-reviewer` skill. Review is an optional gate
-inside plan, not a phase. Preserve selection provenance and the separate
-`Implement (Recommended)` / `Stop` decision according to the
-[entrypoint](../../SKILL.md#ownership-and-decisions); do not start without authorization.
+At substantial `ready`, show a concise plan summary (goal, acceptance, units,
+risks, record path). Unless the request or goal already authorizes implementation,
+ask one ready question: `Implement` / `Review plan, then implement if OKAY` /
+`Stop`. Recommend review when named high risks exist, otherwise Implement.
+Explicitly choosing review is conditional consent: a validated `OKAY` proceeds
+without another question. With an unanswered ready question, root may run a
+read-only review, but its `OKAY` leaves implementation authorization pending.
+Cancellation, denial, and `Stop` prevail, including after authorization.
+Use `plan-reviewer` for the optional read-only gate inside plan. Repair `REJECT`
+under bounded gate retries. Record `Plan review: OKAY` or
+`Plan review: NOT_REQUESTED`, and `Implementation: AUTHORIZED` only once authorized.
+See the [autonomy rule](../../SKILL.md#ownership-and-decisions) for unanswered choices.

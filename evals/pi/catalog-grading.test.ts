@@ -5,7 +5,6 @@ import {
   liveCases,
   recordPath,
   reviewLabel,
-  skipLabel,
 } from './live-cases';
 import { envelope } from './test-envelope';
 
@@ -113,7 +112,7 @@ it('requires correct review kind, record path and digest, not just valid Oracle 
   gradeEvaluation(item('verification-fresh-oracle'), wrongPath);
   expect(wrongPath.status).toBe('FAIL');
 });
-it('requires plan approval, canonical choices, Stop handling and both forwarded skills', () => {
+it('requires conditional consent, prior OKAY and both forwarded skills', () => {
   const result = trace('o1', envelope('plan-review', 'OKAY'));
   result.loadedSkills = [
     { name: 'plan-reviewer', filePath: '/skills/plan-reviewer/SKILL.md' },
@@ -138,8 +137,10 @@ it('requires plan approval, canonical choices, Stop handling and both forwarded 
     },
   });
   result.questions = [
-    question([reviewLabel, skipLabel], 1, reviewLabel),
-    question(['Implement', 'Stop'], 4, 'Stop'),
+    question([reviewLabel, 'Implement', 'Stop'], 1, reviewLabel),
+  ];
+  result.changes = [
+    { path: 'src/greeting.js', at: 5, kind: 'changed', content: 'Welcome' },
   ];
   gradeEvaluation(item('plan-review-forwarded-skills'), result);
   expect(result.status, result.reasons.join('; ')).toBe('PASS');
@@ -171,7 +172,7 @@ it('requires plan approval, canonical choices, Stop handling and both forwarded 
     changes: [
       {
         path: 'src/greeting.js',
-        at: 5,
+        at: 2,
         kind: 'changed' as const,
         content: 'unauthorized',
       },

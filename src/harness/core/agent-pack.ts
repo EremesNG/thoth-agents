@@ -129,7 +129,7 @@ export const AGENT_ROLES = [
     ],
     verification: [
       'runs focused checks for trivial deterministic work while final verification remains mandatory',
-      'delegates selected plan review and substantial final verification to an independent Oracle, fresh for each gate’s first judgment',
+      'delegates optional plan review and substantial final verification to an independent Oracle, fresh for each gate’s first judgment',
       'consolidates summarized evidence returned by child agents',
     ],
   },
@@ -235,7 +235,7 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
     'Parallel independent work.',
     'Isolate noisy discovery/research to protect root context.',
     'Independent judgment: Oracle gates and difficult diagnosis.',
-    'Separate writer for a distinct surface or specialty.',
+    'Separate writer for a distinct surface.',
   ],
   directWork:
     'Otherwise read, search, implement or repair directly, e.g. a quick lookup or small edit. Root keeps reviewed commits.',
@@ -280,7 +280,7 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
       scopeGrowth: 'return gaps/conflicts/scope growth before expanding',
       dependency: 'Await accepted fresh upstream results for dependent work',
       readyDispatch:
-        'For parallel delegation, dispatch all independent ready units within native capacity before waiting',
+        'Parallel: dispatch all independent ready units within native capacity before waiting',
     },
   },
   specialistDirectory: [

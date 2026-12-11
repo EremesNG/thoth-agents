@@ -188,6 +188,9 @@ const FINAL_FAILURE_RULE =
 const INDEPENDENT_REVIEW_UNAVAILABLE_RULE =
   'Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available. Do not claim independent PASS or archive without required independent review.';
 
+const UNANSWERED_QUESTION_RULE =
+  'State a meaningful recommendation and report host limits truthfully. If unanswered (empty, unavailable, or timed out), do not repeat mechanically; re-ask only with new information. For technical, reversible, in-scope choices, follow the recommendation and record the assumption in Decisions/Log or the small in-session plan. Human-owned choices (unsettled intent or scope, destructive or irreversible actions, security, push/PR/merge/release, spending, substantial implementation authorization) stay pending and reported while independent work continues. Cancellation, denial, and Stop prevail. Never claim an explicit user choice that did not occur or fabricate facts or secrets.';
+
 export const SDD_PHASE_PROTOCOLS = [
   {
     id: 'explore',
@@ -221,7 +224,8 @@ export const SDD_PHASE_PROTOCOLS = [
     instructions: [
       'State the intended outcome, non-goals, and observable acceptance in concise working notes.',
       'Use evidence or a safe bounded assumption when it preserves user intent. Ask only for a material human-owned decision that cannot safely be inferred.',
-      'An unresolved material decision blocks classification and implementation.',
+      UNANSWERED_QUESTION_RULE,
+      'An unresolved material decision blocks classification and implementation for the affected work.',
       'No document, agent, or interview is forced in this phase.',
     ],
     outputSchema: [
@@ -266,20 +270,20 @@ export const SDD_PHASE_PROTOCOLS = [
       RECORD_AUTHORSHIP_RULE,
       `Only substantial work creates the \`${recordPath}\` record. Start Log with the verbatim request; state outcomes as S-n in Specs and scope each named high risk as an R-n citing S-n.`,
       'Capture decisions, interfaces, owned writes, declared durable deltas, and focused verification seams.',
-      'Keep one independently acceptable outcome per Plan task row, citing S-n. Name concrete inputs, outputs, dependencies, owner, owned writes, interface boundaries, focused checks with PASS evidence, and a meaningful return milestone and stop condition. Use none for read-only writes.',
+      'Keep one independently acceptable outcome per Plan task row, citing S-n. Include only relevant task details. For a delegated assignment specify concrete inputs, outputs, dependencies, owner, owned writes, interface boundaries, focused checks with PASS evidence, and a meaningful return milestone and stop condition. Use none for read-only writes.',
       'Cover every accepted outcome. Split separately acceptable outcomes and keep tiny cohesive mechanical work together; do not split by file count. Root accepts producer outputs before consumers start.',
       'Validate the complete plan including task rows before reaching ready, the plan checkpoint; optional plan review is a gate inside plan, not a phase.',
-      'At ready, first show the user a concise plan summary (goal, acceptance, units, risks, record path), then always offer “Review plan with Oracle (Recommended)” or “Proceed without review”. Record EXPLICIT_REVIEW, EXPLICIT_SKIP, or DEFAULT_REVIEW_AFTER_3 separately from implementation authorization. Silence never means EXPLICIT_SKIP.',
-      'For every orchestrator choice with a meaningful safe recommendation, after its first and second confirmed empty native returns repeat the same question and do no dependent work; after the third confirmed empty native return choose the recommendation. Explicit answers and Stop win. Pending, unavailable, failed, interrupted or host-prohibited questions do not count. If higher-priority host or tool rules prevent asking or repeating, obey them and report the limitation rather than claiming three returns or an explicit selection.',
-      'Never fabricate facts or secrets; recommend safe deferral when needed information or material intent is unresolved, and keep dependent work blocked.',
-      'When selected, a fresh read-only Oracle judges plan blockers against agreed S-n outcomes and R-n risks without redesigning settled intent. OKAY/REJECT judges the record; root repairs REJECT in the same record and reruns affected checks.',
+      'At ready, show a concise plan summary (goal, acceptance, units, risks, record path). Unless the request or goal already authorizes implementation, ask one ready question: Implement / Review plan, then implement if OKAY / Stop. Recommend review when named high risks exist, otherwise Implement.',
+      UNANSWERED_QUESTION_RULE,
+      'Explicitly selecting review is conditional consent: a validated OKAY proceeds without another question. After an unanswered ready question, root may run a read-only review but its OKAY leaves implementation authorization pending.',
+      'Use a fresh read-only Oracle for the first plan review. Judge blockers against agreed S-n outcomes and R-n risks without redesigning settled intent. OKAY/REJECT judges the record; root repairs REJECT in the same record and reruns affected checks.',
       BLOCKING_FINDINGS_RULE,
       GATE_RETRY_RULE,
-      'Plan review never substitutes for final verification or implementation authorization. After OKAY, separately offer Implement (Recommended) / Stop; honor applicable prior explicit authorization and let explicit Stop supersede it.',
+      'Plan review never replaces final verification. Record Plan review: OKAY or NOT_REQUESTED and Implementation: AUTHORIZED only when authorized.',
     ],
     outputSchema: [
       'ready plan with task rows',
-      'review disposition and provenance',
+      'plan review disposition',
       'implementation authorization',
     ],
     doneWhen: [
@@ -305,7 +309,7 @@ export const SDD_PHASE_PROTOCOLS = [
       'Explicit direct-work or no-delegation instructions win. Preserve operator-selected model and effort. Use one writer per mutable surface.',
       'Work only from accepted inputs and named dependencies within the assigned outcome and interface boundaries.',
       'Return bounded progress for root acceptance before dependent work starts.',
-      'For substantial work, root makes one local commit per verified task unit and records its SHA in that Plan task row. Push, PR creation, and merge require separate explicit authorization.',
+      'For substantial work, root makes one local commit per verified task unit; no commit SHA in the record. Push, PR creation, and merge require separate explicit authorization.',
       'Use test-first (TDD); observe red before green for behavior changes, then verify call sites, shared contracts, and edge cases.',
       'Stop on a missing interface, ownership conflict, or new independent outcome.',
       'Return completed bounded progress and the smallest blocker for root reassessment before expansion.',
@@ -337,6 +341,7 @@ export const SDD_PHASE_PROTOCOLS = [
       INDEPENDENT_REVIEW_UNAVAILABLE_RULE,
       'Before record-bound review, validate implementation-relevant structure without requiring root-owned archive bookkeeping.',
       'Keep root-owned Verification bookkeeping after Authorization and out of the Oracle judgment. Bind the record-bound PASS to the exact bytes before the ## Authorization heading.',
+      'Paste the unchanged PASS envelope as the sole authority for verdict and digest. Record evidence for every S-n (rows may group linked outcomes), current Source baselines, and Archive: READY.',
     ],
     outputSchema: [
       'verdict',
@@ -361,7 +366,7 @@ export const SDD_PHASE_PROTOCOLS = [
       'Current archive date',
     ],
     instructions: [
-      'Fail-closed behavior blocks incomplete tasks, acceptance evidence, authorization, or independent verification.',
+      'archive.mjs validates the record itself; fail-closed behavior blocks incomplete tasks, acceptance evidence, authorization, or independent verification.',
       'Apply only declared durable deltas transactionally and preserve unaffected specifications.',
       `Move \`${recordPath}\` to \`${archivePath}\` without rewriting historical archives.`,
     ],
@@ -398,7 +403,7 @@ const workflow: SddWorkflowContract = {
   ],
   verificationRules: [
     'Every change is verified; small work uses focused root verification or optional recordless Oracle verification.',
-    'Plan review is an optional gate inside plan, separate from Implement or Stop and final verification.',
+    'Plan review is an optional gate inside the single ready decision and never replaces final verification.',
     'Substantial work requires a fresh independent Oracle for its first final judgment, even if root wrote the change, scoped to named R-n risks and regressions in what they touch. No implementation writer may approve its own work.',
     BLOCKING_FINDINGS_RULE,
     FINAL_FAILURE_RULE,

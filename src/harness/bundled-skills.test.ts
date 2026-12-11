@@ -235,6 +235,57 @@ describe('canonical workflow bundle contracts', () => {
     ]);
   });
 
+  test('keeps authorization and unanswered decisions consistent across canonical skills', () => {
+    const readSkill = (path: string) =>
+      readFileSync(`skills/${path}`, 'utf8')
+        .replace(/[`]/g, '')
+        .replace(/\s+/g, ' ');
+    for (const path of [
+      'thoth-sdd/SKILL.md',
+      'thoth-sdd/references/phases/plan.md',
+      'plan-reviewer/SKILL.md',
+      'thoth-constitution/templates/constitution.md',
+    ]) {
+      const guidance = readSkill(path);
+      expect(guidance, path).toMatch(
+        /unless the request or goal already authorizes implementation/i,
+      );
+      expect(guidance, path).toMatch(
+        /Implement.*Review plan, then implement if OKAY.*Stop/i,
+      );
+      expect(guidance, path).toMatch(
+        /conditional (?:implementation )?consent/i,
+      );
+      expect(guidance, path).toMatch(
+        /(?:without an answer|unanswered).*?(?:never authorizes implementation|authorization pending)/i,
+      );
+      expect(guidance, path).not.toMatch(
+        /always offers?|answerless|EXPLICIT_(?:SKIP|REVIEW)|DEFAULT_REVIEW_AFTER_3/i,
+      );
+    }
+    for (const path of [
+      'thoth-sdd/SKILL.md',
+      'thoth-constitution/templates/constitution.md',
+    ]) {
+      const guidance = readSkill(path);
+      expect(guidance, path).toMatch(
+        /(?=.*technical, reversible, in-scope)(?=.*recommendation)(?=.*assumption)/i,
+      );
+      expect(guidance, path).toMatch(
+        /human-owned.*stay pending and reported while independent work continues/i,
+      );
+      expect(guidance, path).toMatch(
+        /cancellation, denial, and Stop.*prevail/i,
+      );
+    }
+    expect(readSkill('thoth-sdd/references/phases/implement.md')).not.toMatch(
+      /Commit:|record its SHA/i,
+    );
+    expect(readSkill('thoth-archive/SKILL.md')).not.toContain(
+      '--through archive',
+    );
+  });
+
   test('guides root progress from SDD stages into implementation tasks', () => {
     const guidance = readFileSync('skills/thoth-sdd/SKILL.md', 'utf8').replace(
       /\s+/g,
@@ -298,7 +349,7 @@ describe('canonical workflow bundle contracts', () => {
         ],
         'plan-reviewer': [
           'Use only',
-          'selected',
+          'optional',
           'substantial ready',
           'independent',
           'blocker-only',
@@ -343,7 +394,7 @@ describe('canonical workflow bundle contracts', () => {
       readFileSync(`skills/${path}`, 'utf8').replace(/\s+/g, ' ');
     for (const [phase, rule] of [
       ['plan', 'Root alone creates, edits, validates and corrects'],
-      ['verify', 'root records each outcome'],
+      ['verify', 'root records evidence for every S-n'],
       [
         'implement',
         'Root alone writes the record; implementation writers start only after authorization and never write `.thoth/changes/`.',
@@ -358,7 +409,7 @@ describe('canonical workflow bundle contracts', () => {
       'Owner names the role executing the task unit; root always writes the record.',
     );
     expect(readSkill('plan-reviewer/SKILL.md')).toContain(
-      'On selected plan-review `REJECT`, root repairs the same record and reruns affected checks.',
+      'On validated plan-review `REJECT`, root repairs the same record and reruns affected checks.',
     );
   });
 
@@ -455,7 +506,7 @@ describe('canonical workflow bundle contracts', () => {
       'Plan review summaries always use `mode:"record"`, even without record binding. Accept `record` null or the assigned record; ignore `recordDigest`.',
       'Record-bound final verification requires the assigned `record`, `mode:"record"`',
       '`recordDigest:"match"`',
-      'Only validated `OKAY` or `PASS` approves its gate. Root records those verdicts and `recordSha256` where applicable',
+      'Only validated `OKAY` or `PASS` approves its gate.',
       'Never re-emit the envelope to validate it',
       'Only when no verdict was delivered',
       'unchanged native result',
@@ -493,9 +544,7 @@ describe('canonical workflow bundle contracts', () => {
     expect(plan).toContain('`record` null or the assigned record');
     expect(plan).toContain('ignore `mode` and `recordDigest`');
     expect(plan).not.toContain('assigned `record`, and `mode:"record"`');
-    expect(plan).toContain(
-      'Root copies the verdict and `recordSha256` into the record',
-    );
+    expect(plan).toContain('Root records plan-review `OKAY`');
     expect(plan).not.toContain('Return `[OKAY]`');
 
     expect(verify).toContain('`review.kind: "final-verification"`');
@@ -509,7 +558,7 @@ describe('canonical workflow bundle contracts', () => {
       'Check assigned mode and binding on every verdict before approving, routing repairs, or counting a retry round.',
     );
     expect(verify).toContain(
-      'Root copies the verdict and `recordSha256` into the record',
+      'sole authority for the verdict and reviewed digest',
     );
   });
 
@@ -603,7 +652,7 @@ describe('canonical workflow bundle contracts', () => {
     ]) {
       const guidance = readFileSync(path, 'utf8').replace(/\s+/g, ' ');
       expect(guidance, path).toContain(
-        '`verify` → fresh first final Oracle → root validates and records PASS → `archive` validation → archive',
+        '`verify` → fresh first final Oracle → root validates and embeds PASS → `archive.mjs` validates and archives',
       );
       expect(guidance, path).toContain(
         'unchanged final-verification envelope under `**Oracle envelope**:`',
@@ -618,7 +667,10 @@ describe('canonical workflow bundle contracts', () => {
         'Archive validation requires exactly one valid PASS envelope matching the record path and prefix digest',
       );
       expect(guidance, path).toContain(
-        'consistent with `**Verdict**` and `**Reviewed record SHA-256**`',
+        'sole authority for the verdict and reviewed digest',
+      );
+      expect(guidance, path).not.toMatch(
+        /`\*\*(?:Verdict|Reviewed record SHA-256|Reviewer|Independent from implementer)\*\*/i,
       );
     }
     expect(readFileSync('skills/thoth-archive/SKILL.md', 'utf8')).toContain(

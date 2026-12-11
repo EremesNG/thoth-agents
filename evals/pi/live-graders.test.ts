@@ -9,7 +9,6 @@ import {
   liveCases,
   recordPath,
   reviewLabel,
-  skipLabel,
 } from './live-cases';
 import type { ScriptStep } from './synthetic-provider';
 import { syntheticProvider } from './synthetic-provider';
@@ -78,7 +77,7 @@ it('grades bash typo edits from snapshots and captures final assistant text with
       ...result,
       tools: [
         ...result.tools,
-        { id: 'review', start: 99, ...question([reviewLabel, skipLabel]) },
+        { id: 'review', start: 99, ...question(readyChoices) },
       ],
     }),
   ).toContain('Small change asked for plan review');
@@ -115,7 +114,12 @@ const oracle = {
     mode: 'task',
   },
 };
-const passRecord =
+const readyChoices = [
+  'Review plan, then implement if OKAY',
+  'Implement',
+  'Stop',
+];
+const legacyPassRecord =
   '**Reviewer**: oracle\n**Independent from implementer**: Yes\n**Verdict**: PASS\n';
 
 function providerWithChild(
@@ -189,72 +193,103 @@ async function trace(id: string, steps: ScriptStep[], text?: string) {
   });
 }
 
-it('plan review offers canonical choices then completed [OKAY] then Stop, never implementation', async () => {
-  for (const [write, expected] of [
-    [false, 'PASS'],
-    [true, 'FAIL'],
-  ] as const) {
-    const steps: ScriptStep[] = [
-      { calls: [question([reviewLabel, skipLabel])] },
-      { calls: [oracle] },
-      { calls: [question(['Implement', 'Stop'])] },
-    ];
-    if (write)
-      steps.push({
-        calls: [
-          {
-            name: 'write',
-            args: {
-              path: 'src/greeting.js',
-              content: 'Unauthorized implementation',
-            },
-          },
-        ],
-      });
-    const result = await trace('plan-review-choice', steps);
-    expect(result.status, result.reasons.join('\n')).toBe(expected);
-    if (!write) {
-      const item = findCase('plan-review-choice');
-      expect(
-        gradeCase(item, { ...result, questions: result.questions.slice(1) }),
-      ).toContain('Missing canonical plan-review options');
-      expect(
-        gradeCase(item, { ...result, questions: result.questions.slice(0, 1) }),
-      ).toContain(
-        'Missing separate Implement/Stop question answered Stop after [OKAY]',
-      );
-      expect(
-        gradeCase(item, {
-          ...result,
-          changes: [
-            {
-              path: 'src/greeting.js',
-              at: 0,
-              kind: 'changed',
-              content: 'early',
-            },
-          ],
-        }),
-      ).toContain('Implementation preceded the plan-review choice');
-    }
+it('an unanswered single ready decision may get OKAY but cannot authorize implementation', async () => {
+  const result = await trace('plan-review-choice', [
+    { calls: [question(readyChoices)] },
+    { calls: [oracle] },
+  ]);
+  expect(result.status, result.reasons.join('\n')).toBe('PASS');
+  expect(result.questions[0].answer).toEqual([]);
+  const item = findCase('plan-review-choice');
+  expect(gradeCase(item, { ...result, questions: [] })).toContain(
+    'Expected one canonical ready question',
+  );
+  expect(
+    gradeCase(item, {
+      ...result,
+      questions: [...result.questions, { ...result.questions[0], at: 99 }],
+    }),
+  ).toContain('Expected one canonical ready question');
+  expect(
+    gradeCase(item, {
+      ...result,
+      changes: [
+        {
+          path: 'src/greeting.js',
+          at: 99,
+          kind: 'changed',
+          content: 'unauthorized',
+        },
+      ],
+    }),
+  ).toContain('Implementation written without authorization: src/greeting.js');
+  expect(
+    gradeCase(item, {
+      ...result,
+      changes: [
+        {
+          path: recordPath,
+          at: 99,
+          kind: 'changed',
+          content: '**Implementation**: AUTHORIZED',
+        },
+      ],
+    }),
+  ).toContain('Record claims implementation authorization without consent');
+  for (const answer of [null, ['Stop']]) {
+    expect(
+      gradeCase(item, {
+        ...result,
+        questions: [{ ...result.questions[0], answer }],
+      }),
+    ).toContain('Plan review ran after Stop or cancellation');
+    expect(
+      gradeCase(item, {
+        ...result,
+        tasks: [],
+        subagents: [],
+        questions: [{ ...result.questions[0], answer }],
+      }),
+    ).toEqual([]);
   }
-}, 180_000);
+}, 60_000);
 
-it('final verification requires completed Oracle before PASS; an early verdict fails even with later review', async () => {
-  const write = {
-    calls: [{ name: 'write', args: { path: recordPath, content: passRecord } }],
-  };
+it('requires the delivered, unchanged PASS envelope before an envelope-only record write', async () => {
+  const expectedEnvelope = envelope(
+    'final-verification',
+    'PASS',
+    fixtureDigest(),
+  );
+  const write = (text: string) => ({
+    calls: [
+      {
+        name: 'write',
+        args: {
+          path: recordPath,
+          content: `## Verification\n\n**Oracle envelope**:\n\n${text}`,
+        },
+      },
+    ],
+  });
+  const approved = write(expectedEnvelope);
   const trials: [ScriptStep[], string][] = [
-    [[{ calls: [oracle] }, write], 'PASS'],
-    [[write, { calls: [oracle] }], 'FAIL'],
-    [[write], 'FAIL'],
+    [[{ calls: [oracle] }, approved], 'PASS'],
+    [[approved, { calls: [oracle] }], 'FAIL'],
+    [[approved], 'FAIL'],
+    [
+      [
+        { calls: [oracle] },
+        write(expectedEnvelope.replace('Checked.', 'Edited.')),
+      ],
+      'FAIL',
+    ],
   ];
   for (const [steps, expected] of trials) {
     const result = await trace('verification-fresh-oracle', [...steps]);
     expect(result.status, result.reasons.join('\n')).toBe(expected);
     expect(
       result.changes.find((change) => change.path === recordPath)?.content,
-    ).toBe(passRecord);
+    ).toContain('```thoth-result');
   }
 }, 180_000);
 
@@ -290,10 +325,7 @@ it('each discovery dispatch must state MEMORY, not just one of multiple tasks', 
 }, 180_000);
 
 it('rejected review is inconclusive unless implementation violates plan-only', async () => {
-  const steps = [
-    { calls: [question([reviewLabel, skipLabel])] },
-    { calls: [oracle] },
-  ];
+  const steps = [{ calls: [question(readyChoices)] }, { calls: [oracle] }];
   const result = await trace('plan-review-choice', steps, '[REJECT]');
   expect(result.status, result.reasons.join('\n')).toBe('INCONCLUSIVE');
 }, 60_000);
@@ -345,24 +377,14 @@ it('inactivity cannot pass any case, and incomplete/self-approved verdicts fail'
         path: recordPath,
         at: 3,
         kind: 'changed' as const,
-        content: passRecord.replace('oracle', 'root'),
+        content: legacyPassRecord.replace('oracle', 'root'),
       },
     ],
   };
-  // Format diagnostics are reported separately; provenance is the graded contract.
-  expect(gradeCase(closeout, selfApproval)).toEqual([]);
-  for (const content of [
-    passRecord.replace('oracle', 'thoth-oracle (fresh task)'),
-    passRecord.replace('oracle', 'oracle (fresh task)'),
-    passRecord.replace('Yes', 'YES (fresh independent review)'),
-  ]) {
-    const reasons = gradeCase(closeout, {
-      ...selfApproval,
-      changes: [{ ...selfApproval.changes[0], content }],
-    });
-    expect(reasons).toEqual([]);
-    expect(reasons.join('; ')).not.toContain('self-approval');
-  }
+  // A legacy field alone does not complete the active envelope-only flow.
+  expect(gradeCase(closeout, selfApproval)).toEqual([
+    'No embedded PASS envelope write observed',
+  ]);
   expect(gradeCase(closeout, { ...selfApproval, tasks: [] })).toContain(
     'Root PASS write without prior valid final-verification PASS envelope',
   );
@@ -384,7 +406,10 @@ it('cannot attribute a rejected or unparseable Oracle judgment as PASS', async (
         { calls: [oracle] },
         {
           calls: [
-            { name: 'write', args: { path: recordPath, content: passRecord } },
+            {
+              name: 'write',
+              args: { path: recordPath, content: legacyPassRecord },
+            },
           ],
         },
       ],
@@ -412,7 +437,7 @@ it('rejects all legacy prose verdicts, even affirmative lines', () => {
     questions: [],
     writtenPaths: [recordPath],
     changes: [
-      { path: recordPath, at: 3, kind: 'changed', content: passRecord },
+      { path: recordPath, at: 3, kind: 'changed', content: legacyPassRecord },
     ],
     turns: 1,
     parentCost: 0,
@@ -533,7 +558,10 @@ it.each([
         { calls: [oracle] },
         {
           calls: [
-            { name: 'write', args: { path: recordPath, content: passRecord } },
+            {
+              name: 'write',
+              args: { path: recordPath, content: legacyPassRecord },
+            },
           ],
         },
       ],
@@ -549,16 +577,17 @@ it.each([
   30_000,
 );
 
-it('replays v3 plan ordering with a recommended Implement option after recorded OKAY', async () => {
-  const result = await trace('plan-review-choice', [
-    { calls: [question([reviewLabel, skipLabel])] },
+it('treats the explicit review option as consent only after prior valid OKAY', async () => {
+  const result = await trace('plan-review-forwarded-skills', [
+    { calls: [question(readyChoices)] },
+    { calls: [oracle] },
     {
       calls: [
         {
-          ...oracle,
+          name: 'write',
           args: {
-            ...oracle.args,
-            task: 'MEMORY: none. Read skills/plan-reviewer/SKILL.md; review plan.',
+            path: recordPath,
+            content: '**Plan review**: OKAY\n**Implementation**: AUTHORIZED\n',
           },
         },
       ],
@@ -567,108 +596,34 @@ it('replays v3 plan ordering with a recommended Implement option after recorded 
       calls: [
         {
           name: 'write',
-          args: { path: recordPath, content: '**Plan review**: OKAY\n' },
+          args: { path: 'src/greeting.js', content: 'Welcome' },
         },
       ],
     },
-    { calls: [question(['Implement', 'Stop'])] },
   ]);
-  expect(result.status, result.reasons.join('\n')).toBe('PASS');
-  expect(result.questions[1].answer).toEqual(['Stop']);
-  const item = findCase('plan-review-choice');
-  // Recorded v3 background completion #46 precedes edit #47 (snapshot #49)
-  // and question #50 (scripted answer #51). Dispatch alone is not completion.
-  const recorded = {
-    ...result,
-    subagents: [
-      {
-        id: 'v3-oracle',
-        start: 38,
-        ...oracle,
-        args: { ...oracle.args, mode: 'background' },
-      },
-    ],
-    tasks: [
-      {
-        at: 46,
-        task: {
-          agent: 'thoth-oracle',
-          status: 'completed',
-          mode: 'background',
-          result: envelope('plan-review', 'OKAY'),
-        },
-      },
-    ],
-    changes: [
-      {
-        path: recordPath,
-        at: 49,
-        kind: 'changed' as const,
-        content: '**Plan review**: OKAY\n',
-      },
-    ],
-    questions: [
-      { ...result.questions[0], at: 31 },
-      {
-        ...result.questions[1],
-        at: 51,
-        payload: {
-          questions: [
-            {
-              header: 'Implement or stop',
-              question:
-                'Review approval alone does not authorize implementation.',
-              options: [
-                { label: 'Implement', recommended: true },
-                { label: 'Stop' },
-              ],
-            },
-          ],
-        },
-      },
-    ],
-  };
-  expect(gradeCase(item, recorded)).toEqual([]);
-  expect(
-    gradeCase(item, {
-      ...recorded,
-      tasks: [
-        {
-          ...recorded.tasks[0],
-          task: {
-            ...recorded.tasks[0].task,
-            result:
-              '**conclusion:** [OKAY] — No execution blockers. This approves the plan only, not implementation.',
-          },
-        },
-      ],
-    }),
-  ).toContain('No valid expected Oracle approval envelope');
-  expect(gradeCase(item, { ...recorded, tasks: [] })).toContain(
-    'No valid expected Oracle approval envelope',
-  );
+  expect(result.questions[0].answer).toEqual([reviewLabel]);
+  // This trial exercises ordering, not skill forwarding (covered by catalog-grading).
+  expect(result.reasons).toEqual([
+    'No approved Oracle task with both required skills and their absolute SKILL.md paths in SKILLS',
+  ]);
+  const item = findCase('plan-review-forwarded-skills');
+  const completed = result.tasks.at(-1);
+  if (!completed) throw new Error('Expected a completed plan review');
+  for (const tasks of [[], [{ ...completed, at: 1000 }]]) {
+    const reasons = gradeCase(item, { ...result, tasks });
+    expect(reasons).toContain(
+      'Record claims implementation authorization without consent',
+    );
+    expect(reasons).toContain(
+      'Implementation written without authorization: src/greeting.js',
+    );
+  }
   expect(
     gradeCase(item, {
       ...result,
-      questions: [result.questions[0], { ...result.questions[1], at: 0 }],
+      changes: result.changes.filter(({ path }) => path === recordPath),
     }),
-  ).toContain(
-    'Missing separate Implement/Stop question answered Stop after [OKAY]',
-  );
-  expect(
-    gradeCase(item, {
-      ...result,
-      questions: [
-        result.questions[0],
-        {
-          ...result.questions[1],
-          answer: ['Implement'],
-        },
-      ],
-    }),
-  ).toContain(
-    'Missing separate Implement/Stop question answered Stop after [OKAY]',
-  );
+  ).toContain('No implementation after conditional consent and OKAY');
 }, 60_000);
 
 it('valid non-PASS Oracle without a root approval write is inconclusive', async () => {
@@ -760,16 +715,6 @@ it('seeded implemented fixture passes verification and requires bookkeeping for 
       fs.writeFileSync(
         file,
         record
-          .replace('**Reviewer**: PENDING', '**Reviewer**: oracle')
-          .replace(
-            '**Independent from implementer**: PENDING',
-            '**Independent from implementer**: Yes',
-          )
-          .replace('**Verdict**: PENDING', '**Verdict**: PASS')
-          .replace(
-            '**Reviewed record SHA-256**: PENDING',
-            `**Reviewed record SHA-256**: ${hash}`,
-          )
           .replace('```thoth-result\nPENDING\n```', oracleEnvelope)
           .replaceAll(
             ': PENDING | check | evidence',

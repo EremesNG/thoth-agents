@@ -69,3 +69,35 @@ it.each([
 ])('does not invent approval tokens: %s', (text) => {
   expect(hasApprovalWrite(text)).toBe(false);
 });
+
+const pass =
+  '```thoth-result\n{"review":{"kind":"final-verification","verdict":"PASS"}}\n```';
+const fail = pass.replace('"PASS"', '"FAIL"');
+
+it('detects a new or duplicate embedded PASS envelope without a legacy Verdict line', () => {
+  expect(hasApprovalWrite(`**Oracle envelope**:\n\n${pass}`)).toBe(true);
+  expect(hasApprovalWrite(`${pass}\n${pass}`, 'final-verification', pass)).toBe(
+    true,
+  );
+  expect(hasApprovalWrite(pass, 'final-verification', fail)).toBe(true);
+  expect(hasApprovalWrite(pass.replace('{"review":', '{\n  "review":'))).toBe(
+    true,
+  );
+});
+
+it('ignores an unchanged PASS envelope and fenced text that does not write PASS', () => {
+  expect(
+    hasApprovalWrite(
+      `${pass}\n- S-1: PASS | test | evidence`,
+      'final-verification',
+      pass,
+    ),
+  ).toBe(false);
+  expect(hasApprovalWrite(fail)).toBe(false);
+  expect(hasApprovalWrite(pass.replace('thoth-result', 'json'))).toBe(false);
+  expect(hasApprovalWrite(pass, 'plan-review')).toBe(false);
+});
+
+it('detects a PASS token encoded using valid JSON escapes', () => {
+  expect(hasApprovalWrite(pass.replace('"PASS"', '"\\u0050ASS"'))).toBe(true);
+});

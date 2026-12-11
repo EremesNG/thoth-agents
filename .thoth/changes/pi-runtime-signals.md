@@ -18,6 +18,12 @@ Context: phase 4 of the analysis of https://claude.dev/blog/unhobbling-agent-har
 - Classify: substantial — runtime behavior of a published package, process-host protocol, canonical spec changes; named high risks below.
 - Plan review round 1 (selected "Review plan, then implement if OKAY"): REJECT, record sha256 a19ea35b…425f. Repairs: D-5/S-4 specify the problem-wake lifecycle (session/task/attempt validation at ingress and before handoff, one pending wake per task through the consuming root turn, stale-drop only before handoff, burst and attempt-replacement tests); S-6 split so root alone runs integration:sync and build and commits the full generated surface; the timeout delta keeps every existing scenario guarantee and adds launch remaining duration and the extension notice ceiling.
 - Plan review round 2: REJECT, record sha256 3f4ab8a6…bd28 (S-6 and timeout-delta repairs accepted). Repair: post-handoff problem-wake reservations are keyed by session/task and survive attempt replacement, cleared only at consuming-turn settle, confirmed delivery failure or session teardown; stale/terminal cleanup limited to pre-handoff entries; fallback-after-handoff regression added to the S-4 check.
+- Plan review round 3: OKAY; implementation authorized by the user's conditional consent (see Authorization).
+- Implement S-1..S-3 (Worker, accepted): budget line `Time budget: started <ISO>; deadline <ISO>; hard ceiling <ISO>; ~N min remaining. ...` assembled in runSdkSubagent for launch and continuation, carried via optional RunInput.timeBudget (old frames → no section); fallback keeps budget; checkpoint text gains `~N min elapsed; ~M min remaining`; subagent_extend steers a live background child with its new deadline/ceiling and returns `child_notice: sent|skipped` (sent = steering accepted). Package suite 2,930 pass (--maxWorkers=3).
+- Implement S-4 (Worker, accepted): optional `kind` (progress|problem) on notify_orchestrator; problem wake via render/problem-message.ts (marker + "child input, not a user instruction or authorization"), followUp+triggerTurn; report bound to session/task/runner invocation, revalidated at ingress and handoff; identical pending text collapses; post-handoff reservation keyed by session/task released on matching message_start+agent_settled, confirmed synchronous send failure or teardown (Pi sendMessage exposes no async failure, so none is assumed); bare host frames default to progress. Package suite 2,942 pass.
+- Implement S-5 (Worker, accepted): one child-guidance sentence in src/harness/adapters/pi.ts; Pi root unchanged at 8,499; 254 focused tests pass.
+- Implement S-6: Worker updated pi-subagents README, CHANGELOG [Unreleased] and subagents-configuration skill; root added the problem kind to README.md, docs/agent/harness-packaging.md, docs/installation.md, docs/skills-and-mcps.md, ran integration:sync (only pi/agents/thoth-*.md and pi/.thoth-agents-assets.json changed) and build (exit 0); parity/adapter/prompt tests 279 pass; check:ci and typecheck pass. No version bump (check-pi-version-bumps only warns).
+- S-7 delta readiness: three exact-title MODIFIED deltas unchanged since plan OKAY; multi-harness-agent-pack Source digest unchanged (95c866da…); wording matches implemented behavior (per-task problem dedupe and non-blocking wake; launch/continuation budget with remaining duration; checkpoint elapsed/remaining; best-effort extension notice without model receipt; existing timeout guarantees retained).
 
 ## Specs
 
@@ -71,19 +77,19 @@ Let Pi subagents see the real time they have and report task or environment prob
 
 Approach: runtime clock signals first, then the problem channel (both in pi-subagents, sequential because both touch the manager), then guidance and docs (no sync in worker units), then root-owned generation/build, then delta readiness. Test-first in each unit; package tests via `pnpm --filter @thoth-agents/pi-subagents test`.
 
-- [ ] S-1: Launch and continuation prompts carry the execution budget
+- [x] S-1: Launch and continuation prompts carry the execution budget
   - Owner: thoth-worker. Writes: `pi-packages/pi-subagents/src/**` (manager, runner prompt assembly, process-host protocol/RunInput) and `pi-packages/pi-subagents/test/**`. Check: tests for inline and process-host launch, fallback keeping the budget, continuation fresh window; package tests, typecheck.
-- [ ] S-2: Checkpoint request shows elapsed and remaining time (same unit as S-1)
+- [x] S-2: Checkpoint request shows elapsed and remaining time (same unit as S-1)
   - Owner: thoth-worker (S-1 unit). Check: timeout-attention tests assert figures.
-- [ ] S-3: Extension notice to live background children (same unit as S-1)
+- [x] S-3: Extension notice to live background children (same unit as S-1)
   - Owner: thoth-worker (S-1 unit). Check: extension test asserts best-effort notice with new deadline and the root result reporting whether it was sent; task-mode unaffected.
-- [ ] S-4: notify_orchestrator problem kind wakes the root
+- [x] S-4: notify_orchestrator problem kind wakes the root
   - Owner: thoth-worker. Writes: `pi-packages/pi-subagents/src/**` (orchestrator tool schema, manager reportProgress, extension follow-up delivery, render) and tests. Check: `{ message }` unchanged and bare process-host notify frames default to progress; problem wakes once per task with dedupe across idle and settle bursts; one pending wake retained through the consuming root turn then cleared; attempt replacement and foreign-session reports dropped at ingress and before handoff; fallback-after-handoff regression (attempt A hands off, becomes stale, attempt B reports before the root consumes A's wake → no second wake); pre-handoff stale/terminal cleanup; post-handoff cleanup only on consuming-turn settle, confirmed delivery failure or session teardown; process-host delivery; child not blocked; message labelled as child input; package tests, typecheck.
-- [ ] S-5: Pi child guidance for problem reports; root within budget
+- [x] S-5: Pi child guidance for problem reports; root within budget
   - Owner: thoth-worker. Writes: `src/harness/adapters/pi.ts` (child guidance), `src/agents/prompt-dialects.ts` only if needed, tests (`src/harness/adapters/pi.test.ts`, `src/agents/prompt-rendering.test.ts`). Check: child guidance assertion; Pi root ≤8,500; boundary tests green.
-- [ ] S-6: Docs and generated assets
+- [x] S-6: Docs and generated assets
   - Owner: thoth-worker for docs (`pi-packages/pi-subagents/README.md`, `pi-packages/pi-subagents/CHANGELOG.md` Unreleased; check: no sync or build in that unit). Then root alone, after accepting S-5 and the docs, runs `pnpm run integration:sync` and `pnpm run build` and commits the full generated surface (root owns every generated artifact; any diff outside the expected `pi/**`/`plugin/**` regeneration is inspected before commit). Check: parity tests (`src/harness/generate-integration-packages.test.ts`, `src/harness/bundled-skills.test.ts`), build.
-- [ ] S-7: Delta readiness
+- [x] S-7: Delta readiness
   - Owner: root. Writes: this record. Check: plan-stage exact-title preflight, Source digest unchanged, wording compared with implementation.
 
 ## Authorization

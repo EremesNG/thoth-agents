@@ -639,31 +639,122 @@ function validateOracleEnvelope({
   }
 }
 
-function verificationRows(text, prefix) {
+const blankMarkdownLine = /^[ \t]*$/;
+const blockHtmlTag =
+  /^<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?=[ \t]|\/?>|$)/i;
+const completeHtmlTag =
+  /^(?:<[a-z][a-z\d-]*(?:[ \t]+[a-z_:][a-z\d_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t]*\/?>|<\/[a-z][a-z\d-]*[ \t]*>)[ \t]*$/i;
+
+// CommonMark HTML block types 1–5 have terminators; 6 and 7 end at a blank line.
+// Treat ambiguous standalone tags as block starts: raw HTML must not prove coverage.
+function htmlBlockEnd(line) {
+  const content = line.replace(/^ {0,3}/, '');
+  if (!content.startsWith('<')) return undefined;
+  const rawTag = /^<(pre|script|style|textarea)(?=[ \t>]|$)/i.exec(content);
+  if (rawTag) return new RegExp(`</${rawTag[1]}>`, 'i');
+  if (content.startsWith('<!--')) return /-->/;
+  if (content.startsWith('<?')) return /\?>/;
+  if (content.startsWith('<![CDATA[')) return /\]\]>/;
+  if (/^<![a-z]/i.test(content)) return />/;
+  if (blockHtmlTag.test(content) || completeHtmlTag.test(content))
+    return blankMarkdownLine;
+}
+
+function codeSpanEnd(line, start, length) {
+  const ticks = /`+/g;
+  ticks.lastIndex = start;
+  for (let closing = ticks.exec(line); closing; closing = ticks.exec(line)) {
+    if (closing[0].length === length) return ticks.lastIndex;
+  }
+  return start;
+}
+
+// Comments cannot supply evidence. Both comment markers and pipes inside code are literal.
+function verificationLineFields(line, inComment) {
+  const token = /\\[\\`<]|`+|<!--| \| /g;
+  const fields = [];
+  let field = '';
+  let start = 0;
+  while (true) {
+    if (inComment) {
+      const end = line.indexOf('-->', start);
+      if (end < 0) break;
+      start = end + 3;
+      token.lastIndex = start;
+      inComment = false;
+    }
+    const match = token.exec(line);
+    if (!match) {
+      field += line.slice(start);
+      break;
+    }
+    if (match[0][0] === '`') {
+      token.lastIndex = codeSpanEnd(line, token.lastIndex, match[0].length);
+    } else if (match[0] === '<!--' || match[0] === ' | ') {
+      field += line.slice(start, match.index);
+      start = token.lastIndex;
+      if (match[0] === '<!--') {
+        field += ' ';
+        inComment = true;
+      } else {
+        fields.push(field);
+        field = '';
+      }
+    }
+  }
+  fields.push(field);
+  return { fields, inComment };
+}
+
+function verificationRows(text, labelPrefix) {
   const rows = [];
   let inVerification = false;
+  let inComment = false;
+  let rawHtmlEnd;
   let fence;
   for (const line of text.split(/\r?\n/)) {
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/s.exec(line);
     if (fence) {
       if (
         marker &&
         marker[1][0] === fence[0] &&
         marker[1].length >= fence.length &&
-        !marker[2].trim()
+        blankMarkdownLine.test(marker[2])
       )
         fence = undefined;
       continue;
     }
-    if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
-      fence = marker[1];
+    if (rawHtmlEnd) {
+      if (rawHtmlEnd.test(line)) rawHtmlEnd = undefined;
       continue;
     }
-    if (line.startsWith('## ')) {
-      if (inVerification) break;
-      inVerification = line === '## Verification';
+    if (!inComment) {
+      // By column four (including a tab), no line is a top-level row or opener.
+      if (/^(?: {4}| {0,3}\t)/.test(line)) continue;
+      if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+        fence = marker[1];
+        continue;
+      }
+      const end = htmlBlockEnd(line);
+      if (end) {
+        if (!end.test(line)) rawHtmlEnd = end;
+        continue;
+      }
+      if (line.startsWith('## ')) {
+        if (inVerification) break;
+        inVerification = line === '## Verification';
+        continue;
+      }
     }
-    if (inVerification && line.startsWith(prefix)) rows.push(line);
+    const visible = verificationLineFields(line, inComment);
+    if (
+      inVerification &&
+      !inComment &&
+      (line.startsWith(`- ${labelPrefix}`) ||
+        line.startsWith(`* ${labelPrefix}`))
+    )
+      rows.push(visible.fields);
+    inComment = visible.inComment;
   }
   return rows;
 }
@@ -678,17 +769,16 @@ function concreteVerificationField(field) {
 }
 
 function hasVerificationCoverage(text, ids, legacy) {
-  const rows = verificationRows(text, legacy ? '- AC-' : '- S-');
+  const rows = verificationRows(text, legacy ? 'AC-' : 'S-');
   if (legacy && rows.length !== ids.length) return false;
 
   const labels = legacy
     ? String.raw`AC-\d+`
     : String.raw`S-[1-9]\d*(?:, S-[1-9]\d*)*`;
-  const pattern = new RegExp(String.raw`^- (${labels}): PASS$`);
+  const pattern = new RegExp(`^[-*] (${labels}): PASS$`);
   const known = new Set(ids);
   const covered = new Set();
-  for (const row of rows) {
-    const fields = row.split(' | ');
+  for (const fields of rows) {
     const match = pattern.exec(fields[0]);
     if (
       fields.length !== 3 ||

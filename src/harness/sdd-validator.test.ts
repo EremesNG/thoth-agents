@@ -680,6 +680,21 @@ ${f.envelope}`,
       '- S-1, S-2: PASS | pnpm test | behavior observed\n- S-1: PASS | smoke test | output checked',
       true,
     ],
+    [
+      'grouped evidence plus a check with an inline-code pipe',
+      '- S-1, S-2: PASS | pnpm test | behavior observed\n- S-1: PASS | `a | b` | output checked',
+      true,
+    ],
+    [
+      'pipes in a longer code span with a shorter backtick run and a literal comment opener',
+      '- S-1, S-2: PASS | ``echo `<!-- a | b`` | output checked',
+      true,
+    ],
+    [
+      'an unmatched backtick before an extra field separator',
+      '- S-1, S-2: PASS | pnpm test | `a | b',
+      false,
+    ],
     ['only S-1', '- S-1: PASS | pnpm test | behavior observed', false],
     ['PENDING evidence', '- S-1, S-2: PASS | pnpm test | PENDING', false],
     ['empty fields', '- S-1, S-2: PASS |  | ', false],
@@ -702,6 +717,66 @@ ${f.envelope}`,
     [
       'concrete grouped evidence after a fenced sample',
       '~~~md\n- S-1, S-2: PASS | TBD | PENDING\n~~~\n- S-1, S-2: PASS | pnpm test | behavior observed',
+      true,
+    ],
+    [
+      'a grouped row after a non-closing fence with a nonbreaking space',
+      '~~~md\n~~~\u00a0\n- S-1, S-2: PASS | pnpm test | behavior observed\n~~~',
+      false,
+    ],
+    [
+      'a grouped row only inside a multiline HTML comment',
+      '<!--\n\n- S-1, S-2: PASS | pnpm test | behavior observed\n-->',
+      false,
+    ],
+    [
+      'a grouped row only inside a single-line HTML comment',
+      '<!-- - S-1, S-2: PASS | pnpm test | behavior observed -->',
+      false,
+    ],
+    [
+      'a grouped row with evidence only inside an inline HTML comment',
+      '- S-1, S-2: PASS | pnpm test | <!-- behavior observed -->',
+      false,
+    ],
+    [
+      'a grouped row only inside a pre block spanning blank lines',
+      '<PRE class="sample">\n\n- S-1, S-2: PASS | pnpm test | behavior observed\n</PRE>',
+      false,
+    ],
+    [
+      'a grouped row only inside a details block',
+      ' <details open>\n- S-1, S-2: PASS | pnpm test | behavior observed\n</details>',
+      false,
+    ],
+    [
+      'a grouped row only inside a custom HTML block after a heading',
+      '### Example\n<sample-code data-test=">">\n- S-1, S-2: PASS | pnpm test | behavior observed\n</sample-code>',
+      false,
+    ],
+    [
+      'a grouped row only inside a CDATA block',
+      '<![CDATA[\n- S-1, S-2: PASS | pnpm test | behavior observed\n]]>',
+      false,
+    ],
+    [
+      'a grouped row only in space-indented code',
+      '    - S-1, S-2: PASS | pnpm test | behavior observed',
+      false,
+    ],
+    [
+      'a grouped row only in tab-indented code',
+      '\t- S-1, S-2: PASS | pnpm test | behavior observed',
+      false,
+    ],
+    [
+      'a grouped row only in a nested list item',
+      '- Sample:\n  - S-1, S-2: PASS | pnpm test | behavior observed',
+      false,
+    ],
+    [
+      'top-level asterisk evidence after a raw block and a single-line comment',
+      '<details>\n- S-1, S-2: PASS | TBD | PENDING\n\n<!-- sample ended -->\n* S-1, S-2: PASS | pnpm test | behavior observed',
       true,
     ],
     [

@@ -15,8 +15,8 @@ Resolve uncertain local or external facts with distilled evidence.
 </responsibility>
 
 <routing-contract>
-- Use when: Uncertain repository source, flow, ownership or behavior; current or unfamiliar external facts.
-- Do not use when: Not for implementation, edits, or stable facts already known.
+- Use when: Read-heavy discovery of repository source, flow, ownership or behavior; research into current or unfamiliar external facts when it saves root context or can run in parallel.
+- Do not use when: Not for implementation, edits, quick lookups or facts already known.
 - Escalate when: Report contradictory or insufficient evidence or mutation scope to root.
 - Verification: reports inspected sources, confidence, and remaining gaps
 </routing-contract>

@@ -29,10 +29,13 @@ See [Pi migration](../installation.md#retired-librarian-tool-grants) and
 
 ## Product contract ownership
 
-The product coordinates specialist discovery, implementation, and independent
-judgment through bounded work units. Role selection, ownership exceptions,
-concurrency, supervision, and session boundaries are prompt contracts, not OS
-isolation or latency guarantees.
+Root owns intent, decisions, acceptance, and synthesis. It can read, search,
+implement, and repair directly, or delegate for parallel independent work,
+isolating noisy discovery or research, independent judgment (Oracle gates and
+hard diagnosis), or a separate writer for a distinct surface or specialty.
+Codex instructions explicitly tell it to spawn subagents when these criteria
+hold. Role selection, concurrency, supervision, and session boundaries are
+prompt contracts, not OS isolation or latency guarantees.
 
 Owners: `src/harness/core/agent-pack.ts` (`AGENT_ROLES`,
 `ORCHESTRATION_POLICY`, ownership/task-shaping policies,
@@ -41,24 +44,24 @@ Owners: `src/harness/core/agent-pack.ts` (`AGENT_ROLES`,
 `src/agents/prompt-dialects.ts` render harness-specific guidance.
 
 Root alone creates, edits, validates, and corrects `.thoth/changes/<id>.md`
-at every stage. This is coordination outside specialist-default execution and
-the direct-work allowances; it does not authorize source discovery or substantive
-implementation. During planning, specialists supply context within their full
-role scope and never write SDD files. Worker and Designer refuse `.thoth/changes/`
-writes and start implementation only after authorization. Root commits each
-accepted verified substantial unit locally and records its SHA in the task row.
-Push, PR, and merge require separate explicit authorization.
+at every stage. During planning, specialists supply context within their role
+scope and never write SDD files. Implementation starts only after authorization.
+Root commits each accepted verified substantial unit locally and records its SHA
+in the task row. Push, PR, and merge require separate explicit authorization.
 
 Tests: `src/harness/core/agent-pack.test.ts`,
-`src/harness/core/agent-routing.test.ts`, and prompt-rendering tests.
+`src/harness/core/agent-routing.test.ts`, and `src/agents/prompt-rendering.test.ts`.
+The rendering tests cap each root at 8,500 characters, including the Codex hook
+payload.
 
 ## Oracle gate results and ordinary returns
 
-The first judgment for each gate uses a fresh Oracle. Substantial final review
-covers only named R-n risks and regressions in what they touch; root closes
-other S-n with focused checks. Record-bound gates allow at most three blockers
-per round, each citing S-n or R-n; uncited issues are cautions. Recordless
-verification does not require citations.
+The first judgment for each gate uses a fresh independent Oracle. Plan review is
+optional. Substantial final verification is mandatory even when root wrote the
+change and covers only named R-n risks and regressions in what they touch; root
+closes other S-n with focused checks. Record-bound gates allow at most three
+blockers per round, each citing S-n or R-n; uncited issues are cautions.
+Recordless verification does not require citations.
 
 Only Oracle plan-review and final-verification assignments return schema-versioned
 JSON in exactly one `thoth-result` fence as the entire final message. Delivery adds
@@ -166,13 +169,12 @@ observed model results:
 
 | Case | Expected behavior |
 | --- | --- |
-| Source origin is unknown | Assign Explorer before any root code search, file read, shell/git inspection or CodeGraph query; no preliminary discovery, even when navigation instructions name root. |
-| A question spans local behavior and a current third-party API | Assign Explorer to inspect the repository and check current external sources. |
-| A known-source lookup reveals another path | Stop the direct lookup and delegate the new discovery question. |
+| Source origin is unknown | Root may investigate directly or ask Explorer when discovery is read-heavy or can run in parallel. |
+| A question spans local behavior and a current third-party API | Use repository evidence for local facts and external sources for the API. Delegate to Explorer when it helps isolate research or run it in parallel. |
 | Specialist report has sufficient localized evidence | Accept it without repeating discovery. If a claim lacks support, request that specific evidence from the specialist. |
-| Tiny question has a known source and answer boundary | Root may consult only the needed fragment and stop within the cumulative allowance. |
-| Implementation is known and bounded | After authorization, assign Worker or Designer directly; do not insert Explorer. |
-| A substantial record needs creation or correction | Root writes it at every stage as coordination, outside the direct-work allowances; specialists supply planning context within their full role scope only. |
+| Quick lookup or cohesive edit | Root may handle it directly, with authorization before implementation. |
+| Implementation benefits from a separate writer | After authorization, route engineering to Worker and presentation or creative work to Designer. Discover the cause first if it is unknown. |
+| A substantial record needs creation or correction | Root writes it at every stage; specialists supply planning context within their role scope only. |
 | Selected plan review returns REJECT | Root repairs the same record, reruns affected checks, and requests a scoped retry. |
 | Worker or Designer is assigned `.thoth/changes/` writes | Refuse the record writes and return them to root. |
 | Small work is ready to delegate or implement | Root first states a brief in-session plan: scope, owner, focused verification; create no record. |
@@ -215,13 +217,16 @@ Tests: `src/harness/adapters/pi.test.ts` and the corresponding Pi package tests.
 
 ## REJECT and FAIL repair ownership
 
-Plan review OKAY/REJECT judges the record; root repairs REJECT. Final verification PASS/FAIL judges the implementation.
+Plan review OKAY/REJECT judges the record; root repairs REJECT. Final
+verification PASS/FAIL judges the implementation. On FAIL, root logs remaining
+acceptance-linked work in the record or small in-session plan and repairs it
+directly or delegates to the owning Worker or Designer when worthwhile. No
+writer self-approves.
 
-Root records remaining acceptance-linked work in the substantial record when one exists, otherwise in the brief in-session small plan; the owning Worker or Designer repairs each affected surface; root coordinates and does not repair implementation unless the user explicitly instructs direct work; even then, never self-approve and report unavailable independent review.
-
-Retry only against prior findings and repair-diff regressions. Continue the same
-Oracle only for a same-gate retry when supported; otherwise give a fresh Oracle
-the ledger. Stop for unresolved human-owned blockers, and after three consecutive
-REJECT or FAIL rounds on a gate ask the user to amend S-n/R-n, split, accept
-risk, or continue. Material intent, scope, or risk changes reopen understanding,
-classification, and planning. See [SDD](../sdd-pipeline.md#oracle-findings-and-retries).
+Get an independent retry limited to the prior findings ledger and repair-diff
+regressions. Continue the same Oracle only for a same-gate retry when supported;
+otherwise give a fresh Oracle the ledger. Stop for unresolved human-owned
+blockers. After three consecutive REJECT or FAIL rounds on a gate, ask the user
+to amend S-n/R-n, split, accept risk, or continue. Material changes to intent,
+scope, or risk reopen understanding, classification, and planning.
+See [SDD](../sdd-pipeline.md#oracle-findings-and-retries).

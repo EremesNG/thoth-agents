@@ -32,17 +32,18 @@ high risk forces substantial. Small work needs a brief in-session plan (scope,
 owner, focused verification), not a persistent record or archive.
 
 For substantial work, root alone authors `.thoth/changes/<id>.md` at every stage;
-specialists supply context without writing SDD files. Record authorship is not
-permission for direct discovery or substantive implementation. Worker and
-Designer start only after authorization. Root commits each accepted verified
-unit locally and records its SHA; push, PR, and merge require separate explicit
-authorization.
+specialists supply planning context without writing SDD files. Root may gather
+evidence directly. After authorization, it may implement directly or delegate
+when worthwhile. Root commits each accepted verified unit locally and records
+its SHA; push, PR, and merge require separate explicit authorization.
 
-Plan review is optional at ready, and never authorizes implementation. The first
-final judgment uses a fresh Oracle to judge only named R-n risks and regressions in what they touch;
-root closes other S-n outcomes with focused checks. Archive uses the unchanged
-PASS envelope and current evidence. The [pipeline guide](../sdd-pipeline.md)
-lists record sections, validator stages, and the bounded gate retry rules.
+Plan review is optional at ready and never authorizes implementation.
+Substantial work requires final verification even when root wrote the change.
+A fresh independent Oracle gives the first judgment on named R-n risks and
+regressions in what they touch; root closes other S-n outcomes with focused
+checks. Archive uses the unchanged PASS envelope and current evidence. The
+[pipeline guide](../sdd-pipeline.md) lists record sections, validator stages, and
+the bounded gate retry rules.
 These contracts ship in installed skills, not in this development documentation.
 
 Owners: `src/harness/core/sdd.ts` (`classifySddChange`,

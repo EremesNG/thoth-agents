@@ -14,7 +14,7 @@
     {
       "path": "agents/explorer.md",
       "kind": "agent-config",
-      "sha256": "sha256:4387e09316fa2b3859bdf1efa680c2d2c21cecaceb33f17b87c57ae5e571ef24"
+      "sha256": "sha256:638f8479fefb0d56ac659715a5b7e8c66ac05f33e1cc7e1bad3387a834e46f43"
     },
     {
       "path": "agents/oracle.md",
@@ -24,7 +24,7 @@
     {
       "path": "agents/orchestrator.md",
       "kind": "agent-config",
-      "sha256": "sha256:cb60d90a2e114036d3af56439c51aba3f99e44e51c00bb43ef146e4540fc4e87"
+      "sha256": "sha256:9f52d23ad4d32f64c441532a977c4c6e191f89175b07ac4693246e4444f4ffee"
     },
     {
       "path": "agents/worker.md",

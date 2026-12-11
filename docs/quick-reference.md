@@ -76,10 +76,11 @@ authorization. The first final Oracle judges only named R-n risks and regression
 in what they touch; root verifies other S-n outcomes. Archive after current PASS and archive
 validation. See [SDD](sdd-pipeline.md) for gates and retries.
 
-Dispatch independent admitted units before waiting, refill freed capacity, and
-release consumers after their own dependencies are accepted and fresh. Native
-liveness governs recovery; a file or timeout never permits a duplicate writer.
-Material choices require human authority.
+Root works directly or delegates when worthwhile. For parallel delegation,
+dispatch independent ready units within native capacity before waiting. Accept
+only terminal native results and start dependent work after accepting the
+upstream results. Keep one writer per mutable surface. Material choices require
+human authority.
 
 ## Skills
 

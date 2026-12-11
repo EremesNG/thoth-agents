@@ -30,8 +30,9 @@ The seven phases are **explore → resolve uncertainty → classify → plan →
    For substantial work, root commits each verified unit locally and records its `Commit:` SHA before final review.
 6. **Verify** every change. Use focused root verification for small work (optional
    recordless Oracle). For substantial work, the first final judgment uses a
-   fresh independent Oracle: judge only named R-n risks and regressions in what
-   they touch; close other S-n outcomes with focused-check evidence.
+   fresh independent Oracle, even if root wrote the change. Oracle judges only
+   named R-n risks and regressions in what they touch; root closes other S-n
+   outcomes with focused-check evidence.
 7. **Archive** substantial work after independent PASS and successful archive
    validation, applying only declared durable deltas.
 
@@ -48,19 +49,16 @@ build a scheduler, state mirror, or process tooling.
 
 Root is the sole record author at every stage: it creates, edits, validates and
 corrects the record. During planning, specialists supply context within their
-full role scope; root never assigns them to create, modify or correct SDD files.
-Record authorship is coordination, not a direct-work allowance for discovery or
-implementation. Implementation writers start only after authorization and never
-write `.thoth/changes/`.
+role scope; root never assigns them to create, modify or correct SDD files.
+Implementation writers start only after authorization and never write
+`.thoth/changes/`.
 
-Root owns user intent, scope, material decisions, classification, and final
-acceptance. Root also owns completing understanding, while the specific discovery
-ownership policy determines who gathers evidence; that policy takes precedence
-over generic permission for root to inspect directly. Choose an implementation
-owner from the actual task shape after classification, following
-specialist-default ownership and bounded direct-work exceptions.
-Root retains known low-risk mechanical work, including reviewed commits, without
-rediscovery.
+Root owns user intent, scope, material decisions, understanding, classification,
+and final acceptance. Root may gather evidence directly or delegate when worthwhile.
+Delegate for parallel independent work, context isolation, independent judgment,
+or a separate writer for a distinct surface. Root may implement directly; when
+delegating, choose Worker for engineering or Designer for presentation or
+creative work. Root keeps reviewed commits.
 Explicit direct-work or no-delegation instructions win. Preserve operator-selected
 model and effort, including max. Keep one writer per mutable surface.
 
@@ -85,21 +83,24 @@ explicit review or the third-return default. Offer `Implement (Recommended)` /
 `Stop` separately after validated `OKAY`, or after an explicit skip if authorization
 is still needed. Honor prior explicit authorization and any later explicit `Stop`.
 Review is not authorization or final verification. No writer approves their own
-work. If delegation is forbidden, perform authorized work directly, report
-unavailable independent review, and never claim independent PASS or archive.
+work. Report independent review as unavailable only if the user prohibits delegation
+or review, or no Oracle is available. Do not claim independent PASS or archive
+without required independent review.
 
 ## Oracle gates and bounded retries
 
 Plan review OKAY/REJECT judges the record; root repairs REJECT in the same
 record and reruns affected checks. Final verification PASS/FAIL judges the
-implementation; the owning Worker or Designer repairs FAIL unless the user
-explicitly directs root. Root tracks remaining acceptance-linked work in the
-record or small in-session plan; see the [verify phase](references/phases/verify.md).
+implementation. On a validated FAIL, root tracks remaining acceptance-linked work
+in the record or small in-session plan. Root may repair directly or route repairs
+to the owning Worker or Designer when worthwhile, then retry independent
+verification; see the [verify phase](references/phases/verify.md).
 
 Record-bound gates allow at most three blocking findings per round, each citing
-S-n or R-n in its description; uncited issues are nonblocking cautions. Recordless final verification
-does not require citations. The first judgment of each gate uses a fresh independent
-Oracle. Scope retries to the prior findings ledger and repair-diff regressions.
+S-n or R-n in its description; uncited issues are nonblocking cautions. Recordless
+final verification does not require citations. The first judgment of each gate
+uses a fresh independent Oracle. Scope retries to the prior findings ledger and
+repair-diff regressions.
 Only a same-gate retry may continue that Oracle when the harness supports native
 continuation; otherwise give a fresh Oracle the ledger. Stop for an unresolved
 human-owned blocker. After three consecutive REJECT or FAIL rounds on one gate,

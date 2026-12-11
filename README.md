@@ -28,20 +28,21 @@
 
 ## Why thoth-agents
 
-Describe what you want to build or fix. Thoth keeps the conversation together,
-directs specialists to discover and implement by default, and retains your goals,
-constraints, decisions, acceptance, and final synthesis in one root thread.
+Describe what you want to build or fix. Thoth keeps your goals, constraints,
+decisions, acceptance, and final synthesis in one root thread. The Orchestrator
+works directly or delegates when it helps.
 
 Small changes stay small. Larger changes get a specification, a plan, and
 verification you can follow—without manually coordinating every agent.
 
-- **One conversation, four specialists.** An adaptive Orchestrator coordinates
-  their work and brings the results back to you.
+- **One conversation, four specialists.** The Orchestrator coordinates any
+  specialists it calls and brings the results back to you.
 - **Proportional process.** Small, clear, low-risk work stays artifact-free;
   substantial work uses one ID-named record and proportionate verification.
-- **Specialists execute by default.** Explorer handles repository and external
-  research, Designer handles presentation and creative work, Worker handles
-  engineering, and Oracle reviews independently.
+- **Delegation when it helps.** Run independent work in parallel, isolate
+  noisy discovery or research, get independent judgment, or give a distinct
+  surface to a specialist. Substantial work always needs independent Oracle
+  verification, even when the Orchestrator wrote it.
 - **Models you can tune.** Configure models per role to suit your workflow and
   the providers available in your harness.
 - **Continuity between sessions.** Published installs include setup of
@@ -279,8 +280,8 @@ Plan a migration from our current authentication system. Explore the risks, defi
 ```
 
 Describe the desired outcome, constraints, and acceptance. The Orchestrator
-first builds proportional understanding, then uses the resume test to classify
-the change and select the fitting specialist.
+builds proportional understanding, classifies the change using the resume test,
+then chooses whether to work directly or delegate.
 
 ## Meet the team
 
@@ -289,16 +290,14 @@ the change and select the fitting specialist.
 <table>
   <tr>
     <td width="25%" align="center"><img src="img/agents/orchestrator.webp" width="160" alt="Thoth as the Orchestrator"></td>
-    <td><b>Orchestrator · Keeps the work moving</b><br><br>Your main point of contact. Retains goals, constraints, decisions and acceptance while directing specialists. Direct consultation is limited to known sources and bounded questions.</td>
+    <td><b>Orchestrator · Keeps the work moving</b><br><br>Your main point of contact. Owns intent, decisions, acceptance, and synthesis. Can investigate, implement, and repair directly or delegate when worthwhile.</td>
   </tr>
 </table>
 
-The Orchestrator can handle a minimal authorized edit directly when the source,
-scope, and verification are known and no discovery or independent judgment is
-needed. For an unlocated edit, there is one exception per request: if you supply
-exact old and new text, it may run one literal search. Exactly one occurrence
-allows one replacement without changing logic or behavior, followed by focused
-verification without further discovery. Otherwise it delegates.
+Each Oracle gate starts with a fresh independent reviewer. Plan review is
+optional; substantial final verification is mandatory. After a gate repair,
+an independent Oracle rechecks the prior findings and regressions in the repair
+diff. Writers never approve their own work.
 
 ### Research and review
 
@@ -314,10 +313,10 @@ verification without further discovery. Otherwise it delegates.
 | <img src="img/agents/designer.webp" width="150" alt="Hathor as the Designer"> | <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> |
 | **Owns presentation and creative work in any medium.** Implements UI/UX, TUI/CLI presentation, interaction and game feel, 3D, audio, and interface copy. | **Owns engineering of any size.** Implements authoritative rules even in UI code, including validation, allowed ranges, data and state, persistence, networking, and builds. |
 
-Route by what owns the behavior, not by the symptom or file: on-screen drag
-clamping goes to Designer; the authoritative allowed range goes to Worker. Split
-mixed work at an agreed interface. If the cause or owner is unknown, Explorer
-locates it first, then the Orchestrator routes the work.
+When delegating, route by what owns the behavior, not by the symptom or file:
+on-screen drag clamping goes to Designer; the authoritative allowed range goes
+to Worker. Find the cause before assigning a writer, and split mixed work at an
+agreed interface.
 
 Explorer and Oracle are read-only. Implementation work has one writer per area;
 independent areas can proceed in parallel when the harness supports it.

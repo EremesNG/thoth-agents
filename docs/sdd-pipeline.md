@@ -38,8 +38,8 @@ and one task row per independently acceptable unit, citing S-n),
 reports, evidence directories, or execution wrappers, even temporarily.
 
 Root alone authors and validates the record. Specialists may provide planning
-context; implementation writers start only after authorization and never write
-`.thoth/changes/`. Record authorship does not authorize direct implementation.
+context. Implementation starts only after authorization, and specialists never
+write `.thoth/changes/`.
 
 After `plan` validation, `ready` is a checkpoint, not a phase. Summarize the
 plan and always offer `Review plan with Oracle (Recommended)` or
@@ -59,9 +59,10 @@ Push, PR, and merge require separate explicit authorization.
 ## Verify and archive
 
 Small work uses focused root verification or an optional recordless Oracle.
-For substantial work the first final judgment must use a fresh independent
-Oracle and cover only named R-n risks and regressions in what they touch.
-Root closes other S-n outcomes with focused-check evidence. No self-approval.
+Substantial work requires final verification even when root wrote the change.
+A fresh independent Oracle gives the first judgment on named R-n risks and
+regressions in what they touch. Root closes other S-n outcomes with
+focused-check evidence. No self-approval.
 
 Use the installed `thoth-sdd` validator on the substantial record:
 
@@ -90,19 +91,20 @@ IDs, collisions, and symlinked ancestors fail closed.
 
 ## Ownership and native execution
 
-Root owns user intent, classification, material decisions, semantic acceptance,
-and synthesis. Specialists are selected by task shape, never mechanically:
-Explorer handles uncertain local discovery and current external evidence,
-Designer material UI/UX and creative/artistic work, Worker bounded engineering implementation, and Oracle
-independent judgment. Keep one writer per mutable surface. Native harness
-lifecycle and terminal evidence remain authoritative; Thoth supplies no
-scheduler, lifecycle mirror, or per-change execution tooling.
+Root owns user intent, classification, material decisions, acceptance, and
+synthesis. It may investigate, implement, or repair directly. Delegate when it
+helps: parallel independent work, isolating noisy discovery or research
+(Explorer), independent judgment such as gates or difficult diagnosis (Oracle),
+or a separate writer for a distinct surface (Designer for presentation and
+creative work, Worker for engineering).
 
-Root retains known low-risk mechanical work, including reviewed commits, without
-restarting discovery. Explicit direct-work or no-delegation instructions win;
-another search or file count does not force delegation. Preserve operator-selected
-model and effort, including max. If independent review is prohibited, disclose the
-limitation and do not claim independent PASS or archive.
+Keep one writer per mutable surface. For parallel delegation, dispatch independent
+ready units within native capacity before waiting and accept only terminal native
+results. Thoth supplies no scheduler or lifecycle mirror. Root keeps reviewed
+commits and preserves operator-selected model and effort, including max. Honor
+explicit direct-work or no-delegation instructions. If the user prohibits
+delegation or review, or no Oracle is available, report independent review as
+unavailable and do not claim independent PASS or archive.
 
 Each assignment needs one independently checkable outcome, exact known source and
 skill paths, focused checks, and a return/stop condition. Root responds to native
@@ -128,15 +130,17 @@ CLI, or access the network.
 ## Oracle findings and retries
 
 Plan review OKAY/REJECT judges the record; root repairs REJECT and reruns affected
-checks. Final PASS/FAIL judges implementation. On FAIL, root logs open outcomes
-in the record or small in-session plan and routes repairs to the owning Worker
-or Designer unless the user explicitly directs root. No writer self-approves.
+checks. Final PASS/FAIL judges implementation. On FAIL, root logs remaining
+acceptance-linked work in the record or small in-session plan, then repairs it
+directly or delegates to the owning Worker or Designer when worthwhile. No
+writer self-approves.
 
 Each record-bound gate round allows at most three blockers, each citing S-n or
 R-n; uncited issues are nonblocking cautions. Recordless verification does not
-require citations. The first judgment of each gate uses a fresh Oracle. Retries
-cover only the prior findings ledger and repair-diff regressions. Continue the
-same Oracle only for a same-gate retry when supported natively; otherwise give a
-fresh Oracle the ledger. Stop for unresolved human-owned blockers. After three
-consecutive REJECT or FAIL rounds on a gate, stop and ask the user to amend S-n/R-n,
-split, accept risk, or continue. Risk acceptance does not replace a required PASS.
+require citations. The first judgment of each gate uses a fresh independent
+Oracle. After a gate repair, the independent retry covers only the prior findings
+ledger and repair-diff regressions. Continue the same Oracle only for a same-gate
+retry when supported natively; otherwise give a fresh Oracle the ledger. Stop
+for unresolved human-owned blockers. After three consecutive REJECT or FAIL
+rounds on a gate, stop and ask the user to amend S-n/R-n, split, accept risk,
+or continue. Risk acceptance does not replace a required PASS.

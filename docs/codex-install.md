@@ -158,17 +158,19 @@ and merge require separate explicit authorization.
 
 Optional selected Oracle plan review remains separate from the post-review
 Implement (Recommended) / Stop decision; review never grants authorization or
-replaces final verification. Codex native collaboration owns dispatch, status,
-wait, cancellation, and terminal results. Root dispatches independent ready
-units before waiting, refills freed capacity, and accepts fresh upstream outputs
-before consumers start. Spawn with `fork_turns: "none"` so children receive
-role context from hooks, not inherited root history; bound parallel spawns by
-observed free native capacity. A completed child may receive `followup_task`
-only for the same role, objective and SDD phase, with the same mutable surface
-(or read-only work) and no independent judgment. The first Oracle judgment of each
-gate uses a fresh child. Only a same-gate retry may use `followup_task` for that
-Oracle, scoped to prior findings and repair-diff regressions. Never `send_message`
-to a completed child.
+replaces final verification. Substantial final verification is mandatory even
+when root wrote the change. Each gate starts with a fresh independent Oracle.
+
+Codex is explicitly instructed to spawn subagents for parallel independent
+work, noisy discovery or research, independent judgment, or a separate writer
+for a distinct surface. Otherwise root works directly. For parallel delegation,
+dispatch independent ready units within native capacity before waiting and
+accept only terminal native results. Spawn with `fork_turns: "none"` so
+children receive role context from hooks, not inherited root history. A
+completed child may receive `followup_task` only for the same role, objective,
+phase, and surface (or read-only work) with no new independent judgment. Only
+a same-gate retry may use `followup_task` for an Oracle, scoped to prior
+findings and repair-diff regressions. Never `send_message` to a completed child.
 On `agent thread limit reached`, inspect `list_agents`, reconcile running and
 terminal children, and report the native limit truthfully rather than looping
 spawns or inventing cleanup tools. The six-child setting does not fix upstream

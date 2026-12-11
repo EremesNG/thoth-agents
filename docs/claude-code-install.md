@@ -88,20 +88,18 @@ initialization is offline and idempotent and preserves existing constitutions.
 
 Namespaced delegation uses `thoth-agents:<role>`. Worker defaults to Claude's
 `sonnet` model with medium effort; the other Claude role defaults remain
-unchanged. Children never delegate. Every change verifies. Persisted or materially risky work requires a fresh
-read-only Oracle. Optional plan review never substitutes for final verification.
+unchanged. Children never delegate. Plan review is optional, and substantial
+final verification is mandatory even when root wrote the change. Each gate's
+first judgment uses a fresh independent Oracle.
 
-Before dispatch, the root distinguishes concrete artifact/decision dependencies
-from mere ordering, marks input-ready lanes ready and dependent lanes blocked,
-and keeps one writer per mutable surface. Claude's native `Agent` fan-out sends
-all ready conflict-free lanes before waiting; fan-in accepts only terminal
-native results before releasing dependents. Semantic triggers select `explorer`
-for uncertain repository behavior or current external facts, `designer` for
-material UI/UX, interaction, accessibility, visual quality, or creative/artistic
-work, and `worker` for known bounded engineering regardless of complexity. Specialists execute by default; root
-may act directly only under the documented known-source bounded exception.
-Native Agent, status/wait, steering, cancellation, and terminal-result behavior is authoritative; missing
-primitives degrade to a truthful sequential path.
+Root can investigate, implement, and repair directly. Delegate for independent
+work that can run in parallel, noisy discovery or research (`explorer`),
+independent judgment (`oracle`), or a separate writer for a distinct surface
+(`designer` for presentation or creative work; `worker` for engineering).
+For parallel delegation, send independent ready units within native `Agent`
+capacity before waiting. Keep one writer per mutable surface and accept only
+terminal native results. Use Claude's native lifecycle; proceed sequentially
+when concurrency is unavailable.
 
 ## Verification
 

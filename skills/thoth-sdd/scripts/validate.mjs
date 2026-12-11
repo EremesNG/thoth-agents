@@ -708,7 +708,6 @@ function verificationLineFields(line, inComment) {
 
 function verificationRows(text, labelPrefix) {
   const rows = [];
-  let inVerification = false;
   let inComment = false;
   let rawHtmlEnd;
   let fence;
@@ -740,15 +739,9 @@ function verificationRows(text, labelPrefix) {
         if (!end.test(line)) rawHtmlEnd = end;
         continue;
       }
-      if (line.startsWith('## ')) {
-        if (inVerification) break;
-        inVerification = line === '## Verification';
-        continue;
-      }
     }
     const visible = verificationLineFields(line, inComment);
     if (
-      inVerification &&
       !inComment &&
       (line.startsWith(`- ${labelPrefix}`) ||
         line.startsWith(`* ${labelPrefix}`))
@@ -760,7 +753,10 @@ function verificationRows(text, labelPrefix) {
 }
 
 function concreteVerificationField(field) {
-  const value = field.replace(/^[*_`\s]+|[*_`\s]+$/g, '');
+  const value = field
+    .replace(/<\/?[a-z][a-z\d-]*(?=[ \t/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi, '')
+    .replace(/&(?:[a-z][a-z\d]*|#\d+|#x[\da-f]+);/gi, '')
+    .replace(/^[*_`\s]+|[*_`\s]+$/g, '');
   return (
     /[\p{L}\p{N}]/u.test(value) &&
     settled(value) &&
@@ -1022,7 +1018,7 @@ ${usage}`);
         errors,
         recordName,
       });
-      if (!hasVerificationCoverage(text, ids, legacy)) {
+      if (!hasVerificationCoverage(verificationText, ids, legacy)) {
         errors.push(
           issue(
             'SDD-VERIFICATION-COVERAGE',

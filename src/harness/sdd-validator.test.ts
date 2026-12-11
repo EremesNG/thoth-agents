@@ -670,6 +670,28 @@ ${f.envelope}`,
   });
 
   test.each([
+    ['a literal HTML comment opener', 'The quoted request mentioned <!--.'],
+    ['an unclosed backtick fence', 'The quoted request included:\n\n```'],
+  ])('checks Verification coverage when Log contains %s', (_name, request) => {
+    const f = fixture();
+    const before = f.before.replace(
+      'Please deliver explicit behavior.',
+      request,
+    );
+    const envelope = oraclePass(
+      f.id,
+      digest(before.split('## Authorization')[0]),
+    );
+    const verification = envelopeOnly(f.verification).replace(
+      f.envelope,
+      envelope,
+    );
+    writeFileSync(f.change, before + verification);
+
+    expect(validate(f.change, 'archive').report.errors).toEqual([]);
+  });
+
+  test.each([
     [
       'grouped PASS evidence',
       '- S-1, S-2: PASS | pnpm test | behavior observed',
@@ -699,6 +721,26 @@ ${f.envelope}`,
     ['PENDING evidence', '- S-1, S-2: PASS | pnpm test | PENDING', false],
     ['empty fields', '- S-1, S-2: PASS |  | ', false],
     ['delimiter-only fields', '- S-1, S-2: PASS | || | ||', false],
+    [
+      'a grouped row with tag-only evidence',
+      '- S-1, S-2: PASS | pnpm test | <br>',
+      false,
+    ],
+    [
+      'a grouped row with HTML-wrapped evidence',
+      '- S-1, S-2: PASS | pnpm test | <b>tests pass</b>',
+      true,
+    ],
+    [
+      'a grouped row with only entities and delimiters as evidence',
+      '- S-1, S-2: PASS | pnpm test | &nbsp; || &#160; &#xA0;',
+      false,
+    ],
+    [
+      'a grouped row with an HTML-wrapped placeholder check',
+      '- S-1, S-2: PASS | <span title="result > details">PENDING</span> | tests pass',
+      false,
+    ],
     [
       'a grouped row with a placeholder check',
       '- S-1: PASS | smoke test | output checked\n- S-1, S-2: PASS | **TBD** | behavior observed',

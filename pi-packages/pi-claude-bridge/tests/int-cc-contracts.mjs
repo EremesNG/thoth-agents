@@ -1032,6 +1032,61 @@ test("flag-level outputStyle:default overrides a user-level output style", { tim
 	}
 });
 
+test("flag-level enabledPlugins:false suppresses only the named user plugin", { timeout: 30_000 }, async (t) => {
+	const root = mkdtempSync(join(tmpdir(), "cc-enabled-plugins-"));
+	const configDir = join(root, "config");
+	const pluginsDir = join(configDir, "plugins");
+	const marketplaceDir = join(root, "marketplace");
+	const names = ["disable-me", "keep-me"];
+	const abortController = new AbortController();
+	t.signal.addEventListener("abort", () => abortController.abort(), { once: true });
+	const api = await stubApi([]);
+	try {
+		// Describe a locally discovered marketplace and installed plugins without
+		// calling the plugin manager or accessing the user's Claude configuration.
+		mkdirSync(pluginsDir, { recursive: true });
+		mkdirSync(join(marketplaceDir, ".claude-plugin"), { recursive: true });
+		writeFileSync(join(marketplaceDir, ".claude-plugin", "marketplace.json"), JSON.stringify({
+			name: "probe", owner: { name: "Probe" }, plugins: names.map((name) => ({ name, source: `./${name}` })),
+		}));
+		const installed = {};
+		for (const name of names) {
+			const installPath = join(marketplaceDir, name);
+			mkdirSync(join(installPath, ".claude-plugin"), { recursive: true });
+			writeFileSync(join(installPath, ".claude-plugin", "plugin.json"), JSON.stringify({ name, version: "1.0.0" }));
+			installed[`${name}@probe`] = [{ scope: "user", installPath, version: "1.0.0" }];
+		}
+		writeFileSync(join(pluginsDir, "known_marketplaces.json"), JSON.stringify({
+			probe: { source: { source: "directory", path: marketplaceDir }, installLocation: marketplaceDir },
+		}));
+		writeFileSync(join(pluginsDir, "installed_plugins.json"), JSON.stringify({
+			version: 2, plugins: installed,
+		}));
+		writeFileSync(join(configDir, "settings.json"), JSON.stringify({ enabledPlugins: { "disable-me@probe": true, "keep-me@probe": true } }));
+		for (const overridden of [false, true]) {
+			const { init, result } = await collect(query({
+				prompt: "Reply OK.",
+				options: providerOptions({
+					cwd: root, maxTurns: 1, persistSession: false, settingSources: ["user"], abortController,
+					env: {
+						PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
+						CLAUDE_CONFIG_DIR: configDir, ANTHROPIC_API_KEY: "stub", ANTHROPIC_BASE_URL: api.url,
+						ENABLE_CLAUDEAI_MCP_SERVERS: "0", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+					},
+					settings: overridden ? { enabledPlugins: { "disable-me@probe": false } } : {},
+				}),
+			}));
+			assert.equal(result?.subtype, "success", JSON.stringify(result));
+			const fixturePlugins = init?.plugins.map(({ name }) => name).filter((name) => names.includes(name)).sort();
+			assert.deepEqual(fixturePlugins, overridden ? ["keep-me"] : names, JSON.stringify(init?.plugin_errors));
+		}
+	} finally {
+		abortController.abort();
+		api.close();
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
 // --- The gitStatus cache pinning ---
 
 test("includeGitInstructions:false strips gitStatus and keeps the preset static across git transitions", { timeout: 180_000 }, async () => {

@@ -7,6 +7,7 @@ export interface Config {
 	/** Low-level Claude Agent SDK plumbing. Most users won't need these. */
 	provider?: {
 		strictMcpConfig?: boolean;
+		disabledPlugins?: string[];
 		autoMemoryEnabled?: boolean;
 		pathToClaudeCodeExecutable?: string;
 		// Subscription plan tier. Setting to "max" enables Opus 4.6 at 1M context
@@ -31,8 +32,16 @@ export function tryParseJson(path: string): Partial<Config> {
 	}
 }
 
-export function claudeCodeSettings(provider: Config["provider"] = {}): { autoMemoryEnabled: boolean } {
-	return { autoMemoryEnabled: provider.autoMemoryEnabled ?? false };
+export function claudeCodeSettings({ autoMemoryEnabled, disabledPlugins }: NonNullable<Config["provider"]> = {}): {
+	autoMemoryEnabled: boolean;
+	enabledPlugins?: Record<string, false>;
+} {
+	return {
+		autoMemoryEnabled: autoMemoryEnabled ?? false,
+		...(disabledPlugins?.length
+			? { enabledPlugins: Object.fromEntries(disabledPlugins.map((id) => [id, false] as const)) }
+			: {}),
+	};
 }
 
 export function globalConfigPath(): string {
@@ -41,5 +50,8 @@ export function globalConfigPath(): string {
 
 export function loadConfig(): Config {
 	const global = tryParseJson(globalConfigPath());
-	return { provider: { ...global.provider } };
+	const { disabledPlugins, ...provider } = global.provider ?? {};
+	if (!Array.isArray(disabledPlugins)) return { provider };
+	const pluginIds = disabledPlugins.filter((id) => typeof id === "string" && id.trim().length > 0);
+	return { provider: { ...provider, disabledPlugins: pluginIds } };
 }

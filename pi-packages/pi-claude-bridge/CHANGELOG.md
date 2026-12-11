@@ -5,6 +5,10 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+### Added
+
+- Add `provider.disabledPlugins` to disable selected Claude Code plugins in bridge sessions without changing standalone Claude Code.
+
 ### Fixed
 
 - Keep Pi 1.9.1's `<model>` section in canonical order so the bridge can match captured prompts.

@@ -30,7 +30,7 @@ When root chooses to delegate independent ready units in parallel, it MUST give 
 
 - **GIVEN** independent ready units that fit current native capacity and that root chose to delegate
 - **WHEN** implementation begins
-- **THEN** root issues all their native dispatches before the first wait, status or result call 
+- **THEN** root issues all their native dispatches before the first wait, status or result call
 
 ### Requirement: Keep role permissions explicit
 
@@ -118,13 +118,13 @@ Generated OpenCode model configuration MUST contain only the `openai` built-in p
 
 ### Requirement: Bundle the proportional SDD contract
 
-Canonical skills and generated prompts MUST encode the seven phases explore, resolve, classify, plan, implement, verify, archive, the resume-test classification and the flat `.thoth/changes/<id>.md` record, keeping optional plan review and separate Implement/Stop choices.
+Canonical skills and generated prompts MUST encode the seven phases explore, resolve, classify, plan, implement, verify, archive, the resume-test classification and the flat `.thoth/changes/<id>.md` record, keeping optional plan review inside the single ready decision (Implement / Review plan, then implement if OKAY / Stop).
 
 #### Scenario: Bundle the proportional SDD contract
 
 - **GIVEN** generated plugin skills
 - **WHEN** packaging runs
-- **THEN** they match canonical skills with the seven-phase vocabulary
+- **THEN** they match canonical skills with the seven-phase vocabulary and the single ready decision 
 
 ### Requirement: Fresh delegation at work boundaries
 
@@ -208,7 +208,7 @@ Every root MUST present the specialist roster with positive and negative trigger
 
 - **GIVEN** a request needing a library's current API facts and a known one-file fix
 - **WHEN** the root shapes work
-- **THEN** it may delegate the external research to `explorer`, may apply the fix itself, and no `librarian` role is offered 
+- **THEN** it may delegate the external research to `explorer`, may apply the fix itself, and no `librarian` role is offered
 
 ### Requirement: Use the strongest truthful native role selector
 
@@ -248,7 +248,7 @@ Pi explorer guidance MUST use pi-web-access default names web_search, fetch_cont
 
 - **GIVEN** generated Pi agents and a noninteractive explorer session researching a library's current API
 - **WHEN** it searches
-- **THEN** explorer has web_search, fetch_content, get_search_content and source_check, no obsolete web_fetch or pi-exa patterns, uses the noninteractive workflow, labels official versus community sources, and reports failures without fabricating evidence 
+- **THEN** explorer has web_search, fetch_content, get_search_content and source_check, no obsolete web_fetch or pi-exa patterns, uses the noninteractive workflow, labels official versus community sources, and reports failures without fabricating evidence
 
 ### Requirement: Configure adopted Pi subagents natively
 
@@ -438,7 +438,7 @@ When root delegates implementation, it MUST route by behavior ownership, not by 
 
 - **GIVEN** a delegated timeline fix where the component clamps on screen and a domain rule defines the allowed range
 - **WHEN** root shapes the delegated work
-- **THEN** the on-screen clamp goes to `designer`, the allowed-range rule goes to `worker` with an agreed interface, and an unexplained login hang is located before any implementer is chosen 
+- **THEN** the on-screen clamp goes to `designer`, the allowed-range rule goes to `worker` with an agreed interface, and an unexplained login hang is located before any implementer is chosen
 
 ### Requirement: Root-optimized handoffs and concise output style
 

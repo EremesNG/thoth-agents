@@ -37,15 +37,15 @@ Substantial work MUST use exactly one `.thoth/changes/<id>.md` with Log, Specs, 
 - **WHEN** root creates the record
 - **THEN** only `.thoth/changes/<id>.md` exists for that change
 
-### Requirement: Preserve selected review and implementation authorization
+### Requirement: Single ready decision and autonomous unanswered questions
 
-Substantial work MUST have a ready plan with task rows and MUST always offer Oracle plan review (Recommended) or direct implementation. Every orchestrator choice MUST present a meaningful recommendation, repeat the same question after the first and second confirmed answerless native returns without starting dependent work, and select its recommendation on the third. Explicit answers and Stop prevail; counters are per question. Open, unavailable, failed, interrupted or host-prohibited questions MUST NOT count. A higher-priority host limitation MUST be disclosed and MUST NOT be reported as three completed attempts or an explicit decline. Missing facts and secrets MUST NOT be fabricated. Review approval does not authorize implementation; preserve the separate implementation decision and applicable prior explicit authorization. SKIPPED review requires explicit direct-implementation selection with recorded provenance; silence never selects SKIPPED. Same-intent review blockers require correction and a retry under `Bound gate retries`; final independent verification remains mandatory.
+Substantial work MUST have a ready plan with task rows. Unless the request or goal already authorizes implementation, root MUST ask one ready question offering Implement, Review plan then implement if OKAY (recommended when named high risks exist) and Stop; explicitly selecting the review option is conditional implementation consent, so its OKAY proceeds without another question, whereas a review run without an answer never authorizes implementation; REJECT is repaired under `Bound gate retries`, and review never replaces final verification. Every orchestrator choice MUST present a meaningful recommendation. When a question gets no answer (empty, unavailable or timed out), root MUST NOT repeat it mechanically: it proceeds with the recommendation for technical, reversible, in-scope choices and records the assumption; it MUST NOT choose human-owned decisions (unsettled intent or scope, destructive or irreversible actions, security, push/PR/merge/release, spending, implementation authorization of substantial work), which stay pending and reported while independent work continues. Cancellation, denial and Stop always prevail, and missing facts or secrets MUST NOT be fabricated.
 
-#### Scenario: Preserve selected review and implementation authorization
+#### Scenario: Single ready decision and autonomous unanswered questions
 
-- **GIVEN** the ready review choice returns empty once or twice
-- **WHEN** root processes that return
-- **THEN** it repeats the same choice and does not implement dependent work
+- **GIVEN** a ready plan with a named high risk and no prior implementation authorization
+- **WHEN** the ready question returns empty
+- **THEN** root may run the read-only plan review, does not implement even after its OKAY, reports the pending authorization and does not repeat the question without new information 
 
 ### Requirement: Verify independently and archive declared deltas
 
@@ -80,7 +80,7 @@ preserved but MUST NOT become an active workflow dependency.
 
 ### Requirement: Shape independently acceptable work units
 
-Root MUST own understanding and acceptance and MAY gather evidence directly or delegate it when worthwhile. Each substantial-record task and delegated work unit MUST identify one independently acceptable outcome, concrete upstream inputs and produced result, owned writes and relevant interface boundaries, focused checks with pass evidence, and a meaningful return milestone/stop condition. A delegated phase containing separable outcomes MUST be split before dispatch; cohesive tiny edits MUST NOT be fragmented mechanically. Missing context, ownership conflicts or material scope growth MUST return bounded evidence for root reassessment before expansion. Native lifecycle, operator settings and independent verification remain unchanged.
+Root MUST own understanding and acceptance and MAY gather evidence directly or delegate it when worthwhile. Each substantial-record task row MUST name one independently acceptable outcome with the details relevant to it, and each delegated work unit MUST identify its outcome, concrete upstream inputs and produced result, owned writes and relevant interface boundaries, focused checks with pass evidence, and a meaningful return milestone/stop condition. A delegated phase containing separable outcomes MUST be split before dispatch; cohesive tiny edits MUST NOT be fragmented mechanically. Missing context, ownership conflicts or material scope growth MUST return bounded evidence for root reassessment before expansion. Native lifecycle, operator settings and independent verification remain unchanged.
 
 #### Scenario: Shape independently acceptable work units
 
@@ -100,13 +100,13 @@ The reviewed record digest MUST cover the exact bytes preceding the `## Authoriz
 
 ### Requirement: Closeout requires the validated Oracle envelope
 
-The `archive` validator stage and archive MUST require the record's Verification section to contain exactly one unchanged Oracle final-verification `thoth-result` envelope that the bundled validator accepts for this record's path and prefix SHA-256 with verdict PASS and that agrees with the recorded Verdict and reviewed digest; a missing, invalid, non-PASS or mismatched envelope MUST fail the archive stage.
+The `archive` validator stage and archive MUST require the record's Verification section to contain exactly one unchanged Oracle final-verification `thoth-result` envelope that the bundled validator accepts for this record's path and current prefix SHA-256 with verdict PASS; the envelope is the sole authority for verdict and reviewed digest, and every S-n MUST have evidence in at least one Verification row, where a row MAY cover several S-n. A missing, invalid, non-PASS or mismatched envelope MUST fail the archive stage.
 
 #### Scenario: Closeout requires the validated Oracle envelope
 
-- **GIVEN** a record whose Verdict field says PASS but whose embedded Oracle envelope says FAIL
+- **GIVEN** a record whose embedded Oracle envelope says FAIL or binds a different prefix digest
 - **WHEN** `archive` stage validation runs
-- **THEN** it fails and archive is refused
+- **THEN** it fails and archive is refused, while a PASS envelope bound to the current digest with one evidence row covering S-1 and S-2 passes 
 
 ### Requirement: Validate recordless small-change final verification
 
@@ -146,7 +146,7 @@ Plan review and final verification MUST remain distinct gates. When final verifi
 
 - **GIVEN** final verification of a substantial change returns FAIL with implementation findings
 - **WHEN** root processes the result
-- **THEN** it records remaining work, repairs directly or routes repairs to the owning Worker or Designer, and requests a scoped Oracle retry verification without self-approving 
+- **THEN** it records remaining work, repairs directly or routes repairs to the owning Worker or Designer, and requests a scoped Oracle retry verification without self-approving
 
 ### Requirement: Bound gate retries
 
@@ -160,10 +160,10 @@ Gate retries MUST be scoped to the prior findings ledger and repair-diff regress
 
 ### Requirement: Commit verified work units
 
-Root MUST make one local commit per verified substantial task unit and record its SHA; push, PR and merge MUST require separate authorization.
+Root MUST make one local commit per verified substantial task unit; the record MUST NOT require commit SHAs; push, PR and merge MUST require separate authorization.
 
 #### Scenario: Commit verified work units
 
 - **GIVEN** a verified task unit
 - **WHEN** root accepts it
-- **THEN** a local commit exists and the task row cites its SHA, with no push
+- **THEN** a local commit exists, the task row is checked without a SHA field, and nothing is pushed 

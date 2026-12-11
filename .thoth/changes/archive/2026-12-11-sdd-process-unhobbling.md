@@ -108,46 +108,92 @@ Approach: amend the constitution first (governing source), then change the valid
 
 ## Authorization
 
-Accepted values: Plan review: `OKAY | SKIPPED`; Plan review selection:
-`EXPLICIT_REVIEW | EXPLICIT_SKIP | DEFAULT_REVIEW_AFTER_3`; Implementation:
-`AUTHORIZED`. Put notes on separate lines below the fields, never on field lines.
+Accepted values: Plan review: `OKAY` or `NOT_REQUESTED`; Implementation:
+`AUTHORIZED`. Put notes on separate lines below the fields.
 
 **Plan review**: OKAY
-**Plan review selection**: EXPLICIT_REVIEW
-Round 3 OKAY (same-gate retry, task subtask_thoth-oracle_1797022316325_2d715ea6), recordSha256 14293ead9e2fee6f2d15d10148dd5d5591af9069231ab8bb5c8bea3c1a34999b.
 **Implementation**: AUTHORIZED
-User selected "Implementar (Recomendado)" after round-3 OKAY; push/PR require separate approval.
+Plan review round 3 OKAY (task subtask_thoth-oracle_1797022316325_2d715ea6, recordSha256 14293ead…999b) under the pre-amendment flow (explicit review selection); implementation authorized by the user ("Implementar (Recomendado)"); push/PR require separate approval.
 
 ## Verification
 
-Accepted values: Reviewer: `oracle`; Independent from implementer: `Yes`;
-Verdict: `PASS`; Reviewed record SHA-256: 64 lowercase hex characters hashing
-exact UTF-8 bytes before the case-sensitive `## Authorization` heading. Use
-exactly one SHA field line; put notes on separate lines below the fields.
-
-**Reviewer**: PENDING
-**Independent from implementer**: PENDING
-**Verdict**: PENDING
-**Reviewed record SHA-256**: PENDING
+After PASS, root pastes exactly one unchanged final-verification envelope bound to
+this record's path and the SHA-256 of the exact UTF-8 bytes before the
+case-sensitive `## Authorization` heading.
 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. Both round-3 findings are resolved under amended S-3/R-2 and D-8. Content in the Log no longer suppresses genuine Verification rows, and markup-only fields no longer satisfy coverage. Envelope binding remains intact.",
+  "evidence": [
+    {
+      "id": "coverage",
+      "kind": "runtime",
+      "locator": "skills/thoth-sdd/scripts/validate.mjs:709–790,999–1028 and packaged copy",
+      "claim": "Both validators accepted real grouped rows after a quoted literal comment opener or an unclosed fence in the Log. They rejected tag-only and entity-only evidence, wrapped placeholders, and rows found only inside comments or preformatted blocks. HTML-wrapped genuine evidence and inline-code pipes still passed.",
+      "basis": "observed",
+      "uncertainty": "Temporary fixtures outside the repository; adversarial Markdown was outside scope."
+    },
+    {
+      "id": "binding",
+      "kind": "runtime",
+      "locator": "skills/thoth-sdd/scripts/validate.mjs:1009–1020",
+      "claim": "Both validators rejected missing envelopes, wrong record paths, stale prefix digests, and missing S-n coverage.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "freeze",
+      "kind": "check",
+      "locator": "79f889b6545b440652d9f6aa9b8394c95c5dd0da",
+      "claim": "Verify-stage validation and all 401 independently rerun focused tests passed. The validator copies were byte-identical, the independently computed record-prefix digest matched the dispatch, and the worktree stayed clean.",
+      "basis": "observed",
+      "uncertainty": "Full suite and live evaluations were not rerun."
+    }
+  ],
+  "verification": [
+    {
+      "check": "Amended S-3/R-2: Verification isolation and concrete structural coverage",
+      "method": "Replay both round-3 counterexamples and positive controls against both validators",
+      "outcome": "pass",
+      "evidenceIds": ["coverage"],
+      "reason": "The valid record now passes and markup-only evidence fails."
+    },
+    {
+      "check": "Envelope binding, package parity, and focused regressions",
+      "method": "Run negative binding fixtures, compare validator bytes, hash the record prefix, and run focused Vitest suites",
+      "outcome": "pass",
+      "evidenceIds": ["binding", "freeze"],
+      "reason": "No regression found in the assigned repair diff."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root → validate and embed PASS → archive",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/sdd-process-unhobbling.md",
+    "reviewedRecordSha256": "020d10d965bd20083855a021949f4c36f68dbd83d5bc155359abbf60363aa11f"
+  }
+}
 ```
 
-After PASS, root pastes the Oracle's unchanged final-verification envelope here.
+Final verification: fresh Oracle subtask_thoth-oracle_1797025954876_e90065c7; rounds 1–3 FAIL repaired (5b15e76c, ec5f85bf, ab5f791b), round 4 same-gate PASS after the user-scoped R-2/S-3 amendment (D-8).
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
-- S-4: PENDING | check | evidence
-- S-5: PENDING | check | evidence
-- S-6: PENDING | check | evidence
-- S-7: PENDING | check | evidence
+- S-1, S-2: PASS | prompt-rendering, adapter, sdd-protocol and bundled-skills tests plus Pi live-grader traces | ede16297 + 5b15e76c; single ready decision with conditional consent, unanswered-fallback OKAY stays pending, autonomy rule on all five roots; Oracle R-1 pass
+- S-3: PASS | sdd-validator and sdd-archive suites with grouped, placeholder, markup-only, hidden-row and stale-digest fixtures | ea651209 + 5b15e76c + ec5f85bf + ab5f791b; Oracle round 4 R-2 pass
+- S-4: PASS | bundled-skills and prompt tests; rg scan of shipping surfaces | ede16297 + 5b15e76c; no commit-SHA field, no archive pre-run, no specialist routine
+- S-5: PASS | thoth-constitution validator | c29d7a0c; constitution 13.0.0 valid with Sync Impact Report
+- S-6: PASS | full src/agents, src/harness and evals suites with parity, build, root size caps | ca897384; 1,273 tests then 1,280 after repair; roots at or under 8,500 characters
+- S-7: PASS | plan-stage exact-title preflight and digest comparison | Source digests unchanged; deltas applied by thoth-archive
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:9e473e0a33d8045649e2e531c96fd80baa4b884ac7fe666c1276d0cc921aa13a
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:87e232acc42cf112906fca6f5c386c1344cfeb7e2e6ff2b0d9ad1e391ad23a8f
 
 Set Archive to `READY` after recording the final PASS and evidence for every S-n.
 
-**Archive**: PENDING
+**Archive**: READY

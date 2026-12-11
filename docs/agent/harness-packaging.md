@@ -302,7 +302,7 @@
   root's reply. Independently, `enable_notify_orchestrator` defaults to true
   (global/project cascade) and injects `notify_orchestrator({ message })` unless
   denied. It returns immediately, records progress/checkpoint information on the
-  task (latest five updates), and triggers no root turn or reply. Timeout checkpoint
+  task (latest five updates), and triggers no root turn or reply. A `kind: "problem"` report (missing file, broken credential, silently failing tool, environment blocker) is also recorded and wakes the root once per task without blocking the child. Timeout checkpoint
   steering uses notify only when it is in the child's verified tool selection.
   If the question channel is
   unavailable, the rendered child fallback is owned by

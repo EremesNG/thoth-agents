@@ -751,7 +751,7 @@ Other enabled children receive the question channel regardless of `tools`.
 `subagent_reply`. Independently, all four specialists receive
 `notify_orchestrator({ message })` when enabled and not denied: it returns
 immediately, records progress/checkpoint updates (latest five) on the task, and
-triggers no root turn or reply. Both flags default to true and follow the
+triggers no root turn or reply; a `kind: "problem"` report also wakes the root once per task without blocking the child. Both flags default to true and follow the
 global/project configuration cascade. Both tools are `model-only` direct calls,
 not callable from codemode scripts. Timeout checkpoint steering uses notify only
 when it is in the child's verified tool selection.

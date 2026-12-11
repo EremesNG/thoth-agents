@@ -100,4 +100,6 @@ For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty;
 
 - Optional brief `notify_orchestrator({ message: "…" })` progress/checkpoint updates return immediately, are recorded on this task, and do not trigger a root turn; root still owns progress tracking.
 
+- If available, use `notify_orchestrator({ message, kind: "problem" })` for task or environment problems (missing file, broken credential, silently failing tool, environment blocker), not progress; keep working without waiting for a reply.
+
 </role-operational-contract>

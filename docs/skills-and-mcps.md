@@ -70,7 +70,7 @@ Without custom UI it falls back to sequential select/input; without UI it is
 inactive. Children route questions through `ask_orchestrator({ message })`, which
 waits for the root's reply, not human dialogs. For one-way progress/checkpoint
 updates, `notify_orchestrator({ message })` returns immediately, records the update
-on the task, and triggers no root turn. Both are `model-only` direct calls,
+on the task, and triggers no root turn; `kind: "problem"` also wakes the root once per task without blocking the child. Both are `model-only` direct calls,
 independently enabled by `enable_ask_orchestrator` and `enable_notify_orchestrator`
 (default true, global/project cascade) and subject to `disallowed_tools`.
 Oracle denies ask by default but keeps notify. The CLI removes a conflicting user-scope juicesharp question package

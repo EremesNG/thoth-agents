@@ -128,7 +128,7 @@ root tools; unmatched globs contribute nothing when a tool/server is not registe
 globs; only Oracle denies `ask_orchestrator` by default, while all four specialists keep
 `notify_orchestrator`. Child `ask_orchestrator({ message })` carries blocking
 questions only; `notify_orchestrator({ message })` records one-way progress or
-checkpoints and returns immediately without a root turn. Both are `model-only`
+checkpoints and returns immediately without a root turn; `kind: "problem"` reports a task or environment problem and wakes the root once per task without blocking the child. Both are `model-only`
 direct calls, independently controlled by `enable_ask_orchestrator` and
 `enable_notify_orchestrator` (default true, global/project cascade) and denials. See
 [tool selection controls](docs/installation.md#configure-specialist-tools-inside-pi).

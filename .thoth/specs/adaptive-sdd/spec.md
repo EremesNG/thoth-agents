@@ -15,7 +15,7 @@ Every change MUST explore, resolve uncertainty, then classify; resolving uncerta
 
 - **GIVEN** a request with an unresolved material human-owned decision
 - **WHEN** root resolves uncertainty
-- **THEN** classification and implementation stay blocked until it is settled 
+- **THEN** classification and implementation stay blocked until it is settled
 
 ### Requirement: Classify by coordination, uncertainty, and risk
 
@@ -25,7 +25,7 @@ Work MUST be small only when resumable from the original request and `git diff` 
 
 - **GIVEN** multi-file work resumable from request and diff with no high risk
 - **WHEN** classified
-- **THEN** it is small and has no record 
+- **THEN** it is small and has no record
 
 ### Requirement: Persist one stable record only for substantial work
 
@@ -35,7 +35,7 @@ Substantial work MUST use exactly one `.thoth/changes/<id>.md` with Log, Specs, 
 
 - **GIVEN** substantial work
 - **WHEN** root creates the record
-- **THEN** only `.thoth/changes/<id>.md` exists for that change 
+- **THEN** only `.thoth/changes/<id>.md` exists for that change
 
 ### Requirement: Preserve selected review and implementation authorization
 
@@ -45,7 +45,7 @@ Substantial work MUST have a ready plan with task rows and MUST always offer Ora
 
 - **GIVEN** the ready review choice returns empty once or twice
 - **WHEN** root processes that return
-- **THEN** it repeats the same choice and does not implement dependent work 
+- **THEN** it repeats the same choice and does not implement dependent work
 
 ### Requirement: Verify independently and archive declared deltas
 
@@ -55,7 +55,7 @@ Final verification of substantial work MUST start with a fresh independent Oracl
 
 - **GIVEN** a record-bound final-verification FAIL whose blocking finding cites no R-n or S-n
 - **WHEN** root validates the envelope
-- **THEN** it is rejected as invalid, not recorded as FAIL, while a recordless small-change FAIL with an uncited blocking finding stays valid 
+- **THEN** it is rejected as invalid, not recorded as FAIL, while a recordless small-change FAIL with an uncited blocking finding stays valid
 
 ### Requirement: Keep active governance in `.thoth`
 
@@ -80,13 +80,13 @@ preserved but MUST NOT become an active workflow dependency.
 
 ### Requirement: Shape independently acceptable work units
 
-Root MUST own understanding and acceptance while applying the specific discovery ownership policy to evidence gathering. Each substantial-record task and delegated work unit across exploration, research, planning, implementation and verification MUST identify one independently acceptable outcome, concrete upstream inputs and produced result, owned writes and relevant interface boundaries, focused checks with pass evidence, and a meaningful return milestone/stop condition. A phase containing separable outcomes MUST be split before dispatch; cohesive tiny edits MUST NOT be fragmented mechanically. Missing context, ownership conflicts or material scope growth MUST return bounded evidence for root reassessment before expansion. Native lifecycle, operator settings and independent verification remain unchanged.
+Root MUST own understanding and acceptance and MAY gather evidence directly or delegate it when worthwhile. Each substantial-record task and delegated work unit MUST identify one independently acceptable outcome, concrete upstream inputs and produced result, owned writes and relevant interface boundaries, focused checks with pass evidence, and a meaningful return milestone/stop condition. A delegated phase containing separable outcomes MUST be split before dispatch; cohesive tiny edits MUST NOT be fragmented mechanically. Missing context, ownership conflicts or material scope growth MUST return bounded evidence for root reassessment before expansion. Native lifecycle, operator settings and independent verification remain unchanged.
 
 #### Scenario: Shape independently acceptable work units
 
-- **GIVEN** a planned discovery or implementation assignment contains several separately acceptable outcomes
+- **GIVEN** a planned delegated assignment containing several separately acceptable outcomes
 - **WHEN** the root prepares dispatch
-- **THEN** it separates the outcomes, records their concrete dependencies, and dispatches only ready conflict-free units with bounded ownership and return conditions
+- **THEN** it separates the outcomes, records their concrete dependencies, and dispatches only ready conflict-free units with bounded ownership and return conditions 
 
 ### Requirement: Bind final review to judged record content
 
@@ -96,7 +96,7 @@ The reviewed record digest MUST cover the exact bytes preceding the `## Authoriz
 
 - **GIVEN** a substantial record with a final Oracle PASS and matching digest
 - **WHEN** root edits only Authorization or Verification lines
-- **THEN** archive validation remains valid without a new Oracle round, and any byte change before `## Authorization` makes it stale until a fresh independent review records a new digest 
+- **THEN** archive validation remains valid without a new Oracle round, and any byte change before `## Authorization` makes it stale until a fresh independent review records a new digest
 
 ### Requirement: Closeout requires the validated Oracle envelope
 
@@ -106,7 +106,7 @@ The `archive` validator stage and archive MUST require the record's Verification
 
 - **GIVEN** a record whose Verdict field says PASS but whose embedded Oracle envelope says FAIL
 - **WHEN** `archive` stage validation runs
-- **THEN** it fails and archive is refused 
+- **THEN** it fails and archive is refused
 
 ### Requirement: Validate recordless small-change final verification
 
@@ -126,7 +126,7 @@ Root MUST be the sole author of the substantial change record through every stag
 
 - **GIVEN** a selected plan review that returns REJECT with same-intent blockers
 - **WHEN** root processes the result
-- **THEN** root edits the record itself, reruns the affected gates and requests a scoped retry review, and no Worker or Designer is assigned to change the record 
+- **THEN** root edits the record itself, reruns the affected gates and requests a scoped retry review, and no Worker or Designer is assigned to change the record
 
 ### Requirement: Plan small work in session
 
@@ -138,15 +138,15 @@ Before delegating or implementing small work, root MUST state a brief in-session
 - **WHEN** root prepares to delegate or implement it
 - **THEN** root first states the in-session scope, owner and focused verification and creates no `.thoth/changes/` record
 
-### Requirement: Route final-verification failures to implementation owners
+### Requirement: Repair final-verification failures under independent re-verification
 
-Plan review and final verification MUST remain distinct gates. When final verification fails, root MUST record the remaining acceptance-linked work (in the substantial record when one exists, otherwise in the brief in-session small plan) and, unless the user explicitly instructs direct work, MUST route repairs to the Worker or Designer owning each affected surface and MUST NOT repair the implementation itself; independent verification MUST then be retried under `Bound gate retries`. Under an explicit direct-work instruction root MAY apply the repairs but MUST NOT self-approve and MUST report unavailable independent review. When a failure reveals a material change in intent, scope or risk, root MUST reopen understanding and planning before further implementation.
+Plan review and final verification MUST remain distinct gates. When final verification fails, root MUST record the remaining acceptance-linked work (in the substantial record when one exists, otherwise in the brief in-session small plan) and MAY apply repairs itself or route them to the Worker or Designer owning each affected surface when delegation is worthwhile; the writer MUST NOT approve its own repair, and independent verification MUST then be retried under `Bound gate retries`. When a failure reveals a material change in intent, scope or risk, root MUST reopen understanding and planning before further implementation.
 
-#### Scenario: Route final-verification failures to implementation owners
+#### Scenario: Repair final-verification failures under independent re-verification
 
-- **GIVEN** final verification of a substantial change returns FAIL with implementation findings and no direct-work instruction
+- **GIVEN** final verification of a substantial change returns FAIL with implementation findings
 - **WHEN** root processes the result
-- **THEN** it records remaining work, routes repairs to the owning Worker or Designer and requests a scoped retry verification 
+- **THEN** it records remaining work, repairs directly or routes repairs to the owning Worker or Designer, and requests a scoped Oracle retry verification without self-approving 
 
 ### Requirement: Bound gate retries
 
@@ -156,7 +156,7 @@ Gate retries MUST be scoped to the prior findings ledger and repair-diff regress
 
 - **GIVEN** three consecutive final FAILs
 - **WHEN** a fourth round would start
-- **THEN** root stops and asks the user to amend, split, accept risk or continue 
+- **THEN** root stops and asks the user to amend, split, accept risk or continue
 
 ### Requirement: Commit verified work units
 
@@ -166,4 +166,4 @@ Root MUST make one local commit per verified substantial task unit and record it
 
 - **GIVEN** a verified task unit
 - **WHEN** root accepts it
-- **THEN** a local commit exists and the task row cites its SHA, with no push 
+- **THEN** a local commit exists and the task row cites its SHA, with no push

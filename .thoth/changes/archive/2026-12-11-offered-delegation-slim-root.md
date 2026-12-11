@@ -196,29 +196,86 @@ Verdict: `PASS`; Reviewed record SHA-256: 64 lowercase hex characters hashing
 exact UTF-8 bytes before the case-sensitive `## Authorization` heading. Use
 exactly one SHA field line; put notes on separate lines below the fields.
 
-**Reviewer**: PENDING
-**Independent from implementer**: PENDING
-**Verdict**: PENDING
-**Reviewed record SHA-256**: PENDING
+**Reviewer**: oracle
+**Independent from implementer**: Yes
+**Verdict**: PASS
+**Reviewed record SHA-256**: 14c6ab3994aff2cbec993438efed63afb38be3db09a16e04012d3dbe074e15ac
+Round 1 FAIL (R-2) repaired in fe47b069; round 2 same-gate PASS (task subtask_thoth-oracle_1797018848731_56c8908a), thoth-gate-verdict valid, recordDigest match.
 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS on round 2. All three prior R-2 findings and the documentation caution are resolved. No blocking regression found in the repair diff.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "rendered prompts",
+      "locator": "src/agents/prompt-sections.ts:150–154,200–204,218–239; all five shipped roots",
+      "claim": "Every root explicitly rejects nonhuman text as user authorization, even in the user role, and requires dependent tool calls to be emitted in a later message. Native question tools and gate-verdict checks still render correctly. Root lengths: OpenCode 7807, Codex 8431, Codex hook 8354, Claude 7841, Pi 8497.",
+      "basis": "observed",
+      "uncertainty": "Static render verification; no live model behavior tested."
+    },
+    {
+      "id": "E2",
+      "kind": "Pi prompt and documentation",
+      "locator": "src/agents/prompt-dialects.ts:316–320; docs/agent/agents-and-delegation.md:70–75",
+      "claim": "Pi requires one direct, unbatched launch per fresh assignment. Run and continuation default to background without inheriting mode; blocking task mode requires an explicit request to wait. The guide now requires plan-review mode:\"record\".",
+      "basis": "observed",
+      "uncertainty": "No live Pi session exercised."
+    },
+    {
+      "id": "E3",
+      "kind": "executed checks",
+      "locator": "git diff f9ea2136..922a9dd5; focused Vitest suite; typecheck; SDD verify validator",
+      "claim": "371 tests passed across 9 files, including generated integration parity. Typecheck, diff check and verify-stage validation passed. Independently hashing the exact record-prefix bytes produced the digest below.",
+      "basis": "observed",
+      "uncertainty": "The full suite and build were not rerun in this retry."
+    }
+  ],
+  "verification": [
+    {
+      "check": "Prior R-2 findings and documentation caution",
+      "method": "Compare the repair diff and assert the restored rules in the rendered roots and guide",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2"],
+      "reason": "All findings are resolved and all roots remain within 8500 characters."
+    },
+    {
+      "check": "Repair-diff regressions and record binding",
+      "method": "Run focused tests, integration parity, typecheck and verify validation; hash the record prefix independently",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E3"],
+      "reason": "Gate safeguards remain in the rendered prompts, generated artifacts match, and the record digest agrees."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "root → archive-stage validation",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/offered-delegation-slim-root.md",
+    "reviewedRecordSha256": "14c6ab3994aff2cbec993438efed63afb38be3db09a16e04012d3dbe074e15ac"
+  }
+}
 ```
 
 After PASS, root pastes the Oracle's unchanged final-verification envelope here.
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
-- S-4: PENDING | check | evidence
-- S-5: PENDING | check | evidence
-- S-6: PENDING | check | evidence
+- S-1: PASS | offered-delegation assertions in src/agents/prompt-rendering.test.ts, adapter and agent-routing tests; legacy-phrase rg scan on shipping surfaces | f3d96f65 + fe47b069; focused suite 1,085 tests green; Oracle R-1/R-3 pass
+- S-2: PASS | size caps 8,500 in prompt-rendering.test.ts (roots + Codex hook) | OpenCode 7,807 / Codex 8,431 / Codex hook 8,354 / Claude 7,841 / Pi 8,497 chars
+- S-3: PASS | boundary block from 198ba304 unchanged and green on all five roots, plus restored injected-input/tool-ordering/Pi-dispatch assertions | Oracle round 2 R-2 pass
+- S-4: PASS | sdd-protocol.test.ts, bundled-skills.test.ts, evals/contracts.test.ts | 2bcc20fe; contract evals 29/29; parity green after sync
+- S-5: PASS | generate-integration-packages.test.ts parity, build, rg scan | c3cae2e8 + fe47b069; build and parity pass; no legacy phrases on shipping surfaces
+- S-6: PASS | validate.mjs --through plan exact-title preflight; Source digests unchanged | 1743445d; deltas applied by thoth-archive at archive
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:252c78b9952c74c5c4547bc7178d3c666d6ea6ab5dde6d8498d1d08a021db872
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:e0b34a4b4a67d3d44f2946b0a2bd28121830deb6933a785518934a36e32cf958
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:8d7a9351706b54dadb7a6d0935fd4f71756db74239ab7889aa4f0ee08705c554
 
 Set Archive to `READY` after recording the final PASS and evidence for every S-n.
 
-**Archive**: PENDING
+**Archive**: READY

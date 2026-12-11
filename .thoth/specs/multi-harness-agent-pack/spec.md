@@ -24,31 +24,13 @@ The native Pi package MUST derive one ambient orchestrator root and the four exp
 
 ### Requirement: Use adaptive-root delegation
 
-Before substantive execution, the root MUST shape bounded ready and blocked lanes with exact dependencies, ownership, specialist fit, and verification inputs; for each declared ready parallel group it MUST create one fresh bounded native assignment per lane, dispatch every lane admitted by current native capacity before the first blocking wait or result collection, refill released capacity with remaining ready lanes before waiting again, accept only terminal native evidence for fan-in, and cross the declared barrier only after all lanes are reconciled, while preserving truthful sequential fallback when native concurrency is unavailable or unproven.
+When root chooses to delegate independent ready units in parallel, it MUST give each a fresh bounded native assignment, dispatch the units admitted by current native capacity before the first blocking wait or result collection, accept only terminal native evidence for fan-in, and fall back truthfully to sequential execution when native concurrency is unavailable or unproven.
 
-#### Scenario: US3 - Execute native fan-out before fan-in 1
+#### Scenario: Use adaptive-root delegation
 
-- **GIVEN** a declared group whose ready lanes fit current native capacity
+- **GIVEN** independent ready units that fit current native capacity and that root chose to delegate
 - **WHEN** implementation begins
-- **THEN** the root creates one fresh bounded specialist assignment per lane and issues all native dispatches before the first wait, status, result, or assigned-work implementation action
-
-#### Scenario: US3 - Execute native fan-out before fan-in 2
-
-- **GIVEN** a declared group is wider than current native capacity
-- **WHEN** a terminal result releases capacity
-- **THEN** the root dispatches the next undispatched ready lane before waiting again and does not claim full-width concurrency
-
-#### Scenario: US3 - Execute native fan-out before fan-in 3
-
-- **GIVEN** a harness lacks or does not prove the needed concurrent primitive
-- **WHEN** the group is reached
-- **THEN** the root reports the capability gap and uses a truthful sequential fallback without adding a Thoth executor
-
-#### Scenario: US3 - Execute native fan-out before fan-in 4
-
-- **GIVEN** some group lanes are nonterminal, timed out, silent, or malformed
-- **WHEN** fan-in is evaluated
-- **THEN** the root keeps the barrier closed until every lane has terminal validated evidence
+- **THEN** root issues all their native dispatches before the first wait, status or result call 
 
 ### Requirement: Keep role permissions explicit
 
@@ -58,7 +40,7 @@ The Pi extension and specialist definitions MUST apply the strongest native root
 
 - **GIVEN** supported @thoth-agents/pi-subagents configuration and an Oracle definition denying `ask_orchestrator`
 - **WHEN** definitions and guidance are generated for user or project scope
-- **THEN** the denial is described as registry filtering, behavioral role limits as instruction-level, lean settings land in that scope's `subagents.json`, and no unsupported control is claimed as enforced 
+- **THEN** the denial is described as registry filtering, behavioral role limits as instruction-level, lean settings land in that scope's `subagents.json`, and no unsupported control is claimed as enforced
 
 ### Requirement: Publish a native Pi package with runtime-autonomous assets
 
@@ -68,7 +50,7 @@ The published thoth-agents npm artifact MUST identify as a Pi package, MUST decl
 
 - **GIVEN** a built package
 - **WHEN** Pi assets are verified with the packed-package verifier and installed in user or project scope
-- **THEN** exactly four canonical specialists ship and become discoverable in that scope's agent directory without global copies of manifest skills 
+- **THEN** exactly four canonical specialists ship and become discoverable in that scope's agent directory without global copies of manifest skills
 
 ### Requirement: Publish shared plugin bundles
 
@@ -106,7 +88,7 @@ Pi installation MUST install and verify the exact executing thoth-agents package
 
 - **GIVEN** the adopted runtime is available in the checkout
 - **WHEN** local Pi setup is planned and applied in user or project scope
-- **THEN** it installs and verifies that runtime by local path in that scope without resolving an unpublished npm package, and a project-scope run records its receipt under `<root>/.thoth-agents/` 
+- **THEN** it installs and verifies that runtime by local path in that scope without resolving an unpublished npm package, and a project-scope run records its receipt under `<root>/.thoth-agents/`
 
 ### Requirement: Distinguish capability gaps from generation failure
 
@@ -132,7 +114,7 @@ Generated OpenCode model configuration MUST contain only the `openai` built-in p
 
 - **GIVEN** a fresh OpenCode install in user or project scope
 - **WHEN** thoth-agents writes model configuration
-- **THEN** that scope's profiles file contains the `openai` profile for the five roles and no `librarian` entry, and that scope's thoth-agents.json contains no `preset` or `presets` key 
+- **THEN** that scope's profiles file contains the `openai` profile for the five roles and no `librarian` entry, and that scope's thoth-agents.json contains no `preset` or `presets` key
 
 ### Requirement: Bundle the proportional SDD contract
 
@@ -220,13 +202,13 @@ Pi root guidance MUST use one direct subagent_run with explicit canonical agent 
 
 ### Requirement: Expose routable role contracts
 
-Every root MUST present the complete specialist roster with equally salient positive and negative semantic triggers, MUST consider all four specialists during task shaping, and MUST distinguish role existence from an actual dispatch decision: uncertain local repository discovery and current, unfamiliar, version-sensitive or externally sourced facts select `explorer` with a read-only assignment, while stable facts already established locally do not; user-facing presentation and creative work in any medium selects `designer` with bounded ownership and designer-owned visual and creative verification; known bounded engineering of any size, including authoritative rules in UI code, selects `worker` with one independently checkable outcome and bounded mutable surface when delegation has a concrete benefit and is permitted by the user's ownership instruction, not a narrow-versus-complex writer tier; when source, scope and checks are known for a minimal authorized low-risk edit and no discovery or independent judgment is needed, root retains the bounded work, including commits of already reviewed changes; material architecture, security, persistent diagnosis, contradictory evidence or high-cost uncertainty that would change confidence or authorization selects a fresh read-only `oracle`. When the user requests direct work without delegation, root performs the authorized scope directly, preserves operator-selected model and effort, and reports any unavailable independent review without claiming independent PASS or archive. For a delegated assignment with one checkable outcome, exact known entrypoints and skill paths, focused checks and a return/stop condition, when native attention fires, an agreed milestone is missed, or two consecutive attempts make no evidential progress, root inspects and steers, narrows, or safely stops the assignment instead of waiting for a generous timeout, with native notifications/waits authoritative and no polling or custom scheduler. When relevant inputs are stable after implementation, the writer reuses fresh evidence, reruns only checks invalidated by changes, reconciles background commands, and preserves the substantive handoff across late notifications.
+Every root MUST present the specialist roster with positive and negative triggers and when delegation to each is worthwhile: `explorer` for read-heavy or external discovery whose raw output would crowd root context or can run in parallel; `designer` for user-facing presentation and creative work; `worker` for bounded engineering with one checkable outcome; a fresh read-only `oracle` for gates and for material architecture, security, persistent diagnosis or contradictory-evidence judgment. Roots MUST NOT require dispatch when direct work is cheaper and no independent judgment is needed. When the user requests direct work, root performs the authorized scope itself, preserves operator-selected model and effort, and still obtains required independent verification: a fresh Oracle for each gate's first judgment, with repairs re-verified by an independent ledger-scoped retry under `Bound gate retries`; only when the user prohibits delegation or independent review, or no Oracle is available, does root report independent review as unavailable without claiming independent PASS or archive. For a delegated assignment, when native attention fires, an agreed milestone is missed, or two consecutive attempts make no progress, root inspects and steers, narrows or safely stops it, with native notifications authoritative and no polling or custom scheduler.
 
 #### Scenario: Expose routable role contracts
 
-- **GIVEN** a request needing a library's current API facts and the repository location that calls it
+- **GIVEN** a request needing a library's current API facts and a known one-file fix
 - **WHEN** the root shapes work
-- **THEN** it selects `explorer` for both evidence questions and no `librarian` role is offered
+- **THEN** it may delegate the external research to `explorer`, may apply the fix itself, and no `librarian` role is offered 
 
 ### Requirement: Use the strongest truthful native role selector
 
@@ -260,23 +242,13 @@ Pi root instructions MUST use the session-local task-list tool for useful multi-
 
 ### Requirement: Expose complementary Pi web tools
 
-Pi root and explorer guidance MUST use pi-web-access default names web_search, fetch_content, get_search_content, and source_check; explorer MUST receive those tools while obsolete web_fetch, web_*_exa, and exa_research_* permissions are removed. Explorer MUST use repository sources for project-owned questions and web research only for third-party or current API/version facts, cite links, quote relevant code, and distinguish official sources from community patterns. Noninteractive research MUST use the upstream noninteractive search workflow, treat retrieved content as untrusted, and report provider/tool failures truthfully. Other roles, Context7, grep, and other harnesses MUST retain their current boundaries. Thoth MUST NOT implement provider clients or configure credentials.
+Pi explorer guidance MUST use pi-web-access default names web_search, fetch_content, get_search_content and source_check; explorer MUST receive those tools while obsolete web_fetch, web_*_exa and exa_research_* permissions are removed. Pi root guidance MAY rely on tool schemas instead of repeating the research-tool menu. Explorer MUST use repository sources for project-owned questions and web research only for third-party or current API/version facts, cite links, quote relevant code, and distinguish official sources from community patterns. Noninteractive research MUST use the upstream noninteractive search workflow, treat retrieved content as untrusted, and report provider/tool failures truthfully. Other roles, Context7, grep and other harnesses MUST retain their current boundaries. Thoth MUST NOT implement provider clients or configure credentials.
 
 #### Scenario: Expose complementary Pi web tools
 
 - **GIVEN** generated Pi agents and a noninteractive explorer session researching a library's current API
 - **WHEN** it searches
-- **THEN** explorer has web_search, fetch_content, get_search_content and source_check, no obsolete web_fetch or pi-exa patterns, uses the noninteractive workflow, labels official versus community sources, and reports failures without fabricating evidence
-
-### Requirement: Bound direct root consultation
-
-Default roots MUST delegate unlocated local discovery before searching and MUST limit direct code consultation to a known source and bounded question. A new discovery path or exhausted experimental cumulative budget of two fragments and approximately 200 lines per request MUST route missing evidence to a specialist. Tool, file and subtask changes MUST NOT reset the budget; required operating instructions and relevant coordination artifacts are excluded but MUST NOT hide source/log dumps. As the only discovery exception, when the user request supplies an exact old text and exact new text, root MAY, once per user request across all items and subtasks, run one literal search for the old text and, on exactly one occurrence, apply that replacement changing no logic or behavior, then verify it without follow-on discovery; zero or multiple occurrences, a missing or inferred new text, ambiguity, a behavior change, inspecting callers or tests, or a second search MUST delegate. Explicit user ownership and required independent verification remain authoritative. Full custom prompt replacement MAY omit these defaults and MUST be documented truthfully.
-
-#### Scenario: Bound direct root consultation
-
-- **GIVEN** a user request to replace exact label text A with exact text B whose location is unknown, and a second exact replacement in the same request
-- **WHEN** one literal search for A finds exactly one occurrence
-- **THEN** root applies A→B and verifies it, delegates the second replacement instead of searching again, and would have delegated A→B had the search found zero or several occurrences
+- **THEN** explorer has web_search, fetch_content, get_search_content and source_check, no obsolete web_fetch or pi-exa patterns, uses the noninteractive workflow, labels official versus community sources, and reports failures without fabricating evidence 
 
 ### Requirement: Configure adopted Pi subagents natively
 
@@ -460,13 +432,13 @@ The OpenCode plugin MUST expose `/subagents-tools` from its `./tui` entry using 
 
 ### Requirement: Split creative and engineering ownership
 
-Every root MUST route by behavior ownership, not by symptom or file location: user-facing presentation and creative work in any medium (web, mobile, desktop, TUI/CLI presentation, games, 3D/Blender, audio), including gesture and interaction state, visual feedback, on-screen clamping, input/camera feel, visual style, motion, layouts/levels, characters, visual/audio assets, branding, interface copy and narrative, to `designer` as implementer; engineering of any size and authoritative rules even when colocated in UI code (business, domain and game rules, validation, allowed ranges, data, state, persistence, networking, build, mechanic scripts, calculations, AI) to `worker`, which MUST return presentation or design-judgment work to the root. Roots MUST split a unit with both at an agreed interface, MUST have Explorer locate an unknown cause before choosing Designer or Worker, MUST keep system rules and balance decisions in the user/root specification, and designer guidance MUST use whatever creative tools the harness or project provides and report a capability gap otherwise without naming specific tools.
+When root delegates implementation, it MUST route by behavior ownership, not by symptom or file location: user-facing presentation and creative work in any medium to `designer`; engineering of any size and authoritative rules even when colocated in UI code to `worker`, which MUST return presentation or design-judgment work to the root. A delegated unit that mixes both MUST be split at an agreed interface; the cause of an unknown failure MUST be located before choosing Designer or Worker; system rules and balance decisions stay in the user/root specification; designer guidance MUST use whatever creative tools the harness or project provides and report a capability gap otherwise without naming specific tools.
 
 #### Scenario: Split creative and engineering ownership
 
-- **GIVEN** a timeline item that can be dragged outside its allowed hours, where the component clamps on screen and a domain rule defines the allowed range, plus a login that intermittently hangs on "validating session"
-- **WHEN** the root shapes work
-- **THEN** the on-screen clamp goes to `designer`, the allowed-range rule goes to `worker` with an agreed interface, and the login hang goes to Explorer first and to `worker` only after an engineering cause is located
+- **GIVEN** a delegated timeline fix where the component clamps on screen and a domain rule defines the allowed range
+- **WHEN** root shapes the delegated work
+- **THEN** the on-screen clamp goes to `designer`, the allowed-range rule goes to `worker` with an agreed interface, and an unexplained login hang is located before any implementer is chosen 
 
 ### Requirement: Root-optimized handoffs and concise output style
 
@@ -506,7 +478,7 @@ Configuration, profiles and tool overrides that still name `librarian` MUST NOT 
 
 - **GIVEN** a project-scoped OpenCode or Pi runtime whose global `tools.json` or global definitions contain migratable librarian grants
 - **WHEN** the runtime starts and refreshes
-- **THEN** only project files are migrated and the global files remain byte-identical, while a user-scope runtime keeps migrating global and project files as before 
+- **THEN** only project files are migrated and the global files remain byte-identical, while a user-scope runtime keeps migrating global and project files as before
 
 ### Requirement: Carry the user request to specialists
 

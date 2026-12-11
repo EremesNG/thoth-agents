@@ -34,22 +34,22 @@ Every canonical dispatch MUST support `none`, `recall`, or `observe` authorizati
 - **WHEN** memory is used
 - **THEN** `.thoth/` remains canonical and thoth-mem is not used as a mirror of project work
 
-### Requirement: Root coordinates and specialists execute by default
+### Requirement: Root delegates when worthwhile
 
-Shipped root instructions on every harness MUST present specialist execution of discovery for unlocated source, external research and substantive implementation as the default, MUST present root direct work only as bounded exceptions, including the single request-wide literal-edit exception for a user-supplied exact old→new replacement, MUST state that project navigation rules govern the assigned investigator rather than making root the investigator, and MUST state that provider memory recall is not source discovery and may precede dispatch.
+Shipped root instructions on every harness MUST present specialist delegation as available rather than mandatory, MUST state when it is worthwhile (parallel independent work, isolating noisy or large context, independent judgment and gates, a separate writer for a distinct surface), MUST let root read, search, implement and repair directly otherwise, and MUST keep a fresh independent Oracle for each gate's first judgment, including mandatory substantial final verification even when root wrote the change, with repairs re-verified by an independent ledger-scoped retry under `Bound gate retries`; selected plan review remains optional.
 
-#### Scenario: Root coordinates and specialists execute by default
+#### Scenario: Root delegates when worthwhile
 
 - **GIVEN** a root prompt rendered for any supported harness
-- **WHEN** the task needs discovery of unlocated local source other than one literal search for a user-supplied exact old text with its exact new text
-- **THEN** the prompt directs root to dispatch Explorer without preliminary reads, search, shell inspection or CodeGraph queries, while still permitting memory recall before dispatch
+- **WHEN** root locates and implements a substantial change itself without dispatching Explorer or Worker
+- **THEN** the prompt still requires a fresh independent Oracle final verification before PASS or archive 
 
 ### Requirement: Planning authorship stays with root on every harness
 
-Shipped root instructions on every harness MUST present change-record authorship and plan-review repair as root work outside specialist-default execution and direct-work allowances, MUST present specialists during planning only as context sources within their role scope, and write-capable specialist instructions MUST exclude `.thoth/changes/` records from assignable surfaces.
+Shipped root instructions on every harness MUST present change-record authorship and plan-review repair as root work, MUST present specialists during planning only as context sources within their role scope, and write-capable specialist instructions MUST exclude `.thoth/changes/` records from assignable surfaces.
 
 #### Scenario: Planning authorship stays with root on every harness
 
 - **GIVEN** a root prompt rendered for any supported harness and a plan review that returned REJECT
 - **WHEN** root needs the record corrected
-- **THEN** the prompt directs root to edit the record itself and Worker or Designer instructions refuse `.thoth/changes/` writes
+- **THEN** the prompt directs root to edit the record itself and Worker or Designer instructions refuse `.thoth/changes/` writes 

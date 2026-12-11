@@ -15,6 +15,7 @@ import {
 import { SubagentStructuredError } from '../error-metadata.js';
 import { resolveSubagentsHistoryHome } from '../history.js';
 import { resolveEffectiveSubagentProfile } from '../profile-resolver.js';
+import { budgetPrompt } from '../time-budget.js';
 import {
   hasToolGlob,
   matchesToolPattern,
@@ -970,6 +971,7 @@ export async function runSdkSubagent(
     config,
     signal,
     effectiveProfile,
+    timeBudget,
     nested_session_path,
     continuation,
     registerLiveBridge,
@@ -1065,8 +1067,10 @@ export async function runSdkSubagent(
     ? { tools: mcpTools, exclusions }
     : undefined;
   const systemPrompt = definition.instructions;
-  const prompt =
+  const basePrompt =
     continuation?.prompt ?? buildPrompt(definition, task, context, tools);
+  const budget = budgetPrompt(timeBudget);
+  const prompt = budget ? `${basePrompt}\n\n${budget}` : basePrompt;
   onActivity?.({
     persist: true,
     message: continuation

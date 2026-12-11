@@ -51,6 +51,10 @@ export const renderSubagentExtendResult = iconAwareRenderer(
       `task_id: ${details.task_id}`,
       `added: ${details.added_ms}ms ${resolveIcon('separator', '·')} extensions remaining: ${details.extensions_remaining}`,
     ];
+    const childNotice = details.child_notice
+      ? `child_notice: ${details.child_notice}`
+      : undefined;
+    if (childNotice) lines.push(themeDim(theme, childNotice));
     if (expanded) {
       lines.push(
         themeDim(theme, `extensions used: ${details.extensions_used}`),
@@ -68,7 +72,7 @@ export const renderSubagentExtendResult = iconAwareRenderer(
           `+${details.added_ms}ms`,
           `${details.extensions_remaining} left`,
         ],
-        body: [],
+        body: childNotice ? [childNotice] : [],
       },
       theme,
       ...renderState,

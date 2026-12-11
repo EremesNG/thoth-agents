@@ -54,6 +54,7 @@ import {
   resolveEffectiveSubagentProfile,
 } from './profile-resolver.js';
 import { sdkSubagentRunner } from './runner.js';
+import { budgetMinutes, budgetTimestamp } from './time-budget.js';
 import type {
   EffectiveSubagentProfile,
   LiveSteeringBridge,
@@ -1351,6 +1352,16 @@ export class SubagentManager {
     };
   }
 
+  private deadlineCeiling(startedAt: number, config: SubagentsConfig): number {
+    return (
+      startedAt +
+      Math.max(
+        config.timeout_ms,
+        config.max_total_timeout_ms ?? DEFAULT_MAX_TOTAL_TIMEOUT_MS,
+      )
+    );
+  }
+
   extendDeadline(
     taskId: string,
     extraMs: number | undefined,
@@ -1381,14 +1392,8 @@ export class SubagentManager {
     const previous = task.timeout_deadline_at!;
     if (Date.now() >= previous)
       throw new Error('The execution deadline has already elapsed.');
-    const deadline = Math.min(
-      previous + extra,
-      task.timeout_started_at! +
-        Math.max(
-          config.timeout_ms,
-          config.max_total_timeout_ms ?? DEFAULT_MAX_TOTAL_TIMEOUT_MS,
-        ),
-    );
+    const ceiling = this.deadlineCeiling(task.timeout_started_at!, config);
+    const deadline = Math.min(previous + extra, ceiling);
     if (deadline <= previous)
       throw new Error('Maximum total timeout ceiling already reached.');
     task.timeout_deadline_at = deadline;
@@ -1408,7 +1413,40 @@ export class SubagentManager {
       extensions_remaining:
         (config.max_timeout_extensions ?? DEFAULT_MAX_TIMEOUT_EXTENSIONS) -
         task.timeout_extensions_used,
+      childNotice: this.sendDeadlineNotice(
+        task,
+        ownerSession,
+        deadline,
+        ceiling,
+      ),
     };
+  }
+
+  private async sendDeadlineNotice(
+    task: SubagentTask,
+    ownerSession: string,
+    deadline: number,
+    ceiling: number,
+  ): Promise<'sent' | 'skipped'> {
+    if (
+      (task.effective_mode ?? task.mode) !== 'background' ||
+      !this.liveStates.get(task.id)?.bridge?.supported
+    )
+      return 'skipped';
+    const deadlineAt = budgetTimestamp(deadline);
+    const ceilingAt = budgetTimestamp(ceiling);
+    if (!deadlineAt || !ceilingAt) return 'skipped';
+    try {
+      const result = await this.sendMessage({
+        task_id: task.id,
+        session_id: ownerSession,
+        message: `Time budget updated: deadline extended to ${deadlineAt}; hard ceiling ${ceilingAt}.`,
+      });
+      // This is steering acceptance, not acknowledgement by the model.
+      return result.status === 'rejected' ? 'skipped' : 'sent';
+    } catch {
+      return 'skipped';
+    }
   }
 
   private armDeadline(
@@ -1461,13 +1499,17 @@ export class SubagentManager {
               if (!this.isAttentionCurrent(task.id, attempt, generation))
                 return;
               if (task.notify_orchestrator_available === true) {
+                const now = Date.now();
+                const elapsed = budgetMinutes(now - task.timeout_started_at!);
+                const remaining = budgetMinutes(
+                  task.timeout_deadline_at! - now,
+                );
                 try {
                   // Steering is best-effort: transport must not hold attention.
                   void this.sendMessage({
                     task_id: task.id,
                     session_id: task.session_id,
-                    message:
-                      'Please report a concise checkpoint (done, pending, touched files) through notify_orchestrator({ message: "..." }), then continue working. This is a checkpoint request, not a stop instruction.',
+                    message: `Time budget: ${elapsed} elapsed; ${remaining} remaining. Please report a concise checkpoint (done, pending, touched files) through notify_orchestrator({ message: "..." }), then continue working. This is a checkpoint request, not a stop instruction.`,
                   }).catch(() => {});
                 } catch {}
               }
@@ -2085,8 +2127,10 @@ export class SubagentManager {
         task.started_at = nowIso();
         // Publish deadline metadata with the first running snapshot, not later
         // during a heartbeat that has no lifecycle update.
-        task.timeout_started_at = Date.parse(task.started_at);
-        task.timeout_deadline_at = task.timeout_started_at + config.timeout_ms;
+        const timeoutStartedAt = Date.parse(task.started_at);
+        const timeoutCeilingAt = this.deadlineCeiling(timeoutStartedAt, config);
+        task.timeout_started_at = timeoutStartedAt;
+        task.timeout_deadline_at = timeoutStartedAt + config.timeout_ms;
         task.timeout_extensions_used = 0;
         task.timeout_deadline_generation = 1;
         task.timeout_max_extensions =
@@ -2251,6 +2295,15 @@ export class SubagentManager {
             config,
             signal: controller.signal,
             effectiveProfile: activeProfile,
+            get timeBudget() {
+              // The process path reads this when it sends the start frame,
+              // after readiness (the root can extend during startup).
+              return {
+                startedAt: timeoutStartedAt,
+                deadlineAt: task.timeout_deadline_at!,
+                ceilingAt: timeoutCeilingAt,
+              };
+            },
             nested_session_path: activeNestedSessionPath,
             continuation: activeContinuationPrompt
               ? {

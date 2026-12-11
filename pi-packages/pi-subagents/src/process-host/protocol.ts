@@ -25,6 +25,7 @@ export type RunInput = Pick<
   | 'context'
   | 'cwd'
   | 'config'
+  | 'timeBudget'
   | 'nested_session_path'
   | 'continuation'
 > & {

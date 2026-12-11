@@ -36,6 +36,7 @@ function startInput(input: Parameters<SubagentRunner>[0]): RunInput {
     cwd,
     ctx,
     config,
+    timeBudget,
     nested_session_path,
     continuation,
   } = input;
@@ -77,6 +78,7 @@ function startInput(input: Parameters<SubagentRunner>[0]): RunInput {
     taskId,
     context,
     config,
+    timeBudget,
     continuation,
     cwd: path.resolve(cwd),
     nested_session_path:

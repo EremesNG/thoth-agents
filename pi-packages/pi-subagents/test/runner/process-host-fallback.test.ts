@@ -273,6 +273,26 @@ it('fails only the running attempt with a structured error naming an unknown fra
   expectWireHostGone();
 }, 20_000);
 
+it('sends the current deadline when a background task is extended before its host is ready', async () => {
+  const { manager, start, result } = await fixture();
+  const launched = deferred<void>();
+  const ready = deferred<Ready>();
+  const host = hostFixture(ready.promise);
+  launch.mockImplementationOnce(async () => {
+    launched.resolve();
+    return host;
+  });
+
+  const taskId = await start();
+  await launched.promise;
+  const extended = manager.extendDeadline(taskId, 120_000, 'owner');
+  ready.resolve(readyFrame(1));
+  expect(await result(taskId)).toMatchObject({ status: 'completed' });
+  expect(host.run.mock.calls[0][0].timeBudget?.deadlineAt).toBe(
+    extended.deadline_at,
+  );
+});
+
 it('closes a host that misses its ready deadline and runs the attempt inline', async () => {
   const { start, result } = await fixture();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
@@ -484,9 +504,8 @@ it('does not replay a ready host provider error inline and uses the configured m
       partial_result_available: false,
     }),
   );
-  launch
-    .mockResolvedValueOnce(primary)
-    .mockResolvedValueOnce(fallbackModelHost());
+  const fallback = fallbackModelHost();
+  launch.mockResolvedValueOnce(primary).mockResolvedValueOnce(fallback);
 
   const details = await result(await start());
   expect(details).toMatchObject({
@@ -498,6 +517,13 @@ it('does not replay a ready host provider error inline and uses the configured m
   });
   expect(details).not.toHaveProperty('cleanup_diagnostics');
   expect(launch).toHaveBeenCalledTimes(2);
+  const { timeBudget } = primary.run.mock.calls[0][0];
+  expect(timeBudget).toEqual({
+    startedAt: details?.timeout_started_at,
+    deadlineAt: details?.timeout_deadline_at,
+    ceilingAt: details!.timeout_started_at! + 3_600_000,
+  });
+  expect(fallback.run.mock.calls[0][0].timeBudget).toEqual(timeBudget);
 });
 
 it('keeps the startup diagnostic visible when an inline provider failure switches models', async () => {

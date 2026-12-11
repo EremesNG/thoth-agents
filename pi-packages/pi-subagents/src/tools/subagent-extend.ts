@@ -27,14 +27,15 @@ export function createSubagentExtendTool(manager: SubagentManager) {
       ctx: any,
     ) {
       try {
-        const result = manager.extendDeadline(
+        const { childNotice, ...result } = manager.extendDeadline(
           params.task_id,
           params.extra_ms,
           sessionIdFromToolContext(ctx),
         );
+        const child_notice = await childNotice;
         return ok(
-          `Extended ${result.task_id} by ${result.added_ms}ms; extensions remaining: ${result.extensions_remaining}.`,
-          result,
+          `Extended ${result.task_id} by ${result.added_ms}ms; extensions remaining: ${result.extensions_remaining}. child_notice: ${child_notice}.`,
+          { ...result, child_notice },
         );
       } catch (error) {
         return fail(error);

@@ -576,6 +576,8 @@ export type SubagentRunner = (input: {
   config: SubagentsConfig;
   signal: AbortSignal;
   effectiveProfile?: EffectiveSubagentProfile;
+  /** Manager-owned execution window in Unix milliseconds. */
+  timeBudget?: { startedAt: number; deadlineAt: number; ceilingAt: number };
   nested_session_path?: string;
   continuation?: {
     prompt: string;

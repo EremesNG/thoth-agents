@@ -1,17 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: 11.0.0 -> 12.0.0
-- Modified principles: Principle 3 removes the `librarian` role (merged into `explorer`, which now covers local and external evidence), leaving a five-role pack, and restates designer ownership (user-facing presentation and creative work in any medium) and worker ownership (engineering of any size, including authoritative rules in UI code).
+- Version change: 12.0.0 -> 13.0.0
+- Modified principles: Principle 1 lets independent work continue while a human-owned decision stays unresolved. Principle 2 keeps one local commit per verified substantial unit but drops commit SHAs from the record. Principle 3 scopes designer/worker ownership to delegated assignments (root may write directly), replaces the always-offer plan review and separate Implement/Stop offer with one ready decision (Implement / Review plan, then implement if OKAY / Stop), replaces the three-answerless-returns rule with the unanswered-question autonomy rule, and updates archive authorization provenance. Principle 4 makes the embedded final-verification envelope the sole verdict/digest authority and allows evidence rows covering several S-n.
 - Added sections: None
 - Removed sections: None
-- Templates: ✅ skills/thoth-constitution/templates/constitution.md (names no roster; unchanged); ⏳ role prompts, generated plugin/Pi assets and docs (propagated by change unify-explorer-specialist-prompts)
-- Follow-up TODOs: Complete propagation in change unify-explorer-specialist-prompts
+- Templates: ⏳ skills/thoth-constitution/templates/constitution.md, skills/thoth-sdd/** (SKILL.md, references, templates/change.md, scripts/validate.mjs), skills/plan-reviewer, skills/thoth-archive, src/harness/core/sdd.ts, root prompts, generated plugin/Pi assets and docs (propagated by change sdd-process-unhobbling)
+- Follow-up TODOs: Complete propagation in change sdd-process-unhobbling
 -->
 # thoth-agents Project Constitution
 
-**Version**: 12.0.0<br>
+**Version**: 13.0.0<br>
 **Ratified**: 2026-06-16<br>
-**Last amended**: 2026-12-02
+**Last amended**: 2026-12-11
 
 ## Principles
 
@@ -29,7 +29,8 @@ destructive decisions remain human-owned. An unresolved material decision MUST
 block classification and implementation; routine technical assumptions MUST be
 bounded by evidence and accepted intent. Missing facts and secrets MUST NOT be
 fabricated. When a human-owned choice remains unresolved, a safe recommendation
-MUST defer it and preserve the unresolved state.
+MUST defer it and preserve the unresolved state; work that does not depend on it
+continues.
 
 ### 2. Proportional SDD and classification
 
@@ -50,9 +51,10 @@ Small, clear, low-risk work MUST use test-first implementation and focused
 verification without a persistent change record. Substantial work MUST use only
 `.thoth/changes/<id>.md`, with a safe lowercase kebab-case ID, holding Log
 (starting with the verbatim request), Specs (numbered S-n acceptance), Decisions,
-Risks (named R-n high-risk changes), Deltas, Plan (task rows with commits),
-Authorization, and Verification. Root commits each verified substantial task unit
-locally; push, PR, and merge require separate authorization. A patch-sized
+Risks (named R-n high-risk changes), Deltas, Plan (one task row per acceptable
+outcome), Authorization, and Verification. Root commits each verified substantial
+task unit locally without recording commit SHAs in the record; push, PR, and
+merge require separate authorization. A patch-sized
 change may still require planning when its coordination impact, uncertainty, or
 risk warrants it. No change alias, duplicate record, sidecar report, evidence
 directory, or generated process tool is permitted. Package versions MUST NOT be
@@ -62,41 +64,42 @@ auto-incremented as part of workflow execution.
 
 The pack contains `orchestrator`, `explorer`, `oracle`, `designer`, and
 `worker`. Explorer (local and external evidence) and Oracle are read-only;
-designer owns user-facing presentation and creative work in any medium; worker
-owns bounded engineering of any size, including authoritative rules in UI code. Delegation depth is one, each mutable surface has one writer, and no
-writer approves their own work.
+when work is delegated, designer owns user-facing presentation and creative work
+in any medium and worker owns bounded engineering of any size, including
+authoritative rules in UI code; root may instead write directly. Delegation depth
+is one, each mutable surface has one writer, and no writer approves their own work.
 
-For substantial work, optional read-only Oracle plan review follows ready only
-when selected; root MUST always offer `Review plan with Oracle (Recommended)` or
-`Proceed without review` at ready, even when implementation was already
-authorized. An unanswered offer is never an explicit skip. Its result does not
-authorize implementation. After a selected review returns `[OKAY]`, the root
-MUST separately offer the `Implement (Recommended)` / `Stop` decision; prior
-explicit authorization remains valid and a later explicit `Stop` supersedes it.
+For substantial work, unless the request or goal already authorizes
+implementation, root MUST ask one ready decision: `Implement`, `Review plan,
+then implement if OKAY`, or `Stop`, recommending the review option when named
+high risks exist. Explicitly choosing the review option is conditional consent:
+its read-only Oracle `[OKAY]` proceeds to implementation without another
+question, and `[REJECT]` is repaired under bounded gate retries. A review run
+without an answer never authorizes implementation. A later explicit `Stop` or
+cancellation always supersedes authorization.
 
 Every orchestrator choice with a meaningful recommended action MUST state that
-recommendation. For each question independently, the root MUST repeat the same
-question after the first and second confirmed answerless native returns and MUST
-NOT begin dependent work. After the third confirmed answerless return, it MUST
-select the recommendation. Explicit answers and `Stop` win. Pending, unavailable,
-failed, interrupted, or host-prohibited question attempts MUST NOT count. The
-root MUST report higher-priority host limits accurately and MUST NOT claim three
-returns or an explicit user choice when they did not occur. A recommendation for
-unresolved human-owned intent MUST preserve a blocker rather than choose for the
-user.
+recommendation. When a question gets no answer (empty, unavailable, or timed
+out), root MUST NOT repeat it mechanically: it proceeds with the recommendation
+for technical, reversible, in-scope choices and records the assumption; it MUST
+NOT choose human-owned decisions (unsettled intent or scope, destructive or
+irreversible actions, security, push/PR/merge/release, spending, implementation
+authorization of substantial work), which stay pending and reported while
+independent work continues. Cancellation, denial, and `Stop` always prevail.
+Root MUST NOT claim an explicit user choice that did not occur.
 
-At archive, plan-review selection provenance MUST be
-`EXPLICIT_REVIEW`, `EXPLICIT_SKIP`, or `DEFAULT_REVIEW_AFTER_3`. `SKIPPED`
-requires `EXPLICIT_SKIP`; `OKAY` requires `EXPLICIT_REVIEW` or
-`DEFAULT_REVIEW_AFTER_3`. A selected plan review never replaces final
-verification.
+At archive, the record MUST show plan review `OKAY` or `NOT_REQUESTED` and
+implementation `AUTHORIZED`; legacy provenance fields in older records are
+tolerated, not required. A plan review never replaces final verification.
 
 ### 4. Independent verification and durable governance
 
 Every change MUST be verified. Small low-risk work receives focused checks;
 substantial work MUST receive a fresh independent read-only Oracle judgment of its
 named R-n risks and regressions they touch, against the actual diff and executed
-checks; other S-n close with focused-check evidence. Blocking findings MUST cite
+checks; other S-n close with focused-check evidence, and one evidence row MAY
+cover several S-n. The embedded final-verification envelope is the sole authority
+for verdict and reviewed digest. Blocking findings MUST cite
 S-n or R-n, at most three per round. Gate retries are scoped to the prior findings
 ledger and repair-diff regressions, MAY continue the same Oracle when natively
 supported, and MUST stop for user escalation after three consecutive REJECT or

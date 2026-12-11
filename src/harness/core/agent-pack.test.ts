@@ -7,17 +7,14 @@ import {
 } from './agent-pack';
 
 describe('agent-pack contract', () => {
-  test('treats record authorship as root coordination, not an execution exception', () => {
+  test('reserves planning record authorship for root', () => {
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
     expect(ownership.recordAuthorship).toMatch(
       /root alone creates\/edits\/validates\/corrects.*record/i,
     );
     expect(ownership.recordAuthorship).toMatch(
-      /outside specialist-default execution\/direct-work allowances\/consultation budget/i,
-    );
-    expect(ownership.recordAuthorship).toMatch(
-      /no source discovery\/substantive implementation license/i,
+      /Planning specialists: context only within full role scope; never assign SDD creation\/modification\/correction/,
     );
   });
 
@@ -48,29 +45,15 @@ describe('agent-pack contract', () => {
     );
   });
 
-  test('defines specialist-default ownership and its bounded root exception', () => {
+  test('offers delegation without a default implementation owner', () => {
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
     expect(ownership).toMatchObject({
       eligibleOwners: ['orchestrator', 'designer', 'worker'],
       workflowIndependent: true,
-      defaultImplementationOwner: 'specialist',
+      delegationPosture: 'offered',
     });
-    expect(ownership.rootResponsibilities.join(' ')).toMatch(
-      /goal.*constraints.*decisions.*coordination.*acceptance.*synthesis/i,
-    );
-    expect(ownership.directException.join(' ')).toMatch(
-      /minimal authorized low-risk edit.*known scope.*verification.*no discovery.*independent judgment/i,
-    );
-    expect(ownership.directConsultation.join(' ')).toMatch(
-      /known source.*bounded question/i,
-    );
-    expect(ownership.directException.join(' ')).toMatch(
-      /direct-work exceptions.*known low-risk mechanical work.*reviewed commits/i,
-    );
-    expect(ownership.directException.join(' ')).not.toMatch(
-      /another search or dependency.*ends/i,
-    );
+    expect(ownership).not.toHaveProperty('defaultImplementationOwner');
     expect(ownership.userDirection).toMatch(
       /no-delegation instruction wins.*preserve operator-selected model\/effort/i,
     );
@@ -79,93 +62,28 @@ describe('agent-pack contract', () => {
     );
   });
 
-  test('allows only a request-wide, user-supplied literal replacement as a discovery exception', () => {
-    const { directException, discovery } =
+  test('keeps delegation criteria independent in returned contracts', () => {
+    const policy =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
-    const literal = directException.join(' ').split('Literal edit: ')[1];
-    expect(literal).toMatch(/^user-supplied exact old→new only/i);
-    expect(literal).toMatch(/once per user request across items\/subtasks/i);
-    expect(literal).toMatch(
-      /one literal old-text search.*exactly one occurrence/i,
-    );
-    expect(literal).toMatch(
-      /replace without logic\/behavior change.*focused verification, no follow-on discovery/i,
-    );
-    expect(literal).toMatch(
-      /else delegate.*ambiguity.*caller\/test inspection.*second search/i,
-    );
-    expect(discovery.join(' ')).toMatch(
-      /Explorer before root.*except literal edit/i,
-    );
-  });
-
-  test('limits direct root consultation and stops chained discovery', () => {
-    const consultation =
-      getAgentPackContract().orchestrationPolicy.implementationOwnership.directConsultation.join(
-        ' ',
-      );
-
-    expect(consultation).toMatch(/one known source, bounded question/i);
-    expect(consultation).toMatch(
-      /new path.*unlocated dependency.*exhausted allowance.*delegate missing evidence/i,
-    );
-    expect(consultation).toMatch(
-      /two fragments.*~200 code lines max per user request/i,
-    );
-    expect(consultation).toMatch(/across tools\/files\/subtasks/i);
-    expect(consultation).toMatch(
-      /exclude instructions.*coordination artifacts.*source\/log dumps/i,
-    );
-    const ownership =
-      getAgentPackContract().orchestrationPolicy.implementationOwnership;
-    expect(ownership.delegationFailure.join(' ')).toMatch(
-      /not runtime enforcement/i,
-    );
-    expect(ownership.evidenceHandling.join(' ')).toMatch(
-      /independent verification stays mandatory/i,
-    );
-    const anotherConsultation =
-      getAgentPackContract().orchestrationPolicy.implementationOwnership
-        .directConsultation;
-    expect(consultation).toBe(anotherConsultation.join(' '));
+    expect(policy.delegationCriteria).toHaveLength(4);
+    policy.delegationCriteria.pop();
     expect(
       getAgentPackContract().orchestrationPolicy.implementationOwnership
-        .directConsultation,
-    ).not.toBe(anotherConsultation);
+        .delegationCriteria,
+    ).toHaveLength(4);
   });
 
-  test('routes unlocated discovery before root tools without imposing an Explorer relay on known work', () => {
-    const ownership =
-      getAgentPackContract().orchestrationPolicy.implementationOwnership;
-    expect(ownership.discovery.join(' ')).toMatch(
-      /unlocated.*source.*flow.*responsibility.*Explorer.*before root.*read.*search.*shell\/git.*CodeGraph/i,
-    );
-    expect(ownership.discovery.join(' ')).toMatch(/unknown location/i);
-    expect(ownership.writerRouting.join(' ')).toMatch(
-      /known bounded work: direct dispatch/i,
-    );
-  });
-
-  test('requires targeted support without duplicate discovery or unrestricted fallback', () => {
+  test('uses targeted evidence without repeating discovery or widening authority', () => {
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
     expect(ownership.evidenceHandling.join(' ')).toMatch(
-      /conclusions.*localized evidence.*uncertainty/i,
+      /conclusions.*localized evidence.*uncertainty.*next action only from Oracle\/Worker\/Designer/i,
     );
     expect(ownership.evidenceHandling.join(' ')).toMatch(
-      /next action only from Oracle\/Worker\/Designer/i,
-    );
-    expect(ownership.evidenceHandling.join(' ')).not.toMatch(
-      /uncertainty, and next action instead/i,
-    );
-    expect(ownership.evidenceHandling.join(' ')).toMatch(
-      /never repeat delegated discovery/i,
-    );
-    expect(ownership.evidenceHandling.join(' ')).toMatch(
-      /gaps.*targeted request/i,
+      /never repeat delegated discovery.*gaps.*targeted request/i,
     );
     expect(ownership.delegationFailure.join(' ')).toMatch(
-      /truthful.*no unrestricted root/i,
+      /report delegation failure truthfully.*authorized scope/i,
     );
   });
 

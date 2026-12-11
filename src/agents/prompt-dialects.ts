@@ -157,7 +157,7 @@ export const OPENCODE_PROMPT_DIALECT: HarnessPromptDialect = {
     hostStatusSurface: 'native subagent completion messages',
     lifecycle: {
       rootInstructions: [
-        '- New objectives, phases, work units, mutable surfaces or independent judgments require fresh specialist sessions via `subagent` (agent, description, prompt; omit sessionID). These are fresh-session boundaries, not permission for root execution; never pool completed agents.',
+        '- When delegating: New objectives, phases, work units, mutable surfaces or independent judgments require fresh specialist sessions via `subagent` (agent, description, prompt; omit sessionID). Never pool completed agents.',
         '- Use sessionID only to continue/clarify the same assignment, including while running. Optional model; background:true for independent work. Default nesting depth is 1.',
       ].join('\n'),
       freshDelegation:
@@ -202,7 +202,10 @@ export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
     progressTool: 'functions.update_plan',
     hostStatusSurface: 'collaboration.list_agents',
     lifecycle: {
-      rootInstructions: CODEX_DELEGATION_LIFECYCLE,
+      rootInstructions: [
+        '- The criteria under implementation ownership are the instruction to spawn subagents when they hold.',
+        CODEX_DELEGATION_LIFECYCLE,
+      ].join('\n'),
       freshDelegation: '`collaboration.spawn_agent` with `fork_turns: "none"`',
       sameAssignmentContinuation:
         '`collaboration.followup_task` for the existing agent',

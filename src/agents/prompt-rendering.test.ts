@@ -87,6 +87,18 @@ function renderAgentArtifact(
   );
 }
 
+const SHIPPED_ROOT_RENDERERS = [
+  ...ROOT_RENDERERS,
+  [
+    'Codex hook payload',
+    () =>
+      renderAgentArtifact(
+        codexAdapter,
+        '.codex-plugin/codex-hooks/payloads/root.md',
+      ),
+  ],
+] as const;
+
 const HARNESS_RENDERERS = [
   {
     harness: 'OpenCode',
@@ -298,14 +310,14 @@ describe('AI-first prompt rendering', () => {
   });
   test.each(
     ROOT_RENDERERS,
-  )('routes implementation FAIL to owners, unlike record REJECT, in %s', (_harness, render) => {
+  )('allows root or an owning specialist to repair final FAIL in %s', (_harness, render) => {
     const prompt = render();
     for (const rule of [
       /Plan OKAY\/REJECT judges record/,
       /Final PASS\/FAIL judges implementation/,
       /On FAIL root logs open outcomes \(record\/small plan\)/,
-      /owning Worker\/Designer repairs unless user explicitly directs root; reverify/,
-      /Disclose unavailable independent review; never self-approve/,
+      /root repairs directly or routes to the owning Worker\/Designer when worthwhile/,
+      /never self-approve|No self-approval/,
       /Material intent\/scope\/risk changes reopen understanding, classification and planning/,
     ])
       expect.soft(prompt).toMatch(rule);
@@ -317,12 +329,6 @@ describe('AI-first prompt rendering', () => {
     const prompt = render();
     expect(prompt).toMatch(
       /Root alone creates\/edits\/validates\/corrects substantial record/,
-    );
-    expect(prompt).toMatch(
-      /coordination outside specialist-default execution\/direct-work allowances\/consultation budget/,
-    );
-    expect(prompt).toMatch(
-      /no source discovery\/substantive implementation license/,
     );
     expect(prompt).toMatch(
       /Planning specialists: context only within full role scope; never assign SDD creation\/modification\/correction/,
@@ -401,117 +407,67 @@ describe('AI-first prompt rendering', () => {
   });
 
   test.each(
-    ROOT_RENDERERS,
-  )('renders canonical default-first coordinator ownership in %s', (_harness, render) => {
+    SHIPPED_ROOT_RENDERERS,
+  )('offers worthwhile delegation and allows direct work in %s', (_harness, render) => {
     const prompt = render();
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
-    const block =
-      prompt.match(
-        /<implementation-ownership>\n([\s\S]*?)\n<\/implementation-ownership>/,
-      )?.[1] ?? '';
-    expect(prompt.match(/<role>\n([\s\S]*?)\n<\/role>/)?.[1]).toBe(
-      'Root: specialists execute by default; you direct/decide/accept/synthesize.',
-    );
-    const defaultIndex = block.indexOf('Unlocated local source');
-    const mechanicalIndex = block.indexOf(
-      'Direct-work exceptions: known low-risk mechanical work (reviewed commits included)',
-    );
-    const consultationIndex = block.indexOf(
-      'Direct consultation: one known source, bounded question',
-    );
-    const budgetIndex = block.indexOf(
-      'two fragments/~200 code lines max per user request across tools/files/subtasks',
-    );
-    const userIndex = block.indexOf(
-      'Explicit user direct-work or no-delegation instruction wins',
-    );
-    expect(defaultIndex).toBeGreaterThanOrEqual(0);
-    expect(mechanicalIndex).toBeGreaterThan(defaultIndex);
-    expect(consultationIndex).toBeGreaterThan(mechanicalIndex);
-    expect(budgetIndex).toBeGreaterThan(consultationIndex);
-    expect(userIndex).toBeGreaterThan(budgetIndex);
+    const block = prompt.match(
+      /<implementation-ownership>\n([\s\S]*?)\n<\/implementation-ownership>/,
+    )?.[1];
     expect(block).toBe(
       getImplementationOwnershipInstructions(ownership)
         .map((instruction) => `- ${instruction}`)
         .join('\n'),
     );
-  });
-
-  test.each(
-    ROOT_RENDERERS,
-  )('keeps specialist-default ownership unqualified by lifecycle or routing in %s', (_harness, render) => {
-    const prompt = render();
-    for (const phrase of [
-      'If delegating',
-      'Boundaries alone do not require delegation',
-      'net gain',
-      'Otherwise specialists',
-      'routine mechanical work stays with root unless explicitly delegated',
-    ]) {
-      expect.soft(prompt).not.toContain(phrase);
-    }
-    const lifecycle =
-      prompt.match(
-        /<delegation-lifecycle>([\s\S]*?)<\/delegation-lifecycle>/,
-      )?.[1] ?? '';
     expect
-      .soft(lifecycle)
-      .toContain(
-        'These are fresh-session boundaries, not permission for root execution',
-      );
-    expect
-      .soft(prompt)
+      .soft(prompt.match(/<role>\n([\s\S]*?)\n<\/role>/)?.[1])
       .toMatch(
-        /Direct-work exceptions:.*known scope\/verification, no discovery\/independent judgment/i,
+        /root.*own intent, decisions, acceptance and synthesis.*work directly.*delegate when.*helps/i,
       );
+    expect.soft(block).toMatch(/delegate when worthwhile/i);
+    for (const criterion of [
+      /independent parts.*parallel/i,
+      /read-heavy discovery or research.*crowd root context.*summary with anchors/i,
+      /independent judgment.*Oracle gates.*final verification.*persistent or high-stakes diagnosis/i,
+      /separate writer for a distinct.*surface.*specialized presentation or engineering/i,
+      /quick lookup or known small edit.*directly/i,
+      /never repeat delegated discovery.*gaps.*targeted requests/i,
+    ])
+      expect.soft(block).toMatch(criterion);
+    for (const obsolete of [
+      /specialists execute by default|specialist-default|director-default/i,
+      /Explorer before root read|before first read\/search\/shell|unknown cause\/owner.*Explorer first/i,
+      /two fragments|~200 code lines|direct consultation/i,
+      /literal edit:|user-supplied exact old→new|one literal old-text search|direct-work exceptions/i,
+    ])
+      expect
+        .soft(obsolete.test(prompt), `Obsolete rule: ${obsolete}`)
+        .toBe(false);
   });
 
   test.each(
-    ROOT_RENDERERS,
-  )('dispatches unlocated discovery before root tools despite project navigation in %s', (_harness, render) => {
-    const prompt = render();
-    const block =
-      prompt.match(
-        /<implementation-ownership>([\s\S]*?)<\/implementation-ownership>/,
-      )?.[1] ?? '';
-    expect
-      .soft(block)
-      .toContain(
-        'Unlocated local source/flow/responsibility: Explorer before root read/search/shell/git/CodeGraph',
-      );
-    expect.soft(block).toContain('assign unknown location, no pre-read');
-    expect
-      .soft(block)
-      .toContain('Navigation/fallbacks govern investigators, not root.');
-    expect
-      .soft(block)
-      .toContain(
-        'Before first read/search/shell each turn: bounded known-source direct-work exception or dispatch',
-      );
-    expect.soft(block).toContain('Prompt guidance, not runtime enforcement.');
-  });
-
-  test.each(
-    ROOT_RENDERERS,
-  )('bounds the literal edit at the first-tool gate in %s', (_harness, render) => {
-    const ownership = render().match(
-      /<implementation-ownership>([\s\S]*?)<\/implementation-ownership>/,
+    SHIPPED_ROOT_RENDERERS,
+  )('requires independent verification for root-written substantial work and every gate repair in %s', (_harness, render) => {
+    const workflow = render().match(
+      /<sdd-workflow>([\s\S]*?)<\/sdd-workflow>/,
     )?.[1];
-    expect(ownership).toMatch(
-      /Before first read\/search\/shell each turn:.*except literal edit/i,
-    );
-    const exception = ownership?.match(/Literal edit: (.+)/)?.[1];
-    expect(exception).toMatch(/^user-supplied exact old→new only/i);
-    expect(exception).toMatch(/once per user request across items\/subtasks/i);
-    expect(exception).toMatch(
-      /one literal old-text search.*exactly one occurrence/i,
-    );
-    expect(exception).toMatch(
-      /replace without logic\/behavior change.*focused verification, no follow-on discovery/i,
-    );
-    expect(exception).toMatch(
-      /else delegate.*ambiguity.*caller\/test inspection.*second search/i,
+    for (const rule of [
+      /Mandatory final verification:.*substantial work, even if root wrote it,.*read-only/i,
+      /first judgment of each gate uses a fresh independent Oracle/i,
+      /after any gate repair.*independent retry.*prior findings ledger and repair-diff regressions/i,
+      /Same-gate retry may use.*prior.*if resumable; otherwise give a fresh Oracle the ledger/i,
+      /report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available\. Do not claim independent PASS or archive without it/i,
+    ])
+      expect.soft(workflow).toMatch(rule);
+  });
+
+  test.each([
+    SHIPPED_ROOT_RENDERERS[1],
+    SHIPPED_ROOT_RENDERERS[4],
+  ])('explicitly instructs %s to spawn when the criteria hold', (_harness, render) => {
+    expect(render()).toMatch(
+      /criteria.*are the instruction to spawn subagents.*when they hold/i,
     );
   });
 
@@ -603,68 +559,22 @@ describe('AI-first prompt rendering', () => {
     expect(prompt).toMatch(/No sidecars/i);
   });
 
-  test.each([
-    [
-      'OpenCode',
-      () => String(renderOpenCodeAgentConfigs().orchestrator?.prompt ?? ''),
-    ],
-    ['Codex', renderCodexRootInstructions],
-    ['Claude Code', renderClaudeCodeRootInstructions],
-    ['Pi', renderPiRootInstructions],
-  ] as const)(// These assertions prove rendered contract consistency, not real model compliance.
-  'renders director-default edge cases in %s', (_harness, render) => {
+  test.each(
+    ROOT_RENDERERS,
+  )('routes by cause when delegating implementation in %s', (_harness, render) => {
     const prompt = render();
     expect(prompt).toMatch(
-      /unlocated local source\/flow\/responsibility.*Explorer before root.*search/is,
+      /when delegating implementation.*locate the cause first.*directly or via Explorer.*route by behavior ownership, not symptom\/file/i,
     );
-    expect(prompt).toMatch(/assign unknown location/is);
-    expect(prompt).toMatch(/known bounded work: direct dispatch/i);
-    expect(prompt).not.toMatch(/another search or dependency ends it/i);
-    expect(prompt).toMatch(
-      /direct-work exceptions: known low-risk mechanical work/i,
-    );
-    expect(prompt).toMatch(/never repeat delegated discovery/i);
-    expect(prompt).toMatch(/fill gaps via targeted requests/i);
-    expect(prompt).toMatch(
-      /delegation failure.*truthful.*no unrestricted root/is,
-    );
-    expect(prompt).toMatch(
-      /specialists execute by default; you direct\/decide\/accept\/synthesize/i,
-    );
-    expect(prompt).toMatch(/one known source, bounded question/i);
-    expect(prompt).toMatch(
-      /new path\/unlocated dependency\/exhausted allowance: delegate missing evidence/i,
-    );
-    expect(prompt).toMatch(
-      /two fragments\/~200 code lines max per user request/i,
-    );
-    expect(prompt).toMatch(/across tools\/files\/subtasks/i);
-    expect(prompt).toMatch(
-      /exclude instructions\/coordination artifacts, no source\/log dumps/i,
-    );
-    expect(prompt).toMatch(/not runtime enforcement/i);
-    expect(prompt).toMatch(/independent verification stays mandatory/i);
     expect(prompt).toContain(
       'Split mixed presentation/engineering at an agreed interface.',
     );
     expect(prompt).toContain(
       'User/root spec sets system/game rules & balance; Worker implements.',
     );
-    expect(prompt).toMatch(/route by behavior ownership, not symptom\/file/i);
-    expect(prompt).toContain(
-      'no rediscovery; minimal authorized low-risk edits with known scope/verification, no discovery/independent judgment',
-    );
-    expect(prompt).toContain(
-      'Preserve operator-selected model/effort, including max; adjust scope/supervision, never lower effort for speed.',
-    );
-    expect(prompt).toContain(
-      'Disclose unavailable independent review; never self-approve.',
-    );
     expect(prompt).toContain(
       'Conclusions/localized evidence/uncertainty, not files/source/log dumps; next action only from Oracle/Worker/Designer.',
     );
-    expect(prompt).toContain('Oracle: independent judgment; no fixed pipeline');
-
     expect(prompt).toMatch(
       /each exploration, research, planning, implementation or verification unit has one independently acceptable outcome/i,
     );
@@ -693,7 +603,7 @@ describe('AI-first prompt rendering', () => {
   ] as const)('bounds execution without overriding operator effort in %s', (_harness, render) => {
     const prompt = render();
     // Rendered policy coverage, not proof of model compliance or runtime enforcement.
-    expect(prompt).toMatch(/direct-work exceptions.*reviewed commits/i);
+    expect(prompt).toMatch(/keep reviewed commits with root/i);
     expect(prompt).toMatch(/explicit.*no.delegation.*wins/i);
     expect(prompt).not.toMatch(
       /another search or dependency ends|only root mutation exception/i,
@@ -751,13 +661,13 @@ describe('AI-first prompt rendering', () => {
 
   test.each(
     DIALECTS,
-  )('renders continuous dependency-ready dispatch in $harness', (dialect) => {
+  )('renders continuous dependency-ready dispatch when delegating in $harness', (dialect) => {
     const prompt = renderRolePrompt(
       createOrchestratorPromptSections(),
       dialect,
     );
     expect(prompt).toContain(
-      'Dispatch every admitted conflict-free ready unit before waiting',
+      'When delegating in parallel, dispatch every admitted conflict-free ready unit before waiting',
     );
     expect(prompt).toContain(
       'Refill freed capacity with newly ready consumers before another wait',
@@ -912,9 +822,6 @@ describe('AI-first prompt rendering', () => {
     expect(root).toContain(
       'Root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY.',
     );
-    expect(root).toContain(
-      'Memory recall precedes dispatch; exempt, not source discovery.',
-    );
     expect(root).not.toContain('Resume/prior work:');
   });
 
@@ -969,6 +876,9 @@ describe('AI-first prompt rendering', () => {
       PI_PROMPT_DIALECT,
     );
     expect(prompt).toContain('subagent_run({ agent, task })');
+    expect(prompt).toContain(
+      'When delegating in parallel, dispatch every admitted',
+    );
     expect(prompt.toLowerCase()).toContain('launch separate background runs');
     expect(prompt).toContain('before collecting results');
     expect(prompt).toContain('native terminal notifications wake the parent');
@@ -1471,8 +1381,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "8df64bb08921c896176df66fe4e61f55757ed3968df043ed6dd41e141b61c376",
-          "1856496f6cb3dc229f818d0681c31a6d01940c134ff12ce503c52d6d166d5c1f",
+          "dbeb0267e9b356b445c0327a6fc089d37877660e1772db8e02aab0b7ba630057",
+          "9158e8995e8a7b4698a6fcde822efb45d78e9961be005d0ce080acabdcd2d7ba",
           "a2ee4f0582b2518037b349ffa082ccf883b571ad17bd16509b28e7dfbfab2577",
           "c81d581bc1a1263f62a5f7d3962dc95bc64f24a10861fe8930a6feefe049e4fd",
           "0fe564d8bd2caba468a8667a6bce2bcd5616b159fb0b9d5bf0f3933554f6b6fb",
@@ -1481,8 +1391,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "7196537bdf787d8660fcdea7efe66e188dd567af6bb25afdff1c28ba16ece34c",
-          "bed225afc05747d68284121396b32950546ac0a5bc50b1b0d4dc1fb2989ce466",
+          "0d7b4cfa455eb699f1ca7fb8b5cc7542fb836bd7cbb878e67c897578529d57a6",
+          "e2ce3607bf2745a11bd4bd1771931abc00d961057822cbac6f71bede2ff19326",
           "fa099d6512bdc3c31d2f72a1dad4a59674c837571d5dc28b21fd804bf8a9939f",
           "51d3e392fff7a49a5d9b86bee0c6ead42b0436324baf8c4ebe403b4f9065ffcc",
           "09a96802dbca493ecf4459888581cb61e0b7500409d8c51e7fbdd31a2e5aca60",
@@ -1491,8 +1401,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "b11e25948a0e156a90ff090b6b7bb7add6ebfd900b654e48af2f677d25847461",
-          "960e9997d05d6fefaea9e9ecfe23b560bb42f1bc72e8294996ba84fa8af20126",
+          "1251f024e39b0acb0402b1ebe84a196ac36877729fa66dd3c0655ac41707fe98",
+          "45e7e82870dd471eff4caa1b36616bc445c07827521f37714367a7db8952486c",
           "58793d81a874cde980ec94aeffb0d8863d7dacd58344f102681fbff4d025181e",
           "b5b0c6d8fc0105194876f4d5510ed339dcf301cca043386e525e081a18a2fdd3",
           "64b59ff070447807ceaaaeaa42a674ad7b801bc6c0e70351091088ca17470090",
@@ -1506,15 +1416,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'f434004ed139454999ee46af4685f7588ccd070c95e888c32f4d9915895c0a49',
+    'f88d961f1bbb6cf5cfec546a1b72859b8c143555330ec833c20b75b0b93475b0',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    '426a53a80716538b7f7d87b6e9e85820bd2ae618435bc21268f21270b26089d5',
+    '86bd8751a0e9f4f5875ee0e95518b7e5d68a95f6cedf03550bafb0e60ab028c9',
   ],
   [
     PI_PROMPT_DIALECT,
-    'b361fde1f91817664d855e4b1c659b467fa827a263d683243e120fa4d9291b1b',
+    '72bfa6fc6a975b2268c1763ec49a0170f9c82fa90a5e9ec5b57406e20e17513c',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>
@@ -1550,7 +1460,7 @@ test('Codex hook root enforces capacity-aware scoped continuation', () => {
     'blocks slot eviction',
     'On `agent thread limit reached`, inspect `list_agents`',
     'allowed reuse or wait for a running child',
-    'report the limit truthfully; never execute delegated work inline',
+    'report the limit truthfully; do not duplicate active work or replace independent judgment',
   ])
     expect.soft(payload).toContain(rule);
   expect(payload).not.toContain(

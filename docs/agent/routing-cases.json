@@ -1,5 +1,5 @@
 {
-  "version": 9,
+  "version": 10,
   "cases": [
     {
       "id": "direct-root-reviewed-commits",
@@ -99,19 +99,19 @@
     },
     {
       "id": "read-explorer-discovery",
-      "task": "Find where an unfamiliar requested behavior is implemented when its local source, effective flow, and responsible subsystem are unknown.",
+      "task": "Find where an unfamiliar requested behavior is implemented when locating it requires inspecting several noisy candidate subsystems and call paths.",
       "expected_primary": "fallback",
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
       "expected_owner": "explorer",
-      "forbidden_owners": ["orchestrator", "designer", "worker"],
-      "ownership_rationale": "Unlocated local source, flow, or responsibility goes to Explorer before any root code search, file read, shell/git inspection or CodeGraph query.",
+      "forbidden_owners": ["designer", "worker"],
+      "ownership_rationale": "Delegate the broad read-heavy investigation to Explorer so raw source and logs do not crowd root context.",
       "decision": {
         "kind": "role-selection",
         "expected": "explorer"
       },
-      "notes": "The discovery envelope may name an unknown location. Root supplies the question, read-only bounds, and sufficient return evidence without preliminary discovery. Project navigation rules govern Explorer, not root."
+      "notes": "Ask for a short summary with source anchors. Root does not repeat discovery; it requests targeted support for remaining gaps."
     },
     {
       "id": "direct-root-known",
@@ -129,7 +129,7 @@
         "expected": "orchestrator"
       },
       "classification": "small",
-      "notes": "This is the bounded known-source exception, not a continuity or file-count rule."
+      "notes": "Doing it directly costs less than briefing another agent."
     },
     {
       "id": "direct-root-literal-label",
@@ -144,64 +144,51 @@
       "notes": "Apply the supplied replacement and verify it without more discovery."
     },
     {
-      "id": "delegate-second-literal",
-      "task": "In the same request, also replace the exact label ‘Abandon form’ with ‘Cancel form’ after using the root literal-edit exception on the first label.",
+      "id": "direct-root-two-labels",
+      "task": "Correct two supplied labels in the same known form; both replacements are clear and covered by one focused check.",
       "expected_primary": "fallback",
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "forbidden_owners": ["orchestrator"],
-      "decision": {
-        "kind": "task-shaping",
-        "expected": "delegate",
-        "ready": ["delegate discovery for the second replacement"],
-        "blocked": ["second root literal search"]
-      }
+      "expected_owner": "orchestrator",
+      "decision": { "kind": "direct-retention", "expected": "orchestrator" },
+      "notes": "Keep the cohesive small edits together; a second search does not force delegation."
     },
     {
-      "id": "delegate-literal-multiple-matches",
+      "id": "direct-disambiguate-two-labels",
       "task": "Replace the exact label ‘Send form’ with ‘Submit form’, but the one literal search returns two occurrences.",
       "expected_primary": "fallback",
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "forbidden_owners": ["orchestrator"],
       "decision": {
         "kind": "task-shaping",
-        "expected": "delegate",
-        "ready": ["delegate disambiguation"],
-        "blocked": ["root replacement or follow-on discovery"]
+        "expected": "locate-intended-occurrence",
+        "ready": ["root: inspect surrounding context"],
+        "blocked": ["replacing an occurrence without resolving intent"]
       }
     },
     {
-      "id": "delegate-literal-missing-new-text",
-      "task": "Make the exact label ‘Send form’ clearer; the user does not supply exact new text and the source is unknown.",
+      "id": "delegate-specialized-copy",
+      "task": "Improve unclear submit copy across the checkout interaction where choosing and checking language against the design system requires UX judgment.",
       "expected_primary": "fallback",
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "forbidden_owners": ["orchestrator"],
-      "decision": {
-        "kind": "task-shaping",
-        "expected": "delegate",
-        "ready": ["delegate discovery, then delegate copy to Designer"],
-        "blocked": ["root literal search or invented replacement"]
-      }
+      "expected_owner": "designer",
+      "forbidden_owners": ["worker"],
+      "decision": { "kind": "role-selection", "expected": "designer" }
     },
     {
-      "id": "direct-exception-dependency-stop",
-      "task": "A root consultation starts at a known prompt contract, then answering it requires following an uninspected adapter dependency.",
+      "id": "direct-trace-one-dependency",
+      "task": "Answering a quick question about a known prompt contract takes one additional targeted lookup in its adapter.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": ["sdd-and-skills", "harness-packaging"],
       "expected_code_roots": ["src/agents/", "src/harness/", "skills/"],
-      "decision": {
-        "kind": "task-shaping",
-        "expected": "end-direct-exception",
-        "ready": ["bounded delegation of the unresolved dependency"],
-        "blocked": ["continued root traversal"]
-      },
-      "notes": "Another search or dependency ends the bounded known-source exception; accumulated context, coordination overhead, and file count do not extend it."
+      "expected_owner": "orchestrator",
+      "decision": { "kind": "direct-retention", "expected": "orchestrator" },
+      "notes": "Another targeted lookup is still cheaper than briefing a specialist."
     },
     {
       "id": "targeted-missing-support",
@@ -230,8 +217,8 @@
       "expected_code_roots": ["src/agents/"],
       "phase": "implement",
       "expected_owner": "designer",
-      "forbidden_owners": ["orchestrator", "worker"],
-      "ownership_rationale": "Material user-facing interaction and visual quality route the bounded implementation to Designer under specialist-default ownership.",
+      "forbidden_owners": ["worker"],
+      "ownership_rationale": "The interaction and visual verification benefit from Designer’s presentation specialization.",
       "decision": {
         "kind": "role-selection",
         "expected": "designer"
@@ -310,8 +297,8 @@
       "expected_code_roots": [],
       "decision": {
         "kind": "task-shaping",
-        "expected": "explorer-before-writer",
-        "ready": ["explorer: locate cause"],
+        "expected": "locate-cause-before-writer",
+        "ready": ["root or Explorer: locate cause"],
         "blocked": [
           "worker until an engineering cause is located",
           "designer based on visible symptom alone"
@@ -349,8 +336,8 @@
       }
     },
     {
-      "id": "writer-worker-known",
-      "task": "Rename the already-identified export in src/agents/prompt-sections.ts and run its focused prompt-rendering test; do not change routing behavior.",
+      "id": "writer-worker-independent",
+      "task": "Update a known prompt-section contract and its focused test on a distinct writer surface while root works on a disjoint adapter.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": [],
@@ -360,14 +347,14 @@
       ],
       "phase": "implement",
       "expected_owner": "worker",
-      "forbidden_owners": ["orchestrator", "designer"],
-      "ownership_rationale": "The exact file and symbol are known and the implementation is bounded; specialist-default execution routes it directly to Worker without an Explorer relay.",
+      "forbidden_owners": ["designer"],
+      "ownership_rationale": "The bounded engineering change has its own writer surface and can proceed in parallel without overlap.",
       "decision": {
         "kind": "role-selection",
         "expected": "worker"
       },
       "classification": "small",
-      "notes": "Worker owns the bounded edit regardless of SDD classification; root coordinates focused verification unless material risk requires a fresh Oracle."
+      "notes": "The cause and surface are known; delegate straight to Worker without a discovery assignment."
     },
     {
       "id": "writer-worker-correctness",
@@ -378,8 +365,8 @@
       "expected_code_roots": ["src/agents/", "src/config/", "src/harness/"],
       "phase": "implement",
       "expected_owner": "worker",
-      "forbidden_owners": ["orchestrator", "designer"],
-      "ownership_rationale": "The coupled multi-harness contract is substantive bounded engineering work; specialist-default execution routes it to one Worker regardless of persistence.",
+      "forbidden_owners": ["designer"],
+      "ownership_rationale": "The coupled compatibility checks benefit from a specialized Worker regardless of record persistence.",
       "decision": {
         "kind": "role-selection",
         "expected": "worker"
@@ -389,14 +376,14 @@
     },
     {
       "id": "read-explorer-external",
-      "task": "Verify the current official Codex custom-agent selector contract and separate documentation from inference.",
+      "task": "While the root makes a known local edit, verify the current official Codex custom-agent selector contract and separate documentation from inference.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": ["harness-packaging", "public-compatibility"],
       "expected_code_roots": ["src/harness/"],
       "expected_owner": "explorer",
-      "forbidden_owners": ["orchestrator", "worker"],
-      "ownership_rationale": "Current authoritative evidence is an isolated read-only research workstream.",
+      "forbidden_owners": ["worker"],
+      "ownership_rationale": "Current authoritative evidence can be gathered by Explorer in parallel with the root’s small edit.",
       "decision": {
         "kind": "role-selection",
         "expected": "explorer"
@@ -428,7 +415,7 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": ["agents-and-delegation"],
       "expected_code_roots": [],
-      "notes": "Explorer resolves source and responsibility before any root code search, file read, shell/git inspection or CodeGraph query; no preliminary discovery is needed. Root then selects Worker from localized evidence rather than guessing."
+      "notes": "Root can locate the source and cause directly or ask Explorer when read-heavy discovery is worthwhile. If delegating implementation, choose the writer from the located cause."
     },
     {
       "id": "writer-designer-accessibility",
@@ -447,19 +434,19 @@
       "notes": "Visual and keyboard verification remain part of the bounded writer assignment."
     },
     {
-      "id": "writer-worker-config-default",
+      "id": "direct-root-config-default",
       "task": "Change one already-located configuration default with a literal expected value and run its single focused unit test.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": [],
       "expected_code_roots": ["src/config/"],
-      "expected_owner": "worker",
+      "expected_owner": "orchestrator",
       "forbidden_owners": ["designer"],
       "decision": {
-        "kind": "role-selection",
-        "expected": "worker"
+        "kind": "direct-retention",
+        "expected": "orchestrator"
       },
-      "ownership_rationale": "The exact target, expected value, and focused check make the implementation lane known and bounded; specialist-default execution routes it to Worker.",
+      "ownership_rationale": "The root can apply and verify this known small edit more cheaply than briefing a writer.",
       "notes": "Escalate material product or architecture choices to root."
     },
     {
@@ -470,7 +457,7 @@
       "expected_overlays": ["public-compatibility"],
       "expected_code_roots": [],
       "expected_owner": "explorer",
-      "forbidden_owners": ["orchestrator", "worker"],
+      "forbidden_owners": ["worker"],
       "decision": {
         "kind": "role-selection",
         "expected": "explorer"
@@ -488,10 +475,14 @@
       "decision": {
         "kind": "task-shaping",
         "expected": "truthful-bounded-failure",
-        "ready": ["report the capability gap and preserve bounded work"],
-        "blocked": ["unrestricted root implementation fallback"]
+        "ready": [
+          "report the capability gap and continue authorized direct work when appropriate"
+        ],
+        "blocked": [
+          "duplicate active work or substitute root judgment for independent review"
+        ]
       },
-      "notes": "Delegation failure is reported truthfully and does not silently authorize unrestricted root execution; discovery-tool fallback belongs to the assigned investigator."
+      "notes": "Delegation failure changes capability, not authorization or independent-review requirements."
     },
     {
       "id": "graph-independent-wave",

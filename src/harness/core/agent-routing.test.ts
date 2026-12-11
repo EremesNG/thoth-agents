@@ -31,7 +31,7 @@ const ROUTING_CASES: RoutingCase[] = [
     id: 'direct-root-reviewed-commits',
     expectedOwner: 'orchestrator',
     forbiddenOwners: ['worker', 'explorer'],
-    ownerTrigger: /retain reviewed commits/i,
+    ownerTrigger: /keep reviewed commits with root/i,
     classification: 'small',
     phase: 'implement',
   },
@@ -44,7 +44,7 @@ const ROUTING_CASES: RoutingCase[] = [
   {
     id: 'writer-designer-ui',
     expectedOwner: 'designer',
-    forbiddenOwners: ['orchestrator', 'worker'],
+    forbiddenOwners: ['worker'],
     ownerTrigger:
       /user-facing.*UI\/UX.*motion.*layout.*assets.*copy.*narrative/i,
     classification: 'small',
@@ -53,15 +53,15 @@ const ROUTING_CASES: RoutingCase[] = [
   {
     id: 'writer-worker-correctness',
     expectedOwner: 'worker',
-    forbiddenOwners: ['orchestrator', 'designer'],
+    forbiddenOwners: ['designer'],
     ownerTrigger: /engineering.*correctness-critical/i,
     classification: 'substantial',
     phase: 'implement',
   },
   {
-    id: 'writer-worker-known',
+    id: 'writer-worker-independent',
     expectedOwner: 'worker',
-    forbiddenOwners: ['orchestrator', 'designer'],
+    forbiddenOwners: ['designer'],
     ownerTrigger: /known bounded engineering of any size/i,
     classification: 'small',
     phase: 'implement',
@@ -100,21 +100,20 @@ const ROUTING_CASES: RoutingCase[] = [
     id: 'direct-root-known',
     expectedOwner: 'orchestrator',
     forbiddenOwners: ['designer', 'worker'],
-    ownerTrigger:
-      /known source.*bounded question.*minimal authorized low-risk edit.*source, scope, and verification are known/i,
+    ownerTrigger: /quick lookup or known small edit/i,
     classification: 'small',
     phase: 'implement',
   },
   {
     id: 'read-explorer-discovery',
     expectedOwner: 'explorer',
-    forbiddenOwners: ['orchestrator', 'designer', 'worker'],
-    ownerTrigger: /uncertain repository source.*flow.*ownership.*behavior/i,
+    forbiddenOwners: ['designer', 'worker'],
+    ownerTrigger: /read-heavy.*repository source.*flow.*ownership.*behavior/i,
   },
   {
     id: 'read-explorer-external',
     expectedOwner: 'explorer',
-    forbiddenOwners: ['orchestrator', 'worker'],
+    forbiddenOwners: ['worker'],
     ownerTrigger: /current or unfamiliar external facts/i,
   },
   {
@@ -224,7 +223,7 @@ describe('canonical agent routing', () => {
       expect(
         surface.root,
         `${routingCase.id}:${surface.harness}:workflow-owner`,
-      ).toMatch(/specialists execute by default.*you direct\/decide\/accept/is);
+      ).toMatch(/work directly.*delegate when.*helps/i);
       if (specialistDecision) {
         expect(surface.root).toContain(specialistDecision.selectWhen);
       }
@@ -245,7 +244,7 @@ describe('canonical agent routing', () => {
 
       expect(surface.root).toContain('Block a unit until every concrete');
       expect(surface.root).toContain(
-        'Dispatch every admitted conflict-free ready unit',
+        'dispatch every admitted conflict-free ready unit',
       );
     }
   });
@@ -263,13 +262,14 @@ describe('canonical agent routing', () => {
     },
     {
       id: 'login-hang-unknown-cause',
-      expected: 'explorer-before-writer',
-      ready: ['explorer: locate cause'],
+      expected: 'locate-cause-before-writer',
+      ready: ['root or Explorer: locate cause'],
       blocked: [
         'worker until an engineering cause is located',
         'designer based on visible symptom alone',
       ],
-      guidance: /unknown cause\/owner.*Explorer first.*then route by cause/i,
+      guidance:
+        /when delegating implementation.*locate the cause first.*directly or via Explorer.*route by behavior ownership/i,
     },
   ])('$id follows task-shaping prerequisites in every harness', ({
     id,
@@ -287,42 +287,22 @@ describe('canonical agent routing', () => {
   });
 
   test.each([
-    [
-      'direct-root-literal-label',
-      'orchestrator',
-      /user-supplied exact old→new only.*exactly one occurrence.*replace/i,
-    ],
-    [
-      'delegate-second-literal',
-      'delegate',
-      /once per user request across items\/subtasks.*else delegate.*second search/i,
-    ],
-    [
-      'delegate-literal-multiple-matches',
-      'delegate',
-      /exactly one occurrence.*else delegate/i,
-    ],
-    [
-      'delegate-literal-missing-new-text',
-      'delegate',
-      /user-supplied exact old→new only.*else delegate/i,
-    ],
-  ] as const)('%s follows the literal-edit rule in every harness', (id, expected, guidance) => {
+    'direct-root-literal-label',
+    'direct-root-two-labels',
+    'direct-root-config-default',
+    'direct-trace-one-dependency',
+  ])('%s retains cheap work at root without a literal-edit budget', (id) => {
     const fixture = ROUTING_FIXTURE.cases.find(
       (scenario) => scenario.id === id,
     );
-    expect(fixture?.decision).toMatchObject({
-      kind: expected === 'orchestrator' ? 'direct-retention' : 'task-shaping',
-      expected,
+    expect(fixture).toMatchObject({
+      expected_owner: 'orchestrator',
+      decision: { kind: 'direct-retention', expected: 'orchestrator' },
     });
-    if (expected === 'orchestrator') {
-      expect(fixture?.expected_owner).toBe('orchestrator');
-    } else {
-      expect(fixture?.expected_owner).toBeUndefined();
-      expect(fixture?.forbidden_owners).toContain('orchestrator');
-    }
     for (const { harness, root } of renderRoutingSurfaces()) {
-      expect(root, harness).toMatch(guidance);
+      expect(root, harness).toMatch(
+        /quick lookup or known small edit.*directly/i,
+      );
     }
   });
 
@@ -422,8 +402,9 @@ describe('canonical agent routing', () => {
     const notes = ROUTING_FIXTURE.cases
       .map(({ notes }) => notes ?? '')
       .join('\n');
-    expect(notes).not.toMatch(/fresh Oracle still verifies/i);
-    expect(notes).not.toMatch(/Every final verification uses/i);
+    expect(notes).not.toMatch(
+      /specialist-default|Explorer before any root|literal-edit exception/i,
+    );
   });
 
   test.each([
@@ -442,11 +423,9 @@ describe('canonical agent routing', () => {
     expect(renderAgentRoutingDescription(role)).toMatch(/Do not use when:/);
   });
 
-  test('keeps the bounded root exception and specialist implementation eligibility workflow-independent', () => {
+  test('keeps direct and delegated implementation eligible regardless of workflow', () => {
     const root = getAgentRole('orchestrator');
-    expect(root.useWhen.join(' ')).toMatch(
-      /known source.*bounded question.*minimal authorized low-risk edit/i,
-    );
+    expect(root.useWhen.join(' ')).toMatch(/quick lookup or known small edit/i);
     const policy = getAgentPackContract().orchestrationPolicy;
     expect(policy.implementationOwnership.eligibleOwners).toEqual([
       'orchestrator',

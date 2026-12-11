@@ -91,14 +91,11 @@ export type ImplementationOwner = 'orchestrator' | 'designer' | 'worker';
 export interface ImplementationOwnershipPolicy {
   eligibleOwners: ImplementationOwner[];
   workflowIndependent: boolean;
-  defaultImplementationOwner: 'specialist';
+  delegationPosture: 'offered';
   rootIdentity: string;
-  defaultRule: string;
-  rootResponsibilities: string[];
   recordAuthorship: string;
-  discovery: string[];
-  directConsultation: string[];
-  directException: string[];
+  delegationCriteria: string[];
+  directWork: string;
   writerRouting: string[];
   evidenceHandling: string[];
   delegationFailure: string[];
@@ -128,13 +125,13 @@ export const AGENT_ROLES = [
     dispatch: 'root-coordinator',
     canMutateWorkspace: true,
     scope:
-      'human agreement, SDD coordination, bounded direct exceptions, decisions, and synthesis',
+      'human agreement, SDD coordination, direct work or delegation, decisions, and synthesis',
     responsibility:
-      'Coordinate goals, decisions, acceptance, and synthesis under the specialist-default implementation-ownership policy; direct work is limited to its bounded exceptions and explicit user instructions.',
+      'Own intent, decisions, acceptance, and synthesis; work directly or delegate when worthwhile.',
     useWhen: [
       'Coordinate goals, constraints, decisions, governed artifacts, routing, acceptance, and synthesis.',
-      'Retain reviewed commits and known low-risk mechanical operations; honor explicit direct-work or no-delegation instructions.',
-      'Consult a known source for one bounded question or make a minimal authorized low-risk edit only when source, scope, and verification are known and no discovery or independent judgment is needed.',
+      'Keep reviewed commits with root; honor explicit direct-work or no-delegation instructions.',
+      'Handle a quick lookup or known small edit directly; delegate when it clearly helps.',
     ],
     doNotUseWhen: [
       'Not for independent plan review or Oracle-required final verification.',
@@ -146,7 +143,7 @@ export const AGENT_ROLES = [
       'may inspect and edit the accepted bounded implementation surface and may verify trivial deterministic work without self-approval',
       'loads the matching thoth-sdd phase guidance on demand instead of carrying every phase protocol in its prompt',
       'owns proportional understanding, classification, one ID-named substantial-change record, semantic acceptance, and active .thoth/ work evidence',
-      'uses the bounded implementation-ownership exceptions for reviewed commits and known low-risk mechanical work',
+      'can handle reviewed commits and low-risk mechanical work directly',
       'keeps requirements, decisions, and final synthesis in the root thread',
     ],
     verification: [
@@ -164,10 +161,10 @@ export const AGENT_ROLES = [
     responsibility:
       'Resolve uncertain local or external facts with distilled evidence.',
     useWhen: [
-      'Uncertain repository source, flow, ownership or behavior; current or unfamiliar external facts.',
+      'Read-heavy discovery of repository source, flow, ownership or behavior; research into current or unfamiliar external facts when it saves root context or can run in parallel.',
     ],
     doNotUseWhen: [
-      'Not for implementation, edits, or stable facts already known.',
+      'Not for implementation, edits, quick lookups or facts already known.',
     ],
     escalateWhen: [
       'Report contradictory or insufficient evidence or mutation scope to root.',
@@ -248,38 +245,31 @@ export const AGENT_ROLES = [
 const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   eligibleOwners: ['orchestrator', 'designer', 'worker'],
   workflowIndependent: true,
-  defaultImplementationOwner: 'specialist',
+  delegationPosture: 'offered',
   rootIdentity:
-    'Root: specialists execute by default; you direct/decide/accept/synthesize.',
-  defaultRule:
-    'Specialists execute by default for discovery of unlocated source, external research and substantive implementation; root retains goals, decisions, coordination, acceptance, and synthesis.',
-  rootResponsibilities: [
-    'retain the goal, constraints, decisions, coordination, semantic acceptance, and synthesis',
-  ],
+    'Root: you own intent, decisions, acceptance and synthesis. Work directly when cheaper; delegate when it clearly helps.',
   recordAuthorship:
-    'Root alone creates/edits/validates/corrects substantial record: coordination outside specialist-default execution/direct-work allowances/consultation budget; no source discovery/substantive implementation license. Planning specialists: context only within full role scope; never assign SDD creation/modification/correction.',
-  discovery: [
-    'Unlocated local source/flow/responsibility: Explorer before root read/search/shell/git/CodeGraph except literal edit; assign unknown location, no pre-read. Navigation/fallbacks govern investigators, not root.',
-    'Before first read/search/shell each turn: bounded known-source direct-work exception or dispatch, except literal edit. Memory recall precedes dispatch; exempt, not source discovery.',
+    'Root alone creates/edits/validates/corrects substantial record. Planning specialists: context only within full role scope; never assign SDD creation/modification/correction.',
+  delegationCriteria: [
+    'Run independent parts in parallel.',
+    'Isolate read-heavy discovery or research (broad reads, logs, search results) that would crowd root context; request a summary with anchors.',
+    'Get independent judgment for Oracle gates (including substantial final verification) and persistent or high-stakes diagnosis.',
+    'Use a separate writer for a distinct mutable surface, or for specialized presentation or engineering.',
   ],
-  directConsultation: [
-    'Direct consultation: one known source, bounded question; two fragments/~200 code lines max per user request across tools/files/subtasks; exclude instructions/coordination artifacts, no source/log dumps. New path/unlocated dependency/exhausted allowance: delegate missing evidence.',
-  ],
-  directException: [
-    'Direct-work exceptions: known low-risk mechanical work (reviewed commits included), no rediscovery; minimal authorized low-risk edits with known scope/verification, no discovery/independent judgment. Literal edit: user-supplied exact old→new only. Once per user request across items/subtasks: one literal old-text search; exactly one occurrence → replace without logic/behavior change; focused verification, no follow-on discovery. Else delegate (ambiguity, caller/test inspection, second search).',
-  ],
+  directWork:
+    'Read, search, implement or repair when cheaper: do a quick lookup or known small edit directly instead of briefing a specialist. Keep reviewed commits with root.',
   writerRouting: [
-    'Route by behavior ownership, not symptom/file. Unknown cause/owner: Explorer first, then route by cause. Known bounded work: direct dispatch. Oracle: independent judgment; no fixed pipeline.',
+    'When delegating implementation, locate the cause first, directly or via Explorer; route by behavior ownership, not symptom/file.',
     'Split mixed presentation/engineering at an agreed interface. User/root spec sets system/game rules & balance; Worker implements.',
   ],
   evidenceHandling: [
-    'Conclusions/localized evidence/uncertainty, not files/source/log dumps; next action only from Oracle/Worker/Designer. Never repeat delegated discovery; fill gaps via targeted requests or bounded identified-evidence inspection. Independent verification stays mandatory.',
+    'Conclusions/localized evidence/uncertainty, not files/source/log dumps; next action only from Oracle/Worker/Designer. Never repeat delegated discovery; fill gaps via targeted requests or bounded identified-evidence inspection.',
   ],
   delegationFailure: [
-    'Report delegation failure truthfully; no unrestricted root execution. Prompt guidance, not runtime enforcement.',
+    'Report delegation failure truthfully; stay within authorized scope.',
   ],
   userDirection:
-    'Explicit user direct-work or no-delegation instruction wins. Preserve operator-selected model/effort, including max; adjust scope/supervision, never lower effort for speed. Disclose unavailable independent review; never self-approve.',
+    'Explicit user direct-work or no-delegation instruction wins. Preserve operator-selected model/effort, including max; adjust scope/supervision, never lower effort for speed.',
   insufficientSignals: [
     'workflow persistence choice',
     'file count or an additional targeted search alone',
@@ -291,9 +281,8 @@ export function getImplementationOwnershipInstructions(
   policy: ImplementationOwnershipPolicy,
 ): string[] {
   return [
-    ...policy.discovery,
-    ...policy.directException,
-    ...policy.directConsultation,
+    `Delegate when worthwhile:\n  - ${policy.delegationCriteria.join('\n  - ')}`,
+    policy.directWork,
     policy.userDirection,
     ...policy.writerRouting,
     ...policy.evidenceHandling,
@@ -335,7 +324,7 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
       ownershipConflict:
         'serialize overlapping mutable surfaces or assign one writer',
       readyDispatch:
-        'Dispatch every admitted conflict-free ready unit before waiting within proven native capacity',
+        'When delegating in parallel, dispatch every admitted conflict-free ready unit before waiting within proven native capacity',
       refill:
         'Refill freed capacity with newly ready consumers before another wait',
       terminalEvidence:
@@ -358,7 +347,7 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
   rules: [
     'Persistence and planning choices do not determine implementation ownership.',
     ...getImplementationOwnershipInstructions(IMPLEMENTATION_OWNERSHIP_POLICY),
-    'Honor explicit user ownership; if independent review is prohibited, disclose the limitation and do not claim independent PASS or archive.',
+    'Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available. Do not claim independent PASS or archive without it.',
     'Across exploration, research, planning, implementation, and verification, each unit has one independently acceptable outcome; name concrete accepted inputs and output, owned writes, interfaces and resources, focused pass evidence, and a native return milestone/stop condition.',
     'Split a phase containing separately acceptable outcomes before dispatch, keep cohesive tiny edits together, and run precise independent Explorer questions in parallel within native capacity without duplicate reads; dependent questions wait for accepted fresh outputs.',
     'Missing context or interfaces, ownership conflicts, or material scope growth returns bounded progress for root reassessment before expansion.',
@@ -368,20 +357,20 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
     'Use one writer for each mutable surface and never parallelize overlapping writes.',
     'A fresh subagent instance is the default when the objective, work unit, mutable surface, or independent judgment changes.',
     'Continue an existing subagent only to steer, complete, or clarify the same bounded assignment; completed agents are not a reusable role pool.',
-    'The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported. Otherwise send the prior findings ledger to a fresh Oracle.',
-    'Final verification is mandatory: root owns small-change focused checks; Oracle judges substantial work only on named R-n risks and regressions in what they touch.',
+    'The first judgment of each gate uses a fresh independent Oracle. After any gate repair, request an independent retry scoped to the prior findings ledger and repair-diff regressions; continue the same Oracle only when natively supported. Otherwise send the ledger to a fresh Oracle.',
+    'Final verification is mandatory: root owns small-change focused checks; independent Oracle judges substantial work even if root wrote it, on named R-n risks and regressions in what they touch.',
     'Wait and status operations collect only the active nonterminal assignment and do not authorize later reuse.',
     'Child agents return distilled evidence instead of raw logs or file dumps.',
   ],
 };
 
 // Rendering seam: the canonical policy remains fresh-per-unit outside Codex.
-export const DEFAULT_DELEGATION_LIFECYCLE = `- New objectives, phases, work units, mutable surfaces or independent judgments require fresh specialist sessions via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}. These are fresh-session boundaries, not permission for root execution; completed agents are not a reusable role pool.
+export const DEFAULT_DELEGATION_LIFECYCLE = `- When delegating: New objectives, phases, work units, mutable surfaces or independent judgments require fresh specialist sessions via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}. Completed agents are not a reusable role pool.
 - Use {{lifecycleSameAssignmentContinuation}} only to steer, complete or clarify the same bounded assignment.
 - {{lifecycleSameSessionProbe}} only collects the active nonterminal assignment.`;
 
 export const CODEX_DELEGATION_LIFECYCLE = [
-  '- New objectives, SDD phases, mutable surfaces or independent judgments require fresh specialists via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}. These are fresh-session boundaries, not permission for root execution. Fresh work units default to new children, subject only to the continuation exception below.',
+  '- When delegating: New objectives, SDD phases, mutable surfaces or independent judgments require fresh specialists via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}. Fresh work units default to new children, subject only to the continuation exception below.',
   '- Use {{lifecycleSameAssignmentContinuation}} to steer, complete or clarify the same bounded assignment; a later unit may reuse a completed child of the same role ONLY when objective and SDD phase are unchanged, mutable surface is unchanged (or the work is read-only), and no independent judgment is required. Never cross objectives or phases.',
   '- `wait_agent`/`list_agents` collect status, not reuse permission. Never `send_message` to a completed child: it blocks slot eviction.',
 ].join('\n');
@@ -554,21 +543,9 @@ export function getAgentPackContract(): AgentPackContract {
           ...AGENT_PACK_CONTRACT.orchestrationPolicy.implementationOwnership
             .eligibleOwners,
         ],
-        rootResponsibilities: [
+        delegationCriteria: [
           ...AGENT_PACK_CONTRACT.orchestrationPolicy.implementationOwnership
-            .rootResponsibilities,
-        ],
-        discovery: [
-          ...AGENT_PACK_CONTRACT.orchestrationPolicy.implementationOwnership
-            .discovery,
-        ],
-        directConsultation: [
-          ...AGENT_PACK_CONTRACT.orchestrationPolicy.implementationOwnership
-            .directConsultation,
-        ],
-        directException: [
-          ...AGENT_PACK_CONTRACT.orchestrationPolicy.implementationOwnership
-            .directException,
+            .delegationCriteria,
         ],
         writerRouting: [
           ...AGENT_PACK_CONTRACT.orchestrationPolicy.implementationOwnership

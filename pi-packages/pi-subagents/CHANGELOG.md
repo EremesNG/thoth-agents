@@ -5,6 +5,12 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+### Added
+
+- Show start time, deadline, hard ceiling, and approximate time remaining in child launch and continuation prompts. Model fallback keeps the existing window; `subagent_continue` starts a new one. Near-deadline checkpoint requests show elapsed and remaining time.
+- On `subagent_extend`, send a best-effort notice with the new deadline and ceiling to live background children. `child_notice: sent` means steering was accepted, not that the model received it; otherwise the result says `skipped`.
+- Report task or environment problems without waiting for a reply using `notify_orchestrator({ message, kind: "problem" })`. Problem reports are recorded like progress and can wake the root with at most one pending follow-up per session/task. Default `"progress"` remains passive.
+
 ## [0.19.0] - 2026-12-09
 
 ### Added

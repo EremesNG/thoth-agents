@@ -68,8 +68,8 @@ JSON in exactly one `thoth-result` fence as the entire final message. Delivery a
 one `thoth-gate-verdict` line without altering that envelope. Before recording
 plan-review OKAY or final-verification PASS, root requires exactly one delivered
 verdict outside the fence with `valid:true` and the assigned kind. Plan review
-requires `verdict:"OKAY"` and `record` null or the assigned record; ignore `mode`
-and `recordDigest`. Only final verification checks mode and digest: require
+requires `verdict:"OKAY"`, `mode:"record"`, and `record` null or the assigned
+record; ignore only `recordDigest`. Final verification checks mode and digest: require
 `verdict:"PASS"` plus either the assigned `record`, `mode:"record"` and
 `recordDigest:"match"`, or, for a recordless small change, `mode:"no-record"`,
 null `record` and `recordSha256`, and `recordDigest:"none"`. Multiple verdicts

@@ -36,11 +36,11 @@ function piRuntimeGuidance(): string {
   return [
     '<pi-runtime>',
     '- `codemode`: batch independent retrieval, not `subagent_*` or questions.',
-    '- Use `subagent_status`, `subagent_result`, `subagent_cancel` by known `task_id`; retrieve the result before accepting.',
-    '- On `subagent-attention`, `subagent_extend` only with evidenced progress; recover timeout partials.',
-    '- `subagent-question` is nonterminal. Use `subagent_reply({ task_id, request_id?, message })` (`request_id` when several pending). Ask the human first for their decisions.',
-    '- `ask_user_question`: `{questions:[{header,question,options?:[{label,description?,preview?,recommended?}],multiple?}]}`. Set `recommended:true`, not a label suffix. Read `"question"="answer"` pairs; `Unanswered` and dismissal are not answers.',
-    '- Filtering child tools is not an OS sandbox; see `subagents-configuration`.',
+    '- `subagent_status`/`subagent_result`/`subagent_cancel`: known `task_id` only; get result before accepting.',
+    '- `subagent-attention`: `subagent_extend` only with evidenced progress; recover timeout partials.',
+    '- Nonterminal `subagent-question`: `subagent_reply({ task_id, request_id?, message })` (`request_id` if several pending); ask the human first for their decisions.',
+    '- Question args: `{questions:[{header,question,options?:[{label,description?,preview?,recommended?}],multiple?}]}`. `recommended:true`, not a label suffix. `"question"="answer"` pairs; `Unanswered`/dismissal ≠ answers.',
+    '- Child tool filtering ≠ OS sandbox; see `subagents-configuration`.',
     '</pi-runtime>',
   ].join('\n');
 }

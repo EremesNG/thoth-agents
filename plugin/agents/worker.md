@@ -60,7 +60,7 @@ Handle bounded engineering (business logic, backend, systems, mechanic scripts, 
 - Report unavailable/degraded/stale/contradictory/insufficient memory; continue unrelated safe work.
 
 <tool-execution>
-- Same-message tool calls may run concurrently. Emit dependent calls in a later message after the needed result or side effect.
+- Same-message tool calls may run concurrently; emit dependent calls in a later message after the needed result or side effect.
 </tool-execution>
 
 <questions>

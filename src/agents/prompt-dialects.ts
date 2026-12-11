@@ -314,8 +314,9 @@ export const PI_PROMPT_DIALECT: HarnessPromptDialect = {
     hostStatusSurface: 'subagent_status({ task_id })',
     lifecycle: {
       rootInstructions: [
-        '- Use a fresh `subagent_run({ agent, task })` per objective, phase, work unit, mutable surface or independent judgment. Omit `mode` (background by default); end the turn until a native terminal notification. `mode: "task"` returns directly; use only if asked to wait.',
-        '- Continue only the same assignment via `subagent_continue`/`subagent_send_message` if available, or retry a gate as below.',
+        '- One direct `subagent_run({ agent, task })` (canonical `agent`, bounded `task`) per fresh assignment; never batch. Fresh for new objective/phase/unit/surface or independent judgment.',
+        '- Omitted `mode`: background on `subagent_run`/`subagent_continue`, never inherited from definitions/config/prior attempts. End the turn until native terminal notice. Explicit `mode: "task"` only if asked to wait; returns directly.',
+        '- `subagent_continue`/`subagent_send_message` (if available): same assignment or gate retry only.',
       ].join('\n'),
       freshDelegation:
         '`subagent_run` with one canonical `agent` and a fresh bounded `task`',

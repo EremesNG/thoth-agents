@@ -24,6 +24,8 @@ Follow-up (verbatim): "Bien, si vamos por tu recomendacion"
 - Plan review round 1 (EXPLICIT_REVIEW): REJECT, record sha256 107b66ed…062ba. Repairs: S-6 became a pre-PASS delta-readiness row with application as archive postcondition; routing-cases.json moved into the S-1 unit with its coupled test and the S-5 scan limited to shipping surfaces; the direct-work branch of `Expose routable role contracts` and S-1 now keep mandatory fresh Oracle final verification for root-written substantial work, with the unavailable branch limited to prohibited/unavailable review.
 - Plan review round 2: REJECT, record sha256 3ea2e34f…5dc6 (routing repair accepted). Repairs: S-6 check is now runnable before completion (plan-stage exact-title preflight, digest comparison, wording comparison) with a committed record update; S-1 acceptance, the `Root delegates when worthwhile` delta and the S-1 unit check now require a fresh Oracle for the first final judgment and an independent ledger-scoped retry after root repairs (same-Oracle continuation allowed).
 - Plan review round 3: REJECT, record sha256 76a2a0f5…c5ef3 (S-6 accepted). Remaining finding: the `Expose routable role contracts` delta still says direct work obtains verification "from a fresh Oracle" without the same-gate retry qualification. Three consecutive REJECTs: escalated to the user, who chose to fix the phrase and run a fourth round. Repair: that delta now requires a fresh Oracle for each gate's first judgment and independent ledger-scoped retries under `Bound gate retries` for repairs; S-4 wording aligned the same way.
+- Implementation: units committed S-3 198ba304, S-1 f3d96f65, S-2 031922f3 (roots: OpenCode 7,862 / Codex 8,486 / Codex hook 8,409 / Claude 7,896 / Pi 8,488 chars), S-4 2bcc20fe, S-5 c3cae2e8 (S-5 writes extended by root to docs/quick-reference.md, docs/claude-code-plugin-packaging.md, docs/codex-install.md and generator outputs pi/agents/thoth-explorer.md, pi/.thoth-agents-assets.json).
+- S-6 readiness: plan-stage validation passes (exact-title preflight); the three spec digests equal the recorded Source entries; delta wording compared with rendered roots (Pi root, plugin/agents/orchestrator.md, plugin/codex-hooks/payloads/root.md) and skills/thoth-sdd: offered criteria, fresh first-judgment Oracle plus ledger-scoped retry, parallel dispatch-before-wait, Codex spawn instruction, per-harness progress concurrency and Pi web tools only in Explorer all match; no contradiction found.
 
 ## Specs
 
@@ -88,7 +90,7 @@ Make delegation an offered, criteria-guided capability instead of a default mand
 
 Approach: first pin the kept boundaries with tests against today's roots (regression net for R-2), then rewrite the shared root policy to offered delegation, then slim each root to the size target, then SDD contract consistency, then docs and generated artifacts. Root policy is specified by D-1..D-6 and S-1..S-3: keep boundaries with brief reasons, replace the ownership block, consultation budget and literal-edit exception with a short "delegate when worthwhile" criteria list, compress dispatch/refill to the parallel fan-out rule, drop todo micro-rules beyond native concurrency, drop the Pi research-tool menu from root, avoid blanket boosters. Each unit is test-first: update the pinning tests to the new contract (expect failure), then change source. Units run sequentially because tests and generated outputs overlap.
 
-- [ ] S-3: Boundary-preservation tests pin the kept rules on every root
+- [x] S-3: Boundary-preservation tests pin the kept rules on every root
   - Outcome: one test table asserts, for OpenCode, Codex root and hook payload, Claude Code and Pi roots, the presence of each S-3 boundary concept (fresh independent Oracle for gates/final verification, no self-approval, gate-verdict validation, three-round gate limit, one writer per surface, depth ≤1, push/PR/merge approval, memory identity rules, terminal-results/no-polling lifecycle, reply-language rule) using short stable phrases; it passes against the current roots
   - Known entrypoints: src/agents/prompt-rendering.test.ts; root render entrypoints used by its "keeps generated roots compact" test (~:1401)
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
@@ -101,8 +103,8 @@ Approach: first pin the kept boundaries with tests against today's roots (regres
   - Focused check and PASS evidence: `pnpm vitest run src/agents/prompt-rendering.test.ts` passes with the new block
   - Return milestone: boundary tests green on current roots
   - Stop / reassessment: a boundary absent from some root today (report, do not add source)
-  - Commit: PENDING
-- [ ] S-1: Shared root policy rewritten to offered delegation with criteria across all four harnesses
+  - Commit: 198ba304fb35fa4a801cebeb34e869e9ac621e4c
+- [x] S-1: Shared root policy rewritten to offered delegation with criteria across all four harnesses
   - Outcome: all generated roots render the offered delegation policy of S-1 while the S-3 boundary tests stay green
   - Known entrypoints: docs/agent/routing-cases.json with its consumer src/harness/core/agent-routing.test.ts (coupled fixture, owned here); src/harness/core/agent-pack.ts; src/agents/prompt-sections.ts; src/agents/prompt-dialects.ts; src/agents/configured-role-prompt.ts; src/agents/orchestrator.ts; src/harness/adapters/{pi,codex,claude-code,opencode}.ts; tests src/agents/prompt-rendering.test.ts, src/harness/core/agent-pack.test.ts, src/harness/core/agent-routing.test.ts (or its actual path), src/agents/index.test.ts, src/harness/adapters/*.test.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md
@@ -115,8 +117,8 @@ Approach: first pin the kept boundaries with tests against today's roots (regres
   - Focused check and PASS evidence: `pnpm vitest run src/agents src/harness/core src/harness/adapters` passes; tests assert absence of the old phrases, presence of the criteria list and Codex delegation-request guidance, that root-written substantial work still requires a fresh independent Oracle for the first final-verification judgment and that a root repair is re-verified by an independent ledger-scoped retry (same-Oracle continuation allowed), and that the unavailable-review branch applies only when the user prohibits delegation/review or no Oracle is available; S-3 tests unchanged and green; `pnpm run typecheck` and `pnpm run check:ci` pass
   - Return milestone: tests green with measured sizes reported
   - Stop / reassessment: a required change to specialist prompts, skills, docs or plugin output
-  - Commit: PENDING
-- [ ] S-2: Every root slimmed to ≤8,500 characters with an enforcing size test
+  - Commit: f3d96f65c690ceeefca4c16c56649cdfdf3d16ad
+- [x] S-2: Every root slimmed to ≤8,500 characters with an enforcing size test
   - Outcome: fixed choreography removed (dispatch/refill detail beyond the parallel fan-out rule, todo micro-rules beyond native concurrency, Pi research-tool menu, duplicated adapter text, blanket boosters), kept rules phrased with when/why; size test caps OpenCode, Codex root, Codex hook payload, Claude Code and Pi at 8,500
   - Known entrypoints: same source files as the S-1 unit; src/agents/prompt-rendering.test.ts size and snapshot tests (~:1401, :1418, :1464, :1486)
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md
@@ -129,8 +131,8 @@ Approach: first pin the kept boundaries with tests against today's roots (regres
   - Focused check and PASS evidence: `pnpm vitest run src/agents src/harness/core src/harness/adapters` passes with caps at 8,500; typecheck and check:ci pass
   - Return milestone: tests green with measured sizes
   - Stop / reassessment: if 8,500 is unreachable on a harness without dropping an S-3 boundary, return the smallest blocker and measurements
-  - Commit: PENDING
-- [ ] S-4: SDD skill and contract aligned with offered delegation and root repairs
+  - Commit: 031922f39ac2b6ed27986a9adc15214773ff41f8
+- [x] S-4: SDD skill and contract aligned with offered delegation and root repairs
   - Outcome: thoth-sdd skill, phase references and sdd.ts contract text match D-1/D-4; SDD tests and evals contracts updated
   - Known entrypoints: skills/thoth-sdd/SKILL.md; skills/thoth-sdd/references/phases/{explore,implement,verify}.md; src/harness/core/sdd.ts; src/harness/core/sdd-protocol.test.ts; src/harness/bundled-skills.test.ts; evals/contracts.json; evals/contracts.test.ts
   - SKILLS: tdd C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md; simplify C:\Users\EremesNG\.pi\agent\skills\simplify\SKILL.md
@@ -143,8 +145,8 @@ Approach: first pin the kept boundaries with tests against today's roots (regres
   - Focused check and PASS evidence: `pnpm vitest run src/harness/core/sdd-protocol.test.ts src/harness/bundled-skills.test.ts evals/contracts.test.ts` passes; typecheck and check:ci pass
   - Return milestone: tests green
   - Stop / reassessment: a required change to a non-goal surface or the constitution
-  - Commit: PENDING
-- [ ] S-5: Docs, routing cases and generated plugin artifacts synced
+  - Commit: 2bcc20fe4747ea4033703fe678d9319206b810ea
+- [x] S-5: Docs, routing cases and generated plugin artifacts synced
   - Outcome: README, docs and routing cases describe the offered policy; `pnpm run integration:sync` output committed and parity test passes
   - Known entrypoints: README.md; docs/claude-code-install.md; docs/sdd-pipeline.md; docs/agent/agents-and-delegation.md; docs/agent/sdd-and-skills.md; docs/agent/memory-governance.md; plugin/** via `pnpm run integration:sync`; src/harness/generate-integration-packages.test.ts
   - SKILLS: none
@@ -152,13 +154,13 @@ Approach: first pin the kept boundaries with tests against today's roots (regres
   - Dependencies: S-1, S-2 and S-4 units accepted
   - Output: doc edits and regenerated artifacts
   - Owner: thoth-worker
-  - Writes: the doc files above and plugin/** (generated only); routing-cases.json belongs to the S-1 unit
+  - Writes: the doc files above, docs/quick-reference.md, docs/claude-code-plugin-packaging.md, docs/codex-install.md (stale choreography found during S-5; same intent), and plugin/** plus pi/agents/thoth-explorer.md and pi/.thoth-agents-assets.json (generated by integration:sync only); routing-cases.json belongs to the S-1 unit
   - Interface boundaries: no source policy changes; generated files only via the sync script
   - Focused check and PASS evidence: `pnpm vitest run src/harness/generate-integration-packages.test.ts` plus any routing-cases consumer test pass; `rg -n "specialists execute by default|~200 code lines|two fragments" README.md docs plugin src skills --glob '!*.test.ts' --glob '!*.test.tsx'` (shipping surfaces only; negative test literals excluded) returns no matches; check:ci passes; `pnpm run build` passes
   - Return milestone: parity and docs checks green
   - Stop / reassessment: a doc claim requiring a policy decision not in this record
-  - Commit: PENDING
-- [ ] S-6: Delta readiness confirmed before final verification
+  - Commit: c3cae2e893581391fab13189055a3867b80595ee
+- [x] S-6: Delta readiness confirmed before final verification
   - Outcome: root confirms each declared delta matches the implemented wording (and amends Deltas if implementation refined it, rerunning plan validation), and the three canonical baselines still match the recorded Source digests; application itself is the post-PASS archive postcondition via thoth-archive
   - Known entrypoints: this record's Deltas; .thoth/specs/{agent-delegation,multi-harness-agent-pack,adaptive-sdd}/spec.md
   - SKILLS: thoth-sdd C:\DEV\Proyectos\Webstorm\thoth-agents\skills\thoth-sdd\SKILL.md

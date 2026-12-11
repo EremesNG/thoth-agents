@@ -5,6 +5,8 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-11
+
 ### Added
 
 - Add `provider.disabledPlugins` to disable selected Claude Code plugins in bridge sessions without changing standalone Claude Code.

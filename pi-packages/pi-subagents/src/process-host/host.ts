@@ -118,7 +118,8 @@ function makeChannel(id: number): SubagentOrchestratorChannel {
         send({ type: 'ask', runId: id, questionId: question, message });
       });
     },
-    reportProgress: (message) => send({ type: 'notify', runId: id, message }),
+    reportProgress: (message, kind = 'progress') =>
+      send({ type: 'notify', runId: id, message, kind }),
     onPendingChange(listener) {
       pendingListeners.add(listener);
       listener(pendingQuestionCount > 0, pendingQuestionCount);

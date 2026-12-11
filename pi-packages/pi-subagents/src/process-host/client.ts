@@ -6,6 +6,7 @@ import { SubagentStructuredError } from '../error-metadata.js';
 import type {
   LiveSteeringBridge,
   SubagentActivity,
+  SubagentNotifyKind,
   SubagentOrchestratorChannel,
 } from '../types.js';
 import {
@@ -49,7 +50,7 @@ type HostEvents = {
   'provider-limit': [ProviderLimitEntry];
   bridge: [Omit<LiveSteeringBridge, 'steer'> | undefined];
   'queue-consumed': [];
-  notify: [string];
+  notify: [string, SubagentNotifyKind];
   ask: [string];
 };
 
@@ -191,7 +192,12 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
           if (frame.runId === activeRun) events.emit('queue-consumed');
           break;
         case 'notify':
-          if (frame.runId === activeRun) events.emit('notify', frame.message);
+          if (frame.runId === activeRun)
+            events.emit(
+              'notify',
+              frame.message,
+              frame.kind === 'problem' ? 'problem' : 'progress',
+            );
           break;
         case 'fatal':
           fail(fatalError(frame));

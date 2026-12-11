@@ -77,6 +77,15 @@ import { boundCleanupDiagnostics, isTerminalStatus } from './types.js';
 
 type IsolationRunners = Record<SubagentIsolation, SubagentRunner>;
 
+type OrchestratorProblem = Readonly<{
+  sessionId: string;
+  taskId: string;
+  message: string;
+  // Per runner invocation, even when interaction retries share a task attempt number.
+  runnerSignal: AbortSignal;
+  isCurrent: () => boolean;
+}>;
+
 const defaultRunners: IsolationRunners = {
   inline: sdkSubagentRunner,
   process: processSubagentRunner,
@@ -628,6 +637,10 @@ export class SubagentManager {
       generation: number,
     ) => void,
     private onTimeoutBackgroundHandoff?: (taskId: string) => Promise<unknown>,
+    private onOrchestratorProblem?: (
+      problem: OrchestratorProblem,
+      recordProgress: () => void,
+    ) => void,
   ) {
     this.runner =
       typeof runner === 'function'
@@ -1004,9 +1017,18 @@ export class SubagentManager {
       throw new Error(
         'notify_orchestrator progress unavailable: task is not running.',
       );
+    this.recordProgress(task, this.progressText(message));
+  }
+
+  private progressText(message: string): string {
     const text = sanitizeInteractionTransportText(message ?? '');
     if (!text.trim())
       throw new Error('notify_orchestrator message must not be empty.');
+    return text;
+  }
+
+  private recordProgress(task: SubagentTask, text: string): void {
+    const taskId = task.id;
     const created_at = nowIso();
     task.progress_updates = [
       ...(task.progress_updates ?? []),
@@ -2119,6 +2141,7 @@ export class SubagentManager {
       let timedOut = false;
       let acquired = false;
       let activeRunnerSettlement: Promise<void> | undefined;
+      let notifyAttempt: AbortController | undefined;
       try {
         await limiter.acquire();
         acquired = true;
@@ -2284,6 +2307,19 @@ export class SubagentManager {
             task.last_activity_at = nowIso();
           }
           const runnerAttempt = task.attempt;
+          const attemptLifetime = new AbortController();
+          notifyAttempt = attemptLifetime;
+          const runnerSignal = AbortSignal.any([
+            attemptLifetime.signal,
+            controller.signal,
+          ]);
+          const isCurrent = () =>
+            !runnerSignal.aborted &&
+            !this.closing &&
+            this.tasks.get(id) === task &&
+            task.session_id === parentSessionId &&
+            task.attempt === runnerAttempt &&
+            task.status === 'running';
           const runnerPromise = this.runner({
             definition,
             task: taskText,
@@ -2327,8 +2363,26 @@ export class SubagentManager {
                 ? {
                     askQuestion: (message, signal) =>
                       this.askOrchestrator(id, message, signal),
-                    reportProgress: (message) =>
-                      this.reportProgress(id, message),
+                    reportProgress: (message, kind) => {
+                      if (kind !== 'problem')
+                        return this.reportProgress(id, message);
+                      if (!parentSessionId || !isCurrent()) return;
+                      const text = this.progressText(message);
+                      const recordProgress = () =>
+                        this.recordProgress(task, text);
+                      if (this.onOrchestratorProblem) {
+                        this.onOrchestratorProblem(
+                          {
+                            sessionId: parentSessionId,
+                            taskId: id,
+                            message: text,
+                            runnerSignal,
+                            isCurrent,
+                          },
+                          recordProgress,
+                        );
+                      } else recordProgress();
+                    },
                     onPendingChange: (listener) =>
                       this.onQuestionPendingChange(id, listener),
                     close: (reason) => this.rejectPendingQuestions(id, reason),
@@ -2451,7 +2505,11 @@ export class SubagentManager {
               this.notifyTaskUpdate(id, onTaskUpdate, importantActivity);
             },
           });
-          runnerPromise.catch(() => {});
+          const closeNotifyAttempt = () => attemptLifetime.abort();
+          activeRunnerSettlement = runnerPromise.then(
+            closeNotifyAttempt,
+            closeNotifyAttempt,
+          );
           if (switchedFallback) {
             if (atelierRun)
               atelierStepIndex = atelierRun.beginStep({
@@ -2464,10 +2522,6 @@ export class SubagentManager {
           } else if (fallbackIndex > 0) {
             this.notifyTaskUpdate(id, onTaskUpdate, true);
           }
-          activeRunnerSettlement = runnerPromise.then(
-            () => undefined,
-            () => undefined,
-          );
           const timeoutPromise = new Promise<never>((_resolve, reject) => {
             this.armDeadline(task, config, cwd, () => {
               reject(expireDeadline());
@@ -2811,6 +2865,7 @@ export class SubagentManager {
         if (task.mode === 'background')
           this.onTerminalBackgroundTask?.(task, cwd);
       } finally {
+        notifyAttempt?.abort();
         this.clearDeadline(id);
         this.rejectPendingQuestions(
           id,

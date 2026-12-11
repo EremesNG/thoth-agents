@@ -22,8 +22,9 @@ export default function controlProvider(pi: ExtensionAPI) {
         context.messages.filter((message) => message.role === 'user'),
       );
       blocking = users.includes('block the host');
+      const reportProblem = users.includes('report a problem first');
       if (
-        users.includes('notify first') &&
+        (reportProblem || users.includes('notify first')) &&
         !context.messages.some((message) => message.role === 'toolResult')
       ) {
         const message: AssistantMessage = {
@@ -33,7 +34,9 @@ export default function controlProvider(pi: ExtensionAPI) {
               type: 'toolCall',
               id: 'notify',
               name: 'notify_orchestrator',
-              arguments: { message: 'Discovery complete' },
+              arguments: reportProblem
+                ? { message: 'Missing credential', kind: 'problem' }
+                : { message: 'Discovery complete' },
             },
           ],
           api: model.api,

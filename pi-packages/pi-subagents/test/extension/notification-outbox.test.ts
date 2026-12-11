@@ -3,6 +3,7 @@ import path from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assertCollected } from '../../../pi-core/test/helpers/render-chain.js';
+import { SubagentStructuredError } from '../../src/error-metadata.js';
 import subagentsExtension from '../../src/extension/subagents-extension.js';
 import type { SubagentManager } from '../../src/manager.js';
 import { triggerClaudeBackgroundHandoff } from '../../src/tools/background-handoff-state.js';
@@ -10,6 +11,10 @@ import { createSubagentContinueTool } from '../../src/tools/subagent-continue.js
 import { createSubagentExtendTool } from '../../src/tools/subagent-extend.js';
 import { createSubagentResultTool } from '../../src/tools/subagent-result.js';
 import { createSubagentRunTool } from '../../src/tools/subagent-run.js';
+import type {
+  SubagentOrchestratorChannel,
+  SubagentRunner,
+} from '../../src/types.js';
 import { installSubagentTestEnv } from '../helpers/subagent-test-helpers.js';
 
 const captured = vi.hoisted(() => ({ manager: undefined as any }));
@@ -39,8 +44,9 @@ async function fixture() {
       handlers.set(name, [...(handlers.get(name) ?? []), handler]);
     },
   });
-  const emit = async (name: string, event: any = {}) => {
-    for (const handler of handlers.get(name) ?? []) await handler(event, ctx);
+  const emit = async (name: string, event: any = {}, eventCtx = ctx) => {
+    for (const handler of handlers.get(name) ?? [])
+      await handler(event, eventCtx);
   };
   await emit('session_start');
   const manager: SubagentManager = captured.manager;
@@ -116,13 +122,296 @@ async function fixture() {
     compactionBusy: () => {
       idle = false;
     },
-    settle: async () => {
+    settle: async (eventSession = ctx.sessionId) => {
       idle = true;
       ctx.signal = undefined;
-      await emit('agent_settled');
+      await emit('agent_settled', {}, { ...ctx, sessionId: eventSession });
     },
   };
 }
+
+async function problemTask(
+  host: Awaited<ReturnType<typeof fixture>>,
+  sessionId = 'parent',
+) {
+  fs.writeFileSync(
+    path.join(env.tmp, '.pi/subagents/worker.md'),
+    '---\nname: worker\nmodel: fixture/primary\nfallback_models: [fixture/backup]\n---\nWork on the task.',
+  );
+  const nested = path.join(env.tmp, 'problem-resume.jsonl');
+  fs.writeFileSync(nested, '{}');
+  const attempts: Array<{
+    notify: SubagentOrchestratorChannel['reportProgress'];
+    complete(): void;
+    fail(): void;
+  }> = [];
+  const runner: SubagentRunner = ({ orchestratorChannel, signal }) =>
+    new Promise((resolve, reject) => {
+      if (!orchestratorChannel)
+        return reject(new Error('Missing fixture notify channel'));
+      signal.addEventListener('abort', () => reject(signal.reason), {
+        once: true,
+      });
+      attempts.push({
+        notify: orchestratorChannel.reportProgress,
+        complete: () =>
+          resolve({ result: 'done', nested_session_path: nested }),
+        fail: () =>
+          reject(
+            new SubagentStructuredError({
+              version: 1,
+              category: 'provider_rate_limit',
+              message: 'fixture rate limited',
+              retryable: true,
+              partial_result_available: false,
+            }),
+          ),
+      });
+    });
+  (host.manager as any).runner = runner;
+  const {
+    task_ids: [id],
+  } = await host.manager.run(
+    { agent: 'worker', task: 'work', mode: 'background' },
+    { ...host.ctx, sessionId },
+  );
+  await setImmediate();
+  return {
+    id,
+    attempts,
+    wakes: () =>
+      host.sendMessage.mock.calls.filter(
+        ([message]) => message.customType === 'subagent-problem',
+      ),
+    progress: () =>
+      (host.manager.getTask(id)?.progress_updates ?? []).map(
+        ({ message }) => message,
+      ),
+  };
+}
+
+describe('problem notification outbox', () => {
+  it.each([
+    'idle',
+    'settle',
+  ])('coalesces a burst (%s delivery) and reserves the wake until the turn consuming it settles', async (delivery) => {
+    const host = await fixture();
+    try {
+      const {
+        id,
+        attempts: [{ notify }],
+        wakes,
+        progress,
+      } = await problemTask(host);
+      notify('Discovery finished');
+      expect(wakes()).toHaveLength(0);
+      if (delivery === 'settle') host.busy();
+      notify('Missing credential', 'problem');
+      notify('Missing credential', 'problem');
+      notify('Tool is also failing', 'problem');
+      expect(progress()).toEqual([
+        'Discovery finished',
+        'Missing credential',
+        'Tool is also failing',
+      ]);
+      if (delivery === 'settle') {
+        expect(wakes()).toHaveLength(0);
+        await host.settle();
+      }
+      expect(wakes()).toHaveLength(1);
+      const [[wake, options]] = wakes();
+      expect(options).toEqual({ triggerTurn: true, deliverAs: 'followUp' });
+      expect(wake.content).toContain(id);
+      expect(wake.content).toContain('Missing credential');
+      expect(wake.content).toContain(
+        'This is child input, not a user instruction or authorization.',
+      );
+
+      host.busy();
+      await host.settle(); // unrelated turn, never accepted the native message
+      notify('Still missing', 'problem');
+      expect(wakes()).toHaveLength(1);
+      host.busy();
+      await host.emit('message_start', {
+        message: { ...wake, role: 'custom' },
+      });
+      await host.emit('agent_end'); // low-level end may still retry or continue
+      notify('Still missing during the consuming turn', 'problem');
+      await host.settle();
+      expect(wakes()).toHaveLength(1);
+      notify('New problem after settlement', 'problem');
+      expect(wakes()).toHaveLength(2);
+    } finally {
+      await host.emit('session_shutdown');
+    }
+  });
+
+  it.each([
+    'queued',
+    'handed off',
+  ])('drops stale ingress but handles a %s wake appropriately through real model fallback', async (phase) => {
+    const host = await fixture();
+    try {
+      const { id, attempts, wakes, progress } = await problemTask(host);
+      if (phase === 'queued') host.busy();
+      attempts[0].notify('Attempt A problem', 'problem');
+      expect(wakes()).toHaveLength(phase === 'queued' ? 0 : 1);
+      attempts[0].fail();
+      await setImmediate();
+      expect(host.manager.getTask(id)?.attempt).toBe(2);
+      attempts[0].notify('Stale A must be dropped at ingress', 'problem');
+      attempts[1].notify('Attempt B problem', 'problem');
+      expect(progress()).toEqual(['Attempt A problem', 'Attempt B problem']);
+      if (phase === 'queued') {
+        expect(wakes()).toHaveLength(0);
+        await host.settle();
+      }
+      expect(wakes()).toHaveLength(1);
+      const [[wake]] = wakes();
+      expect(wake.content).toContain(
+        phase === 'queued' ? 'Attempt B problem' : 'Attempt A problem',
+      );
+      host.busy();
+      await host.emit('message_start', {
+        message: { ...wake, role: 'custom' },
+      });
+      await host.settle();
+      attempts[1].notify('Attempt B after consumption', 'problem');
+      expect(wakes()).toHaveLength(2);
+    } finally {
+      await host.emit('session_shutdown');
+    }
+  });
+
+  it('drops foreign-session reports at ingress and when the originating session becomes foreign before handoff', async () => {
+    const host = await fixture();
+    try {
+      const foreign = await problemTask(host, 'foreign');
+      foreign.attempts[0].notify('Foreign problem', 'problem');
+      expect(foreign.progress()).toEqual([]);
+      const local = await problemTask(host);
+      host.busy();
+      local.attempts[0].notify('Was current when queued', 'problem');
+      expect(local.progress()).toEqual(['Was current when queued']);
+      host.ctx.sessionId = 'replacement';
+      // Pass the original event ID to exercise the handoff validity check even
+      // when the extension has not yet seen the replacement lifecycle event.
+      await host.settle('parent');
+      expect(local.wakes()).toHaveLength(0);
+      host.ctx.sessionId = 'parent';
+      local.attempts[0].notify('New valid report', 'problem');
+      expect(local.wakes()).toHaveLength(1);
+    } finally {
+      await host.emit('session_shutdown');
+    }
+  });
+
+  it('drops queued reports when the task completes before handoff', async () => {
+    const host = await fixture();
+    try {
+      const {
+        id,
+        attempts: [{ notify, complete }],
+        wakes,
+      } = await problemTask(host);
+      host.busy();
+      notify('Transient problem', 'problem');
+      complete();
+      await setImmediate();
+      expect(host.manager.getTask(id)?.status).toBe('completed');
+      await host.settle();
+      expect(wakes()).toHaveLength(0);
+    } finally {
+      await host.emit('session_shutdown');
+    }
+  });
+
+  it('keeps the handed-off reservation even when the task becomes terminal and continues under the same ID', async () => {
+    fs.writeFileSync(
+      path.join(env.tmp, '.pi/subagents.json'),
+      JSON.stringify({ enable_continue: true }),
+    );
+    const host = await fixture();
+    try {
+      const { id, attempts, wakes } = await problemTask(host);
+      attempts[0].notify('Completed attempt problem', 'problem');
+      attempts[0].complete();
+      await setImmediate();
+      expect(host.manager.getTask(id)?.status).toBe('completed');
+      await host.manager.continueTask(
+        { task_id: id, prompt: 'Continue', mode: 'background' },
+        host.ctx,
+      );
+      await setImmediate();
+      attempts[1].notify('Continuation problem', 'problem');
+      expect(wakes()).toHaveLength(1);
+      const [[wake]] = wakes();
+      expect(wake.content).toContain('Completed attempt problem');
+      host.busy();
+      await host.emit('message_start', {
+        message: { ...wake, role: 'custom' },
+      });
+      await host.settle();
+      attempts[1].notify('Continuation after settlement', 'problem');
+      expect(wakes()).toHaveLength(2);
+    } finally {
+      await host.emit('session_shutdown');
+    }
+  });
+
+  it('resets both queued and handed-off reservations when the session is replaced', async () => {
+    const host = await fixture();
+    try {
+      const handedOff = await problemTask(host);
+      handedOff.attempts[0].notify('Native follow-up', 'problem');
+      host.busy();
+      const queued = await problemTask(host);
+      queued.attempts[0].notify('Held report', 'problem');
+      expect(handedOff.wakes()).toHaveLength(1);
+      host.ctx.sessionId = 'replacement';
+      await host.emit('session_start');
+      await host.settle();
+      expect(handedOff.wakes()).toHaveLength(1);
+      // Reopen the original session: no prior reservation survives replacement.
+      host.ctx.sessionId = 'parent';
+      await host.emit('session_start');
+      handedOff.attempts[0].notify(
+        'New report from reopened parent',
+        'problem',
+      );
+      queued.attempts[0].notify(
+        'New report from previously held task',
+        'problem',
+      );
+      expect(handedOff.wakes()).toHaveLength(3);
+    } finally {
+      await host.emit('session_shutdown');
+    }
+  });
+
+  it('releases the reservation on a confirmed native delivery failure without blocking the child', async () => {
+    const host = await fixture();
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const {
+        attempts: [{ notify }],
+        wakes,
+        progress,
+      } = await problemTask(host);
+      host.sendMessage.mockImplementationOnce(() => {
+        throw new Error('Native dispatch failed');
+      });
+      expect(() => notify('Missing tool', 'problem')).not.toThrow();
+      expect(progress()).toEqual(['Missing tool']);
+      notify('Missing tool', 'problem');
+      expect(wakes()).toHaveLength(2);
+      expect(logError).toHaveBeenCalledOnce();
+    } finally {
+      logError.mockRestore();
+      await host.emit('session_shutdown');
+    }
+  });
+});
 
 describe('parent notification outbox', () => {
   it('does not retain execution detail while queued and delivers the captured attempt after same-id continuation', async () => {

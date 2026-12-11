@@ -6,6 +6,7 @@ import type {
   ModelRef,
   SubagentActivity,
   SubagentErrorMetadata,
+  SubagentNotifyKind,
   SubagentRunner,
   SubagentRuntimeMetrics,
   ThinkingEffort,
@@ -109,7 +110,12 @@ export type Frame =
   | { type: 'ask'; runId: number; questionId: number; message: string }
   | { type: 'cancel-question'; runId: number; questionId: number }
   | { type: 'close-questions'; runId: number; reason: string }
-  | { type: 'notify'; runId: number; message: string }
+  | {
+      type: 'notify';
+      runId: number;
+      message: string;
+      kind?: SubagentNotifyKind;
+    }
   | { type: 'reply'; id: number; result?: Reply }
   | {
       type: 'reply';

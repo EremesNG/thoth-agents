@@ -37,8 +37,11 @@ it('notifies immediately without asking a question and is model-only', async () 
     onPendingChange: () => () => {},
     close: () => {},
   });
-  expect(Object.keys(tool.parameters.properties)).toEqual(['message']);
-  expect(tool.parameters).toMatchObject({ additionalProperties: false });
+  expect(tool.parameters).toMatchObject({
+    required: ['message'],
+    additionalProperties: false,
+    properties: { kind: { enum: ['progress', 'problem'] } },
+  });
   expect(tool.exposure).toBe('model-only');
   expect(
     (
@@ -53,4 +56,31 @@ it('notifies immediately without asking a question and is model-only', async () 
   ).toEqual([{ type: 'text', text: 'Progress recorded.' }]);
   expect(reportProgress).toHaveBeenCalledWith('checkpoint');
   expect(askQuestion).not.toHaveBeenCalled();
+});
+
+it('submits a task problem without waiting for a reply or delivery', async () => {
+  const reportProgress = vi.fn(() => new Promise<void>(() => {}));
+  const askQuestion = vi.fn(() => new Promise<string>(() => {}));
+  const tool = createNotifyOrchestratorTool({
+    askQuestion,
+    reportProgress,
+    onPendingChange: () => () => {},
+    close: () => {},
+  });
+  const result = await tool.execute(
+    'id',
+    { message: 'Missing credentials', kind: 'problem' },
+    undefined,
+    undefined,
+    {} as any,
+  );
+  expect(reportProgress).toHaveBeenCalledExactlyOnceWith(
+    'Missing credentials',
+    'problem',
+  );
+  expect(askQuestion).not.toHaveBeenCalled();
+  expect(result).toEqual({
+    content: [{ type: 'text', text: 'Problem report submitted.' }],
+    details: {},
+  });
 });

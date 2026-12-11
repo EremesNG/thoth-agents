@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { ModelRuntime, SettingsManager } from '@earendil-works/pi-coding-agent';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { loadSubagents, readSubagentsConfig } from '../../src/config.js';
+import type { SubagentManager } from '../../src/manager.js';
 import { processSubagentRunner } from '../../src/process-host/runner.js';
 import type { SubagentQuestion } from '../../src/types.js';
 import { installSubagentTestEnv } from '../helpers/subagent-test-helpers.js';
@@ -18,6 +19,7 @@ const extension = fileURLToPath(
 async function setup(
   isolation: 'inline' | 'process',
   options: Record<string, unknown> = {},
+  onProblem?: ConstructorParameters<typeof SubagentManager>[9],
 ) {
   const agentDir = process.env.PI_CODING_AGENT_DIR;
   if (!agentDir) throw new Error('Missing fixture agent dir');
@@ -51,7 +53,18 @@ async function setup(
     fixtureProvider('parent-only provider'),
   );
   await modelRuntime.refresh({ allowNetwork: false });
-  const manager = env.createManager();
+  const manager = env.createManager(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    onProblem,
+  );
   const ctx = {
     cwd: env.tmp,
     sessionId: 'owner',
@@ -259,6 +272,24 @@ describe.each([
     expect(shutdownPid === process.pid).toBe(isolation === 'inline');
   }, 30_000);
 });
+
+it('delivers a problem from the real process host and the child continues without a reply', async () => {
+  const reports: Array<{ taskId: string; message: string }> = [];
+  const { manager, start, firstQuestion } = await setup(
+    'process',
+    {},
+    (report, recordProgress) => {
+      reports.push({ taskId: report.taskId, message: report.message });
+      recordProgress();
+    },
+  );
+  const id = await start('report a problem first');
+  await firstQuestion(); // A new tool call follows notify before any reply.
+  expect(reports).toEqual([{ taskId: id, message: 'Missing credential' }]);
+  expect(manager.getTask(id)?.progress_updates).toMatchObject([
+    { message: 'Missing credential' },
+  ]);
+}, 30_000);
 
 it('hard-stops a blocked host and settles the runner as aborted', async () => {
   const { ctx } = await setup('process');

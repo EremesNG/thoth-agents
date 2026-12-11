@@ -1,4 +1,8 @@
-import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { createHash, randomUUID } from 'node:crypto';
+import type {
+  ExtensionContext,
+  MessageStartEvent,
+} from '@earendil-works/pi-coding-agent';
 import {
   bindWorkPanelLifecycle,
   ensureWorkPanel,
@@ -35,6 +39,10 @@ import {
   renderSubagentCompletionMessage,
   sendSubagentCompletionMessage,
 } from '../render/completion-message.js';
+import {
+  SUBAGENT_PROBLEM_MESSAGE,
+  sendSubagentProblemMessage,
+} from '../render/problem-message.js';
 import {
   renderSubagentQuestionMessage,
   sendSubagentQuestionMessage,
@@ -168,12 +176,29 @@ export default function subagentsExtension(pi: any): void {
   let notificationCtx: ExtensionContext | undefined;
   let cancelHistoryPruning: (() => Promise<void>) | undefined;
   // Pi followUps cannot be selectively cancelled once queued during a turn.
-  const notificationOutbox: Array<() => void> = [];
+  const notificationOutbox = new Set<() => void>();
   const deliverNotification = (send: () => void) => {
     // signal is live before our agent_start handler, unlike the event-owned flag.
     // Compaction/tree controllers are separate and do not appear in ctx.signal.
-    if (rootRunActive || notificationCtx?.signal) notificationOutbox.push(send);
+    if (rootRunActive || notificationCtx?.signal) notificationOutbox.add(send);
     else send();
+  };
+  type HandedOffWake = {
+    fingerprint: string;
+    phase: 'handed-off';
+    wakeId: string;
+    consuming: boolean;
+  };
+  // This map belongs to the active session; attempts own queued entries only.
+  const problemWakes = new Map<
+    string,
+    | { fingerprint: string; phase: 'queued'; discard: () => void }
+    | HandedOffWake
+  >();
+  const clearProblemWakes = () => {
+    for (const wake of problemWakes.values())
+      if (wake.phase === 'queued') wake.discard();
+    problemWakes.clear();
   };
   let activeSessionOwner: AtelierSessionOwner | undefined;
   const usageEvents = pi.events
@@ -273,6 +298,68 @@ export default function subagentsExtension(pi: any): void {
       });
     },
     (taskId) => triggerTaskBackgroundHandoff(manager, taskId, 'attention'),
+    (report, recordProgress) => {
+      const { sessionId, taskId, message, runnerSignal } = report;
+      const current = () => {
+        if (sessionId !== activeSessionId || !report.isCurrent()) return false;
+        try {
+          return sessionId === currentSessionId(notificationCtx);
+        } catch (error) {
+          if (isStaleContextError(error)) return false;
+          throw error;
+        }
+      };
+      if (!current()) return;
+      const fingerprint = createHash('sha256')
+        .update(message, 'utf16le')
+        .digest('hex');
+      const pending = problemWakes.get(taskId);
+      if (pending) {
+        if (pending.fingerprint !== fingerprint) recordProgress();
+        return;
+      }
+      const discard = () => {
+        runnerSignal.removeEventListener('abort', discard);
+        notificationOutbox.delete(handoff);
+        if (problemWakes.get(taskId) === queued) problemWakes.delete(taskId);
+      };
+      const queued = { phase: 'queued', fingerprint, discard } as const;
+      const handoff = () => {
+        if (problemWakes.get(taskId) !== queued) return;
+        discard();
+        if (!current()) return;
+        const wakeId = randomUUID();
+        const sent: HandedOffWake = {
+          phase: 'handed-off',
+          fingerprint,
+          wakeId,
+          consuming: false,
+        };
+        problemWakes.set(taskId, sent);
+        try {
+          // The SDK's void sendMessage exposes synchronous failures only.
+          // Without the matching message_start, never infer delivery or failure.
+          sendSubagentProblemMessage(pi, taskId, wakeId, message);
+        } catch (error) {
+          if (problemWakes.get(taskId) === sent) problemWakes.delete(taskId);
+          if (!isStaleContextError(error)) {
+            console.error(
+              '[pi-subagents] Failed to deliver parent problem notification:',
+              error,
+            );
+          }
+        }
+      };
+      problemWakes.set(taskId, queued);
+      runnerSignal.addEventListener('abort', discard, { once: true });
+      try {
+        recordProgress();
+        if (problemWakes.get(taskId) === queued) deliverNotification(handoff);
+      } catch (error) {
+        discard();
+        throw error;
+      }
+    },
   );
   historyPruning.managers.add(manager);
   const releaseHistoryActivity = manager.onTaskUpdate(notifyHistoryActivity);
@@ -342,13 +429,37 @@ export default function subagentsExtension(pi: any): void {
     if (notificationCtx) refreshPrewarm(ctx?.cwd ?? process.cwd());
   });
 
+  pi.on?.(
+    'message_start',
+    ({ message }: MessageStartEvent, ctx: ExtensionContext) => {
+      if (currentSessionId(ctx) !== activeSessionId) return;
+      // Unlike agent_start, this identifies the actual custom message, including
+      // when Pi admits a follow-up in a run started by a different message.
+      if (
+        message.role !== 'custom' ||
+        message.customType !== SUBAGENT_PROBLEM_MESSAGE
+      )
+        return;
+      const details = message.details as
+        | { task_id?: string; wake_id?: string }
+        | undefined;
+      if (!details?.task_id) return;
+      const wake = problemWakes.get(details.task_id);
+      if (wake?.phase === 'handed-off' && wake.wakeId === details.wake_id)
+        wake.consuming = true;
+    },
+  );
+
   pi.on?.('agent_settled', (_event: unknown, ctx: ExtensionContext) => {
     if (currentSessionId(ctx) !== activeSessionId) return;
     manager.clearResultAcknowledgmentCandidates();
-    while (notificationOutbox.length) {
-      const send = notificationOutbox.shift();
+    for (const [taskId, wake] of problemWakes)
+      if (wake.phase === 'handed-off' && wake.consuming)
+        problemWakes.delete(taskId);
+    for (const send of notificationOutbox) {
+      notificationOutbox.delete(send);
       try {
-        send?.();
+        send();
       } catch (error) {
         console.error(
           '[pi-subagents] Failed to deliver parent notification:',
@@ -361,7 +472,8 @@ export default function subagentsExtension(pi: any): void {
 
   pi.on?.('session_start', async (event: any, ctx: any) => {
     if (notificationCtx !== ctx) void cancelHistoryPruning?.();
-    notificationOutbox.length = 0;
+    clearProblemWakes();
+    notificationOutbox.clear();
     rootRunActive = false;
     notificationCtx = ctx;
     manager.resetResultAcknowledgments();
@@ -535,7 +647,8 @@ export default function subagentsExtension(pi: any): void {
     unregisterLiveness = undefined;
     const canceledHistoryPruning = cancelHistoryPruning?.();
     const prewarmDisposed = processHostPool.dispose(prewarmOwner);
-    notificationOutbox.length = 0;
+    clearProblemWakes();
+    notificationOutbox.clear();
     rootRunActive = false;
     notificationCtx = undefined;
     manager.resetResultAcknowledgments();

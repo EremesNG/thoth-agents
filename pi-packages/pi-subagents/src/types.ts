@@ -487,10 +487,11 @@ export type PendingSubagentQuestion = Pick<
 >;
 
 export type SubagentProgressUpdate = { message: string; created_at: string };
+export type SubagentNotifyKind = 'progress' | 'problem';
 
 export type SubagentOrchestratorChannel = {
   askQuestion(message: string, signal?: AbortSignal): Promise<string>;
-  reportProgress(message: string): void;
+  reportProgress(message: string, kind?: SubagentNotifyKind): void;
   onPendingChange(
     listener: (pending: boolean, count?: number) => void,
   ): () => void;

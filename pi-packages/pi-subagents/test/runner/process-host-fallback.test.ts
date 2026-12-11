@@ -191,8 +191,14 @@ async function useWireHost(buildId?: string, nextFrame?: string) {
     const send = (frame) => process.stdout.write('pi-host-v1\\t' + JSON.stringify(frame) + '\\n');
     fs.writeFileSync('wire-host.pid', String(process.pid));
     send({ type: 'ready', pid: process.pid, ...${JSON.stringify({ buildId })} });
-    process.stdin.once('data', () => {
-      send(${JSON.stringify(nextFrame ? { type: nextFrame } : { type: 'fatal', error: 'Incompatible wire host received a command' })});
+    process.stdin.once('data', (data) => {
+      if (${nextFrame === 'notify'}) {
+        const { id } = JSON.parse(String(data).split('\\t', 2)[1]);
+        send({ type: 'notify', runId: id, message: 'Legacy progress' });
+        send({ type: 'reply', id, result: { text: 'Probe complete' } });
+      } else {
+        send(${JSON.stringify(nextFrame ? { type: nextFrame } : { type: 'fatal', error: 'Incompatible wire host received a command' })});
+      }
     });
     setInterval(() => {}, 1000);
     `,
@@ -252,6 +258,31 @@ it('reaps a mismatched prewarm and falls back without retrying a cold host', asy
   } finally {
     await processHostPool.dispose(owner);
   }
+}, 20_000);
+
+it('defaults a bare legacy notify frame to progress', async () => {
+  await useWireHost('source', 'notify');
+  const host = await launchProcessHost(env.tmp);
+  const notify = vi.fn();
+  try {
+    await host.ready;
+    host.events.on('notify', notify);
+    await host.start({
+      cwd: env.tmp,
+      agent: { name: 'worker', instructions: 'Work' },
+      model: { provider: 'fixture', id: 'fixture' },
+      tools: [],
+      extensions: [],
+      prompt: 'Work',
+    });
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      'Legacy progress',
+      'progress',
+    );
+  } finally {
+    await host.close();
+  }
+  expectWireHostGone();
 }, 20_000);
 
 it('fails only the running attempt with a structured error naming an unknown frame', async () => {

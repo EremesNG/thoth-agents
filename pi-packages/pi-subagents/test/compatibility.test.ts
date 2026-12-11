@@ -126,6 +126,7 @@ describe('compatibility smoke', () => {
       expect(events).toEqual([
         'turn_end',
         'agent_start',
+        'message_start',
         'agent_settled',
         'session_start',
         'session_shutdown',

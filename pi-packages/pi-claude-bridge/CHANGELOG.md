@@ -5,6 +5,10 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep Pi 1.9.1's `<model>` section in canonical order so the bridge can match captured prompts.
+
 ## [0.6.3] - 2026-12-09
 
 ### Added

@@ -173,7 +173,7 @@ Approach: first pin the kept boundaries with tests against today's roots (regres
   - Focused check and PASS evidence: `validate.mjs --through plan --json` passes (exact-title delta preflight against baselines); `sha256sum` of the three spec files equals the recorded Source digests; each delta statement compared against the rendered root/skill wording with no contradiction noted in Log; `--through verify` is then run as the next gate, not as this unit's check
   - Return milestone: readiness checks green and the record update committed
   - Stop / reassessment: baseline digest mismatch or a delta needing a new human decision
-  - Commit: PENDING (local commit of the record update)
+  - Commit: 1743445db77a2c50f8492ab4313e66472880ce1e
 
 ## Authorization
 

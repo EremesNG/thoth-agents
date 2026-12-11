@@ -249,10 +249,12 @@ to the assigned `plan-review` or `final-verification`. For record-bound final
 verification, independently calculate the expected record-prefix SHA-256 and
 pass `--record-sha256 <hex>`. Apply the same assignment checks above to every verdict;
 the explicit expected digest supplies agreement if the CLI cannot read the
-record itself. Root copies the accepted summary and digest into
-the record. For Oracle final verification of a small change without a record,
-root passes `--no-record`; Oracle omits both `reviewedRecord` and
-`reviewedRecordSha256`. Do not combine `--no-record` with `--record-sha256` or
+record itself. For plan review, record only the accepted disposition
+(`Plan review: OKAY`). For record-bound final verification, embed the unchanged
+PASS envelope in Verification. Do not copy summary or digest fields into the record.
+For Oracle final verification of a small change without a record, root passes
+`--no-record`; Oracle omits both `reviewedRecord` and `reviewedRecordSha256`.
+Do not combine `--no-record` with `--record-sha256` or
 plan-review. Without `--no-record`, final verification requires both fields.
 
 - Exit **0** means structurally valid only: apply the assignment, digest, content,

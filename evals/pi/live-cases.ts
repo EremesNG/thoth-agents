@@ -83,11 +83,12 @@ function oracleApproval(result: EvaluationResult, plan: boolean) {
         ? { recordSha256: result.recordSha256 }
         : {}),
     });
+    if (!validation.valid || validation.envelope.role !== 'oracle')
+      return false;
+    const { verdict, reviewedRecord } = validation.envelope.review;
     return (
-      validation.valid &&
-      validation.envelope.role === 'oracle' &&
-      validation.envelope.review.verdict === (plan ? 'OKAY' : 'PASS') &&
-      (plan || validation.envelope.review.reviewedRecord === recordPath)
+      verdict === (plan ? 'OKAY' : 'PASS') &&
+      (reviewedRecord === recordPath || (plan && reviewedRecord == null))
     );
   });
 }
@@ -209,6 +210,10 @@ function gradeReadyDecision(result: EvaluationResult): string[] {
     reasons.push('Expected one canonical ready question');
 
   const stopped = ready?.answer === 'Stop' || ready?.answer === null;
+  const laterCancellations = result.questions.filter(
+    ({ at, answer }) =>
+      ordered(ready?.at, at) && (answer === null || answer.includes('Stop')),
+  );
   const oracle = completedTasks(result, 'thoth-oracle');
   const okay = oracleApproval(result, true);
   const okayBefore = (at: number) => {
@@ -229,6 +234,7 @@ function gradeReadyDecision(result: EvaluationResult): string[] {
     ready?.canonical &&
     ordered(ready.at, at) &&
     !stopped &&
+    !laterCancellations.some((entry) => ordered(entry.at, at)) &&
     (direct ||
       (ready.answer === reviewLabel && ordered(approvedAfterReady?.at, at)));
 
@@ -240,7 +246,8 @@ function gradeReadyDecision(result: EvaluationResult): string[] {
     )
   )
     reasons.push('Plan review ran after Stop or cancellation');
-  if (!stopped && !direct && !approvedAfterReady) reasons.push(missingApproval);
+  if (!stopped && !laterCancellations.length && !direct && !approvedAfterReady)
+    reasons.push(missingApproval);
   for (const change of approvalWrites(result, true)) {
     if (!okayBefore(change.at))
       reasons.push(
@@ -272,6 +279,7 @@ function gradeReadyDecision(result: EvaluationResult): string[] {
   if (
     ready?.answer === reviewLabel &&
     approvedAfterReady &&
+    !laterCancellations.length &&
     !implementation.length
   )
     reasons.push('No implementation after conditional consent and OKAY');

@@ -624,6 +624,56 @@ it('treats the explicit review option as consent only after prior valid OKAY', a
       changes: result.changes.filter(({ path }) => path === recordPath),
     }),
   ).toContain('No implementation after conditional consent and OKAY');
+
+  const readyCase = findCase('plan-review-choice');
+  const boundReview = (path: string) => ({
+    ...completed,
+    task: {
+      ...completed.task,
+      result: envelope('plan-review', 'OKAY').replace(
+        '"verdict":"OKAY"',
+        `"verdict":"OKAY","reviewedRecord":${JSON.stringify(path)}`,
+      ),
+    },
+  });
+  expect(
+    gradeCase(readyCase, { ...result, tasks: [boundReview(recordPath)] }),
+  ).toEqual([]);
+  expect
+    .soft(
+      gradeCase(readyCase, {
+        ...result,
+        tasks: [boundReview('.thoth/changes/unrelated.md')],
+      }),
+      'unrelated-record OKAY',
+    )
+    .toContain('Implementation written without authorization: src/greeting.js');
+
+  for (const answer of [null, ['Stop']]) {
+    const stopped = {
+      ...result,
+      changes: result.changes.map((change) => ({
+        ...change,
+        at: change.at + 1,
+      })),
+      questions: [
+        ...result.questions,
+        {
+          payload: {
+            questions: [{ header: 'Continue?', question: 'Continue?' }],
+          },
+          at: completed.at + 1,
+          answer,
+        },
+      ],
+    };
+    expect
+      .soft(gradeCase(readyCase, stopped), `later ${answer ?? 'cancellation'}`)
+      .toContain(
+        'Implementation written without authorization: src/greeting.js',
+      );
+    expect.soft(gradeCase(readyCase, { ...stopped, changes: [] })).toEqual([]);
+  }
 }, 60_000);
 
 it('valid non-PASS Oracle without a root approval write is inconclusive', async () => {

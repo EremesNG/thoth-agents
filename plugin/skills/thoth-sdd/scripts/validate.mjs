@@ -639,24 +639,63 @@ function validateOracleEnvelope({
   }
 }
 
-function hasVerificationCoverage(verification, ids, legacy) {
-  const rows = verification
-    .split(/\r?\n/)
-    .filter((line) => line.startsWith(legacy ? '- AC-' : '- S-'));
+function verificationRows(text, prefix) {
+  const rows = [];
+  let inVerification = false;
+  let fence;
+  for (const line of text.split(/\r?\n/)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      if (
+        marker &&
+        marker[1][0] === fence[0] &&
+        marker[1].length >= fence.length &&
+        !marker[2].trim()
+      )
+        fence = undefined;
+      continue;
+    }
+    if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+      fence = marker[1];
+      continue;
+    }
+    if (line.startsWith('## ')) {
+      if (inVerification) break;
+      inVerification = line === '## Verification';
+    }
+    if (inVerification && line.startsWith(prefix)) rows.push(line);
+  }
+  return rows;
+}
+
+function concreteVerificationField(field) {
+  const value = field.replace(/^[*_`\s]+|[*_`\s]+$/g, '');
+  return (
+    /[\p{L}\p{N}]/u.test(value) &&
+    settled(value) &&
+    !/^(?:NONE|PENDING|TBD)[.!?]*$/i.test(value)
+  );
+}
+
+function hasVerificationCoverage(text, ids, legacy) {
+  const rows = verificationRows(text, legacy ? '- AC-' : '- S-');
   if (legacy && rows.length !== ids.length) return false;
 
   const labels = legacy
     ? String.raw`AC-\d+`
     : String.raw`S-[1-9]\d*(?:, S-[1-9]\d*)*`;
-  const pattern = new RegExp(
-    String.raw`^- (${labels}): PASS \| (?!none|TBD)\S.+ \| (?!none|TBD)\S.+$`,
-    'i',
-  );
+  const pattern = new RegExp(String.raw`^- (${labels}): PASS$`);
   const known = new Set(ids);
   const covered = new Set();
   for (const row of rows) {
-    const match = pattern.exec(row);
-    if (!match) return false;
+    const fields = row.split(' | ');
+    const match = pattern.exec(fields[0]);
+    if (
+      fields.length !== 3 ||
+      !match ||
+      !fields.slice(1).every(concreteVerificationField)
+    )
+      return false;
     for (const id of match[1].split(', ')) {
       if (!known.has(id)) return false;
       covered.add(id);
@@ -893,7 +932,7 @@ ${usage}`);
         errors,
         recordName,
       });
-      if (!hasVerificationCoverage(verified, ids, legacy)) {
+      if (!hasVerificationCoverage(text, ids, legacy)) {
         errors.push(
           issue(
             'SDD-VERIFICATION-COVERAGE',

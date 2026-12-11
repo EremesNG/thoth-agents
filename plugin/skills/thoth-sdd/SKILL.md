@@ -23,11 +23,10 @@ The seven phases are **explore → resolve uncertainty → classify → plan →
    (scope, owner, focused verification) before delegation or implementation;
    no persistent record or separate plan or archive phase.
 4. **Plan** substantial work in one record. Validate the full plan at its
-   `ready` checkpoint, offer optional Oracle plan review, and keep
-   `Implement (Recommended)` / `Stop` separate from review.
+   single `ready` checkpoint and follow the ready decision below.
 5. **Implement task by task** after authorization. Test first; use focused checks
    and accept each result before dependent work.
-   For substantial work, root commits each verified unit locally and records its `Commit:` SHA before final review.
+   For substantial work, root makes one local commit per verified unit.
 6. **Verify** every change. Use focused root verification for small work (optional
    recordless Oracle). For substantial work, the first final judgment uses a
    fresh independent Oracle, even if root wrote the change. Oracle judges only
@@ -63,27 +62,28 @@ Explicit direct-work or no-delegation instructions win. Preserve operator-select
 model and effort, including max. Keep one writer per mutable surface.
 
 Every orchestrator choice with a meaningful recommended action states that
-recommendation. Track confirmed answerless native returns separately per
-question: after the first and second, repeat the same question without starting
-dependent work; after the third, select the recommendation. Explicit answers win
-and explicit `Stop` always wins. Pending, unavailable, failed, interrupted, or
-host-prohibited attempts do not count. Report higher-priority host limits
-accurately; do not claim three returns or an explicit user choice when they did
-not occur. Never invent missing facts or secrets. When a human-owned choice
-remains unresolved, a safe deferral can be the recommendation and leaves the
-decision open.
+recommendation. When a question is unanswered (empty, unavailable, or timed out),
+do not repeat it mechanically; re-ask only with new information. For technical,
+reversible, in-scope choices, follow the recommendation and log the assumption
+in Decisions/Log or the small in-session plan. Never choose human-owned decisions
+(unsettled intent or scope, destructive or irreversible actions, security,
+push/PR/merge/release, spending, substantial implementation authorization).
+They stay pending and reported while independent work continues.
+Cancellation, denial, and `Stop` prevail. Report host limits truthfully; never
+claim a user choice that did not occur or invent missing facts or secrets.
 
-At substantial `ready`, show a concise plan summary (goal, acceptance, decisions,
-units, risks, record path), then always offer `Review plan with Oracle (Recommended)`
-or `Proceed without review`, even if implementation was already authorized.
-Silence never skips review. Run a read-only review only when selected; record
-`EXPLICIT_REVIEW`, `EXPLICIT_SKIP`, or `DEFAULT_REVIEW_AFTER_3` separately from
-implementation authorization. `SKIPPED` requires `EXPLICIT_SKIP`; `OKAY` requires
-explicit review or the third-return default. Offer `Implement (Recommended)` /
-`Stop` separately after validated `OKAY`, or after an explicit skip if authorization
-is still needed. Honor prior explicit authorization and any later explicit `Stop`.
-Review is not authorization or final verification. No writer approves their own
-work. Report independent review as unavailable only if the user prohibits delegation
+At substantial `ready`, show a concise plan summary (goal, acceptance, units,
+risks, record path). Unless the request or goal already authorizes implementation,
+ask one ready question: `Implement` / `Review plan, then implement if OKAY` /
+`Stop`. Recommend review when named high risks exist, otherwise Implement.
+Explicitly choosing review is conditional consent: a validated `OKAY` proceeds
+without another question. With an unanswered ready question, root may run a
+read-only review, but its `OKAY` leaves implementation authorization pending.
+Cancellation, denial, and `Stop` prevail, including after authorization.
+Record `Plan review: OKAY` after validated review or `Plan review: NOT_REQUESTED`
+when no review was requested, and `Implementation: AUTHORIZED` only once authorized.
+Plan review never replaces final verification. No writer approves their own work.
+Report independent review as unavailable only if the user prohibits delegation
 or review, or no Oracle is available. Do not claim independent PASS or archive
 without required independent review.
 
@@ -205,10 +205,10 @@ Require `valid:true` and the assigned `kind` and mode on every verdict:
 - Recordless small-change final verification requires `mode:"no-record"`, null
   `record` and `recordSha256`, and `recordDigest:"none"`.
 
-Only validated `OKAY` or `PASS` approves its gate. Root records those verdicts
-and `recordSha256` where applicable; final verification uses that digest for
-`**Reviewed record SHA-256**`. Still judge scope, evidence, checks, freshness,
-provenance, independence, and content. Validation is not authorization.
+Only validated `OKAY` or `PASS` approves its gate. Record plan-review `OKAY`
+or embed the unchanged final PASS envelope as appropriate. Still judge scope,
+evidence, checks, freshness, provenance, independence, and content.
+Validation is not authorization.
 
 Delivery differs by harness: Pi attaches verdicts to completion notifications,
 `subagent_result`, and task-mode `subagent_run` (match `taskId`); OpenCode appends
@@ -282,17 +282,17 @@ node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --throug
 - `explore` checks record identity and Log.
 - `plan` checks the settled record, risk citations, deltas, and concrete task
   coverage for every S-n. Pass it before `ready`; ready is not a validator stage.
-- `verify` adds completed tasks, review disposition and selection provenance,
-  implementation authorization, and current reviewed sources (at least one
-   `Source` entry).
+- `verify` adds completed tasks, plan-review disposition, implementation
+  authorization, and current reviewed sources (at least one `Source` entry).
   Run it before asking for final Oracle review. Root-owned final evidence and
   archive readiness may still be placeholders.
-- `archive` adds root-owned Verification bookkeeping: concrete PASS check and
-  evidence for every S-n, current independent PASS, and `**Archive**: READY`.
+- In Verification, record PASS checks and evidence for every S-n (a row may
+  cover several), keep the current `Source` baselines, and set `**Archive**: READY`.
   Archive validation requires exactly one valid PASS envelope matching the record
-  path and prefix digest, consistent with `**Verdict**` and `**Reviewed record SHA-256**`.
+  path and prefix digest. The envelope is the sole authority for the verdict and
+  reviewed digest. `archive.mjs` runs this validation before moving the record.
 
-Order: `verify` → fresh first final Oracle → root validates and records PASS → `archive` validation → archive.
+Order: `verify` → fresh first final Oracle → root validates and embeds PASS → `archive.mjs` validates and archives.
 After accepting PASS, root pastes the unchanged final-verification envelope under
 `**Oracle envelope**:` (post-PASS bookkeeping in Verification; no new review).
 Plan-review envelopes are not embedded. No other `thoth-result` fences or
@@ -307,4 +307,4 @@ provenance, implementation, and reviewed sources remain current. Keep post-PASS
 bookkeeping only in Verification, not Plan task rows; it is checked at archive
 and is not part of the Oracle's judgment. Structural validation is neither
 human authorization nor independent approval. Use the installed sibling
-`thoth-archive` after the `archive` gate passes.
+`thoth-archive` to validate and archive.

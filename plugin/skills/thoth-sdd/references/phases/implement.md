@@ -13,8 +13,8 @@ No process tools, wrappers, reports, or temporary artifacts.
 - Root owns reviewed commits as known low-risk mechanical work. On accepting a
   verified substantial task unit, check its diff and the index, stage only its
   owned paths, and make one local commit excluding unrelated staged changes.
-  Record its SHA in the Plan task row's `Commit:` field before final review,
-  which hashes Plan. For an unchanged reviewed tree, reuse fresh checks without
+  Check off the task row without recording a SHA. For an unchanged reviewed tree,
+  reuse fresh checks without
   restarting exploration, planning, or delegation. Small work has no automatic
   commit. Push, PR creation, and merge require separate explicit user
   authorization.

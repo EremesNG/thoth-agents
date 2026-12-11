@@ -68,13 +68,17 @@ verify → archive.** Small means resumable from the original request and `git d
 alone with contained risk; any named high risk forces substantial. Small work
 uses a brief in-session plan and focused verification, without a record or archive.
 
-For substantial work, root owns `.thoth/changes/<id>.md`. At ready, offer optional
-Oracle plan review separately from Implement (Recommended) / Stop. After
-authorization, test first; root commits each accepted verified unit locally and
-records its SHA in the task row. Push, PR, and merge need separate explicit
-authorization. The first final Oracle judges only named R-n risks and regressions
-in what they touch; root verifies other S-n outcomes. Archive after current PASS and archive
-validation. See [SDD](sdd-pipeline.md) for gates and retries.
+For substantial work, root owns `.thoth/changes/<id>.md`. At ready, unless already
+authorized to implement, ask once: **Implement / Review plan, then implement if
+OKAY / Stop**. Recommend review for named high risks, otherwise Implement. An
+explicit review choice permits implementation on OKAY; a fallback review without
+an answer does not. After authorization, test first for behavior changes. Root
+commits each accepted verified unit locally without adding its SHA to the record.
+Push, PR, and merge need separate explicit authorization. The first final Oracle
+judges only named R-n risks and regressions in what they touch; root verifies
+other S-n outcomes. Record the unchanged PASS envelope and evidence for every
+outcome, then run `archive.mjs`, which validates before archiving. See the
+[SDD guide](sdd-pipeline.md) for unanswered decisions, gates, and retries.
 
 Root works directly or delegates when worthwhile. For parallel delegation,
 dispatch independent ready units within native capacity before waiting. Accept

@@ -773,17 +773,11 @@ describe('canonical workflow bundle contracts', () => {
         join(canonicalRoot, 'thoth-sdd', 'templates', 'change.md'),
         'utf8',
       );
-      expect(changeTemplate).toContain('- [ ] S-1:');
-      expect(changeTemplate).toContain('- Outcome:');
-      expect(changeTemplate).toContain('- Inputs:');
-      expect(changeTemplate).toContain('- Dependencies:');
-      expect(changeTemplate).toContain('- Output:');
-      expect(changeTemplate).toContain('- Owner:');
-      expect(changeTemplate).toContain('- Writes:');
-      expect(changeTemplate).toContain('- Interface boundaries:');
-      expect(changeTemplate).toContain('- Focused check and PASS evidence:');
-      expect(changeTemplate).toContain('- Return milestone:');
-      expect(changeTemplate).toContain('- Stop / reassessment:');
+      expect(changeTemplate).toContain('- [ ] S-n: <one outcome>');
+      expect(changeTemplate).toContain('- [ ] S-1: TBD');
+      expect(changeTemplate).toContain('  - Owner:');
+      expect(changeTemplate).toContain('  - Writes:');
+      expect(changeTemplate).toContain('  - Check:');
     } finally {
       rmSync(packageRoot, { recursive: true, force: true });
     }

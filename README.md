@@ -337,18 +337,26 @@ request and `git diff` alone and risk is contained. A named high risk forces
 substantial; file count never classifies. Small work uses a brief in-session
 plan and focused verification, without a persistent record or archive.
 
-Root plans substantial work in one `.thoth/changes/<id>.md` record. At ready,
-offer optional Oracle plan review and keep Implement (Recommended) / Stop
-separate from it. After authorization, test first and verify each task unit;
-root commits each accepted unit locally and records its SHA in the task row.
-Push, PR, and merge require separate explicit authorization.
+Root plans substantial work in one `.thoth/changes/<id>.md` record with compact
+task rows. At ready, unless the request or goal already authorizes implementation,
+ask once: **Implement / Review plan, then implement if OKAY / Stop**. Recommend
+review for named high risks, otherwise Implement. Explicitly choosing review
+lets implementation proceed on Oracle OKAY; a review run while awaiting an
+answer never grants authorization. Other unanswered human-owned decisions stay
+pending while independent work continues. For reversible, in-scope technical
+choices, follow the recommendation and log the assumption.
+
+After authorization, test first for behavior changes and verify each task unit.
+Root commits each accepted unit locally without recording its commit SHA in the
+record. Push, PR, and merge require separate explicit authorization.
 
 Final verification uses a fresh independent Oracle first to judge only named
 risks and regressions in what they touch; root checks other accepted outcomes.
-After current PASS and archive validation, move the record to
-`.thoth/changes/archive/YYYY-MM-DD-<id>.md` and apply only declared durable
-updates to `.thoth/specs/`. See the [SDD guide](docs/sdd-pipeline.md) for record
-sections, validator stages, and bounded review retries.
+Root embeds the unchanged PASS envelope and records evidence for every outcome,
+grouping rows where one check covers several. `archive.mjs` validates the closeout,
+applies only declared durable updates to `.thoth/specs/`, and moves the record to
+`.thoth/changes/archive/YYYY-MM-DD-<id>.md`. See the [SDD guide](docs/sdd-pipeline.md)
+for record sections, validator stages, and bounded review retries.
 
 Shipped skills: `thoth-init`, `thoth-sdd`, `thoth-constitution`,
 `thoth-archive`, and `plan-reviewer`. The CLI also installs the mandatory external

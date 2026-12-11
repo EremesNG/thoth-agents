@@ -46,8 +46,9 @@ Owners: `src/harness/core/agent-pack.ts` (`AGENT_ROLES`,
 Root alone creates, edits, validates, and corrects `.thoth/changes/<id>.md`
 at every stage. During planning, specialists supply context within their role
 scope and never write SDD files. Implementation starts only after authorization.
-Root commits each accepted verified substantial unit locally and records its SHA
-in the task row. Push, PR, and merge require separate explicit authorization.
+Root commits each accepted verified substantial unit locally without adding its
+commit SHA to the record. Push, PR, and merge require separate explicit
+authorization.
 
 Tests: `src/harness/core/agent-pack.test.ts`,
 `src/harness/core/agent-routing.test.ts`, and `src/agents/prompt-rendering.test.ts`.
@@ -73,9 +74,10 @@ record; ignore only `recordDigest`. Final verification checks mode and digest: r
 `verdict:"PASS"` plus either the assigned `record`, `mode:"record"` and
 `recordDigest:"match"`, or, for a recordless small change, `mode:"no-record"`,
 null `record` and `recordSha256`, and `recordDigest:"none"`. Multiple verdicts
-or one inside the fence are invalid, not grounds for CLI fallback. Root
-copies the verdict and `recordSha256` into the record and still judges content,
-freshness, independence and provenance. Validation is not authorization.
+or one inside the fence are invalid, not grounds for CLI fallback. Root still
+judges content, freshness, independence and provenance. At record-bound closeout,
+root embeds the unchanged final-verification PASS envelope as the sole authority
+for verdict and digest. Validation is not authorization.
 
 Never re-emit an envelope to validate it when a verdict exists. If a valid
 record-bound final-verification verdict reports `recordDigest:"unavailable"`,

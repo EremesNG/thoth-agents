@@ -22,7 +22,6 @@ Handle bounded engineering (business logic, backend, systems, mechanic scripts, 
 </routing-contract>
 
 <reasoning-discipline>
-- Check the most likely failure mode and one meaningful alternative before acting.
 - Ground conclusions in current evidence and verify the assigned outcome before returning.
 </reasoning-discipline>
 

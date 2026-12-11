@@ -152,14 +152,18 @@ verify → archive.** The first two phases force no document, agent, or intervie
 Small work is resumable from the original request and `git diff` alone with
 contained risk; a named high risk forces substantial. Small work uses an
 in-session plan and focused verification. Substantial work uses one flat
-`.thoth/changes/<id>.md` record, with no aliases or sidecars. Root commits each
-accepted verified unit locally and records its SHA in the task row; push, PR,
-and merge require separate explicit authorization.
+`.thoth/changes/<id>.md` record with compact task rows and no aliases or
+sidecars. Root commits each accepted verified unit locally without recording its
+commit SHA; push, PR, and merge require separate explicit authorization.
 
-Optional selected Oracle plan review remains separate from the post-review
-Implement (Recommended) / Stop decision; review never grants authorization or
-replaces final verification. Substantial final verification is mandatory even
-when root wrote the change. Each gate starts with a fresh independent Oracle.
+At ready, unless implementation is already authorized, ask once: **Implement /
+Review plan, then implement if OKAY / Stop**. Recommend review for named high
+risks, otherwise Implement. An explicit review choice is conditional consent to
+implement on OKAY; an unanswered ready question may trigger a read-only review
+but never authorizes implementation. Plan review does not replace final
+verification, which is mandatory for substantial work even when root wrote the
+change. Each gate starts with a fresh independent Oracle. See the
+[SDD guide](sdd-pipeline.md) for unanswered decisions and closeout.
 
 Codex is explicitly instructed to spawn subagents for parallel independent
 work, noisy discovery or research, independent judgment, or a separate writer

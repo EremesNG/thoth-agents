@@ -496,11 +496,19 @@ function scanOracleEnvelope(text, legacy) {
   };
 }
 
+function legacyFieldAgrees(fields, label, expected) {
+  const prefix = `**${label}**:`;
+  const lines = fields.split(/\r?\n/).filter((line) => line.startsWith(prefix));
+  return (
+    lines.length === 0 ||
+    (lines.length === 1 && lines[0] === `${prefix} ${expected}`)
+  );
+}
+
 function validateOracleEnvelope({
   extraction,
   verificationFields,
   recordSha256,
-  reviewedDigest,
   expectedRecord,
   errors,
   recordName,
@@ -539,7 +547,7 @@ function validateOracleEnvelope({
   // Preserve the original wrapper and line endings for shared-contract validation.
   const result = validateResult(fences[0].block, {
     reviewKind: 'final-verification',
-    recordSha256: recordSha256,
+    recordSha256,
   });
   if (!result.valid) {
     errors.push(
@@ -558,6 +566,11 @@ function validateOracleEnvelope({
         issue(
           'SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH',
           'Oracle envelope digest does not match the reviewed record prefix',
+          recordName,
+        ),
+        issue(
+          'SDD-VERIFICATION-STALE',
+          'Reviewed record does not match the content before Authorization',
           recordName,
         ),
       );
@@ -583,7 +596,30 @@ function validateOracleEnvelope({
       ),
     );
   }
-  if (review.reviewedRecordSha256 !== reviewedDigest) {
+  // Legacy bookkeeping is optional and can never substitute for the envelope.
+  if (
+    !legacyFieldAgrees(verificationFields, 'Reviewer', result.envelope.role) ||
+    !legacyFieldAgrees(
+      verificationFields,
+      'Independent from implementer',
+      'Yes',
+    )
+  ) {
+    errors.push(
+      issue(
+        'SDD-VERIFICATION',
+        'Legacy reviewer fields must identify an independent Oracle',
+        recordName,
+      ),
+    );
+  }
+  if (
+    !legacyFieldAgrees(
+      verificationFields,
+      'Reviewed record SHA-256',
+      review.reviewedRecordSha256,
+    )
+  ) {
     errors.push(
       issue(
         'SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH',
@@ -592,11 +628,7 @@ function validateOracleEnvelope({
       ),
     );
   }
-  const verdictLines = verificationFields.match(/^\*\*Verdict\*\*:.*$/gm) ?? [];
-  if (
-    verdictLines.length !== 1 ||
-    verdictLines[0] !== `**Verdict**: ${review.verdict}`
-  ) {
+  if (!legacyFieldAgrees(verificationFields, 'Verdict', review.verdict)) {
     errors.push(
       issue(
         'SDD-ORACLE-ENVELOPE-VERDICT-MISMATCH',
@@ -605,6 +637,32 @@ function validateOracleEnvelope({
       ),
     );
   }
+}
+
+function hasVerificationCoverage(verification, ids, legacy) {
+  const rows = verification
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith(legacy ? '- AC-' : '- S-'));
+  if (legacy && rows.length !== ids.length) return false;
+
+  const labels = legacy
+    ? String.raw`AC-\d+`
+    : String.raw`S-[1-9]\d*(?:, S-[1-9]\d*)*`;
+  const pattern = new RegExp(
+    String.raw`^- (${labels}): PASS \| (?!none|TBD)\S.+ \| (?!none|TBD)\S.+$`,
+    'i',
+  );
+  const known = new Set(ids);
+  const covered = new Set();
+  for (const row of rows) {
+    const match = pattern.exec(row);
+    if (!match) return false;
+    for (const id of match[1].split(', ')) {
+      if (!known.has(id)) return false;
+      covered.add(id);
+    }
+  }
+  return covered.size === known.size;
 }
 
 export function validate({ change, through }) {
@@ -768,9 +826,8 @@ ${usage}`);
   if (complete) {
     const authorizationHeading = /^## Authorization$/m.exec(text);
     const auth = section(text, 'Authorization') ?? '';
-    const reviewDisposition = /^\*\*Plan review\*\*: (SKIPPED|OKAY)$/m.exec(
-      auth,
-    )?.[1];
+    const reviewDisposition =
+      /^\*\*Plan review\*\*: (OKAY|NOT_REQUESTED|SKIPPED)$/m.exec(auth)?.[1];
     const selectionLines =
       auth.match(/^\*\*Plan review selection\*\*:.*$/gm) ?? [];
     const reviewSelection =
@@ -792,7 +849,11 @@ ${usage}`);
         ),
       );
     }
+    // Only records using legacy selection bookkeeping need provenance.
+    const legacySelection =
+      selectionLines.length > 0 || reviewDisposition === 'SKIPPED';
     if (
+      legacySelection &&
       !(
         (reviewDisposition === 'SKIPPED' &&
           reviewSelection === 'EXPLICIT_SKIP') ||
@@ -821,43 +882,10 @@ ${usage}`);
     );
     const verified = verificationFields.trim();
     if (through === 'archive') {
-      const recordSha256 = recordPrefixSha256(text);
-      if (
-        !/^\*\*Reviewer\*\*: oracle$/m.test(verified) ||
-        !/^\*\*Independent from implementer\*\*: Yes$/m.test(verified) ||
-        !/^\*\*Verdict\*\*: PASS$/m.test(verified)
-      ) {
-        errors.push(
-          issue(
-            'SDD-VERIFICATION',
-            'Fresh independent Oracle PASS is required',
-            recordName,
-          ),
-        );
-      }
-      const digestLines =
-        verificationFields.match(/^\*\*Reviewed record SHA-256\*\*:.*$/gm) ??
-        [];
-      const reviewedDigest =
-        digestLines.length === 1
-          ? /^\*\*Reviewed record SHA-256\*\*: ([a-f0-9]{64})$/.exec(
-              digestLines[0],
-            )?.[1]
-          : undefined;
-      if (reviewedDigest !== recordSha256) {
-        errors.push(
-          issue(
-            'SDD-VERIFICATION-STALE',
-            'Reviewed record does not match the content before Authorization',
-            recordName,
-          ),
-        );
-      }
       validateOracleEnvelope({
         extraction,
         verificationFields,
-        recordSha256,
-        reviewedDigest,
+        recordSha256: recordPrefixSha256(text),
         // Archived records retain the active path reviewed by the Oracle.
         expectedRecord: legacy
           ? `.thoth/changes/${id}/${id}.md`
@@ -865,21 +893,7 @@ ${usage}`);
         errors,
         recordName,
       });
-      const rows = verified
-        .split(/\r?\n/)
-        .filter((line) => line.startsWith(legacy ? '- AC-' : '- S-'));
-      if (
-        rows.length !== ids.length ||
-        ids.some(
-          (id) =>
-            !rows.some((row) =>
-              new RegExp(
-                `^- ${id}: PASS \\| (?!none|TBD)\\S.+ \\| (?!none|TBD)\\S.+$`,
-                'i',
-              ).test(row),
-            ),
-        )
-      ) {
+      if (!hasVerificationCoverage(verified, ids, legacy)) {
         errors.push(
           issue(
             'SDD-VERIFICATION-COVERAGE',

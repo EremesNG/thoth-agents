@@ -97,13 +97,14 @@
   `src/hooks/oracle-gate-verdict/` appends a frozen verdict to each background
   Oracle gate completion report via `session.context`, reusing the same bytes
   across requests and plugin reloads. All delivery paths preserve the envelope.
-  Root accepts exactly one verdict outside
-  the fence, checks the assignment and record-prefix digest, and copies verdict
-  and `recordSha256` into the record. It never re-emits an envelope to validate
-  it; only no delivered verdict permits the compact CLI fallback. An unavailable
-  delivered digest needs an independent hash comparison, not a validator rerun.
+  Root accepts exactly one verdict outside the fence and checks the assignment
+  and record-prefix digest. It never re-emits an envelope to validate it; only
+  no delivered verdict permits the compact CLI fallback. An unavailable delivered
+  digest needs an independent hash comparison, not a validator rerun.
   Approval/content/provenance remain root judgments, not equivalent runtime
-  enforcement across harnesses. Closeout still pastes the unchanged envelope.
+  enforcement across harnesses. At record-bound closeout, root pastes the unchanged
+  final-verification PASS envelope without copying its verdict or digest into
+  separate record fields.
 - Pi is published from the same `thoth-agents` npm artifact with exactly
   `./dist/pi.js` and `./skills` in `package.json#pi`. Generation writes five
   package-owned `pi/agents/*.md` assets plus `.thoth-agents-assets.json`; no

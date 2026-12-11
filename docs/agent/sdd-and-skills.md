@@ -34,16 +34,22 @@ owner, focused verification), not a persistent record or archive.
 For substantial work, root alone authors `.thoth/changes/<id>.md` at every stage;
 specialists supply planning context without writing SDD files. Root may gather
 evidence directly. After authorization, it may implement directly or delegate
-when worthwhile. Root commits each accepted verified unit locally and records
-its SHA; push, PR, and merge require separate explicit authorization.
+when worthwhile. Root commits each accepted verified unit locally without adding
+its commit SHA to the record; push, PR, and merge require separate explicit
+authorization.
 
-Plan review is optional at ready and never authorizes implementation.
+At ready, ask one question only if the request or goal does not already authorize
+implementation: **Implement / Review plan, then implement if OKAY / Stop**.
+An explicit review choice is conditional consent. A fallback review while the
+ready question is unanswered never authorizes implementation, even on OKAY.
 Substantial work requires final verification even when root wrote the change.
 A fresh independent Oracle gives the first judgment on named R-n risks and
 regressions in what they touch; root closes other S-n outcomes with focused
-checks. Archive uses the unchanged PASS envelope and current evidence. The
-[pipeline guide](../sdd-pipeline.md) lists record sections, validator stages, and
-the bounded gate retry rules.
+checks. The unchanged PASS envelope is the sole authority for verdict and digest.
+Evidence must cover every S-n but may be grouped. `archive.mjs` validates the
+closeout before archiving; no separate validation run is needed. The
+[pipeline guide](../sdd-pipeline.md) covers unanswered decisions, validator stages,
+and bounded gate retries.
 These contracts ship in installed skills, not in this development documentation.
 
 Owners: `src/harness/core/sdd.ts` (`classifySddChange`,
@@ -54,12 +60,12 @@ constitution behavior live in their respective skill trees listed above.
 Tests: `src/harness/core/sdd.test.ts`, `src/harness/core/sdd-protocol.test.ts`,
 and `src/harness/sdd-*.test.ts`.
 
-The change template models independently acceptable outcomes and their input,
-write, interface, and verification boundaries. For example, parser and installer
-investigations can yield independent evidence, while an investigation connecting
-the two consumes both results. A service contract and a UI using it can likewise
-form producer/consumer outcomes. Task shaping is owned by
-`src/harness/core/agent-pack.ts` and the change template, rather than this guide.
+The change template uses one compact checkbox row per independently acceptable
+outcome, with only relevant details underneath. Include the input, write,
+interface, and verification boundaries needed to dispatch delegated work. For
+example, parser and installer investigations can yield independent evidence,
+while an investigation connecting the two consumes both results. Task shaping
+is owned by `src/harness/core/agent-pack.ts` and the change template.
 
 ## Verification
 

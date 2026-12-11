@@ -15,11 +15,14 @@ uses already installed local contracts and never invokes the CLI or a download.
 Root loads only the current phase: explore → resolve uncertainty → classify →
 plan → implement task by task → verify → archive. Small work can resume from the
 original request and `git diff` alone with contained risk; it has no persistent
-record or archive. For substantial work use `.thoth/changes/<id>.md`; keep
-optional plan review separate from authorization. Root commits each verified
-unit locally and records its SHA; push, PR, and merge need separate explicit
-authorization. Final Oracle judgment is mandatory and scoped to named risks and
-regressions in what they touch. See the [SDD guide](sdd-pipeline.md) for retries.
+record or archive. For substantial work use `.thoth/changes/<id>.md`. If not
+already authorized to implement, ask one ready question: **Implement / Review
+plan, then implement if OKAY / Stop**. Only an explicit review choice permits
+implementation on OKAY; an unanswered fallback review does not. Root commits
+each verified unit locally without recording its commit SHA; push, PR, and merge
+need separate explicit authorization. Final Oracle judgment is mandatory and
+scoped to named risks and regressions in what they touch. See the
+[SDD guide](sdd-pipeline.md) for unanswered decisions and closeout.
 
 | External skill | Canonical source | Trigger |
 | --- | --- | --- |

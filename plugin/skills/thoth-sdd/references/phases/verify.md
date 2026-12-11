@@ -16,7 +16,7 @@ PASS or archive without required independent review.
 ## Request and validate the gate
 
 For substantial work, first run `node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --through verify --json`.
-It checks the complete plan, completed tasks, review selection and authorization,
+It checks the complete plan, completed tasks, plan-review disposition and authorization,
 and current reviewed sources. Include at least one reviewed `Source` entry, and
 exactly one for each canonical spec affected by a delta: its SHA-256 or `absent`
 if no canonical spec exists. Final evidence and Archive may remain placeholders.
@@ -50,22 +50,21 @@ In fallback only, root passes `--no-record`. Do not combine `--no-record` with
 
 ## Record PASS and archive
 
-Order: `verify` → fresh first final Oracle → root validates and records PASS → `archive` validation → archive.
+Order: `verify` → fresh first final Oracle → root validates and embeds PASS → `archive.mjs` validates and archives.
 Confirm independence, provenance, scope, checks, and a validated PASS whose digest matches
-the current record. Root copies the verdict and `recordSha256` into the record
-(accepted compact summary and digest in fallback). Set `**Reviewer**: oracle`,
-`**Independent from implementer**: Yes`, `**Verdict**: PASS`, and one
-`**Reviewed record SHA-256**` field. Root pastes the unchanged final-verification envelope under `**Oracle envelope**:`
+the current record. Root pastes the unchanged final-verification envelope under `**Oracle envelope**:`
 (post-PASS bookkeeping in Verification; no new review). Plan-review envelopes are not embedded.
 No other envelope marker or `thoth-result` fence belongs in the record.
 
-In Verification, root records each outcome as `- S-n: PASS | check | evidence`
-and sets `**Archive**: READY`. Archive validation requires exactly one valid PASS envelope matching the record path and prefix digest,
-consistent with `**Verdict**` and `**Reviewed record SHA-256**`. Keep the envelope
-unchanged when archiving. Changes before `## Authorization` invalidate the digest;
-edits to Authorization or Verification alone do not require re-review if the
-implementation, provenance, and source baselines remain current. Keep all
-post-PASS bookkeeping in Verification, not in task rows or a separate report.
+In Verification, root records evidence for every S-n as `- S-n: PASS | check | evidence`.
+Group several outcomes in one row when the evidence covers each. Keep the current
+`Source` entries and set `**Archive**: READY`. Archive validation requires exactly
+one valid PASS envelope matching the record path and prefix digest. The envelope
+is the sole authority for the verdict and reviewed digest. Keep it unchanged when
+archiving. Changes before `## Authorization` invalidate the digest; edits to
+Authorization or Verification alone do not require re-review if implementation,
+provenance, and source baselines remain current. Keep all post-PASS bookkeeping
+in Verification, not in task rows or a separate report.
 
 ## Repair and retry
 

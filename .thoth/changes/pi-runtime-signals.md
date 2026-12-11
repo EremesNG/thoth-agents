@@ -24,6 +24,7 @@ Context: phase 4 of the analysis of https://claude.dev/blog/unhobbling-agent-har
 - Implement S-5 (Worker, accepted): one child-guidance sentence in src/harness/adapters/pi.ts; Pi root unchanged at 8,499; 254 focused tests pass.
 - Implement S-6: Worker updated pi-subagents README, CHANGELOG [Unreleased] and subagents-configuration skill; root added the problem kind to README.md, docs/agent/harness-packaging.md, docs/installation.md, docs/skills-and-mcps.md, ran integration:sync (only pi/agents/thoth-*.md and pi/.thoth-agents-assets.json changed) and build (exit 0); parity/adapter/prompt tests 279 pass; check:ci and typecheck pass. No version bump (check-pi-version-bumps only warns).
 - S-7 delta readiness: three exact-title MODIFIED deltas unchanged since plan OKAY; multi-harness-agent-pack Source digest unchanged (95c866da…); wording matches implemented behavior (per-task problem dedupe and non-blocking wake; launch/continuation budget with remaining duration; checkpoint elapsed/remaining; best-effort extension notice without model receipt; existing timeout guarantees retained).
+- Final verification round 1: FAIL (record sha256 a65037c0…e8fc). Open outcome R-2/S-1/S-7: a subagent_extend during child startup (after the budget is captured, before the live bridge exists) leaves the first prompt with the old deadline and the notice is skipped, in both inline and process paths. R-1, R-3, R-4 and the other deltas passed. Repair routed to the S-1 owner (Worker).
 
 ## Specs
 

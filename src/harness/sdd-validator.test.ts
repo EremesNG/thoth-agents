@@ -152,6 +152,13 @@ ${envelope}
     envelope,
   };
 }
+function envelopeOnly(verification: string) {
+  return verification.replace(
+    /^\*\*(?:Reviewer|Independent from implementer|Verdict|Reviewed record SHA-256)\*\*:.*\r?\n/gm,
+    '',
+  );
+}
+
 function validate(change: string, through = 'plan') {
   const result = spawnSync(
     process.execPath,
@@ -626,7 +633,8 @@ ${f.envelope}`,
     const f = fixture();
     writeFileSync(
       f.change,
-      f.before + f.verification.replace(f.envelope, mutate(f.envelope)),
+      f.before +
+        envelopeOnly(f.verification).replace(f.envelope, mutate(f.envelope)),
     );
     const result = validate(f.change, 'archive');
     expect(result.report.valid).toBe(false);
@@ -636,6 +644,72 @@ ${f.envelope}`,
     if (suffix === 'INVALID') {
       expect(result.stdout).toMatch(/JSON_SYNTAX|REVIEW_KIND_MISMATCH/);
     }
+  });
+
+  test('accepts a bound PASS envelope without duplicate Verification fields at archive', () => {
+    const f = fixture();
+    writeFileSync(f.change, f.before + envelopeOnly(f.verification));
+    expect(validate(f.change, 'archive').report.errors).toEqual([]);
+  });
+
+  test.each([
+    ['**Reviewer**: oracle', '**Reviewer**: worker'],
+    [
+      '**Independent from implementer**: Yes',
+      '**Independent from implementer**: No',
+    ],
+  ])('rejects contradictory legacy reviewer metadata (%s)', (field, contradiction) => {
+    const f = fixture();
+    writeFileSync(
+      f.change,
+      f.before + f.verification.replace(field, contradiction),
+    );
+    expect(
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
+    ).toEqual(['SDD-VERIFICATION']);
+  });
+
+  test.each([
+    [
+      'grouped PASS evidence',
+      '- S-1, S-2: PASS | pnpm test | behavior observed',
+      true,
+    ],
+    [
+      'grouped with overlapping evidence',
+      '- S-1, S-2: PASS | pnpm test | behavior observed\n- S-1: PASS | smoke test | output checked',
+      true,
+    ],
+    ['only S-1', '- S-1: PASS | pnpm test | behavior observed', false],
+    [
+      'non-PASS grouped evidence',
+      '- S-1, S-2: FAIL | pnpm test | behavior observed',
+      false,
+    ],
+    [
+      'grouped with an unknown outcome',
+      '- S-1, S-2, S-3: PASS | pnpm test | behavior observed',
+      false,
+    ],
+  ])('checks Verification coverage with %s', (_name, evidence, valid) => {
+    const f = fixture('grouped-evidence', '- None.', {}, 'NOT_REQUESTED', null);
+    const before = f.before
+      .replace(
+        '- S-1: Visible result is checked.',
+        '$&\n- S-2: Second result is checked.',
+      )
+      .replace('  - Commit: 76bb34ad', '- [x] S-2: Check the second result.');
+    const envelope = oraclePass(
+      f.id,
+      digest(before.split('## Authorization')[0]),
+    );
+    const verification = envelopeOnly(f.verification)
+      .replace(f.envelope, envelope)
+      .replace('- S-1: PASS | pnpm test | behavior observed', evidence);
+    writeFileSync(f.change, before + verification);
+    expect(
+      validate(f.change, 'archive').report.errors.map(({ code }) => code),
+    ).toEqual(valid ? [] : ['SDD-VERIFICATION-COVERAGE']);
   });
 
   test('archive rejects a Verdict field that disagrees with the PASS envelope', () => {
@@ -700,8 +774,7 @@ ${f.envelope}`,
     ['annotated', (line: string) => `${line} (reviewed)`],
     ['duplicated', (line: string) => `${line}\n${line}`],
     ['duplicate-annotated', (line: string) => `${line}\n${line} (note)`],
-    ['substring-embedded', (line: string) => `note: ${line}`],
-    ['missing', () => ''],
+    ['contradictory', () => `**Reviewed record SHA-256**: ${'0'.repeat(64)}`],
     [
       'uppercase',
       (line: string) =>
@@ -720,7 +793,7 @@ ${f.envelope}`,
     const result = validate(f.change, 'archive');
     expect(result.report.valid).toBe(false);
     expect(result.report.errors.map(({ code }) => code)).toContain(
-      'SDD-VERIFICATION-STALE',
+      'SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH',
     );
   });
 
@@ -729,21 +802,22 @@ ${f.envelope}`,
     const shaLine = f.verification.match(
       /^\*\*Reviewed record SHA-256\*\*: .*$/m,
     )?.[0];
-    const reordered = f.verification
-      .replace(`${shaLine}\n`, '')
-      .replace('## Other', `${shaLine} \n\n## Other`);
-    writeFileSync(f.change, f.before + reordered);
+    const reordered = f.verification.replace(`${shaLine}\n`, '');
+    writeFileSync(f.change, `${f.before}${reordered}${shaLine} `);
 
     expect(
       validate(f.change, 'archive').report.errors.map(({ code }) => code),
-    ).toEqual([
-      'SDD-VERIFICATION-STALE',
-      'SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH',
-    ]);
+    ).toEqual(['SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH']);
   });
 
   test('Verification-only bookkeeping after Oracle PASS unblocks archive without a new digest', () => {
-    const f = fixture('verification-bookkeeping');
+    const f = fixture(
+      'verification-bookkeeping',
+      '- None.',
+      {},
+      'NOT_REQUESTED',
+      null,
+    );
     const source = `- Source: source.txt | sha256:${digest(readFileSync(join(f.root, 'source.txt')))}`;
     const beforeVerification = f.before.replace(/^ {2}- Commit: .*\n/m, '');
     writeFileSync(
@@ -760,8 +834,6 @@ ${f.envelope}`,
       report: {
         valid: false,
         errors: [
-          { code: 'SDD-VERIFICATION' },
-          { code: 'SDD-VERIFICATION-STALE' },
           { code: 'SDD-ORACLE-ENVELOPE-MISSING' },
           { code: 'SDD-VERIFICATION-COVERAGE' },
           { code: 'SDD-ARCHIVE-READINESS' },
@@ -775,11 +847,6 @@ ${f.envelope}`,
     );
     const envelope = oraclePass(f.id, reviewedDigest);
     const verification = `## Verification
-
-**Reviewer**: oracle
-**Independent from implementer**: Yes
-**Verdict**: PASS
-**Reviewed record SHA-256**: ${reviewedDigest}
 
 - S-1: PASS | pnpm test | behavior observed
 ${source}
@@ -822,7 +889,6 @@ ${envelope}
     const archive = validate(f.change, 'archive');
     expect(archive.report.errors.map(({ code }) => code)).toEqual([
       'SDD-VERIFICATION',
-      'SDD-VERIFICATION-STALE',
       'SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH',
       'SDD-ORACLE-ENVELOPE-VERDICT-MISMATCH',
       'SDD-VERIFICATION-COVERAGE',
@@ -855,14 +921,16 @@ ${envelope}
     ['boundary whitespace', '\n## Authorization', '\n\n## Authorization'],
   ])('archive rejects edits to %s before Authorization after PASS', (_surface, before, after) => {
     const f = fixture();
+    const verification = envelopeOnly(f.verification);
+    writeFileSync(f.change, f.before + verification);
     expect(validate(f.change, 'archive').report.valid).toBe(true);
-    writeFileSync(f.change, f.before.replace(before, after) + f.verification);
+    writeFileSync(f.change, f.before.replace(before, after) + verification);
     const result = validate(f.change, 'archive');
     expect(result.report.valid).toBe(false);
     expect(result.report.errors.map(({ code }) => code)).toEqual([
-      'SDD-VERIFICATION-STALE',
       'SDD-ORACLE-ENVELOPE-INVALID',
       'SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH',
+      'SDD-VERIFICATION-STALE',
     ]);
   });
 
@@ -922,9 +990,23 @@ ${envelope}
   });
 
   test.each([
+    'NOT_REQUESTED',
+    'OKAY',
+  ])('accepts %s without plan-review selection at verify and archive', (disposition) => {
+    const f = fixture('new-authorization', '- None.', {}, disposition, null);
+    writeFileSync(
+      f.change,
+      `${f.before}- Implementation was authorized by the request.\n\n${f.verification}`,
+    );
+    for (const gate of ['verify', 'archive']) {
+      expect(validate(f.change, gate).report.errors).toEqual([]);
+    }
+  });
+
+  test.each([
     'verify',
     'archive',
-  ])('requires plan-review selection provenance at %s', (gate) => {
+  ])('enforces legacy plan-review selection consistency at %s', (gate) => {
     const invalidSelections = [
       ['missing', 'SKIPPED', null],
       ['placeholder', 'SKIPPED', 'PENDING'],
@@ -953,13 +1035,20 @@ ${envelope}
     }
   });
 
-  test('accepts explicit review and a third-empty recommended review at archive', () => {
-    for (const [id, selection] of [
-      ['explicit-review', 'EXPLICIT_REVIEW'],
-      ['third-empty-default', 'DEFAULT_REVIEW_AFTER_3'],
-    ] as const) {
-      const f = fixture(id, '- None.', {}, 'OKAY', selection);
-      expect(validate(f.change, 'archive').report.valid, id).toBe(true);
+  test.each([
+    ['OKAY', 'EXPLICIT_REVIEW'],
+    ['OKAY', 'DEFAULT_REVIEW_AFTER_3'],
+    ['SKIPPED', 'EXPLICIT_SKIP'],
+  ])('accepts legacy %s with selection %s at verify and archive', (disposition, selection) => {
+    const f = fixture(
+      'legacy-authorization',
+      '- None.',
+      {},
+      disposition,
+      selection,
+    );
+    for (const gate of ['verify', 'archive']) {
+      expect(validate(f.change, gate).report.errors).toEqual([]);
     }
   });
 
@@ -995,7 +1084,10 @@ ${envelope}
       '## Authorization',
       '## Verification',
     ]);
-    expect(template).toMatch(/^ {2}- Commit:/m);
+    expect(template).not.toMatch(/^ {2}- Commit:/m);
+    expect(template).not.toMatch(
+      /^\*\*(?:Plan review selection|Reviewer|Independent from implementer|Verdict|Reviewed record SHA-256)\*\*:/m,
+    );
     const prepared = template
       .replace('# Change: <id>', `# Change: ${f.id}`)
       .replace('<local|coordinated|cross-cutting>', 'coordinated')
@@ -1200,8 +1292,8 @@ ${envelope}
   test.each([
     ['explore', 'SDD-SECTION'],
     ['plan', 'SDD-DECISION'],
-    ['verify', 'SDD-REVIEW-SELECTION'],
-    ['archive', 'SDD-REVIEW-SELECTION'],
+    ['verify', 'SDD-AUTHORIZATION'],
+    ['archive', 'SDD-AUTHORIZATION'],
   ])('rejects untouched template placeholders at %s', (gate, code) => {
     const f = fixture();
     const template = readFileSync(

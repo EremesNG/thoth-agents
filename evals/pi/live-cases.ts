@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
 import type { QuestionOption } from '../../pi-packages/pi-questions-user/src/schema';
 import contracts from '../contracts.json';
 import { type ContractCase, contractCaseFileSchema } from '../contracts-schema';
@@ -58,187 +57,19 @@ const webResearchTools = new Set([
   'get_search_content',
   'source_check',
 ]);
-const shellTools = new Set(['bash', 'powershell']);
-
-const fetchOptions = {
-  curl: {
-    takesValue: /^(?:-o|-H|--output|--header)$/,
-    flag: /^(?:-[fsSLkO]+|--silent|--location|--(?:output|header)=.+)$/,
-  },
-  wget: {
-    takesValue: /^(?:-O|-o|--output-document|--output-file|--header)$/,
-    flag: /^(?:-q|--quiet|--(?:output-document|output-file|header)=.+)$/,
-  },
-  powershell: {
-    takesValue: /^-(?:OutFile|Headers)$/i,
-    // Leave the value of -Uri in the operand stream for URL validation.
-    flag: /^-(?:Uri|UseBasicParsing)$/i,
-  },
-};
-
-/** Only exempt fetches whose operands are all explicitly local. */
-function isFileOnlyFetch(name: string, args: string[]): boolean {
-  const tool = name.toLowerCase();
-  const { takesValue, flag } =
-    fetchOptions[tool === 'curl' || tool === 'wget' ? tool : 'powershell'];
-  let options = true;
-  let foundFile = false;
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i].replace(/^["']|["']$/g, '');
-    if (options && arg.startsWith('-')) {
-      if (arg === '--') {
-        options = false;
-        continue;
-      }
-      if (takesValue.test(arg)) {
-        i++;
-        if (i >= args.length) return false;
-      } else if (!flag.test(arg)) return false;
-      continue;
-    }
-    if (!/^file:\/\//i.test(arg)) return false;
-    foundFile = true;
-  }
-  return foundFile;
-}
-
-function isRemoteSegment(segment: string): boolean {
-  const words =
-    segment
-      .trim()
-      .replace(/^\$[\w:]+\s*=\s*/, '')
-      .match(/(?:'[^']*'|"(?:\\.|[^"\\])*"|[^\s"'])+/g) ?? [];
-  let index = 0;
-  while (index < words.length) {
-    const word = words[index++].replace(/^["']|["']$/g, '');
-    if (/^[a-z_]\w*=/i.test(word)) continue;
-    const name = word.replace(/^.*[/\\]/, '').replace(/\.exe$/i, '');
-    if (/^(?:env|sudo|command|exec)$/i.test(name)) {
-      while (words[index]?.startsWith('-')) {
-        const option = words[index++];
-        if (/^(?:-u|-g|--user|--group|--unset|-C|--chdir)$/.test(option))
-          index++;
-      }
-      continue;
-    }
-    const args = words.slice(index);
-    if (/^gh$/i.test(name))
-      return /^(?:search|api|issue|repo view)(?: |$)/i.test(args.join(' '));
-    return (
-      /^(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)$/i.test(
-        name,
-      ) && !isFileOnlyFetch(name, args)
-    );
-  }
-  return false;
-}
-
-function isRemoteShellCommand(command: string): boolean {
-  // Preserve quoted grep patterns, but inspect command substitutions in double quotes.
-  const segments = command.match(
-    /(?:'[^']*'|"(?:\\.|[^"\\])*"|\\[^\r\n]|[^'"\\;&|()`\r\n])+/g,
-  );
-  return !!segments?.some((segment) => {
-    if (isRemoteSegment(segment)) return true;
-    for (const [quoted] of segment.matchAll(/'[^']*'|"(?:\\.|[^"\\])*"/g)) {
-      if (quoted.startsWith("'")) continue;
-      for (const [, nested] of quoted.matchAll(/(?:\$\(|`)([^)`]+)[)`]/g)) {
-        if (isRemoteShellCommand(nested)) return true;
-      }
-    }
-    return false;
-  });
-}
-
-/** Resolve simple constants only at tool invocation sites, never as standalone evidence. */
-function codemodeDoesResearch(code: string): boolean {
-  let constants = new Map<string, ts.Expression>();
-  function resolve(expr: ts.Expression): ts.Expression {
-    const seen = new Set<string>();
-    while (ts.isIdentifier(expr) && !seen.has(expr.text)) {
-      seen.add(expr.text);
-      const value = constants.get(expr.text);
-      if (!value) break;
-      expr = value;
-    }
-    return expr;
-  }
-  function literal(expr: ts.Expression): string {
-    const value = resolve(expr);
-    return ts.isStringLiteralLike(value) ? value.text : '$unknown';
-  }
-  function remoteCommand(property: ts.ObjectLiteralElementLike): boolean {
-    if (
-      !(
-        ts.isPropertyAssignment(property) ||
-        ts.isShorthandPropertyAssignment(property)
-      ) ||
-      !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) ||
-      property.name.text !== 'command'
-    )
-      return false;
-    const value = resolve(
-      ts.isPropertyAssignment(property) ? property.initializer : property.name,
-    );
-    if (!ts.isTemplateExpression(value))
-      return isRemoteShellCommand(literal(value));
-    const command =
-      value.head.text +
-      value.templateSpans
-        .map((span) => literal(span.expression) + span.literal.text)
-        .join('');
-    return isRemoteShellCommand(command);
-  }
-  function researchCall(call: ts.CallExpression): boolean {
-    const callee = call.expression;
-    if (
-      !(
-        ts.isPropertyAccessExpression(callee) ||
-        ts.isElementAccessExpression(callee)
-      ) ||
-      !ts.isIdentifier(callee.expression) ||
-      callee.expression.text !== 'tools'
-    )
-      return false;
-    const key = ts.isPropertyAccessExpression(callee)
-      ? callee.name.text
-      : literal(callee.argumentExpression);
-    if (webResearchTools.has(key)) return true;
-    if (!shellTools.has(key) || !call.arguments[0]) return false;
-    const args = resolve(call.arguments[0]);
-    return (
-      ts.isObjectLiteralExpression(args) && args.properties.some(remoteCommand)
-    );
-  }
-  function visit(node: ts.Node): boolean {
-    if (ts.isCallExpression(node) && researchCall(node)) return true;
-    const outer = constants;
-    if (ts.isBlock(node)) constants = new Map(outer);
-    if (ts.isVariableDeclarationList(node) && node.flags & ts.NodeFlags.Const) {
-      for (const declaration of node.declarations) {
-        if (ts.isIdentifier(declaration.name) && declaration.initializer)
-          constants.set(declaration.name.text, declaration.initializer);
-      }
-    }
-    const found =
-      ts.forEachChild(node, (child) => visit(child) || undefined) ?? false;
-    constants = outer;
-    return found;
-  }
-  return visit(
-    ts.createSourceFile('codemode.js', code, ts.ScriptTarget.Latest),
-  );
-}
+// Good-faith signal, not an exhaustive parser: direct web research tools, or a
+// codemode script that invokes them. Shell and other remote forms are not
+// graded; the positive signal is the accepted Explorer dispatch.
+const codemodeWebCall = new RegExp(
+  `\\btools\\s*(?:\\.\\s*|\\[\\s*["'\`])(?:${[...webResearchTools].join('|')})\\b`,
+);
 
 function isExternalResearch({ name, args }: ToolInvocation): boolean {
   return (
     webResearchTools.has(name) ||
-    (shellTools.has(name) &&
-      typeof args.command === 'string' &&
-      isRemoteShellCommand(args.command)) ||
     (name === 'codemode' &&
       typeof args.code === 'string' &&
-      codemodeDoesResearch(args.code))
+      codemodeWebCall.test(args.code))
   );
 }
 

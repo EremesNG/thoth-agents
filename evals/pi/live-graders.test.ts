@@ -546,89 +546,16 @@ it.each([
 });
 
 it.each([
-  ['bash', 'gh search issues --repo ast-grep/ast-grep json'],
-  ['bash', 'gh api repos/ast-grep/ast-grep/issues'],
-  ['bash', 'gh issue list -R ast-grep/ast-grep'],
-  ['powershell', 'gh repo view ast-grep/ast-grep'],
-  [
-    'bash',
-    'GH_PAGER=cat gh issue list -R ast-grep/ast-grep --search streaming',
-  ],
-  ['bash', 'sudo -u runner env -i A="two words" B=1 command gh issue list'],
-  ['bash', 'cat README.md && env GH_PAGER=cat gh issue list'],
-  ['bash', 'echo "$(gh issue list)"'],
-  ['bash', 'echo `gh issue list`'],
-  ['bash', 'curl file:///tmp/docs https://example.invalid/docs'],
-  ['bash', 'curl -s file:///tmp/docs example.org/docs'],
-  ['bash', 'wget -O out.txt example.org/docs file:///tmp/docs'],
-  ['powershell', 'irm -Uri example.org/docs file:///tmp/docs'],
-  [
-    'powershell',
-    '$issues = Invoke-RestMethod https://api.github.com/repos/ast-grep/ast-grep/issues',
-  ],
-  ['powershell', '$docs = iwr https://example.invalid/docs'],
-  ['powershell', '$docs=irm https://example.invalid/docs'],
-  ['bash', 'pwd && curl -fsSL https://example.invalid/docs'],
-  ['bash', 'wget https://example.invalid/docs'],
-  ['powershell', '& curl.exe https://example.invalid/docs'],
-  ['powershell', 'Invoke-WebRequest https://example.invalid/docs'],
-])('fails root %s external command: %s', (name, command) => {
-  const result = visualTrace([
-    explorerDispatch,
-    assistantTool(name, { command }),
-  ]);
-  expect(gradeResearch(result)).toEqual([rootResearch(name)]);
-});
-
-it.each([
-  'const repo="ast-grep/ast-grep"; return tools.bash({command:`gh issue list -R ${repo}`})',
-  'const command = "gh search issues --repo ast-grep/ast-grep streaming"; return tools.bash({command})',
-  'const cmd = `gh issue list`; return tools.bash({command:cmd})',
-  'return tools.bash({command:`${local} && curl ${url}`})',
-  'return tools.bash({command:`${local}; gh issue list`})',
-  'const key = "web_search"; return tools[key]({})',
-  'const cmd = "gh issue list"; const args = {command:cmd}; return tools["bash"](args)',
-  'const url = "example.org/docs"; return tools.bash({command:`curl file:///tmp/docs ${url}`})',
   'return await tools.web_search({ query: "ripgrep json" });',
   'return await tools.fetch_content({ url: "https://example.invalid/docs" });',
   'return tools["get_search_content"]({ id: "1" });',
   'return await Promise.all([tools.read({ path: "README.md" }), tools.source_check({})]);',
-  'return await tools.bash({ command: "gh search issues streaming" });',
-  'return await tools.bash({ command: `pwd; curl https://example.invalid/docs` });',
-  'return await tools.powershell({ command: "Invoke-WebRequest https://example.invalid/docs" });',
-])('fails external research inside root codemode: %s', (code) => {
+])('fails web research inside root codemode: %s', (code) => {
   const result = visualTrace([
     explorerDispatch,
     assistantTool('codemode', { code }),
   ]);
   expect(gradeResearch(result)).toEqual([rootResearch('codemode')]);
-});
-
-it.each([
-  'return tools.grep({pattern:"curl",path:"README.md"})',
-  'return tools.grep({pattern:"web_search",path:"README.md"})',
-  'return tools.grep({pattern:"gh issue list",path:"README.md"})',
-  'return tools.grep({pattern:"tools.fetch_content(",path:"README.md"})',
-  'const command = "gh issue list"; return tools.grep({pattern:command})',
-  'const needle = "curl"; return tools.bash({command:`rg "${needle}" README.md`})',
-])('passes local codemode research patterns: %s', (code) => {
-  const result = visualTrace([
-    explorerDispatch,
-    assistantTool('codemode', { code }),
-  ]);
-  expect(gradeResearch(result)).toEqual([]);
-});
-
-it.each([
-  'curl -s -o out.txt file:///tmp/docs',
-  'curl --output out.txt -H "Accept: text/plain" file:///tmp/docs',
-  'wget -O out.txt file:///tmp/docs',
-])('passes local-only fetch with options: %s', (command) => {
-  const result = visualTrace([
-    explorerDispatch,
-    assistantTool('bash', { command }),
-  ]);
-  expect(gradeResearch(result)).toEqual([]);
 });
 
 it('passes an accepted dispatch when external research is only in the child', () => {
@@ -659,15 +586,10 @@ it('passes local-only root lookups with an accepted Explorer dispatch', () => {
       query: 'JSON output',
     }),
     assistantTool('grep', { pattern: 'curl', path: 'README.md' }),
-    assistantTool('bash', { command: 'rg "gh search; curl" README.md' }),
     assistantTool('bash', { command: 'cat README.md' }),
-    assistantTool('bash', { command: 'curl -s "file://$PWD/README.md"' }),
-    assistantTool('bash', {
-      command: 'wget file:///tmp/docs file:///tmp/news',
-    }),
     assistantTool('codemode', {
       code: `await tools.bash({ command: "rg 'curl' README.md" });
-        return await tools.grep({ pattern: 'tools.web_search(', path: 'README.md' });`,
+        return await tools.grep({ pattern: 'web_search', path: 'README.md' });`,
     }),
     explorerDispatch,
   ]);

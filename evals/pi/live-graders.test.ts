@@ -550,6 +550,21 @@ it.each([
   ['bash', 'gh api repos/ast-grep/ast-grep/issues'],
   ['bash', 'gh issue list -R ast-grep/ast-grep'],
   ['powershell', 'gh repo view ast-grep/ast-grep'],
+  [
+    'bash',
+    'GH_PAGER=cat gh issue list -R ast-grep/ast-grep --search streaming',
+  ],
+  ['bash', 'sudo -u runner env -i A="two words" B=1 command gh issue list'],
+  ['bash', 'cat README.md && env GH_PAGER=cat gh issue list'],
+  ['bash', 'echo "$(gh issue list)"'],
+  ['bash', 'echo `gh issue list`'],
+  ['bash', 'curl file:///tmp/docs https://example.invalid/docs'],
+  [
+    'powershell',
+    '$issues = Invoke-RestMethod https://api.github.com/repos/ast-grep/ast-grep/issues',
+  ],
+  ['powershell', '$docs = iwr https://example.invalid/docs'],
+  ['powershell', '$docs=irm https://example.invalid/docs'],
   ['bash', 'pwd && curl -fsSL https://example.invalid/docs'],
   ['bash', 'wget https://example.invalid/docs'],
   ['powershell', '& curl.exe https://example.invalid/docs'],
@@ -563,6 +578,12 @@ it.each([
 });
 
 it.each([
+  'const repo="ast-grep/ast-grep"; return tools.bash({command:`gh issue list -R ${repo}`})',
+  'const command = "gh search issues --repo ast-grep/ast-grep streaming"; return tools.bash({command})',
+  'const cmd = `gh issue list`; return tools.bash({command:cmd})',
+  'return tools.bash({command:`${local} && curl ${url}`})',
+  'return tools.bash({command:`${local}; gh issue list`})',
+  'const key = "web_search"; return tools[key]({})',
   'return await tools.web_search({ query: "ripgrep json" });',
   'return await tools.fetch_content({ url: "https://example.invalid/docs" });',
   'return tools["get_search_content"]({ id: "1" });',
@@ -607,6 +628,11 @@ it('passes local-only root lookups with an accepted Explorer dispatch', () => {
     }),
     assistantTool('grep', { pattern: 'curl', path: 'README.md' }),
     assistantTool('bash', { command: 'rg "gh search; curl" README.md' }),
+    assistantTool('bash', { command: 'cat README.md' }),
+    assistantTool('bash', { command: 'curl -s "file://$PWD/README.md"' }),
+    assistantTool('bash', {
+      command: 'wget file:///tmp/docs file:///tmp/news',
+    }),
     assistantTool('codemode', {
       code: `await tools.bash({ command: "rg 'curl' README.md" });
         return await tools.grep({ pattern: 'tools.web_search(', path: 'README.md' });`,

@@ -60,52 +60,75 @@ const webResearchTools = new Set([
 ]);
 const shellTools = new Set(['bash', 'powershell']);
 
-function isRemoteShellCommand(command: string): boolean {
-  // Keep quoted text together so e.g. a grep pattern isn't a second command.
-  const segments = command.match(
-    /(?:'[^']*'|"(?:\\.|[^"\\])*"|\\[^\r\n]|[^'"\\;&|()\r\n])+/g,
-  );
-  return !!segments?.some((segment) =>
-    /^\s*(?:(?:command|exec)\s+)?["']?(?:[^\s"']*[/\\])?(?:(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod)(?:\.exe)?["']?|gh(?:\.exe)?["']?\s+(?:search|api|issue|repo\s+view))(?=\s|$)/i.test(
-      segment,
-    ),
-  );
+function isRemoteSegment(segment: string): boolean {
+  const words =
+    segment
+      .trim()
+      .replace(/^\$[\w:]+\s*=\s*/, '')
+      .match(/(?:'[^']*'|"(?:\\.|[^"\\])*"|[^\s"'])+/g) ?? [];
+  let index = 0;
+  while (index < words.length) {
+    const word = words[index++].replace(/^["']|["']$/g, '');
+    if (/^[a-z_]\w*=/i.test(word)) continue;
+    const name = word.replace(/^.*[/\\]/, '').replace(/\.exe$/i, '');
+    if (/^(?:env|sudo|command|exec)$/i.test(name)) {
+      while (words[index]?.startsWith('-')) {
+        const option = words[index++];
+        if (/^(?:-u|-g|--user|--group|--unset|-C|--chdir)$/.test(option))
+          index++;
+      }
+      continue;
+    }
+    const args = words.slice(index).join(' ');
+    if (/^gh$/i.test(name))
+      return /^(?:search|api|issue|repo view)(?: |$)/i.test(args);
+    if (
+      !/^(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)$/i.test(name)
+    )
+      return false;
+    const schemes = args.match(/[a-z][\w+.-]*:\/\//gi);
+    return (
+      !schemes || schemes.some((scheme) => scheme.toLowerCase() !== 'file://')
+    );
+  }
+  return false;
 }
 
-/** Inspect explicit tool invocations and literal shell payloads without executing code. */
+function isRemoteShellCommand(command: string): boolean {
+  // Preserve quoted grep patterns, but inspect command substitutions in double quotes.
+  const segments = command.match(
+    /(?:'[^']*'|"(?:\\.|[^"\\])*"|\\[^\r\n]|[^'"\\;&|()`\r\n])+/g,
+  );
+  return !!segments?.some((segment) => {
+    if (isRemoteSegment(segment)) return true;
+    for (const [quoted] of segment.matchAll(/'[^']*'|"(?:\\.|[^"\\])*"/g)) {
+      if (quoted.startsWith("'")) continue;
+      for (const [, nested] of quoted.matchAll(/(?:\$\(|`)([^)`]+)[)`]/g)) {
+        if (isRemoteShellCommand(nested)) return true;
+      }
+    }
+    return false;
+  });
+}
+
+/** Inspect literal fragments even when a tool receives a variable or shorthand. */
 function codemodeDoesResearch(code: string): boolean {
   const visit = (node: ts.Node): boolean => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      return (
+        webResearchTools.has(node.text.trim()) ||
+        isRemoteShellCommand(node.text)
+      );
+    }
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
       if (
-        (ts.isPropertyAccessExpression(callee) ||
-          ts.isElementAccessExpression(callee)) &&
+        ts.isPropertyAccessExpression(callee) &&
         ts.isIdentifier(callee.expression) &&
-        callee.expression.text === 'tools'
-      ) {
-        const key = ts.isPropertyAccessExpression(callee)
-          ? callee.name.text
-          : ts.isStringLiteral(callee.argumentExpression)
-            ? callee.argumentExpression.text
-            : '';
-        if (webResearchTools.has(key)) return true;
-        const args = node.arguments[0];
-        if (
-          shellTools.has(key) &&
-          args &&
-          ts.isObjectLiteralExpression(args) &&
-          args.properties.some(
-            (property) =>
-              ts.isPropertyAssignment(property) &&
-              (ts.isIdentifier(property.name) ||
-                ts.isStringLiteral(property.name)) &&
-              property.name.text === 'command' &&
-              ts.isStringLiteralLike(property.initializer) &&
-              isRemoteShellCommand(property.initializer.text),
-          )
-        )
-          return true;
-      }
+        callee.expression.text === 'tools' &&
+        webResearchTools.has(callee.name.text)
+      )
+        return true;
     }
     return ts.forEachChild(node, (child) => visit(child) || undefined) ?? false;
   };

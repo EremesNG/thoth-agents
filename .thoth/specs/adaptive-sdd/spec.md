@@ -45,7 +45,7 @@ Substantial work MUST have a ready plan with task rows. Unless the request or go
 
 - **GIVEN** a ready plan with a named high risk and no prior implementation authorization
 - **WHEN** the ready question returns empty
-- **THEN** root may run the read-only plan review, does not implement even after its OKAY, reports the pending authorization and does not repeat the question without new information 
+- **THEN** root may run the read-only plan review, does not implement even after its OKAY, reports the pending authorization and does not repeat the question without new information
 
 ### Requirement: Verify independently and archive declared deltas
 
@@ -86,7 +86,7 @@ Root MUST own understanding and acceptance and MAY gather evidence directly or d
 
 - **GIVEN** a planned delegated assignment containing several separately acceptable outcomes
 - **WHEN** the root prepares dispatch
-- **THEN** it separates the outcomes, records their concrete dependencies, and dispatches only ready conflict-free units with bounded ownership and return conditions 
+- **THEN** it separates the outcomes, records their concrete dependencies, and dispatches only ready conflict-free units with bounded ownership and return conditions
 
 ### Requirement: Bind final review to judged record content
 
@@ -106,7 +106,7 @@ The `archive` validator stage and archive MUST require the record's Verification
 
 - **GIVEN** a record whose embedded Oracle envelope says FAIL or binds a different prefix digest
 - **WHEN** `archive` stage validation runs
-- **THEN** it fails and archive is refused, while a PASS envelope bound to the current digest with one evidence row covering S-1 and S-2 passes 
+- **THEN** it fails and archive is refused, while a PASS envelope bound to the current digest with one evidence row covering S-1 and S-2 passes
 
 ### Requirement: Validate recordless small-change final verification
 
@@ -128,15 +128,15 @@ Root MUST be the sole author of the substantial change record through every stag
 - **WHEN** root processes the result
 - **THEN** root edits the record itself, reruns the affected gates and requests a scoped retry review, and no Worker or Designer is assigned to change the record
 
-### Requirement: Plan small work in session
+### Requirement: Decide classification and owner before the first edit
 
-Before delegating or implementing small work, root MUST state a brief in-session plan naming scope, owner and focused verification, without creating a persistent record.
+Before the first implementation edit or writer dispatch, root MUST state its classification with the resume-test reason; for small work it MUST also state a brief in-session plan naming scope, owner and focused verification, without creating a persistent record, where the owner defaults to the specialist matching the decisive difficulty unless the remaining work fits a handful of tool calls or the user directs direct work or no delegation, and root states why when it keeps larger work; substantial work continues through its record and ready decision. Read-only answers and quick lookups need no checkpoint.
 
-#### Scenario: Plan small work in session
+#### Scenario: Decide classification and owner before the first edit
 
-- **GIVEN** work classified as small
-- **WHEN** root prepares to delegate or implement it
-- **THEN** root first states the in-session scope, owner and focused verification and creates no `.thoth/changes/` record
+- **GIVEN** an authorized multi-file feature whose decisive difficulty is visual quality and that needs more than a handful of tool calls
+- **WHEN** root finishes understanding it and prepares to implement
+- **THEN** root first states the classification with its reason and a plan naming Designer as owner, and does not edit implementation files itself 
 
 ### Requirement: Repair final-verification failures under independent re-verification
 
@@ -166,4 +166,4 @@ Root MUST make one local commit per verified substantial task unit; the record M
 
 - **GIVEN** a verified task unit
 - **WHEN** root accepts it
-- **THEN** a local commit exists, the task row is checked without a SHA field, and nothing is pushed 
+- **THEN** a local commit exists, the task row is checked without a SHA field, and nothing is pushed

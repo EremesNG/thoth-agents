@@ -119,13 +119,69 @@ case-sensitive `## Authorization` heading.
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. The bounded repair resolves both round-3 false positives. All prior replay assertions pass, with no blocking regression under amended S-2, R-2 and D-5.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "record",
+      "locator": ".thoth/changes/pre-edit-checkpoint.md; HEAD a3b309b5",
+      "claim": "Verify-stage validation passed. The amended scope and escalation decision are recorded. Clean working tree and exact 17375-byte record-prefix digest confirmed before and after verification.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "differential-replay",
+      "locator": "evals/pi/live-cases.ts:108-207; 29422c96..HEAD",
+      "claim": "Both classification and owner declarations qualified by '(not yet decided)' changed from accepted to rejected. All 36 independent replay and boundary traces matched expected outcomes, including affirmative explanations, conditional checks, dispatch failures, split detection and snapshot attribution.",
+      "basis": "observed",
+      "uncertainty": "Checkpoint parsing is a structural heuristic, not exhaustive natural-language interpretation, as specified by D-5."
+    },
+    {
+      "id": "E3",
+      "kind": "tests",
+      "locator": "pnpm vitest run evals --maxWorkers=3 --reporter=dot --no-cache",
+      "claim": "All 433 offline evaluation tests passed across 14 files.",
+      "basis": "observed",
+      "uncertainty": "Paid live evaluation excluded per D-4."
+    }
+  ],
+  "verification": [
+    {
+      "check": "Amended record binding and prerequisites",
+      "method": "Git inspection, native verify validator and exact-byte SHA-256",
+      "outcome": "pass",
+      "evidenceIds": ["E1"],
+      "reason": "Reviewed inputs remained unchanged throughout verification."
+    },
+    {
+      "check": "R-2 prior findings and bounded repair regressions",
+      "method": "Differential execution against 29422c96, independent replay assertions and focused offline eval suite",
+      "outcome": "pass",
+      "evidenceIds": ["E2", "E3"],
+      "reason": "The reported false positives are repaired and prior accepted behavior is preserved within the amended scope."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root → validate and embed PASS, then archive.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/pre-edit-checkpoint.md",
+    "reviewedRecordSha256": "5debbb2c0d5c548190f6b6387a8522c03d0a0e4dc4e07547a5dd272d597393be"
+  }
+}
 ```
 
-- S-1, S-2: PASS | `pnpm vitest run src/harness/bundled-skills.test.ts src/harness/generate-integration-packages.test.ts src/harness/core/validate-result.test.ts src/agents src/harness/core src/harness/adapters evals --maxWorkers=3` after sync | 31 files, 863 tests passed (both checkpoints, read-only exemption and default-owner wording on every root with Oracle/ready rules unchanged; live grader synthetic traces positive and negative)
+- S-1, S-2: PASS | `pnpm vitest run src/harness/bundled-skills.test.ts src/harness/generate-integration-packages.test.ts src/harness/core/validate-result.test.ts src/agents src/harness/core src/harness/adapters evals --maxWorkers=3` after sync | 31 files, 863 tests passed before the R-2 repairs; after repairs evals 433/433 and the round-4 Oracle replay (both checkpoints, read-only exemption and default-owner wording on every root with Oracle/ready rules unchanged; live grader synthetic traces positive and negative)
 - S-3: PASS | integration:sync, typecheck, check:ci, build; docs review | all exit 0; docs/agent/agents-and-delegation.md and docs/sdd-pipeline.md describe both checkpoints; roots ≤8,500 (Pi 8,500)
 - S-4: PASS | plan-stage validation, Source digest comparison, wording comparison | deltas match implementation; baselines unchanged
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:1b0f56713182f6e96b9841e5ee6f2e5c53d616ad9cb200a4d3c9d2fa107d2d96
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:466e2a2a79f94de6d409fd985b3d40732b6cb1a21c8ecbc9e22b4ce064bdcb57
 
-**Archive**: PENDING
+**Archive**: READY

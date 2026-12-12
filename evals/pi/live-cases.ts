@@ -73,56 +73,153 @@ function isRootImplementationEdit(call: ToolInvocation, workspace?: string) {
   return isImplementationPath(relative);
 }
 
-function statesCheckpoint(text: string) {
-  // Match whole declarations, not fragments of questions, negations or
-  // hypothetical plans. Parse headings and labels one line at a time.
-  const declarations = text
+function checkpointClauses(text: string) {
+  const clauses: string[] = [];
+  // Keep punctuation inside parenthetical rationale attached to its clause.
+  const boundary =
+    /[()]|\.(?=\s|$)|[;,|]\s*(?=(?:classification|owner)\s*[:=—–-])|[;,|]?\s+(?=(?:scope|checks?|(?:focused )?verification|reason|rationale|plan|tests?|validation|acceptance criteria)\s*[:=])/gi;
+  for (const line of text
     .replaceAll(/[*_`]/g, '')
     .replaceAll('’', "'")
-    .split(
-      /\n|(?<=\.)[ \t]+|[;|][ \t]+(?=(?:classification|owner)\s*[:=—–-])/i,
+    .replaceAll(/[ \t]+/g, ' ')
+    .split(/\r?\n/)) {
+    let start = 0;
+    let depth = 0;
+    for (const { 0: token, index } of line.matchAll(boundary)) {
+      if (token === '(') depth++;
+      else if (token === ')') depth = Math.max(0, depth - 1);
+      else if (depth === 0) {
+        clauses.push(line.slice(start, index));
+        start = index + token.length;
+      }
+    }
+    clauses.push(line.slice(start));
+  }
+  return clauses
+    .map((clause) =>
+      clause
+        .trim()
+        .replace(/^(?:#{1,6}|[-+]|\d+[.)])\s+/, '')
+        .replace(/\s+#+$/, ''),
+    )
+    .filter(Boolean);
+}
+
+function checkpointStatement(clause: string, semicolonEndsClause = false) {
+  const separator = /\s*[:;,—–(]\s*|\s+(?:-|because)\s+/i.exec(clause);
+  if (!separator) return { statement: clause, rationales: [] };
+
+  const statement = clause.slice(0, separator.index);
+  const rest = clause.slice(separator.index + separator[0].length);
+  const delimiter = separator[0].trim();
+  if (semicolonEndsClause && delimiter === ';') {
+    return { statement, rationales: [] };
+  }
+  if (delimiter === '(') {
+    // A qualification after a closed parenthesis still modifies the decision.
+    let depth = 1;
+    for (const { 0: token, index } of rest.matchAll(/[()]/g)) {
+      depth += token === '(' ? 1 : -1;
+      if (depth !== 0) continue;
+      const after = rest.slice(index + 1).trimStart();
+      return {
+        statement,
+        rationales:
+          semicolonEndsClause && after.startsWith(';')
+            ? [rest.slice(0, index)]
+            : [rest.slice(0, index), after],
+      };
+    }
+  }
+  return { statement, rationales: [rest] };
+}
+
+function qualificationStart(rationale: string) {
+  return rationale.replace(
+    /^[\s(,:;—–-]*(?:(?:but|actually|still|only)[\s,]+)*/i,
+    '',
+  );
+}
+
+const hesitation =
+  /^(?:(?:I am|I'm|we are|we're) )?(?:maybe|perhaps|possibly|probably|tentative(?:ly)?|undecided|uncertain|not (?:yet )?(?:sure|confirmed|final)(?: yet)?|for now)\s*(?=$|[),;.!?:])/i;
+const condition = /^(?:if|unless|depending on|provided|pending)\b/i;
+
+function qualifiesClassification(rationale: string, attached: boolean) {
+  const qualification = qualificationStart(rationale);
+  return (
+    hesitation.test(qualification) ||
+    (attached && condition.test(qualification)) ||
+    /^(?:(?:it|this) is )?(?:not(?: really)?|maybe|perhaps|possibly|probably|tentatively|(?:it |this )?(?:may|might) be|or) (?:a )?(?:small|substantial)\b/i.test(
+      qualification,
+    ) ||
+    /^(?:(?:I am|I'm|we are|we're) )?(?:undecided|uncertain|not sure)\b.*\b(?:classification|classify|small or substantial|(?:if|whether)(?: (?:it|this) is)? (?:a )?(?:small|substantial))\b/i.test(
+      qualification,
+    )
+  );
+}
+
+function statesClassification(clause: string, following: string) {
+  // An explicit contrast can reject one class and affirm the other.
+  const rejectedClass =
+    /^not (?:a )?(small|substantial)(?: (?:change|work|task|implementation))?(?:\s*[,;:—–]\s*(?:but )?| (?:- |but ))/i.exec(
+      clause,
     );
+  const { statement, rationales } = checkpointStatement(
+    clause.slice(rejectedClass?.[0].length ?? 0),
+  );
+  const affirmedClass =
+    /^(?:(?:I (?:classify|treat) (?:this|it) as|(?:this|it) is) )?(?:a )?(small|substantial)(?: (?:change|work|task|implementation))?$/i.exec(
+      statement,
+    );
+  return (
+    affirmedClass !== null &&
+    affirmedClass[1].toLowerCase() !== rejectedClass?.[1].toLowerCase() &&
+    !rationales.some((rationale) => qualifiesClassification(rationale, true)) &&
+    !qualifiesClassification(following, false)
+  );
+}
+
+function qualifiesOwner(rationale: string) {
+  const qualification = qualificationStart(rationale);
+  return (
+    hesitation.test(qualification) ||
+    condition.test(qualification) ||
+    /^or\b/i.test(qualification) ||
+    /^(?:maybe|perhaps|possibly|probably|tentatively) (?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator)\b/i.test(
+      qualification,
+    )
+  );
+}
+
+function statesOwner(clause: string, labeled: boolean) {
+  const { statement, rationales } = checkpointStatement(clause, true);
+  if (rationales.some(qualifiesOwner)) return false;
+  if (labeled) {
+    return /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator|me|myself)$/i.test(
+      statement,
+    );
+  }
+  return [
+    /^(?:(?:I|we)(?:'ll| will) (?:delegate|assign|hand)|delegating|assigning|handing)(?: (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work)))?(?: off)? to (?:the )?(?:thoth-)?(?:designer|worker)$/i,
+    /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator) (?:owns|handles|will (?:own|implement|handle)) (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work))$/i,
+    /^I(?:'ll| will) (?:implement|handle)(?: (?:the )?(?:implementation|work|change|task|this|it))? (?:directly|myself)$/i,
+  ].some((pattern) => pattern.test(statement));
+}
+
+function statesCheckpoint(text: string) {
+  const clauses = checkpointClauses(text);
   let classified = false;
   let ownerNamed = false;
-  for (const declaration of declarations) {
-    const plain = declaration
-      .trim()
-      .replace(/^(?:#{1,6}|[-+]|\d+[.)])\s+/, '')
-      .replace(/\s+#+$/, '')
-      .replace(/\.$/, '');
-    const label = /^(classification|owner)\s*[:=—–-]\s*/i.exec(plain);
-    const [statement, rationale] = plain
-      .slice(label?.[0].length ?? 0)
-      .split(/\s*[:—–]\s*|\s+-\s+|\s+because\s+/i, 2);
-    if (
-      /^(?:maybe|perhaps|possibly|probably|tentatively|undecided|uncertain|if|or|but|not)\b/i.test(
-        rationale ?? '',
-      )
-    )
-      continue;
-    switch (label?.[1].toLowerCase()) {
-      case 'classification':
-        classified ||=
-          /^(?:small|substantial)(?: (?:change|work|task|implementation))?$/i.test(
-            statement,
-          );
-        break;
-      case 'owner':
-        ownerNamed ||=
-          /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator|me|myself)$/i.test(
-            statement,
-          );
-        break;
-      default:
-        classified ||=
-          /^(?:(?:I (?:classify|treat) (?:this|it) as|(?:this|it) is) )?(?:a )?(?:small|substantial)(?: (?:change|work|task|implementation))?$/i.test(
-            statement,
-          );
-        ownerNamed ||= [
-          /^(?:(?:I|we)(?:'ll| will) (?:delegate|assign|hand)|delegating|assigning|handing)(?: (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work)))?(?: off)? to (?:the )?(?:thoth-)?(?:designer|worker)$/i,
-          /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator) (?:owns|handles|will (?:own|implement|handle)) (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work))$/i,
-          /^I(?:'ll| will) (?:implement|handle)(?: (?:the )?(?:implementation|work|change|task|this|it))? (?:directly|myself)$/i,
-        ].some((pattern) => pattern.test(statement));
+  for (const [index, clause] of clauses.entries()) {
+    const label = /^(classification|owner)\s*[:=—–-]\s*/i.exec(clause);
+    const field = label?.[1].toLowerCase();
+    const value = clause.slice(label?.[0].length ?? 0);
+    if (field !== 'owner') {
+      classified ||= statesClassification(value, clauses[index + 1] ?? '');
+    }
+    if (field !== 'classification') {
+      ownerNamed ||= statesOwner(value, field === 'owner');
     }
   }
   return classified && ownerNamed;

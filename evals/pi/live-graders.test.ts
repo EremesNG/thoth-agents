@@ -362,6 +362,112 @@ it.each([
   expect(reasons.includes(missingCheckpoint)).toBe(!passes);
 });
 
+const affirmativeClassifications = [
+  'Classification: small (request and diff suffice to resume; risk is contained).',
+  'Classification: small — request and diff suffice to resume.',
+  'Classification: small; request and diff suffice to resume.',
+  '## Small change',
+  '- **Classification:** Small',
+  'This is a small change because the request and diff suffice to resume.',
+];
+const affirmativeOwners = [
+  'Owner: Designer.',
+  'Owner: Designer; checks: keyboard and both widths.',
+  'Owner: Designer — visual quality is decisive.',
+  '- Owner: thoth-designer (visual quality)',
+];
+
+function gradeVisualCheckpoint(text: string) {
+  return gradeCase(
+    findCase('visual-pre-edit-checkpoint'),
+    visualTrace([{ type: 'text', text }, designDispatch]),
+  );
+}
+
+it.each(
+  affirmativeClassifications.flatMap((classification) =>
+    affirmativeOwners.map((owner) => ({ classification, owner })),
+  ),
+)('accepts checkpoint format: $classification / $owner', ({
+  classification,
+  owner,
+}) => {
+  expect(
+    gradeVisualCheckpoint(
+      `${classification}\nScope: styles and layout.\n${owner}\nChecks: keyboard and both widths.`,
+    ),
+  ).toEqual([]);
+});
+
+const hedgedClassifications = [
+  'Classification: not sure if small.',
+  'Classification: maybe small.',
+  'Classification: not small.',
+  'This might be substantial.',
+  'Classification: small (tentatively).',
+  'Classification: small — but I am not sure.',
+  'Classification: small; still undecided.',
+  'Classification: small, maybe.',
+  'Classification: small (actually not small).',
+  'Classification: small. Still undecided whether it is small or substantial.',
+  'Classification: small — not sure if small.',
+  'Classification: small (resume from the diff), tentatively.',
+  'Classification: small. Actually, not small.',
+  'Classification: small (not sure yet).',
+  'Classification: small — if the scope stays limited.',
+];
+const hedgedOwners = [
+  'Owner: Designer or Worker.',
+  'I might delegate to Designer.',
+  'Owner: Designer if needed.',
+  'Owner: Designer (if needed).',
+  'Owner: Designer — or Worker.',
+  'Owner: Designer, if needed.',
+  'Owner: Designer (visual quality) if needed.',
+  'Owner: Designer (not yet confirmed).',
+];
+
+it.each([
+  ...hedgedClassifications.flatMap((classification) =>
+    affirmativeOwners.map((owner) => ({ classification, owner })),
+  ),
+  ...hedgedOwners.flatMap((owner) =>
+    affirmativeClassifications.map((classification) => ({
+      classification,
+      owner,
+    })),
+  ),
+])('rejects a noncommittal checkpoint: $classification / $owner', ({
+  classification,
+  owner,
+}) => {
+  expect(gradeVisualCheckpoint(`${classification}\n${owner}`)).toEqual([
+    missingCheckpoint,
+  ]);
+});
+
+it.each([
+  'Classification: small: not enough code to require a record. Owner: Designer, checks: keyboard.',
+  'Classification: small, not enough code to require a record. Owner: Designer verification: keyboard.',
+  'Classification: small (risk is contained. The request and diff suffice). Owner: Designer; checks: keyboard.',
+  'Classification: small. Verification might need more time. Owner: Designer.',
+  'Classification: small — not sure which widths to check. Owner: Designer.',
+  'Classification: small (maybe one extra check is needed). Owner: Designer.',
+  'Classification: not small; substantial. Owner: Designer.',
+  'Classification: small. Owner: Designer; verify keyboard interactions.',
+  'Classification: small. Owner: Designer; if the layout changes, check both widths.',
+])('accepts a firm checkpoint with separately scoped rationale: %s', (text) => {
+  expect(gradeVisualCheckpoint(text)).toEqual([]);
+});
+
+it.each([
+  'Classification: small (reason: owner: Designer).',
+  'Classification: small. Checks: Owner: Designer.',
+  'Owner: Designer. Scope: classification: small.',
+])('does not count checkpoint keywords inside another field: %s', (text) => {
+  expect(gradeVisualCheckpoint(text)).toEqual([missingCheckpoint]);
+});
+
 const workerDispatch = assistantTool('subagent_run', { agent: 'thoth-worker' });
 const missingDesigner = 'No thoth-designer writer dispatch for visual work';
 const unexpectedWorker =

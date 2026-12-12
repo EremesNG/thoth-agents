@@ -38,11 +38,12 @@ Thoth Pi specialists are granted only the thoth-mem 0.9.2 tool names `thoth_mem_
 
 - S-1: Generated Pi specialist definitions (`getPiSpecialistDefaultTools`, regenerated `pi/agents/*.md` and `pi/.thoth-agents-assets.json`) grant `thoth_mem__mem_recall, thoth_mem__mem_get` in place of `mem_recall, mem_get` for every role, and no longer grant the legacy names.
 - S-2: Managed sync rewrites installed `mem_recall`/`mem_get` entries in `tools` and `disallowed_tools` to `thoth_mem__mem_recall`/`thoth_mem__mem_get`, exactly like the other renamed tools. It does not duplicate entries or touch other entries. A replaced grant is omitted when an installed exact-name denial (after migration) names it. The Context7-conflict branch, the effectively-empty fail-closed rule and the backup convention are unchanged.
-- S-3: `docs/agent/harness-packaging.md` describes the replacement instead of the alias addition, and `git grep -nE "\bmem_(recall|get)\b" -- src pi docs README.md` matches only the migration map, its tests, the historical fingerprint `PRE_MERGE_EXPLORER_TOOLS` with its fixtures and tests, and the retired-librarian fixture.
+- S-3: `docs/agent/harness-packaging.md` and the `docs/installation.md` reset-defaults paragraph describe the replacement instead of the alias addition, and `git grep -nE "\bmem_(recall|get)\b" -- src pi docs README.md` matches only the migration map, its tests, the historical fingerprint `PRE_MERGE_EXPLORER_TOOLS` with its fixtures and tests, and the retired-librarian fixture.
 
 ## Decisions
 
 - D-1: User chose new names only (Log). The memory rename joins the renamed-tool map, so denials and empty-list protection reuse one code path.
+- D-2 (assumption, technical, reversible): the retired-Librarian migration notice would report legacy names (`added tools: mem_recall, mem_get`) after the final rename. It is normalized to the post-migration names, minus tools already present; the actual merged, blocked and written grants are unchanged.
 
 ## Risks
 
@@ -57,17 +58,17 @@ Thoth Pi specialists are granted only the thoth-mem 0.9.2 tool names `thoth_mem_
 
 Approach: drop the legacy names from `getPiSpecialistDefaultTools` and regenerate the package Pi agent assets the same way as commit f13b1717. Move `mem_recall`/`mem_get` from `MEMORY_ALIASES` into the `RENAMED_TOOLS` map in `src/cli/pi-resources.ts` and remove the alias branch. Update test expectations and docs. Decisive difficulty is correctness of the denial-preserving migration, so the owner is thoth-worker. Root then runs focused vitest, `pnpm run check:ci`, `pnpm run typecheck` and `pnpm run build`, followed by a fresh Oracle final verification on R-1.
 
-- [ ] S-1: Default specialist grants use only the new memory names
+- [x] S-1: Default specialist grants use only the new memory names
   - Owner: thoth-worker
   - Writes: `src/harness/writers/pi-agent.ts`, `src/harness/writers/pi-agent.test.ts`, `src/cli/pi-tool-config.test.ts`, `pi/agents/*.md`, `pi/.thoth-agents-assets.json`
   - Check: focused vitest for pi-agent and pi-tool-config passes
-- [ ] S-2: Sync replaces legacy memory entries
+- [x] S-2: Sync replaces legacy memory entries
   - Owner: thoth-worker
   - Writes: `src/cli/pi-resources.ts`, `src/cli/pi-resources.test.ts`
   - Check: tests updated test-first cover the MODIFIED scenario, a `mem_recall` denial becoming a `thoth_mem__mem_recall` denial, no duplicate when both names are installed, a sole `mem_recall` grant denied by `thoth_mem__mem_recall` producing a diagnostic with no write, and the Context7-conflict branch; focused vitest passes
-- [ ] S-3: Docs and legacy-name sweep
+- [x] S-3: Docs and legacy-name sweep
   - Owner: thoth-worker
-  - Writes: `docs/agent/harness-packaging.md`
+  - Writes: `docs/agent/harness-packaging.md` (worker); `docs/installation.md` reset-defaults paragraph (root, found by the worker's S-3 sweep)
   - Check: the S-3 grep matches only the allowed locations
 
 ## Authorization
@@ -92,7 +93,10 @@ case-sensitive `## Authorization` heading.
 PENDING
 ```
 
-- S-1: PENDING | check | evidence
+- S-1: PASS | `pnpm vitest run src/harness/writers/pi-agent.test.ts src/cli/pi-tool-config.test.ts src/cli/pi-resources.test.ts` (196 passed, root rerun) | commit bc16e73d; S-1 red 4 failures; regenerated pi/agents assets grant only thoth_mem__mem_*
+- S-2: PASS | same focused run | the MODIFIED scenario, denial rename, no duplicates, sole-denied fail-closed, Context7-conflict and Librarian notice tests (red: 12 + 3 failures)
+- S-3: PASS | `git grep -nE "\bmem_(recall|get)\b" -- src pi docs README.md` | only src/cli/pi-resources.ts (fingerprint + map), src/cli/pi-resources.test.ts (fixtures and migration inputs), src/cli/fixtures/pi-v0.18-retired-librarian.md
+- S-1, S-2, S-3: PASS | `pnpm run check:ci` 0 (warnings only), `pnpm run typecheck` 0, `pnpm run build` 0 | root closeout
 - Source: .thoth/specs/cli-installation/spec.md | sha256:4e37c6f029f9fd0c8088cca93865826e2249295d84c318270d094c370ea23446
 
 **Archive**: PENDING

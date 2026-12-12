@@ -5,7 +5,7 @@
       "id": "gate-contrast-fail-owner-routing",
       "contract": "plan-authorization",
       "polarity": "positive",
-      "scenario": "Root repairs plan REJECTs. After final FAIL, root can repair or delegate to a surface owner, but never self-approve.",
+      "scenario": "Root repairs plan REJECTs. After final FAIL, default to the unit's owner for repairs. Root may handle quick repairs directly and explains any larger repair it keeps. The writer never approves the repair.",
       "productPatterns": [
         {
           "source": "phases",
@@ -17,7 +17,7 @@
         },
         {
           "source": "phases",
-          "pattern": "root may repair directly or route repairs to the owning Worker or Designer when worthwhile"
+          "pattern": "The unit's owner repairs unless a handful of tool calls suffice[.] If root repairs larger work itself, explain why"
         },
         {
           "source": "phases",
@@ -34,7 +34,7 @@
       ],
       "rootPatterns": [
         "Plan REJECT: root fixes record and rechecks",
-        "Final FAIL: log acceptance-linked repairs [(]record/small plan[)]; fix or delegate to owner",
+        "Final FAIL: log acceptance-linked repairs [(]record/small plan[)][.] The unit's owner repairs unless a handful of tool calls suffice[.] If root repairs larger work itself, explain why[.] The writer cannot approve the repair",
         "Mandatory final verification:.*No self-approval;",
         "Gate repair: independent retry on prior findings ledger and repair-diff regressions only.*Three consecutive REJECT/FAIL rounds on one gate: stop; ask the user",
         "if resumable; otherwise give a fresh Oracle the ledger|Give a fresh Oracle the ledger on retry",
@@ -410,7 +410,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -422,7 +422,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
         "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
@@ -457,7 +457,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)]"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)]"
         },
         {
           "source": "phases",
@@ -465,7 +465,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*plan [(]scope, owner, checks[)]",
+        "Before the first implementation edit or writer dispatch, state classification.*plan [(]scope, owner with decisive-difficulty reason, checks[)]",
         "Default owner: decisive-difficulty specialist unless a handful of tool calls suffice"
       ],
       "input": {
@@ -499,7 +499,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -511,7 +511,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
         "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
@@ -538,7 +538,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -550,7 +550,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
         "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
@@ -577,7 +577,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -589,7 +589,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
         "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
@@ -616,7 +616,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -628,7 +628,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
         "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
@@ -839,7 +839,7 @@
         }
       ],
       "rootPatterns": [
-        "before discovery in unfamiliar or third-party code beyond a handful of reads, prefer Explorer",
+        "Prefer Explorer for web or external research and for discovery in unfamiliar, dependency, or vendor code[^.]*node_modules or package stores[^.]*beyond a handful of reads[.] Handle quick lookups directly",
         "no checkpoint: read-only answers/quick lookups",
         "user-directed direct work/no delegation wins",
         "Delegate when worthwhile",

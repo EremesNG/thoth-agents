@@ -103,12 +103,12 @@ test.each(
   expect
     .soft(root)
     .toMatch(
-      /before discovery[^.]*unfamiliar or third-party[^.]*a handful of reads, prefer[^.]*Explorer/i,
+      /prefer Explorer for web or external research and for discovery in unfamiliar, dependency, or vendor code[^.]*node_modules or package stores[^.]*beyond a handful of reads\. Handle quick lookups directly/i,
     );
   expect
     .soft(root)
     .toMatch(
-      /before the first implementation edit or writer dispatch, state[^.]*classification[^.]*resume-test reason[^.]*plan[^.]*scope, owner, checks/i,
+      /before the first implementation edit or writer dispatch, state[^.]*classification[^.]*resume-test reason[^.]*plan[^.]*scope, owner with decisive-difficulty reason, checks/i,
     );
   expect.soft(root).toMatch(/no checkpoint: read-only answers\/quick lookups/i);
   expect
@@ -136,7 +136,7 @@ test.each(
   expect
     .soft(root)
     .toMatch(/first judgment of each gate: fresh independent Oracle/i);
-  expect.soft(root.length, harness).toBeLessThanOrEqual(8_500);
+  expect.soft(root.length, harness).toBeLessThanOrEqual(9_000);
 });
 
 test.each(
@@ -439,13 +439,15 @@ describe('AI-first prompt rendering', () => {
     expect(prompt).toContain('One format-only repair max');
   });
   test.each(
-    ROOT_RENDERERS,
-  )('allows root or an owning specialist to repair final FAIL in %s', (_harness, render) => {
+    SHIPPED_ROOT_RENDERERS,
+  )('defaults final FAIL repairs to the unit owner in %s', (_harness, render) => {
     const prompt = render();
     for (const rule of [
       /plan REJECT: root fixes record and rechecks/i,
-      /final FAIL: log acceptance-linked repairs \(record\/small plan\)/i,
-      /fix or delegate to owner/i,
+      /final FAIL: log acceptance-linked repairs \(record\/small plan\)\. The unit's owner repairs unless a handful of tool calls suffice/i,
+      /if root repairs larger work itself, explain why/i,
+      /the writer cannot approve the repair/i,
+      /independent retry on prior findings ledger and repair-diff regressions only/i,
       /never self-approve|No self-approval/,
       /replan for material intent\/scope\/risk changes/i,
     ])
@@ -1291,7 +1293,7 @@ describe('AI-first prompt rendering', () => {
       ['Pi', renderPiRootInstructions()],
     ] as const;
     for (const [harness, root] of roots) {
-      expect.soft(root.length, harness).toBeLessThanOrEqual(8_500);
+      expect.soft(root.length, harness).toBeLessThanOrEqual(9_000);
     }
   });
 });
@@ -1353,7 +1355,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "bb77c6858b85d7b3986931bb94e3eb4c4e5d99830311e11245c910fad39c9ea0",
+          "5a54d1676b075dd48469fb9e516c546f5c6d79605af14c38b0c2b18433b7d6ac",
           "7e406b829ba762a8265383a23fc58062271783089f398dd9d7ddec3ac9743861",
           "6da159fb4a1cbacb0f5138c7b4e120413166cb909fd3e51c3e47cce99ab6321d",
           "43725bb7857818a3024d7074d9e8b6486bd586c8422cc589c9a603936a954bf9",
@@ -1363,7 +1365,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "034456971f1b55567bc164b0f27ddefd3f0a68d455cf729b40f9dce65759c722",
+          "89ed4b7894eef659e7a090b346fbfc72037845c71a44253e19d28d735af0eda5",
           "ba74604c669cff6c89e489e78428544d0526666c96408d03aafcae89ebc0754c",
           "c96dca8ce8794db7058670f2e991a04014163ca6ad6fedfbd7965fa59ea8b705",
           "6a7ecdf2cd7a068b25e842b92ade77875bcc8112f60b650f23eb808cce20c740",
@@ -1373,7 +1375,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "02d03e03c4993d460890af425827a1169a6702c955b117bb9df04a1f96991414",
+          "b538173866ac539510c3c6516cb32cc1e3605d2b8d3a55ce5869cf3cd71399f6",
           "de9b1debba3230c71ab1403a0e2b96e93eb8ea7bc1fd8db855d4ca8baec20e50",
           "4f9457c440d32aaa413040776706d1fb864f72eb0e780c28daa3bc4c7288f887",
           "352868a27ff8b3faf3324eb75c1bfd4595e1f03c6c84d1af961648d05cba7472",
@@ -1388,15 +1390,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '8fb4334ebea009ef26d4f76b8903b0627fefa171595c6e6a3f6677f9e180ecd2',
+    'b64efc858a2e324af9cc3a4794297f489e3ff8662c654e34ad6f17fcd05825d8',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'c80d1db851dff0ff3b7355900931f8522142bd9eeea0a7bb3b1f68de6b975352',
+    'c69a291ec602facbdaf6007e72188873cce809f588fb1f8eb0279acb9efa0995',
   ],
   [
     PI_PROMPT_DIALECT,
-    '8bdd2ff98d63d52688e9346f31f8581d911c9584a3a084bebba202efc441aba4',
+    'e89ef63ad3b49cc25f50a5aec2c074cf4a08dc8d3080af89961c07969e0aaac6',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>
@@ -1409,7 +1411,7 @@ test.each([
 
 test('Codex hook root stays compact and restricts continuation', () => {
   const payload = SHIPPED_ROOT_RENDERERS[4][1]();
-  expect(payload.length).toBeLessThanOrEqual(8_500);
+  expect(payload.length).toBeLessThanOrEqual(9_000);
   for (const rule of [
     'fork_turns: "none"',
     'role instructions from the plugin hook, not inherited history',

@@ -190,11 +190,11 @@ describe('proportional SDD phase protocols', () => {
     expect
       .soft(instructions('explore'))
       .toMatch(
-        /before discovery[^.]*unfamiliar or third-party[^.]*a handful of reads, prefer Explorer/i,
+        /prefer Explorer for web or external research and for discovery in unfamiliar, dependency, or vendor code[^.]*node_modules or package stores[^.]*beyond a handful of reads\. Handle quick lookups directly/i,
       );
     const implement = instructions('implement');
     for (const rule of [
-      /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner, focused verification/i,
+      /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner with decisive-difficulty reason, focused verification/i,
       /read-only answers and quick lookups need no checkpoint/i,
       /default owner: decisive-difficulty specialist unless a handful of tool calls suffice/i,
       /user-directed direct work\/no delegation wins/i,
@@ -236,12 +236,18 @@ describe('proportional SDD phase protocols', () => {
     );
   });
 
-  test('allows root repairs without bypassing ledger-scoped independent re-verification', () => {
+  test('defaults to owner repairs and preserves ledger-scoped independent re-verification', () => {
     const workflow = getSddWorkflowContract().verificationRules.join('\n');
     for (const guidance of [instructions('verify'), workflow]) {
-      expect(guidance).toMatch(
-        /root may repair directly or route repairs to the owning Worker or Designer when worthwhile/i,
-      );
+      expect
+        .soft(guidance)
+        .toMatch(
+          /the unit's owner repairs unless a handful of tool calls suffice/i,
+        );
+      expect
+        .soft(guidance)
+        .toMatch(/if root repairs larger work itself, explain why/i);
+      expect.soft(guidance).toMatch(/the writer cannot approve the repair/i);
       expect(guidance).toMatch(/retry independent verification/i);
       expect(guidance).toMatch(
         /report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available/i,

@@ -190,13 +190,14 @@ const BLOCKING_FINDINGS_RULE =
   'Record-bound gates return at most three blocking findings per round, each citing an R-n or S-n; uncited issues are nonblocking cautions.';
 const RECORD_AUTHORSHIP_RULE =
   'Root alone creates, edits, validates and corrects the substantial change record. During planning, specialists supply only context within their role scope; never assign them to create, modify or correct SDD files.';
-const FINAL_FAILURE_RULE =
-  'Final PASS/FAIL judges implementation. On FAIL, root records acceptance-linked repair work in the record or small in-session plan. Root may repair directly or route repairs to the owning Worker or Designer when worthwhile. Retry independent verification after repairs; the writer cannot approve them.';
+export const FINAL_REPAIR_RULE =
+  "The unit's owner repairs unless a handful of tool calls suffice. If root repairs larger work itself, explain why. The writer cannot approve the repair.";
+const FINAL_FAILURE_RULE = `Final PASS/FAIL judges implementation. On FAIL, root records acceptance-linked repair work in the record or small in-session plan. ${FINAL_REPAIR_RULE} Retry independent verification after repairs.`;
 const INDEPENDENT_REVIEW_UNAVAILABLE_RULE =
   'Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available. Do not claim independent PASS or archive without required independent review.';
 
 const IMPLEMENTATION_CHECKPOINT =
-  'Before the first implementation edit or writer dispatch, root states classification with its resume-test reason and plan (scope, owner, focused verification). Read-only answers and quick lookups need no checkpoint.';
+  'Before the first implementation edit or writer dispatch, root states classification with its resume-test reason and plan (scope, owner with decisive-difficulty reason, focused verification). Read-only answers and quick lookups need no checkpoint.';
 const SMALL_PLAN_RULE =
   'For small work, keep the brief plan in session; no record or separate plan phase.';
 

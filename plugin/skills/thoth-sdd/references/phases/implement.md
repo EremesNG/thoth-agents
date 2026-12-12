@@ -7,10 +7,11 @@ only after authorization and never write `.thoth/changes/`.
 No process tools, wrappers, reports, or temporary artifacts.
 
 Before the first implementation edit or writer dispatch, root states
-classification with its resume-test reason and plan (scope, owner, focused
-verification). Small work keeps a brief in-session plan without a persistent
-record; substantial work continues through its record and ready decision.
-Read-only answers and quick lookups need no checkpoint.
+classification with its resume-test reason and plan (scope, owner with
+decisive-difficulty reason, focused verification). Small work keeps a brief
+in-session plan without a persistent record; substantial work continues through
+its record and ready decision. Read-only answers and quick lookups need no
+checkpoint.
 
 ## Choose ownership, then bound the outcome
 

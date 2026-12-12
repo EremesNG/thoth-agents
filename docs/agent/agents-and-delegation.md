@@ -59,7 +59,7 @@ authorization.
 
 Tests: `src/harness/core/agent-pack.test.ts`,
 `src/harness/core/agent-routing.test.ts`, and `src/agents/prompt-rendering.test.ts`.
-The rendering tests cap each root at 8,500 characters, including the Codex hook
+The rendering tests cap each root at 9,000 characters, including the Codex hook
 payload.
 
 ## Oracle gate results and ordinary returns

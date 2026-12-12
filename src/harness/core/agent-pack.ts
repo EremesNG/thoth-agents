@@ -230,7 +230,7 @@ export const DELEGATION_COST_RULE =
   'Delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.';
 
 export const DISCOVERY_CHECKPOINT =
-  'Before discovery in unfamiliar or third-party code beyond a handful of reads, prefer Explorer.';
+  'Prefer Explorer for web or external research and for discovery in unfamiliar, dependency, or vendor code (such as node_modules or package stores) beyond a handful of reads. Handle quick lookups directly.';
 
 export const DEFAULT_IMPLEMENTATION_OWNER_RULE =
   'Default owner: decisive-difficulty specialist unless a handful of tool calls suffice. Explain keeping larger work.';

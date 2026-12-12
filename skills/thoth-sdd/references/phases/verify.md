@@ -80,8 +80,9 @@ is invalid: use the format-only repair path, never route it as findings or count
 it as a FAIL/REJECT round. Invalid results, FAIL, BLOCKED, and diagnosis/advice
 reviews do not authorize archive. On a validated FAIL, root records remaining
 acceptance-linked work in the substantial record when one exists, otherwise in
-the brief in-session small plan. Root may repair directly or route repairs to
-the owning Worker or Designer when worthwhile. The writer cannot approve the repair.
+the brief in-session small plan. The unit's owner repairs unless a handful of
+tool calls suffice. If root repairs larger work itself, explain why. The writer
+cannot approve the repair.
 
 Retry independent verification, scoped to the prior findings ledger and repair-diff
 regressions. A same-gate retry may continue the same Oracle only with native

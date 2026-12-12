@@ -13,8 +13,9 @@ metadata:
 The seven phases are **explore → resolve uncertainty → classify → plan → implement task by task → verify → archive**. Plan and archive apply only to substantial work; authorization and final verification apply to every change.
 
 1. **Explore** proportionally to understand current behavior, constraints, and uncertainty.
-   Before discovery that would walk unfamiliar or third-party code beyond a
-   handful of reads, prefer Explorer.
+   Prefer Explorer for web or external research and for discovery in unfamiliar,
+   dependency, or vendor code (such as `node_modules` or package stores) beyond
+   a handful of reads. Handle quick lookups directly.
 2. **Resolve uncertainty**: settle the intended outcome, non-goals, and observable
    acceptance. Use evidence or safe bounded assumptions that preserve intent. Ask
    only for material human-owned decisions that cannot safely be inferred.
@@ -23,10 +24,10 @@ The seven phases are **explore → resolve uncertainty → classify → plan →
    Otherwise the work is **substantial**. Any named high risk forces substantial;
    file count never classifies. Before the first implementation edit or writer
    dispatch, root states classification with its resume-test reason and the plan
-   (scope, owner, focused verification). Small work keeps a brief in-session plan,
-   with no persistent record or separate plan or archive phase. Substantial work
-   continues through its record and ready decision. Read-only answers and quick
-   lookups need no checkpoint.
+   (scope, owner with decisive-difficulty reason, focused verification). Small
+   work keeps a brief in-session plan, with no persistent record or separate plan
+   or archive phase. Substantial work continues through its record and ready
+   decision. Read-only answers and quick lookups need no checkpoint.
 4. **Plan** substantial work in one record. Validate the full plan at its
    single `ready` checkpoint and follow the ready decision below.
 5. **Implement task by task** after authorization. Test first; use focused checks
@@ -110,9 +111,10 @@ without required independent review.
 Plan review OKAY/REJECT judges the record; root repairs REJECT in the same
 record and reruns affected checks. Final verification PASS/FAIL judges the
 implementation. On a validated FAIL, root tracks remaining acceptance-linked work
-in the record or small in-session plan. Root may repair directly or route repairs
-to the owning Worker or Designer when worthwhile, then retry independent
-verification; see the [verify phase](references/phases/verify.md).
+in the record or small in-session plan. The unit's owner repairs unless a
+handful of tool calls suffice. If root repairs larger work itself, explain why.
+The writer cannot approve the repair. Retry independent verification; see the
+[verify phase](references/phases/verify.md).
 
 Record-bound gates allow at most three blocking findings per round, each citing
 S-n or R-n in its description; uncited issues are nonblocking cautions. Recordless

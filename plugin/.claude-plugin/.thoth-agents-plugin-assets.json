@@ -24,7 +24,7 @@
     {
       "path": "agents/orchestrator.md",
       "kind": "agent-config",
-      "sha256": "sha256:f56cb2be220a35b69d510cd3a8cbd9e0998ed63f2ee2627c7e3be1fe84715009"
+      "sha256": "sha256:ab3e7e9edadb35580b53dba024711a4fabe389ce7b59d9003b81f83127b3b78a"
     },
     {
       "path": "agents/worker.md",

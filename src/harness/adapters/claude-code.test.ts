@@ -131,7 +131,7 @@ describe('Claude Code adapter v0.3', () => {
   test('renders native root coordinator instructions with namespaced roles', () => {
     const instructions = renderClaudeCodeRootInstructions();
 
-    expect(instructions.length).toBeLessThanOrEqual(8_500);
+    expect(instructions.length).toBeLessThanOrEqual(9_000);
     expect(instructions).toContain('Root:');
     expect(instructions).toContain('<implementation-ownership>');
     expect(instructions).toContain('Delegate when worthwhile:');

@@ -436,7 +436,7 @@ describe('canonical workflow bundle contracts', () => {
       expect
         .soft(guidance)
         .toMatch(
-          /before discovery[^.]*unfamiliar or third-party[^.]*a handful of reads, prefer Explorer/i,
+          /prefer Explorer for web or external research and for discovery in unfamiliar, dependency, or vendor code[^.]*node_modules[^.]*package stores[^.]*beyond a handful of reads\. Handle quick lookups directly/i,
         );
       expect(guidance).not.toMatch(
         /specific discovery ownership|known-source question|unlocated discovery path/i,
@@ -447,7 +447,7 @@ describe('canonical workflow bundle contracts', () => {
     );
     for (const guidance of [sdd, implement]) {
       for (const rule of [
-        /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner, focused verification/i,
+        /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner with decisive-difficulty reason, focused verification/i,
         /read-only answers and quick lookups need no checkpoint/i,
         /owner defaults to[^.]*specialist[^.]*decisive difficulty[^.]*unless[^.]*remaining work[^.]*handful of tool calls/i,
         /root states why[^.]*keeps larger work/i,
@@ -472,9 +472,15 @@ describe('canonical workflow bundle contracts', () => {
       expect(guidance).toMatch(
         /first final judgment uses a fresh.*independent.*Oracle.*even if root wrote the change/i,
       );
-      expect(guidance).toMatch(
-        /root may repair directly or route repairs to the owning Worker or Designer when worthwhile/i,
-      );
+      expect
+        .soft(guidance)
+        .toMatch(
+          /the unit's owner repairs unless a handful of tool calls suffice/i,
+        );
+      expect
+        .soft(guidance)
+        .toMatch(/if root repairs larger work itself, explain why/i);
+      expect.soft(guidance).toMatch(/the writer cannot approve the repair/i);
       expect(guidance).toMatch(/no writer approves their own work/i);
       expect(guidance).toMatch(
         /independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available/i,

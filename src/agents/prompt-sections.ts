@@ -9,7 +9,7 @@ import {
   type SpecialistDecision,
   type TaskShapingPolicy,
 } from '../harness/core/agent-pack';
-import { getSddWorkflowContract } from '../harness/core/sdd';
+import { FINAL_REPAIR_RULE, getSddWorkflowContract } from '../harness/core/sdd';
 import type { AgentPromptRole, HarnessPromptDialect } from './prompt-dialects';
 import type { ModelEntry } from './prompt-utils';
 
@@ -213,7 +213,7 @@ ${renderTaskShapingPolicy(policy.taskShaping)}
 <sdd-workflow>
 - Use \`thoth-sdd\`: explore → resolve → classify → plan → implement by unit → verify → archive. Settle intent/acceptance before classification. Replan for material intent/scope/risk changes.
 - Small only if original request + \`git diff\` suffice to resume and risk is contained. Named high risk forces substantial; file count never classifies.
-- Before the first implementation edit or writer dispatch, state classification (resume-test reason) and plan (scope, owner, checks). No checkpoint: read-only answers/quick lookups.
+- Before the first implementation edit or writer dispatch, state classification (resume-test reason) and plan (scope, owner with decisive-difficulty reason, checks). No checkpoint: read-only answers/quick lookups.
 - Small: brief in-session plan; no record/archive. Substantial: one ${recordPath} (verbatim request, S-n/R-n). Test first. ${policy.implementationOwnership.recordAuthorship}
 - Substantial ready: unless request/goal authorizes implementation, ask once: Implement / Review plan, then implement if OKAY / Stop. Recommend review for named high risk, else Implement. Review choice = conditional consent on valid OKAY. Unanswered: read-only review allowed; OKAY leaves authorization pending. Plan REJECT: root fixes record and rechecks.
 - Material choices: \`{{userQuestionTool}}\` + recommendation. Empty/unavailable/timeout: re-ask only with new facts. Technical, reversible, in-scope: take recommendation; log assumption. Human-owned (intent/scope, destructive/irreversible, security, push/PR/merge/release, spending, substantial authorization): report pending; continue independent work. Cancellation/denial/Stop prevail. Invent no choices/facts/secrets.
@@ -223,7 +223,8 @@ ${renderTaskShapingPolicy(policy.taskShaping)}
 - Mandatory final verification: small: focused root checks (optional recordless Oracle); substantial, even if root wrote it: read-only Oracle for R-n risks and their regressions; root checks other S-n. No self-approval; plan review is not final verification.
 - First judgment of each gate: fresh independent Oracle. Gate repair: independent retry on prior findings ledger and repair-diff regressions only. {{oracleGateContinuation}} Three consecutive REJECT/FAIL rounds on one gate: stop; ask the user: amend S-n/R-n, split, accept risk, or continue.
 - Record-bound gates: ≤3 blockers/round, each citing S-n/R-n; uncited = cautions.
-- Final FAIL: log acceptance-linked repairs (record/small plan); fix or delegate to owner. Archive only declared deltas after current independent PASS + validation.
+- Final FAIL: log acceptance-linked repairs (record/small plan). ${FINAL_REPAIR_RULE}
+- Archive only declared deltas after current independent PASS + validation.
 - Report independent review unavailable only if user bars delegation/review or no Oracle exists. Without required review: no independent PASS/archive.
 </sdd-workflow>
 <memory>

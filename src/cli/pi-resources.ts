@@ -7,7 +7,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { isSeq, parseDocument } from 'yaml';
+import { isNode, isSeq, parseDocument } from 'yaml';
 import { previousOpenAIPresets } from '../config/constants';
 import {
   formatRetiredResearchMigration,
@@ -319,6 +319,101 @@ function preserveOverrides(
   return { content: `${frontmatter}${next.slice(end)}`, blockedAdvancement };
 }
 
+const RENAMED_TOOLS = new Map([
+  ['bg_task_spawn', 'bg_tasks__spawn'],
+  ['bg_task_watch', 'bg_tasks__watch'],
+  ['bg_task_list', 'bg_tasks__list'],
+  ['bg_task_status', 'bg_tasks__status'],
+  ['bg_task_log', 'bg_tasks__log'],
+  ['bg_task_stop', 'bg_tasks__stop'],
+  ['bg_task_clear', 'bg_tasks__clear'],
+  ['AskAntigravity', 'agy__ask'],
+  ['agy_web_search', 'agy__web_search'],
+  ['agy_read_url', 'agy__read_url'],
+  ['AskCodex', 'codex__ask'],
+]);
+const MEMORY_ALIASES = new Map([
+  ['mem_recall', 'thoth_mem__mem_recall'],
+  ['mem_get', 'thoth_mem__mem_get'],
+]);
+const MIGRATION_TARGETS = new Set([
+  ...RENAMED_TOOLS.values(),
+  ...MEMORY_ALIASES.values(),
+]);
+
+function migrateToolNames(
+  names: readonly string[],
+  denied: readonly string[] = [],
+  installed: readonly string[] = [],
+): string[] {
+  const result = new Set<string>();
+  for (const name of names) {
+    const target = RENAMED_TOOLS.get(name) ?? name;
+    // An existing exact grant remains operator-owned even if also denied.
+    if (
+      !MIGRATION_TARGETS.has(target) ||
+      (target === name && installed.includes(target)) ||
+      !denied.includes(target)
+    )
+      result.add(target);
+    const alias = MEMORY_ALIASES.get(name);
+    if (alias && !names.includes(alias) && !denied.includes(alias))
+      result.add(alias);
+  }
+  return [...result];
+}
+
+function replaceDenials(content: string, denials: string[]): string {
+  // A Context7 conflict retains the installed YAML (including block lists),
+  // rather than the canonical one-line fields produced by preserveOverrides.
+  const header = /^---\r?\n/.exec(content)?.[0] ?? '';
+  const source = content
+    .slice(header.length)
+    .split(/\r?\n---(?:\r?\n|$)/, 1)[0];
+  const node = parseDocument(source).get('disallowed_tools', true);
+  if (!isNode(node) || !node.range)
+    throw new Error('Missing disallowed_tools source range.');
+  const range = node.range;
+  const start = header.length + range[0];
+  const end = header.length + range[1];
+  const newline = content.slice(start, end).match(/\r?\n$/)?.[0] ?? '';
+  const next =
+    content.slice(0, start) +
+    JSON.stringify(denials.join(', ')) +
+    newline +
+    content.slice(end);
+  if (
+    readPiSpecialistToolOverrides(next).disallowedTools?.join(', ') !==
+    denials.join(', ')
+  )
+    throw new Error('Cannot safely migrate disallowed_tools.');
+  return next;
+}
+
+function migrateManagedTools(
+  content: string,
+  installed: PiSpecialistToolOverrides,
+): string | undefined {
+  const { tools, disallowedTools = [] } =
+    readPiSpecialistToolOverrides(content);
+  const denied = migrateToolNames(disallowedTools);
+  // A Librarian merge must not mask the loss of every installed grant.
+  if (
+    installed.tools &&
+    !migrateToolNames(installed.tools, denied, installed.tools).length
+  )
+    return undefined;
+  if (tools) {
+    const grants = migrateToolNames(tools, denied, installed.tools);
+    if (!grants.length) return undefined;
+    if (grants.join(', ') !== tools.join(', '))
+      content = replaceToolsField(content, grants);
+  }
+  return denied.join(', ') === disallowedTools.join(', ')
+    ? content
+    : replaceDenials(content, denied);
+}
+
 function migrateContext7Grants(content: string): string {
   const { tools } = readPiSpecialistToolOverrides(content);
   if (!tools?.some((tool) => RETIRED_CONTEXT7_GRANTS.has(tool))) return content;
@@ -540,15 +635,24 @@ export function syncPiSpecialists(
         );
         if (context7Conflict) {
           diagnostics.push(
-            `Skipped Context7 tool grant migration (${target}): ${context7Conflict} is explicitly denied; introducing ${CONTEXT7_PROXY} would bypass the restriction. Definition preserved unchanged.`,
+            `Skipped Context7 tool grant migration (${target}): ${context7Conflict} is explicitly denied; introducing ${CONTEXT7_PROXY} would bypass the restriction.`,
+          );
+          if (current === undefined) continue;
+          content = current;
+        }
+        const migrated = migrateManagedTools(content, installed);
+        if (migrated === undefined) {
+          diagnostics.push(
+            `Preserved ${target} unchanged: omitting denied tool replacements would leave the explicit tools list empty.`,
           );
           continue;
         }
-        if (shadow)
+        content = migrated;
+        if (!context7Conflict && shadow)
           diagnostics.push(
             `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${shadow} shadows the managed global Explorer; retired definitions were preserved for retry.`,
           );
-        if (migration) {
+        if (!context7Conflict && migration) {
           notices = migration.notices;
           for (const item of librarianSources)
             if (item.live)
@@ -558,7 +662,7 @@ export function syncPiSpecialists(
                 edited: item.digest !== RETIRED_PI_RESEARCH_DIGEST,
               });
         }
-        if (blockedAdvancement.length > 0)
+        if (!context7Conflict && blockedAdvancement.length > 0)
           diagnostics.push(
             `${PI_EXPLORER_ADVANCEMENT_BLOCKED} (${target}): blocked grants: ${blockedAdvancement.join(', ')}.`,
           );

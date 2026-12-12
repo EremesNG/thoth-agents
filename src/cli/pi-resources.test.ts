@@ -70,8 +70,103 @@ function markerFor(content: string): string {
 
 const preMergeExplorerTools =
   'read, bash, grep, find, ls, mem_recall, mem_get, codemode';
+const migratedPreMergeTools =
+  'read, bash, grep, find, ls, mem_recall, thoth_mem__mem_recall, mem_get, thoth_mem__mem_get, codemode';
 
 describe('Pi specialist synchronization', () => {
+  test.each([
+    [
+      'read, mem_recall, bg_task_list, custom_tool',
+      'AskAntigravity, thoth_mem__mem_recall',
+      'read, mem_recall, bg_tasks__list, custom_tool',
+      'agy__ask, thoth_mem__mem_recall',
+    ],
+    ['read, bash, AskCodex', 'bash', 'read, bash, codex__ask', 'bash'],
+    [
+      'read, AskCodex, agy_web_search, agy_read_url',
+      'AskCodex',
+      'read, agy__web_search, agy__read_url',
+      'codex__ask',
+    ],
+    [
+      'bg_task_spawn, bg_tasks__spawn, mem_get, thoth_mem__mem_get, mem_recall',
+      'mem_recall, thoth_mem__mem_recall, bg_task_stop, bg_tasks__stop',
+      'bg_tasks__spawn, mem_get, thoth_mem__mem_get, mem_recall',
+      'mem_recall, thoth_mem__mem_recall, bg_tasks__stop',
+    ],
+    [
+      'mem_recall, mem_get, bg_task_log',
+      'bg_task_watch, mem_get, bg_task_clear, bg_task_status',
+      'mem_recall, thoth_mem__mem_recall, mem_get, bg_tasks__log',
+      'bg_tasks__watch, mem_get, thoth_mem__mem_get, bg_tasks__clear, bg_tasks__status',
+    ],
+  ])('migrates managed grants %s and denials %s once with a backup', (tools, deny, grants, denials) => {
+    const options = fixture();
+    const agents = join(options.piRoot, 'agents');
+    const target = join(agents, 'thoth-worker.md');
+    const original = `---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: "${tools}"\ndisallowed_tools: "${deny}"\n---\nOriginal body.\n`;
+    writeDefinition(target, original);
+    expect(syncPiSpecialists(options).changed).toContain(target);
+    expect(readPiToolConfig(options.piRoot, ['worker']).roles[0]).toMatchObject(
+      { tools: grants.split(', '), disallowedTools: denials.split(', ') },
+    );
+    expect(syncPiSpecialists(options).changed).not.toContain(target);
+    const backups = readdirSync(agents).filter((name) =>
+      name.startsWith('thoth-worker.md.bak-'),
+    );
+    expect(
+      backups.map((name) => readFileSync(join(agents, name), 'utf8')),
+    ).toEqual([original]);
+  });
+
+  test('preserves the definition when a denied replacement would empty explicit tools', () => {
+    const options = fixture();
+    const target = join(options.piRoot, 'agents/thoth-worker.md');
+    const original =
+      '---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: AskCodex\ndisallowed_tools: codex__ask\n---\nKeep this body.\n';
+    writeDefinition(target, original);
+    const result = syncPiSpecialists(options);
+    expect(result.diagnostics.join('\n')).toMatch(/worker.*empty/i);
+    expect(result.changed).not.toContain(target);
+    expect(readFileSync(target, 'utf8')).toBe(original);
+  });
+
+  test('does not use retired grants to rescue an emptied explicit Explorer list', () => {
+    const options = fixture();
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
+    const original =
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: AskCodex\ndisallowed_tools: AskCodex\n---\n';
+    writeDefinition(explorer, original);
+    writeDefinition(librarian, shippedLibrarian());
+    const result = syncPiSpecialists(options);
+    expect(result.diagnostics.join('\n')).toMatch(/explorer.*empty/i);
+    expect(readFileSync(explorer, 'utf8')).toBe(original);
+    expect(readFileSync(librarian, 'utf8')).toBe(shippedLibrarian());
+  });
+
+  test('migrates denials despite a Context7 conflict without merging or retiring Librarian', () => {
+    const options = fixture();
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
+    const original =
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: "*, mcp__context7__query_docs"\ndisallowed_tools:\n  - mcp__context7\n  - AskCodex\n---\nKeep this body.\n';
+    writeDefinition(explorer, original);
+    writeDefinition(librarian, shippedLibrarian());
+    const result = syncPiSpecialists(options);
+    expect(result.diagnostics.join('\n')).toContain(
+      'mcp__context7 is explicitly denied',
+    );
+    expect(
+      readPiToolConfig(options.piRoot, ['explorer']).roles[0],
+    ).toMatchObject({
+      tools: ['*', 'mcp__context7__query_docs'],
+      disallowedTools: ['mcp__context7', 'codex__ask'],
+    });
+    expect(readFileSync(explorer, 'utf8')).toContain('Keep this body.');
+    expect(readFileSync(librarian, 'utf8')).toBe(shippedLibrarian());
+  });
+
   test('migrates Context7 aliases in managed tool lists only, keeping a backup once', () => {
     const options = fixture();
     const agents = join(options.piRoot, 'agents');
@@ -786,12 +881,12 @@ Keep this exact file on conflict.
 
     expect(syncPiSpecialists(options)).toMatchObject({
       success: true,
-      changed: [],
+      changed: [explorer],
       diagnostics: [],
     });
     expect(
       readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
-    ).toEqual(preMergeExplorerTools.split(', '));
+    ).toEqual(migratedPreMergeTools.split(', '));
   });
 
   test('does not add denied bundled tools when advancing an unmarked Explorer', () => {
@@ -822,7 +917,10 @@ Keep this exact file on conflict.
       readPiToolConfig(options.piRoot, ['explorer']).roles[0],
     ).toMatchObject({
       tools: [
-        ...preMergeExplorerTools.split(', '),
+        ...preMergeExplorerTools.split(', ').slice(0, -1),
+        'thoth_mem__mem_recall',
+        'thoth_mem__mem_get',
+        'codemode',
         'mcp__context7',
         'mcp',
         'fetch_content',
@@ -861,9 +959,11 @@ Keep this exact file on conflict.
     expect(result.diagnostics).toContainEqual(
       expect.stringContaining('mcp__context7__query_docs is explicitly denied'),
     );
-    expect(result.changed).not.toContain(explorer);
+    expect(result.changed.includes(explorer)).toBe(Boolean(installedTools));
     expect(result.changed).not.toContain(librarian);
-    expect(readFileSync(explorer, 'utf8')).toBe(original);
+    expect(readFileSync(explorer, 'utf8')).toBe(
+      original.replace(preMergeExplorerTools, migratedPreMergeTools),
+    );
     expect(readFileSync(librarian, 'utf8')).toBe(retired);
   });
 
@@ -1028,7 +1128,7 @@ Old body.
     expect(workerContent).toContain('effort: max');
     const explorerContent = readFileSync(explorer, 'utf8');
     expect(explorerContent).toContain(
-      'tools: "read, bash, grep, find, ls, mem_recall, mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check"',
+      'tools: "read, bash, grep, find, ls, mem_recall, mem_get, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check"',
     );
     expect(explorerContent).not.toMatch(/^subagent_mode:/m);
     expect(syncPiSpecialists(options).changed).toEqual([]);
@@ -1082,7 +1182,7 @@ Old body.
     const options = fixture();
     const target = join(options.piRoot, 'agents', 'thoth-worker.md');
     mkdirSync(dirname(target), { recursive: true });
-    const original = `---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: "*"\ndisallowed_tools: ${value}\n---\nKeep exactly.\n`;
+    const original = `---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: "*, AskCodex"\ndisallowed_tools: ${value}\n---\nKeep exactly.\n`;
     writeFileSync(target, original);
     const result = syncPiSpecialists(options);
     expect(result.success).toBe(true);

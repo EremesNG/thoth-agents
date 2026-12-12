@@ -79,6 +79,8 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
         'ls',
         'mem_recall',
         'mem_get',
+        'thoth_mem__mem_recall',
+        'thoth_mem__mem_get',
         'codemode',
         'mcp__context7',
         'mcp',
@@ -88,7 +90,20 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
         'source_check',
       ],
     ],
-    ['oracle', ['read', 'bash', 'grep', 'find', 'ls', 'mem_recall', 'mem_get']],
+    [
+      'oracle',
+      [
+        'read',
+        'bash',
+        'grep',
+        'find',
+        'ls',
+        'mem_recall',
+        'mem_get',
+        'thoth_mem__mem_recall',
+        'thoth_mem__mem_get',
+      ],
+    ],
     [
       'designer',
       [
@@ -101,6 +116,8 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
         'ls',
         'mem_recall',
         'mem_get',
+        'thoth_mem__mem_recall',
+        'thoth_mem__mem_get',
       ],
     ],
     [
@@ -115,6 +132,8 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
         'ls',
         'mem_recall',
         'mem_get',
+        'thoth_mem__mem_recall',
+        'thoth_mem__mem_get',
       ],
     ],
   ]);
@@ -720,6 +739,8 @@ test('Thoth tools adapter scopes defaults and validation to owned global canonic
     'ls',
     'mem_recall',
     'mem_get',
+    'thoth_mem__mem_recall',
+    'thoth_mem__mem_get',
   ]);
   expect(() => adapter.validate(target, content)).not.toThrow();
   expect(adapter.appliesTo({ ...target, scope: 'project' }, content)).toBe(

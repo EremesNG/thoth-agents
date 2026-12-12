@@ -1,17 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: 12.0.0 -> 13.0.0
-- Modified principles: Principle 1 lets independent work continue while a human-owned decision stays unresolved. Principle 2 keeps one local commit per verified substantial unit but drops commit SHAs from the record. Principle 3 scopes designer/worker ownership to delegated assignments (root may write directly), replaces the always-offer plan review and separate Implement/Stop offer with one ready decision (Implement / Review plan, then implement if OKAY / Stop), replaces the three-answerless-returns rule with the unanswered-question autonomy rule, and updates archive authorization provenance. Principle 4 makes the embedded final-verification envelope the sole verdict/digest authority and allows evidence rows covering several S-n.
+- Version change: 13.0.0 -> 13.1.0
+- Modified principles: Principle 3 routes delegated implementation by where the difficulty lies (designer when it is producing or judging visual quality; worker when it is logic or correctness, even in UI code), gives a mixed delegated unit one owner by its decisive difficulty, and splits it at an agreed interface only when both parts are sizeable and independent.
 - Added sections: None
 - Removed sections: None
-- Templates: ⏳ skills/thoth-constitution/templates/constitution.md, skills/thoth-sdd/** (SKILL.md, references, templates/change.md, scripts/validate.mjs), skills/plan-reviewer, skills/thoth-archive, src/harness/core/sdd.ts, root prompts, generated plugin/Pi assets and docs (propagated by change sdd-process-unhobbling)
-- Follow-up TODOs: Complete propagation in change sdd-process-unhobbling
+- Templates: ⏳ skills/thoth-constitution/templates/constitution.md, root prompts and specialist contracts (src/harness/core/agent-pack.ts), skills/thoth-sdd/**, docs and generated plugin/Pi assets (propagated by change delegation-calibration)
+- Follow-up TODOs: Complete propagation in change delegation-calibration
 -->
 # thoth-agents Project Constitution
 
-**Version**: 13.0.0<br>
+**Version**: 13.1.0<br>
 **Ratified**: 2026-06-16<br>
-**Last amended**: 2026-12-11
+**Last amended**: 2026-12-12
 
 ## Principles
 
@@ -64,9 +64,12 @@ auto-incremented as part of workflow execution.
 
 The pack contains `orchestrator`, `explorer`, `oracle`, `designer`, and
 `worker`. Explorer (local and external evidence) and Oracle are read-only;
-when work is delegated, designer owns user-facing presentation and creative work
-in any medium and worker owns bounded engineering of any size, including
-authoritative rules in UI code; root may instead write directly. Delegation depth
+when work is delegated, root routes it by where the difficulty lies: designer
+when it is producing or judging visual quality in any medium, worker when it is
+logic or correctness of any size, including authoritative rules in UI code. A
+mixed unit has one owner chosen by its decisive difficulty and is split at an
+agreed interface only when both parts are sizeable and independent; root may
+instead write directly. Delegation depth
 is one, each mutable surface has one writer, and no writer approves their own work.
 
 For substantial work, unless the request or goal already authorizes

@@ -138,7 +138,86 @@ case-sensitive `## Authorization` heading.
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. The implementation addresses R-1, R-2 and R-3 without a blocking regression. The declared deltas match the reviewed behavior.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "diff",
+      "locator": "7f08e891..5fac191d; src/harness/core/agent-pack.ts; plugin/agents/orchestrator.md",
+      "claim": "The qualitative cost rule explicitly preserves required Oracle gates. Mandatory substantial verification, fresh independent judgment, no self-approval and bounded retries remain intact.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "contract",
+      "locator": "src/harness/core/agent-pack.ts; src/harness/core/sdd.ts; .thoth/constitution.md §3; skills/thoth-sdd/references/phases/implement.md",
+      "claim": "Root routing and writer escalation agree on decisive difficulty, one mixed-unit owner, conditional splitting, unknown-cause discovery and specification-owned rules and balance.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E3",
+      "kind": "contract",
+      "locator": "src/agents/prompt-sections.ts; skills/thoth-sdd/references/phases/verify.md; plugin/agents/oracle.md; plugin/codex-hooks/payloads/oracle.md; pi/agents/thoth-oracle.md",
+      "claim": "Oracle treats reported evidence as claims, independently checks decisive evidence, prefers focused checks and retains citation, caution, independence and retry constraints. No envelope-validator implementation changed.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E4",
+      "kind": "test",
+      "locator": "pnpm vitest run src/agents/prompt-rendering.test.ts src/harness/core/agent-routing.test.ts src/harness/core/sdd-protocol.test.ts src/harness/core/validate-result.test.ts src/harness/bundled-skills.test.ts evals/contracts.test.ts --maxWorkers=3",
+      "claim": "Independent rerun passed all 493 tests across six files, including rendered root size and boundaries, routing cases, Oracle instructions and gate contracts.",
+      "basis": "observed",
+      "uncertainty": "Prompt-contract checks establish shipped instructions, not deterministic model compliance."
+    },
+    {
+      "id": "E5",
+      "kind": "validation",
+      "locator": ".thoth/changes/delegation-calibration.md; skills/thoth-sdd/scripts/validate.mjs --through verify",
+      "claim": "Verify-stage validation passed with matching source baselines. The advisory added-requirement overlap warning concerns a distinct evidence-recheck requirement. The record prefix digest remained stable and the working tree was clean.",
+      "basis": "observed",
+      "uncertainty": ""
+    }
+  ],
+  "verification": [
+    {
+      "check": "R-1: delegation cost and preserved root boundaries",
+      "method": "Inspect canonical and shipped instructions; rerun cross-harness rendering and SDD checks.",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E4"],
+      "reason": "Required independent gates remain explicit and the root size and boundary assertions pass."
+    },
+    {
+      "check": "R-2: mixed ownership and correctness safeguards",
+      "method": "Compare role contracts, constitution, skills, routing fixtures and evals; rerun focused routing checks.",
+      "outcome": "pass",
+      "evidenceIds": ["E2", "E4", "E5"],
+      "reason": "Both decisive-owner directions and the sizeable independent split are represented without losing cause-first routing or specification ownership."
+    },
+    {
+      "check": "R-3: independent evidence rechecking and bounded gate contracts",
+      "method": "Inspect Oracle prompt changes and verify guidance; rerun rendering, bundled-skill and result-validator checks.",
+      "outcome": "pass",
+      "evidenceIds": ["E3", "E4", "E5"],
+      "reason": "Focused independent checks are required without mandating full suites or weakening citation, envelope or retry rules."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "root: validate verdict and proceed to archive",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/delegation-calibration.md",
+    "reviewedRecordSha256": "a4717bc7e4aefd4a62d28de904c9ea42cce4a6df37af31f9bd2b6c7862f5736b"
+  }
+}
 ```
 
 - S-1, S-2, S-3: PASS | `pnpm vitest run src/harness/bundled-skills.test.ts src/harness/generate-integration-packages.test.ts src/harness/core/validate-result.test.ts src/agents src/harness/core src/harness/adapters evals --maxWorkers=3` after sync | 31 files, 840 tests passed (cost rule on every root, decisive-difficulty routing and fixtures, Oracle claim/caution rules on every harness, boundary table unchanged); `rg "Split mixed presentation/engineering"` on shipping sources empty
@@ -149,4 +228,4 @@ PENDING
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:088e43236d3a5c593d9f53d16a820d63887e88b4f1884e499ad2511991c6df9c
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:7af83c33cd46d24d9ed81e6644b081755c8489c87c8796fbc3bb0df777536210
 
-**Archive**: PENDING
+**Archive**: READY

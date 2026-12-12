@@ -202,13 +202,13 @@ Pi root guidance MUST use one direct subagent_run with explicit canonical agent 
 
 ### Requirement: Expose routable role contracts
 
-Every root MUST present the specialist roster with positive and negative triggers and when delegation to each is worthwhile: `explorer` for read-heavy or external discovery whose raw output would crowd root context or can run in parallel; `designer` for user-facing presentation and creative work; `worker` for bounded engineering with one checkable outcome; a fresh read-only `oracle` for gates and for material architecture, security, persistent diagnosis or contradictory-evidence judgment. Roots MUST NOT require dispatch when direct work is cheaper and no independent judgment is needed. When the user requests direct work, root performs the authorized scope itself, preserves operator-selected model and effort, and still obtains required independent verification: a fresh Oracle for each gate's first judgment, with repairs re-verified by an independent ledger-scoped retry under `Bound gate retries`; only when the user prohibits delegation or independent review, or no Oracle is available, does root report independent review as unavailable without claiming independent PASS or archive. For a delegated assignment, when native attention fires, an agreed milestone is missed, or two consecutive attempts make no progress, root inspects and steers, narrows or safely stops it, with native notifications authoritative and no polling or custom scheduler.
+Every root MUST present the specialist roster with positive and negative triggers and when delegation to each is worthwhile: `explorer` for read-heavy or external discovery whose raw output would crowd root context or can run in parallel; `designer` for work whose difficulty is producing or judging visual quality; `worker` for bounded engineering whose difficulty is logic or correctness, with one checkable outcome; a fresh read-only `oracle` for gates and for material architecture, security, persistent diagnosis or contradictory-evidence judgment. Roots MUST NOT require dispatch when direct work is cheaper and no independent judgment is needed. When the user requests direct work, root performs the authorized scope itself, preserves operator-selected model and effort, and still obtains required independent verification: a fresh Oracle for each gate's first judgment, with repairs re-verified by an independent ledger-scoped retry under `Bound gate retries`; only when the user prohibits delegation or independent review, or no Oracle is available, does root report independent review as unavailable without claiming independent PASS or archive. For a delegated assignment, when native attention fires, an agreed milestone is missed, or two consecutive attempts make no progress, root inspects and steers, narrows or safely stops it, with native notifications authoritative and no polling or custom scheduler.
 
 #### Scenario: Expose routable role contracts
 
 - **GIVEN** a request needing a library's current API facts and a known one-file fix
 - **WHEN** the root shapes work
-- **THEN** it may delegate the external research to `explorer`, may apply the fix itself, and no `librarian` role is offered
+- **THEN** it may delegate the external research to `explorer`, may apply the fix itself, and no `librarian` role is offered 
 
 ### Requirement: Use the strongest truthful native role selector
 
@@ -238,7 +238,7 @@ Pi root instructions MUST use the session-local task-list tool for useful multi-
 
 - **GIVEN** a Thoth-generated child with its default explicit tool list and the task-list tool active in the root
 - **WHEN** it reports progress and later a missing credential with `kind: "problem"`
-- **THEN** the task-list tool is absent from the child, the progress update is recorded without a root turn, and the problem report is recorded and wakes the root once while the child keeps working 
+- **THEN** the task-list tool is absent from the child, the progress update is recorded without a root turn, and the problem report is recorded and wakes the root once while the child keeps working
 
 ### Requirement: Expose complementary Pi web tools
 
@@ -328,7 +328,7 @@ When enabled, every Pi child whose definition does not list it in `disallowed_to
 
 - **GIVEN** `enable_ask_orchestrator` and `enable_notify_orchestrator` true and Thoth-generated worker and Oracle definitions
 - **WHEN** both launch
-- **THEN** both receive `notify_orchestrator`, only the worker receives `ask_orchestrator`, Oracle's definition is the only one declaring `disallowed_tools`, the worker's question returns the root's `subagent_reply` answer to that same child tool call, and a `kind: "problem"` notify from either wakes the root without blocking 
+- **THEN** both receive `notify_orchestrator`, only the worker receives `ask_orchestrator`, Oracle's definition is the only one declaring `disallowed_tools`, the worker's question returns the root's `subagent_reply` answer to that same child tool call, and a `kind: "problem"` notify from either wakes the root without blocking
 
 ### Requirement: Uniform Pi SDK compatibility floor
 
@@ -378,7 +378,7 @@ The Pi subagent runtime MUST give each child its execution budget at launch and 
 
 - **GIVEN** a running Pi child in task or background mode launched with its budget shown (start, deadline, ceiling, remaining) and approaching its deadline
 - **WHEN** the warning lead is reached
-- **THEN** task-mode calls of that parent session return as background handoffs, a checkpoint request with elapsed and remaining time is sent only if the child has `notify_orchestrator`, the root receives one attention notification with progress context and may call `subagent_extend`, bounded by `max_total_timeout_ms` and `max_timeout_extensions`, after which a live background child gets a best-effort notice of its new deadline and ceiling, otherwise the ceiling applies and the timeout result carries the latest checkpoint and preview 
+- **THEN** task-mode calls of that parent session return as background handoffs, a checkpoint request with elapsed and remaining time is sent only if the child has `notify_orchestrator`, the root receives one attention notification with progress context and may call `subagent_extend`, bounded by `max_total_timeout_ms` and `max_timeout_extensions`, after which a live background child gets a best-effort notice of its new deadline and ceiling, otherwise the ceiling applies and the timeout result carries the latest checkpoint and preview
 
 ### Requirement: Deliver Codex orchestration through plugin hooks
 
@@ -430,15 +430,15 @@ The OpenCode plugin MUST expose `/subagents-tools` from its `./tui` entry using 
 - **WHEN** OpenCode initializes in that project
 - **THEN** explorer is offered `mcp__codegraph*`, is still not offered `webfetch` or `mcp__private`, keeps `bash`, `mcp__*` is reported as blocked, the librarian entry is removed from the project file, and a warning lists the migrated allow, the blocked grant and the unmigrated deny
 
-### Requirement: Split creative and engineering ownership
+### Requirement: Route implementation by decisive difficulty
 
-When root delegates implementation, it MUST route by behavior ownership, not by symptom or file location: user-facing presentation and creative work in any medium to `designer`; engineering of any size and authoritative rules even when colocated in UI code to `worker`, which MUST return presentation or design-judgment work to the root. A delegated unit that mixes both MUST be split at an agreed interface; the cause of an unknown failure MUST be located before choosing Designer or Worker; system rules and balance decisions stay in the user/root specification; designer guidance MUST use whatever creative tools the harness or project provides and report a capability gap otherwise without naming specific tools.
+When root delegates implementation, it MUST route by where the difficulty lies, not by symptom or file location: work whose difficulty is producing or judging visual quality (user-facing UI/UX, interaction feel, motion, game feel, 3D scenes and assets, levels, creative work in any medium) to `designer`; work whose difficulty is logic or correctness, including authoritative rules colocated in UI code, to `worker`, which MUST return work whose difficulty is visual quality to the root. A delegated unit mixing both MUST have one owner chosen by its decisive difficulty and MUST be split at an agreed interface only when both parts are sizeable and independent; the cause of an unknown failure MUST be located before choosing Designer or Worker; system rules and balance decisions stay in the user/root specification; designer guidance MUST use whatever creative tools the harness or project provides and report a capability gap otherwise without naming specific tools.
 
-#### Scenario: Split creative and engineering ownership
+#### Scenario: Route implementation by decisive difficulty
 
-- **GIVEN** a delegated timeline fix where the component clamps on screen and a domain rule defines the allowed range
+- **GIVEN** a delegated timeline fix where the component clamps on screen and a small existing domain rule defines the allowed range, and separately a game feature with a sizeable sprite/animation set and an independent sizeable movement mechanic
 - **WHEN** root shapes the delegated work
-- **THEN** the on-screen clamp goes to `designer`, the allowed-range rule goes to `worker` with an agreed interface, and an unexplained login hang is located before any implementer is chosen
+- **THEN** the timeline fix goes to one owner chosen by its decisive difficulty without a forced split, the game feature is split at an agreed interface between `designer` and `worker`, and an unexplained login hang is located before any implementer is chosen 
 
 ### Requirement: Root-optimized handoffs and concise output style
 
@@ -519,3 +519,13 @@ Designer guidance MUST include compact, medium-neutral quality criteria (preserv
 - **GIVEN** a project whose AGENTS.md defines its own design system
 - **WHEN** Designer implements a UI change
 - **THEN** it follows the project's system and applies the general criteria only where the project is silent
+
+### Requirement: Oracle rechecks reported evidence
+
+Oracle instructions on every harness MUST treat evidence reported by root or the writer as claims, MUST rerun or inspect the decisive checks itself, preferring focused checks over full suites unless a risk requires them, and in record-bound gates MUST keep issues outside cited S-n/R-n as nonblocking cautions; the gate envelope schema, citation limits and retry bounds stay unchanged.
+
+#### Scenario: Oracle rechecks reported evidence
+
+- **GIVEN** a final-verification assignment whose record reports a passing focused test for an R-n risk
+- **WHEN** the Oracle judges that risk
+- **THEN** it reruns or inspects that decisive check itself before PASS, and an unrelated style issue it notices is reported as a nonblocking caution 

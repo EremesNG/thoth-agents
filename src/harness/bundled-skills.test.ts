@@ -422,10 +422,17 @@ describe('canonical workflow bundle contracts', () => {
     const verify = readGuidance('references/phases/verify');
 
     expect(sdd).toContain('Root owns user intent');
+    expect(sdd).toMatch(/root may work directly or delegate when worthwhile/i);
+    expect(sdd).toMatch(
+      /delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices/i,
+    );
+    expect(sdd).toMatch(
+      /prefer one subagent over several\. never delegate just to double-check your work; required Oracle gates apply/i,
+    );
+    expect(explore).toMatch(
+      /gather evidence directly or delegate when worthwhile/i,
+    );
     for (const guidance of [sdd, explore]) {
-      expect(guidance).toMatch(
-        /gather evidence directly or delegate when worthwhile/i,
-      );
       expect(guidance).not.toMatch(
         /specific discovery ownership|known-source question|unlocated discovery path/i,
       );
@@ -433,10 +440,16 @@ describe('canonical workflow bundle contracts', () => {
     expect(implement).toMatch(
       /root may implement directly or delegate when worthwhile/i,
     );
-    expect(implement).toMatch(
-      /Worker for engineering.*Designer for presentation or creative work/i,
-    );
     for (const guidance of [sdd, implement]) {
+      expect(guidance).toMatch(
+        /route by decisive difficulty, not symptom or file location/i,
+      );
+      expect(guidance).toMatch(
+        /Designer when the hard part is producing or judging visual quality.*Worker when it is logic or correctness, including authoritative rules in UI code/i,
+      );
+      expect(guidance).toMatch(
+        /give (?:mixed work|a mixed unit) one owner by its decisive difficulty[.;] split at an agreed interface only if both parts are sizeable and independent/i,
+      );
       expect(guidance).toMatch(
         /explicit direct-work or no-delegation instructions win/i,
       );
@@ -463,6 +476,27 @@ describe('canonical workflow bundle contracts', () => {
         /three consecutive REJECT or FAIL rounds on one gate/i,
       );
     }
+  });
+
+  test('requires Oracle to recheck reported evidence in final verification', () => {
+    const verify = readFileSync(
+      'skills/thoth-sdd/references/phases/verify.md',
+      'utf8',
+    ).replace(/\s+/g, ' ');
+    expect
+      .soft(verify)
+      .toMatch(/treats evidence reported by root or the writer as claims/i);
+    expect
+      .soft(verify)
+      .toMatch(/reruns or inspects the decisive checks itself/i);
+    expect
+      .soft(verify)
+      .toMatch(
+        /prefer focused checks over full suites unless a risk requires/i,
+      );
+    expect
+      .soft(verify)
+      .toMatch(/outside the scope of cited S-n\/R-n.*nonblocking cautions/i);
   });
 
   test('requires delivery verdicts with a compact fallback before acting on any Oracle gate', () => {

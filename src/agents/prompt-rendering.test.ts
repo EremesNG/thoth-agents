@@ -308,6 +308,56 @@ test.each(
     .toMatch(/recordless final.verification.*does not require citations/i);
 });
 
+test('Codex Oracle TOML points to the plugin hook for role instructions', () => {
+  const toml = renderAgentArtifact(
+    codexAdapter,
+    '.codex/agents/thoth-agents-oracle.toml',
+  );
+  expect(toml).toContain('name = "oracle"');
+  expect(toml).toContain(
+    'developer_instructions = "Role instructions are delivered as developer context at session start by the thoth-agents plugin hook."',
+  );
+});
+
+test.each([
+  ...HARNESS_RENDERERS.filter(({ harness }) => harness !== 'Codex'),
+  {
+    harness: 'Codex hook payload',
+    render: () =>
+      renderAgentArtifact(
+        codexAdapter,
+        '.codex-plugin/codex-hooks/payloads/oracle.md',
+      ),
+  },
+])('rechecks reported evidence in $harness Oracle instructions', ({
+  render,
+}) => {
+  const oracle = render('oracle');
+  expect.soft(oracle).toMatch(/root\/writer evidence is a claim/i);
+  expect.soft(oracle).toMatch(/rerun or inspect decisive checks yourself/i);
+  expect
+    .soft(oracle)
+    .toMatch(/prefer focused checks unless risk requires a full suite/i);
+  expect
+    .soft(oracle)
+    .toMatch(
+      /record-bound gates.*outside cited S-n\/R-n.*nonblocking cautions/i,
+    );
+  expect.soft(oracle).toMatch(/judge stated requirements only/i);
+  expect.soft(oracle).toMatch(/load matching bundled thoth-sdd guidance/i);
+  expect.soft(oracle).toMatch(/plan review: S-n blockers; may challenge R-n/i);
+  expect
+    .soft(oracle)
+    .toMatch(/root checks other S-n\. recordless: assigned outcomes/i);
+  expect
+    .soft(oracle)
+    .toMatch(
+      /same-gate retry: prior findings ledger and repair-diff regressions only/i,
+    );
+  expect.soft(oracle).toMatch(/mode: read-only/i);
+  expect.soft(oracle).toMatch(/never implement, persist, or self-review/i);
+});
+
 const EVIDENCE_ONLY_RULE = readFileSync(
   new URL('../harness/__fixtures__/evidence-only-rule.txt', import.meta.url),
   'utf8',
@@ -679,7 +729,11 @@ describe('AI-first prompt rendering', () => {
       expect(prompt).not.toMatch(
         /most likely failure mode and one meaningful alternative/i,
       );
-      expect(prompt).toContain('Ground conclusions in current evidence');
+      if (role !== 'oracle') {
+        expect(prompt, role).toContain(
+          '<reasoning-discipline>\n- Ground conclusions in current evidence and verify the assigned outcome before returning.\n</reasoning-discipline>',
+        );
+      }
     }
   });
 
@@ -1264,7 +1318,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
         [
           "205ecbfd019964f778d0002c97e063cf00ef26c0c59daace2b6d38a7f324e0e6",
           "7e406b829ba762a8265383a23fc58062271783089f398dd9d7ddec3ac9743861",
-          "060bf2f678ccc35276a3c506e38686302390096306d3e4583bcdd69b8202b3be",
+          "6da159fb4a1cbacb0f5138c7b4e120413166cb909fd3e51c3e47cce99ab6321d",
           "43725bb7857818a3024d7074d9e8b6486bd586c8422cc589c9a603936a954bf9",
           "50e336daca0512ae8952f06ef700333779a56f7220214b838ce7b3b5492cf8d3",
         ],
@@ -1274,7 +1328,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
         [
           "1bb4796e467b8eeefac4c4b7ec183f6ef747f2b1c96066aac4bdc3c6a6be688b",
           "ba74604c669cff6c89e489e78428544d0526666c96408d03aafcae89ebc0754c",
-          "3ca614c111006c1f6a8c2c46dc2c046f322daec1f6097577deb1cde349f2cdfb",
+          "c96dca8ce8794db7058670f2e991a04014163ca6ad6fedfbd7965fa59ea8b705",
           "6a7ecdf2cd7a068b25e842b92ade77875bcc8112f60b650f23eb808cce20c740",
           "6d3f3a943a476fae0a442bdb97a1d7651a06e9e99a60292f8167cb1285d3173c",
         ],
@@ -1284,7 +1338,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
         [
           "0cd96a8cf349c0352bad66407202928adebcf5a6f93f479c09cf3708c72f4500",
           "de9b1debba3230c71ab1403a0e2b96e93eb8ea7bc1fd8db855d4ca8baec20e50",
-          "814dc8fc6db12c7905b69417bba15e0455817c402c07420fba75c1049313855d",
+          "4f9457c440d32aaa413040776706d1fb864f72eb0e780c28daa3bc4c7288f887",
           "352868a27ff8b3faf3324eb75c1bfd4595e1f03c6c84d1af961648d05cba7472",
           "4dc5b15ba19a40a6e2c62ec4caab547d2bc7fb59f9137b5300e70c2fc394069e",
         ],
@@ -1297,15 +1351,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'e1c08b07485d5c1dd38c7a07a0376d22e0e929a6a3f0c98cc495ed00c2bbdb04',
+    'b7ce95c79f0684d3f15238b13ab0c889d84aa9b1c35d30baa6cde90f38a307a6',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    '365af66df0e881ffa7a78be39913c65a10425a1aa41a93ffd29bc0eb20ba0aec',
+    '8d3c059dc3fb86400fdfeb6f6bb9e13daba0ea5ac83e3cd531e27ea835aaf2f9',
   ],
   [
     PI_PROMPT_DIALECT,
-    'd6b6234e2c4e0aee8b5f39dbfe0942b85c39a5a14e8bd97969afff43a1652b5d',
+    '6396195a03114e9eb485b2ec0e44d5ea61cc714f3246a132289bfa450fab0e32',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

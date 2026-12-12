@@ -204,10 +204,7 @@ function card(
     );
   };
   let footer = options.footer ?? '';
-  let suffix =
-    options.footer === undefined ? '' : (stampedFooters.get(footer) ?? '');
   if (options.footer === undefined && options.status) {
-    if (options.context) suffix = timestampSuffix(theme, mode, timestamp);
     footer = options.context
       ? toolFooter(
           theme,
@@ -218,7 +215,7 @@ function card(
           },
           mode,
           owner,
-        ) + suffix
+        ) + timestampSuffix(theme, mode, timestamp)
       : statusGlyph(theme, options.status, mode);
   } else if (
     options.status &&
@@ -231,7 +228,7 @@ function card(
   }
   const body = rows(options.body);
   const ellipsis = icon('ellipsis', mode);
-  footer = fitStampedFooter(footer, suffix, safeWidth);
+  footer = fitStampedFooter(footer, stampedSuffix(footer), safeWidth);
   const borderState = {
     isError: options.isError,
     isSuccess: options.isSuccess === true,
@@ -311,25 +308,23 @@ function timestampSuffix(
   timestamp: string | undefined,
 ): string {
   return timestamp
-    ? theme.fg('dim', ` ${icon('separator', mode)} `) +
+    ? STAMP_MARK +
+        theme.fg('dim', ` ${icon('separator', mode)} `) +
         theme.fg('dim', timestamp)
     : '';
 }
 
-// Footers `kit.toolFooter` stamped, so `kit.card` drops only a time the theme
-// added (never producer data that looks like one). Bounded: footers churn.
-const stampedFooters = new Map<string, string>();
-const STAMPED_FOOTER_LIMIT = 512;
+/**
+ * Zero-width provenance for theme-added times: a redundant SGR (normal
+ * intensity, default foreground, twice) no producer emits. It travels with
+ * the footer string, so `kit.card` drops only a time the theme appended.
+ */
+const STAMP_MARK = '\x1b[22;39;22;39m';
 
-function rememberStampedFooter(footer: string, suffix: string): string {
-  if (!suffix) return footer;
-  stampedFooters.delete(footer);
-  stampedFooters.set(footer, suffix);
-  if (stampedFooters.size > STAMPED_FOOTER_LIMIT) {
-    const oldest = stampedFooters.keys().next().value;
-    if (oldest !== undefined) stampedFooters.delete(oldest);
-  }
-  return footer;
+/** The theme-added time suffix a footer ends with, or `''`. */
+function stampedSuffix(footer: string): string {
+  const index = footer.lastIndexOf(STAMP_MARK);
+  return index < 0 ? '' : footer.slice(index);
 }
 
 /**
@@ -412,14 +407,9 @@ export function createRenderKit(
     ...(resolveToolRenderers ? { resolveToolRenderers } : {}),
     toolFooter(theme, options) {
       const mode = getMode();
-      const suffix = timestampSuffix(
-        theme,
-        mode,
-        getTimestamp(options.context),
-      );
-      return rememberStampedFooter(
-        toolFooter(theme, options, mode, owner) + suffix,
-        suffix,
+      return (
+        toolFooter(theme, options, mode, owner) +
+        timestampSuffix(theme, mode, getTimestamp(options.context))
       );
     },
     card(theme, options, width) {

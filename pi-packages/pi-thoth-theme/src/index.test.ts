@@ -923,6 +923,75 @@ describe('tool timestamps in the composed theme', () => {
     }
   });
 
+  it('recognizes its own stamp without global history: no collisions, no eviction', async () => {
+    const stamped = loadTheme({ icons: 'unicode' });
+    stamped.entries.push(entry('producer'));
+    await stamped.start();
+    const kit = getRenderKit();
+    const footer = kit?.toolFooter?.(theme, {
+      status: 'completed',
+      context: context('producer'),
+      summary: '3 lines · ctrl+o',
+    });
+    const card = (width: number, repeat: boolean) =>
+      kit
+        ?.card(
+          theme,
+          {
+            surface: 'tool',
+            status: 'completed',
+            ...(repeat ? { context: context('producer') } : {}),
+            footer,
+          },
+          width,
+        )
+        .at(-1);
+    const before = [card(28, true), card(28, false), card(60, false)];
+    expect(stripTerminalSequences(before[1] ?? '')).toBe(
+      '╰── ✓ · 3 lines · ctrl+o ──╯',
+    );
+    expect(before[2]).toContain(stamp);
+    expect(stripTerminalSequences(footer ?? '')).toBe(
+      `✓ · 3 lines · ctrl+o · ${stamp}`,
+    );
+    for (let index = 0; index < 1100; index++) {
+      kit?.toolFooter?.(theme, {
+        status: 'completed',
+        context: context('producer'),
+        summary: `${index} lines`,
+      });
+    }
+    expect([card(28, true), card(28, false), card(60, false)]).toEqual(before);
+
+    // An identical-looking footer from a kit that stamped nothing keeps its data.
+    const disabled = loadTheme({
+      icons: 'unicode',
+      timestamps: { enabled: false },
+    });
+    disabled.entries.push(entry('producer'));
+    await disabled.start();
+    const plainKit = getRenderKit();
+    const lookalike = plainKit?.toolFooter?.(theme, {
+      status: 'completed',
+      context: context('producer'),
+      summary: ['3 lines · ctrl+o', stamp],
+    });
+    expect(stripTerminalSequences(lookalike ?? '')).toBe(
+      stripTerminalSequences(footer ?? ''),
+    );
+    const bottom = stripTerminalSequences(
+      plainKit
+        ?.card(
+          theme,
+          { surface: 'tool', status: 'completed', footer: lookalike },
+          37,
+        )
+        .at(-1) ?? '',
+    );
+    // Truncated like any producer data, never removed as a theme time.
+    expect(bottom).toMatch(/ctrl\+o · 20/);
+  });
+
   it.each([
     'nerd',
     'unicode',

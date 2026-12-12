@@ -25,6 +25,8 @@ Context: phase 5 of the analysis of https://claude.dev/blog/unhobbling-agent-har
 - Resolve (user choices): one substantial change covering all three points; Designer is selected when the difficulty is producing or judging visual quality, Worker when it is logic or correctness; a mixed unit gets one owner by where the difficulty lies and is split only when both parts are sizeable and independent; constitution amended to 13.1.0 (MINOR); Oracle model independence is documented only (no CLI warning); Oracle suggestions accepted (treat reported evidence as claims and rerun decisive checks; out-of-scope issues stay cautions).
 - Classify: substantial — constitution amendment, canonical spec changes in two capabilities, every rendered root and specialist prompt; named high risks below.
 - Plan review round 1: REJECT, record sha256 aed047bf…d7f9. Repairs: full bundled-skills/parity suites moved to S-6 right after root sync (focused canonical checks stay in S-1..S-3); same-dispatch mandate removed, S-1..S-3 are sequential fresh Worker assignments with SKILLS, inputs, return/stop milestones and root acceptance between them.
+- Implementation: S-5 constitution 13.1.0 5e014241 (root); S-4 docs f45aa884 (root); S-1 delegation cost rule 42773c19 (Worker; roots unchanged in size via tightened wording); S-2 decisive-difficulty routing 71e911ff (Worker; routing cases cover single-owner mixed and sizeable split); S-3 Oracle claim-recheck 8d88cb12 (Worker; Oracle-only reasoning section, other roles byte-identical; Codex TOML keeps hook pointer; only Oracle prompt snapshots refreshed, reverting Oracle text reproduced the old digests; configured OpenCode Oracle 5,398 under unchanged 5,400 cap); S-6 sync 5e116599 (root).
+- S-7 readiness: plan-stage validation passes; agent-delegation and multi-harness-agent-pack digests equal the Source entries; delta wording matches rendered roots (plugin/agents/orchestrator.md cost rule and routing lines), Oracle prompt (plugin/agents/oracle.md claim and caution rules), AGENT_ROLES designer/worker escalation and skills/thoth-sdd.
 
 ## Specs
 
@@ -79,40 +81,40 @@ Calibrate delegation to current guidance: make the cost of delegating explicit s
 
 Approach: test-first. One shared-policy unit changes the canonical source (`agent-pack.ts` delegation text, roster, designer/worker contracts, writer routing; `prompt-sections.ts` Oracle rules; `sdd.ts` if it carries the routing/delegation text) and its tests, compensating characters so the Pi root stays ≤8,500 (current 8,499). Skills and routing fixtures follow, then constitution, docs and generated sync. Units run sequentially because tests and generated outputs overlap.
 
-- [ ] S-1: Small-work cost wording in shared root policy, thoth-sdd skill and tests
+- [x] S-1: Small-work cost wording in shared root policy, thoth-sdd skill and tests
   - Owner: thoth-worker (fresh assignment)
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
   - Inputs: this record (S-1, D-5, D-6, R-1, agent-delegation delta)
   - Writes: src/harness/core/agent-pack.ts (directWork/delegation criteria), src/harness/core/sdd.ts and src/harness/adapters/*.ts only if they duplicate the text, skills/thoth-sdd/SKILL.md, tests in src/agents, src/harness/core, src/harness/adapters, evals/contracts.json and evals/contracts.test.ts
   - Check: `pnpm vitest run src/agents src/harness/core src/harness/adapters evals/contracts.test.ts --maxWorkers=3` passes (generated-parity cases deferred to S-6); tests assert the cost/handful/one-subagent/no-double-check wording on every root and unchanged Oracle gate requirements; phase 1–3 boundary table green; every root ≤8,500; typecheck and check:ci pass
   - Return/stop: return changed files, root sizes and check results; stop and report if 8,500 is unreachable without dropping a boundary
-- [ ] S-2: Decisive-difficulty routing in roster, designer/worker contracts, writer routing, thoth-sdd and routing fixtures
+- [x] S-2: Decisive-difficulty routing in roster, designer/worker contracts, writer routing, thoth-sdd and routing fixtures
   - Owner: thoth-worker (fresh assignment after root accepts S-1)
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
   - Inputs: accepted S-1 diff; this record (S-2, D-2, R-2, routing deltas)
   - Writes: src/harness/core/agent-pack.ts (specialistDirectory, AGENT_ROLES designer/worker, writerRouting), skills/thoth-sdd/SKILL.md and references/phases/implement.md, docs/agent/routing-cases.json, src/harness/core/agent-routing.test.ts, evals/contracts.json and evals/contracts.test.ts, src/agents/prompt-rendering.test.ts
   - Check: "Split mixed presentation/engineering at an agreed interface" absent from shipping sources; routing cases include a single-owner mixed unit and a sizeable independent split; same focused vitest command as S-1 passes (parity deferred to S-6); every root ≤8,500; typecheck and check:ci pass
   - Return/stop: return changed files, root sizes and check results; stop on conflicts with S-1 wording
-- [ ] S-3: Oracle claim-recheck rule in Oracle prompt and thoth-sdd verify guidance
+- [x] S-3: Oracle claim-recheck rule in Oracle prompt and thoth-sdd verify guidance
   - Owner: thoth-worker (fresh assignment after root accepts S-2)
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
   - Inputs: accepted S-2 diff; this record (S-3, R-3, ADDED Oracle delta)
   - Writes: src/agents/prompt-sections.ts (ROLE_SPECIFIC_RULES.oracle), skills/thoth-sdd/references/phases/verify.md, skills/plan-reviewer/SKILL.md only if it duplicates gate rules, related tests in src/agents
   - Check: Oracle prompt on every harness contains the claim/recheck and caution rule; `pnpm vitest run src/agents src/harness/core/sdd-protocol.test.ts src/harness/core/validate-result.test.ts --maxWorkers=3` passes excluding generated-parity cases (full bundled-skills suite runs in S-6 after sync); envelope/result-contract tests unchanged and green; typecheck and check:ci pass
   - Return/stop: return changed files and check results; stop if a gate contract test would need to change
-- [ ] S-4: Model-assignment recommendations in docs
+- [x] S-4: Model-assignment recommendations in docs
   - Owner: root
   - Writes: README.md, docs/agent/agents-and-delegation.md, docs/quick-reference.md, docs/provider-configurations.md
   - Check: docs state the Oracle different-family, Designer vision/visual-generation and Worker cost-effective recommendations; no CLI/config diff
-- [ ] S-5: Constitution 13.1.0 and template
+- [x] S-5: Constitution 13.1.0 and template
   - Owner: root
   - Writes: .thoth/constitution.md, skills/thoth-constitution/templates/constitution.md
   - Check: constitution validator `--json` passes
-- [ ] S-6: Generated sync and closeout checks
+- [x] S-6: Generated sync and closeout checks
   - Owner: root
   - Writes: generated plugin/** and pi/**
   - Check: `pnpm run integration:sync`, then the full `src/harness/bundled-skills.test.ts`, `src/harness/generate-integration-packages.test.ts` and other generated-parity suites pass; `pnpm run typecheck`, `pnpm run check:ci`, `pnpm run build` pass; root size measurements ≤8,500
-- [ ] S-7: Delta readiness
+- [x] S-7: Delta readiness
   - Owner: root
   - Writes: this record only
   - Check: plan-stage validation passes; Source digests unchanged; delta wording matches rendered roots and skills
@@ -139,7 +141,11 @@ case-sensitive `## Authorization` heading.
 PENDING
 ```
 
-- S-1: PENDING | check | evidence
+- S-1, S-2, S-3: PASS | `pnpm vitest run src/harness/bundled-skills.test.ts src/harness/generate-integration-packages.test.ts src/harness/core/validate-result.test.ts src/agents src/harness/core src/harness/adapters evals --maxWorkers=3` after sync | 31 files, 840 tests passed (cost rule on every root, decisive-difficulty routing and fixtures, Oracle claim/caution rules on every harness, boundary table unchanged); `rg "Split mixed presentation/engineering"` on shipping sources empty
+- S-4: PASS | docs review | README.md, docs/agent/agents-and-delegation.md, docs/quick-reference.md carry the Oracle different-family, Designer vision/visual-output and Worker cost-effective recommendations; no CLI/config diff (f45aa884)
+- S-5: PASS | `node skills/thoth-constitution/scripts/validate.mjs --constitution .thoth/constitution.md --json` | valid, version 13.1.0; template propagated (5e014241)
+- S-6: PASS | integration:sync, typecheck, check:ci, build | all exit 0; roots OpenCode 7,804 / Codex 8,428 / Codex hook 8,351 / Claude 7,838 / Pi 8,494 (≤8,500 enforced by prompt-rendering tests)
+- S-7: PASS | plan-stage validation, Source digest comparison, wording comparison | deltas match implementation; baselines unchanged
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:088e43236d3a5c593d9f53d16a820d63887e88b4f1884e499ad2511991c6df9c
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:7af83c33cd46d24d9ed81e6644b081755c8489c87c8796fbc3bb0df777536210
 

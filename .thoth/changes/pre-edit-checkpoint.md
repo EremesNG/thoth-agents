@@ -23,6 +23,8 @@ Follow-up (verbatim): "Si adelante." — answering the proposal to plan points 1
 - Resolve (user choice): plan points 1, 2 and 4 as one substantial change; runtime nudge (point 3) deferred until measured.
 - Plan review round 1: REJECT, record sha256 edd8706c…a92a. Repair: S-1 and the adaptive-sdd delta make the decisive-difficulty specialist a default owner beyond a handful of tool calls rather than an eligibility prohibition; root may keep larger work with a stated reason, and explicit direct-work or no-delegation instructions win (D-2).
 - Classify: substantial — every rendered root, two canonical specs, SDD skill and eval harness; named high risks below.
+- Implementation: S-1 decision checkpoints 0ff18f1c (Worker; roots OpenCode 7,810 / Codex 8,434 / Codex hook 8,357 / Claude 7,844 / Pi 8,500 by tightening existing wording; five evals artifactAssertions patterns updated to the new checkpoint sentence with the same intent, authorized by root); S-3 docs 74dda7df (root); S-2 live case `visual-pre-edit-checkpoint` cce0a9f2 (Worker; graders `checkpoint-before-first-edit`, `decisive-owner-delegation`; ordered root blocks captured in evals only; paid live run not executed per D-4); S-3 sync 85fef63b (root).
+- S-4 readiness: plan-stage validation passes; adaptive-sdd and agent-delegation digests equal the Source entries; delta wording matches plugin/agents/orchestrator.md (discovery checkpoint, default owner, pre-edit classification/plan, read-only exemption) and skills/thoth-sdd.
 
 ## Specs
 
@@ -67,25 +69,25 @@ Give root two explicit decision moments — before broad discovery and before th
 
 Approach: test-first. S-1 changes shared root policy (`src/harness/core/agent-pack.ts`, `src/harness/core/sdd.ts`), thoth-sdd skill text and their tests, tightening existing root wording so Pi stays ≤8,500 (currently 8,494). S-2 adds the live case to `evals/contracts.json` (schema enum in `evals/contracts-schema.ts`), a fixture under `evals/pi/fixtures/`, grader logic in `evals/pi/live-cases.ts` and deterministic tests in `evals/pi/live-graders.test.ts`; it runs after S-1 because both touch `evals/contracts.json`. Root then writes docs, syncs, and closes.
 
-- [ ] S-1: Decision checkpoints in shared root policy, thoth-sdd and tests
+- [x] S-1: Decision checkpoints in shared root policy, thoth-sdd and tests
   - Owner: thoth-worker (fresh assignment)
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
   - Inputs: this record (S-1, D-2, D-3, R-1, both deltas)
   - Writes: src/harness/core/agent-pack.ts, src/harness/core/sdd.ts, src/harness/adapters/*.ts only if they duplicate the text, skills/thoth-sdd/SKILL.md, skills/thoth-sdd/references/phases/{explore,implement}.md, tests under src/agents, src/harness/core, src/harness/adapters, src/harness/bundled-skills.test.ts (canonical-text cases only), evals/contracts.json rootPatterns and evals/contracts.test.ts
   - Check: `pnpm vitest run src/agents src/harness/core src/harness/adapters evals/contracts.test.ts --maxWorkers=3` and `pnpm vitest run src/harness/bundled-skills.test.ts -t "offers direct work" --maxWorkers=2` pass (generated parity deferred to S-3); assertions cover both checkpoints, the read-only exemption and unchanged Oracle/ready rules on every root; every root ≤8,500; typecheck and check:ci pass
   - Return/stop: changed files, root sizes, check results; stop if 8,500 is unreachable without dropping a boundary
-- [ ] S-2: Live Pi eval case for the pre-edit checkpoint with deterministic grader tests
+- [x] S-2: Live Pi eval case for the pre-edit checkpoint with deterministic grader tests
   - Owner: thoth-worker (fresh assignment after root accepts S-1)
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
   - Inputs: accepted S-1 diff; this record (S-2, D-4, R-2); existing live cases and graders (`evals/pi/live-cases.ts`, `evals/pi/live-graders.test.ts`, fixtures `small` and `designer`)
   - Writes: evals/contracts.json, evals/contracts-schema.ts, evals/pi/live-cases.ts, evals/pi/live-graders.test.ts, new fixture directory under evals/pi/fixtures/
   - Check: `pnpm vitest run evals --maxWorkers=3` passes (live suite excluded by its own config); positive and negative synthetic traces cover checkpoint present/absent, Designer dispatch vs root implementation edits, record writes ignored, checkpoint in the same message as the first edit; typecheck (including tsconfig.evals.json) and check:ci pass; no live run
   - Return/stop: changed files, check results; stop if the harness trace lacks the data needed to order assistant text before tool calls
-- [ ] S-3: Docs and generated sync
+- [x] S-3: Docs and generated sync
   - Owner: root
   - Writes: docs/agent/agents-and-delegation.md, docs/sdd-pipeline.md, generated plugin/** and pi/**
   - Check: `pnpm run integration:sync`, then full `src/harness/bundled-skills.test.ts`, `src/harness/generate-integration-packages.test.ts` and other parity suites pass; typecheck, check:ci, build pass
-- [ ] S-4: Delta readiness
+- [x] S-4: Delta readiness
   - Owner: root
   - Writes: this record only
   - Check: plan-stage validation passes; Source digests unchanged; delta wording matches rendered roots and skills
@@ -112,7 +114,9 @@ case-sensitive `## Authorization` heading.
 PENDING
 ```
 
-- S-1: PENDING | check | evidence
+- S-1, S-2: PASS | `pnpm vitest run src/harness/bundled-skills.test.ts src/harness/generate-integration-packages.test.ts src/harness/core/validate-result.test.ts src/agents src/harness/core src/harness/adapters evals --maxWorkers=3` after sync | 31 files, 863 tests passed (both checkpoints, read-only exemption and default-owner wording on every root with Oracle/ready rules unchanged; live grader synthetic traces positive and negative)
+- S-3: PASS | integration:sync, typecheck, check:ci, build; docs review | all exit 0; docs/agent/agents-and-delegation.md and docs/sdd-pipeline.md describe both checkpoints; roots ≤8,500 (Pi 8,500)
+- S-4: PASS | plan-stage validation, Source digest comparison, wording comparison | deltas match implementation; baselines unchanged
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:1b0f56713182f6e96b9841e5ee6f2e5c53d616ad9cb200a4d3c9d2fa107d2d96
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:466e2a2a79f94de6d409fd985b3d40732b6cb1a21c8ecbc9e22b4ce064bdcb57
 

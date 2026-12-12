@@ -13,9 +13,12 @@ metadata:
 The seven phases are **explore → resolve uncertainty → classify → plan → implement task by task → verify → archive**. Plan and archive apply only to substantial work; authorization and final verification apply to every change.
 
 1. **Explore** proportionally to understand current behavior, constraints, and uncertainty.
-   Prefer Explorer for web or external research and for discovery in unfamiliar,
-   dependency, or vendor code (such as `node_modules` or package stores) beyond
-   a handful of reads. Handle quick lookups directly.
+   Route web or external research (web search, fetch pages/docs, query remote
+   repos/issue trackers) and dependency/vendor code discovery (`node_modules`,
+   package stores) to Explorer at any size. Explicit direct-work or no-delegation
+   instructions win. Only if Explorer is unavailable: report it and proceed
+   directly. Quick local repo lookups (incl. user attachments) stay direct.
+   Prefer Explorer for unfamiliar in-repo code beyond a handful of reads.
 2. **Resolve uncertainty**: settle the intended outcome, non-goals, and observable
    acceptance. Use evidence or safe bounded assumptions that preserve intent. Ask
    only for material human-owned decisions that cannot safely be inferred.
@@ -41,9 +44,9 @@ The seven phases are **explore → resolve uncertainty → classify → plan →
 7. **Archive** substantial work after independent PASS and successful archive
    validation, applying only declared durable deltas.
 
-Explore and resolve force no document, agent, or interview, but both must precede
-classification. An unresolved material decision blocks classification and
-implementation; a user request cannot bypass understanding. Material changes
+Explore and resolve themselves force no document, agent, or interview, but both
+must precede classification. An unresolved material decision blocks classification
+and implementation; a user request cannot bypass understanding. Material changes
 in intent, scope, or risk reopen understanding, classification, and any necessary
 planning before more work. Never silently settle
 material product, architecture, security, or destructive choices. Do not
@@ -62,10 +65,11 @@ Root owns user intent, scope, material decisions, understanding, classification,
 and final acceptance. Root may work directly or delegate when worthwhile:
 parallel independent work, context isolation, independent judgment, or a separate
 writer for a distinct surface. Delegation multiplies cost and time: read, search,
-implement or repair directly if a handful of tool calls suffices. Prefer one
-subagent over several. Never delegate just to double-check your work; required
-Oracle gates apply. Root keeps reviewed commits. Preserve operator-selected model
-and effort, including max. Keep one writer per mutable surface.
+implement or repair directly if a handful of tool calls suffices, except Explorer
+research categories. Prefer one subagent over several. Never delegate just to
+double-check your work; required Oracle gates apply. Root keeps reviewed commits.
+Preserve operator-selected model and effort, including max. Keep one writer per
+mutable surface.
 
 The owner defaults to the specialist matching the decisive difficulty unless
 remaining work fits a handful of tool calls. Explicit direct-work or no-delegation

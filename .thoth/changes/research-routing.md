@@ -22,6 +22,8 @@ Resolution answer (verbatim, question tool): "¿Cómo quieres que el root maneje
 - Classify: substantial — changes the shipped `agent-delegation` requirement on every harness root (resume test: the spec delta and category boundary must be known to resume). Not a named high risk.
 - Authorization: the user's choice selects this policy for implementation; recommended path Implement (no named high risk), plan review not selected. Assumption logged.
 - Implementation S-1 (Worker subtask_thoth-worker_1797112008779_56c9dd98, accepted): roots OpenCode 8,304 / Codex 8,928 / Codex hook 8,851 / Claude 8,338 / Pi 8,994; DISCOVERY_CHECKPOINT routes web/external research and dependency/vendor discovery to Explorer at any size with unavailable fallback and local-lookup exemption; DELEGATION_COST_RULE names the exception; Explorer routing/role text excludes only quick local lookups; 649 focused tests, typecheck, check:ci pass.
+- Implementation S-2 (Worker subtask_thoth-worker_1797112373025_900ecb6a, accepted) a7390242: live case `research-routes-to-explorer`, grader `explorer-research-delegation` (requires an accepted thoth-explorer task; rejects root web tools, remote shell queries and codemode research; child research and local lookups not attributed); 24 grader tests. Environment: unchanged `evals/pi/harness.test.ts:388` hits its 10s wall cap under the full Windows eval suite (passes alone 8.22s); one transient failure in a first focused run, three reruns 297/297.
+- S-3 (root): docs/agent/agents-and-delegation.md updated; integration:sync, typecheck, check:ci, build pass; `src/agents src/harness evals/contracts.test.ts` 1146/1147 with `validate-result.test.ts` esbuild-bundle test timing out under parallel load (passes alone 164/164).
 
 ## Specs
 
@@ -69,14 +71,14 @@ Approach: test-first. S-1 changes shared root policy (`src/harness/core/agent-pa
   - Writes: src/harness/core/agent-pack.ts, src/harness/core/sdd.ts (if needed), src/agents/prompt-sections.ts (if needed), src/harness/adapters/*.ts only if they duplicate the text, skills/thoth-sdd/SKILL.md and references/phases/explore.md, tests under src/agents, src/harness/core, src/harness/adapters, src/harness/bundled-skills.test.ts (canonical-text cases), evals/contracts.json + evals/contracts.test.ts
   - Check: `pnpm vitest run src/agents src/harness/core src/harness/adapters evals/contracts.test.ts --maxWorkers=3` and `pnpm vitest run src/harness/bundled-skills.test.ts -t "offers direct work" --maxWorkers=2` pass (generated parity deferred to S-3); assertions cover the category rule, local-lookup exemption, user precedence and unavailable fallback on every root; roots ≤9,000; typecheck and check:ci pass
   - Return/stop: changed files, root sizes, check results
-- [ ] S-2: Live Pi eval case for research routing with deterministic grader tests
+- [x] S-2: Live Pi eval case for research routing with deterministic grader tests
   - Owner: thoth-worker (fresh assignment after root accepts S-1) — decisive difficulty is trace-attribution correctness
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
   - Inputs: accepted S-1 diff; this record (S-2, R-2); existing live cases and graders (`evals/pi/live-cases.ts`, `evals/pi/live-graders.test.ts`, `evals/contracts-schema.ts`, fixtures under `evals/pi/fixtures/`)
   - Writes: evals/contracts.json, evals/contracts-schema.ts, evals/pi/live-cases.ts, evals/pi/live-graders.test.ts, evals/pi/fixtures/<new>/**
   - Check: `pnpm vitest run evals --maxWorkers=3`, typecheck, check:ci pass; no paid run
   - Return/stop: changed files, grader names, test counts
-- [ ] S-3: Docs, sync and build (root)
+- [x] S-3: Docs, sync and build (root)
   - Check: `pnpm run integration:sync`, `pnpm run typecheck`, `pnpm run check:ci`, `pnpm run build`; focused tests above green after sync
 - [ ] S-4: Delta readiness and final verification (root + fresh Oracle), archive after PASS
 

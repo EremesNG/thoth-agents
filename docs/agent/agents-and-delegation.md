@@ -11,8 +11,8 @@ The contract has five roles:
 `src/harness/core/agent-pack.ts` is canonical. `src/agents/index.ts` builds role
 definitions and applies overrides; harness adapters translate the same intent.
 
-Explorer uses repository sources for project-owned questions and web sources
-only for third-party or current API/version facts. It cites links, quotes
+Explorer uses repository sources for project-owned questions and external
+sources for assigned external research. It cites links, quotes
 relevant code, distinguishes official sources from community patterns, and
 returns evidence rather than recommendations.
 
@@ -36,9 +36,14 @@ hard diagnosis), or a separate writer for a distinct surface or specialty.
 Delegation multiplies cost and time, so root does work it can finish in a
 handful of tool calls itself, prefers one subagent over several, and never
 delegates merely to double-check its own work; required Oracle gates are not
-affected. Two decision moments make this concrete: before discovery that would
-walk unfamiliar or third-party code beyond a handful of reads, root prefers
-Explorer; before the first implementation edit or writer dispatch, root states
+affected. Two categories go to Explorer at any size, because root otherwise
+underestimates them: web or external research (web search, fetching pages or
+docs, querying remote repositories or issue trackers) and discovery in
+dependency or vendor code (such as node_modules or package stores). Quick
+lookups in the local repository, including files the user attached, stay
+direct; an explicit user direct-work instruction wins; if Explorer is
+unavailable, root reports it and proceeds directly. For unfamiliar in-repo code
+beyond a handful of reads root prefers Explorer. Before the first implementation edit or writer dispatch, root states
 its classification and plan, with the decisive-difficulty specialist as default
 owner unless a handful of tool calls suffices or the user directs direct work. Codex instructions explicitly tell it to spawn subagents when these
 criteria hold. Role selection, concurrency, supervision, and session boundaries are
@@ -186,7 +191,8 @@ observed model results:
 | Case | Expected behavior |
 | --- | --- |
 | Source origin is unknown | Root may investigate directly or ask Explorer when discovery is read-heavy or can run in parallel. |
-| A question spans local behavior and a current third-party API | Use repository evidence for local facts and external sources for the API. Delegate to Explorer when it helps isolate research or run it in parallel. |
+| A question spans local behavior and a current third-party API | Root may read local repository facts directly; the external API research goes to Explorer. |
+| Web research or dependency/vendor code discovery | Explorer at any size; root does it directly only if the user asks or Explorer is unavailable (reported). |
 | Specialist report has sufficient localized evidence | Accept it without repeating discovery. If a claim lacks support, request that specific evidence from the specialist. |
 | Quick lookup or cohesive edit | Root may handle it directly, with authorization before implementation. |
 | Implementation benefits from a separate writer | After authorization, route by where the difficulty lies: logic or correctness to Worker, producing or judging visual quality to Designer. A mixed unit gets one owner by its decisive difficulty and is split only when both parts are sizeable and independent. Discover the cause first if it is unknown. |

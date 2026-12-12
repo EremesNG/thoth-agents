@@ -45,4 +45,35 @@ describe('problem message render', () => {
       expect(text).not.toContain('child input');
     }
   });
+
+  it('recovers the report from content for messages saved without details.report', () => {
+    const renderers = new Map<string, Function>();
+    const pi = {
+      registerTool: vi.fn(),
+      registerShortcut: vi.fn(),
+      registerCommand: vi.fn(),
+      registerMessageRenderer: (n: string, r: Function) => renderers.set(n, r),
+      on: vi.fn(),
+      sendMessage: vi.fn(),
+    };
+    extension(pi as any);
+    sendSubagentProblemMessage(pi, 'task-2', 'wake-2', 'legacy report');
+    const payload = pi.sendMessage.mock.calls[0]![0];
+    const legacy = {
+      ...payload,
+      details: { task_id: 'task-2', wake_id: 'wake-2' },
+    };
+    const theme = { fg: (_n: string, t: string) => t };
+    const text = env.stripAnsi(
+      renderers.get('subagent-problem')!(
+        legacy,
+        { ...keyHints, expanded: false },
+        theme,
+      )
+        .render(100)
+        .join('\n'),
+    );
+    expect(text).toContain('legacy report');
+    expect(text).not.toContain('Automated system notification');
+  });
 });

@@ -24,6 +24,7 @@ const defaults = {
     respectPackages: ['thoth-agents', '@thoth-agents/*', 'thoth-mem'],
   },
   welcome: { enabled: true },
+  timestamps: { enabled: true },
 };
 
 let agentDir: string;
@@ -52,6 +53,8 @@ describe('loadConfig', () => {
     '"ascii"',
     '{"icons":"emoji","statusLine":{"enabled":"false"},"tools":{"enabled":0},"welcome":false}',
     '{"statusLine":[],"tools":"off","welcome":{"enabled":[]}}',
+    '{"timestamps":false}',
+    '{"timestamps":{"enabled":"false"}}',
   ])('uses defaults for malformed or invalid configuration: %s', (contents) => {
     writeFileSync(configPath, contents);
     expect(loadConfig(configPath)).toEqual(defaults);
@@ -119,6 +122,7 @@ describe('loadConfig', () => {
         statusLine: { enabled: false },
         tools: { enabled: false },
         welcome: { enabled: false },
+        timestamps: { enabled: false },
       }),
     );
     expect(loadConfig(configPath)).toEqual({
@@ -128,6 +132,7 @@ describe('loadConfig', () => {
       statusLine: { ...defaults.statusLine, enabled: false },
       tools: { ...defaults.tools, enabled: false },
       welcome: { enabled: false },
+      timestamps: { enabled: false },
     });
   });
 

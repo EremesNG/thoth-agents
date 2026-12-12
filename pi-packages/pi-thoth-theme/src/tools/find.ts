@@ -5,7 +5,7 @@ import type {
 } from '@earendil-works/pi-coding-agent';
 import { truncateToWidth } from '@earendil-works/pi-tui';
 import { detachRenderContext } from '@thoth-agents/pi-core';
-import { toolFooter } from '../render-kit/index.ts';
+import { framedToolCallFooter, framedToolFooter } from '../render-kit/index.ts';
 import { settingsComponent } from '../shared/cache.ts';
 import type { ThemeConfig } from '../shared/config.ts';
 import { expandHintSuffix, fitExpandHint } from '../shared/expand-hint.ts';
@@ -93,10 +93,12 @@ export function createCustomFindTool(cwd: string, config: ThemeConfig) {
 
         const comp = createComponent((width: number) => {
           const safeWidth = Math.max(0, width);
-          const footer =
-            context?.executionStarted && context.isPartial
-              ? toolFooter(theme, { status: 'running', context }, config.icons)
-              : undefined;
+          const footer = framedToolCallFooter(
+            theme,
+            context,
+            config,
+            safeWidth,
+          );
           const title = `${theme.fg('accent', icon)} ${theme.bold ? theme.bold(theme.fg('toolTitle', 'Find')) : theme.fg('toolTitle', 'Find')} ${theme.fg('syntaxString', `"${pattern}"`)} ${theme.fg('dim', 'in')} ${theme.fg('text', searchPath)}`;
 
           if (!isFramedContext(context)) {
@@ -196,7 +198,12 @@ export function createCustomFindTool(cwd: string, config: ThemeConfig) {
         if (isErr) {
           return createComponent((width: number) => {
             const safeWidth = Math.max(0, width);
-            const footer = toolFooter(theme, footerOptions, config.icons);
+            const footer = framedToolFooter(
+              theme,
+              footerOptions,
+              config,
+              safeWidth,
+            );
             const errText = `${theme.fg('error', `${statusIcon('warning', config.icons)} `)}${theme.fg('error', escapeControlCharacters(textOutput || 'Find failed'))}`;
             if (!isFramedContext(context)) {
               return [
@@ -225,7 +232,12 @@ export function createCustomFindTool(cwd: string, config: ThemeConfig) {
 
         return createComponent((width: number) => {
           const safeWidth = Math.max(0, width);
-          const footer = toolFooter(theme, footerOptions, config.icons);
+          const footer = framedToolFooter(
+            theme,
+            footerOptions,
+            config,
+            safeWidth,
+          );
           if (safeWidth === 0) return [];
           if (total === 0 && notices.length === 0) {
             if (!isFramedContext(context)) {

@@ -2,6 +2,7 @@ import type { KeybindingHints } from '@earendil-works/pi-coding-agent';
 import {
   stripTerminalSequences,
   truncateToWidth,
+  visibleWidth,
   wrapTextWithAnsi,
 } from '@earendil-works/pi-tui';
 import type {
@@ -20,8 +21,9 @@ import {
 import { cachedComponent } from '../shared/cache.ts';
 import type { IconMode, ThemeConfig, ToolDensity } from '../shared/config.ts';
 import { formatDuration } from '../shared/duration.ts';
-import { resolveExpandHint } from '../shared/expand-hint.ts';
+import { fitExpandHint, resolveExpandHint } from '../shared/expand-hint.ts';
 import { frames, icon, statusIcon } from '../shared/icons.ts';
+import { toolTimestamp } from '../timestamps/tool.ts';
 import { getBorderTone } from '../tools/border.ts';
 import { renderBox } from '../tools/box.ts';
 import {
@@ -133,6 +135,7 @@ function compactCard(
   mode: IconMode,
   density: Exclude<ToolDensity, 'frame'>,
   owner: object,
+  timestamp: string | undefined,
 ): string[] {
   if (options.part === 'start') return [];
   const state = compactCardState(options);
@@ -170,6 +173,7 @@ function compactCard(
           : undefined,
         ...(state === 'running' ? [] : terminalTail.map(plain)),
       ],
+      timestamp,
       frame: options.context?.state?.animationFrame,
       continuation: firstLine,
       errorLine: firstLine,
@@ -186,8 +190,9 @@ function card(
   theme: RenderKitTheme,
   options: RenderCardOptions,
   width: number,
-  toolFooter: NonNullable<ThothRenderKit['toolFooter']>,
+  owner: object,
   mode: IconMode,
+  timestamp: string | undefined,
 ): string[] {
   const safeWidth = Math.max(0, Math.floor(width));
   if (safeWidth <= 0) return [];
@@ -198,14 +203,20 @@ function card(
       options.wrap ? wrapTextWithAnsi(row, bodyWidth) : [row],
     );
   };
+  const suffix = timestampSuffix(theme, mode, timestamp);
   let footer = options.footer ?? '';
   if (options.footer === undefined && options.status) {
     footer = options.context
-      ? toolFooter(theme, {
-          status: options.status,
-          context: options.context,
-          summary: options.summary,
-        })
+      ? toolFooter(
+          theme,
+          {
+            status: options.status,
+            context: options.context,
+            summary: options.summary,
+          },
+          mode,
+          owner,
+        ) + suffix
       : statusGlyph(theme, options.status, mode);
   } else if (
     options.status &&
@@ -218,6 +229,7 @@ function card(
   }
   const body = rows(options.body);
   const ellipsis = icon('ellipsis', mode);
+  footer = fitStampedFooter(footer, suffix, safeWidth, ellipsis);
   const borderState = {
     isError: options.isError,
     isSuccess: options.isSuccess === true,
@@ -291,6 +303,81 @@ export function toolFooter(
   return parts.join(theme.fg('dim', ` ${icon('separator', mode)} `));
 }
 
+function timestampSuffix(
+  theme: RenderKitTheme,
+  mode: IconMode,
+  timestamp: string | undefined,
+): string {
+  return timestamp
+    ? theme.fg('dim', ` ${icon('separator', mode)} `) +
+        theme.fg('dim', timestamp)
+    : '';
+}
+
+function fitStampedFooter(
+  footer: string,
+  suffix: string,
+  width: number,
+  ellipsis: string,
+): string {
+  // Frame bottom needs eight columns for corners, spaces and border strokes.
+  const room = width <= 4 ? width : Math.max(1, width - 8);
+  if (!suffix || !footer.endsWith(suffix) || visibleWidth(footer) <= room)
+    return footer;
+  return fitExpandHint(footer.slice(0, -suffix.length), room, ellipsis);
+}
+
+/** Footer for theme renderers that draw their own frame, rather than using kit.card. */
+export function framedToolFooter(
+  theme: RenderKitTheme,
+  options: RenderToolFooterOptions,
+  config: ThemeConfig,
+  width: number,
+): string {
+  const base = toolFooter(theme, options, config.icons);
+  const suffix = timestampSuffix(
+    theme,
+    config.icons,
+    toolTimestamp(config, options.context),
+  );
+  return fitStampedFooter(
+    base + suffix,
+    suffix,
+    width,
+    icon('ellipsis', config.icons),
+  );
+}
+
+/** Leave pending call frames unchanged unless a persisted call time exists. */
+export function framedToolCallFooter(
+  theme: RenderKitTheme,
+  context: RenderToolFooterOptions['context'],
+  config: ThemeConfig,
+  width: number,
+): string | undefined {
+  if (context?.executionStarted && context.isPartial) {
+    return framedToolFooter(
+      theme,
+      { status: 'running', context },
+      config,
+      width,
+    );
+  }
+  const suffix = timestampSuffix(
+    theme,
+    config.icons,
+    toolTimestamp(config, context),
+  );
+  if (!suffix) return;
+  const base = statusGlyph(theme, 'pending', config.icons);
+  return fitStampedFooter(
+    base + suffix,
+    suffix,
+    width,
+    icon('ellipsis', config.icons),
+  );
+}
+
 /** Theme primitives exposed structurally; producers never import this package. */
 export function createRenderKit(
   owner: object,
@@ -304,18 +391,22 @@ export function createRenderKit(
     typeof settings === 'string'
       ? density
       : (settings.tools.collapsed ?? 'frame');
-  const ownedToolFooter: NonNullable<ThothRenderKit['toolFooter']> = (
-    theme,
-    options,
-  ) => toolFooter(theme, options, getMode(), owner);
-
+  const getTimestamp = (context: RenderToolFooterOptions['context']) =>
+    typeof settings === 'string' ? undefined : toolTimestamp(settings, context);
   return {
     version: 1,
     ...(resolveToolRenderers ? { resolveToolRenderers } : {}),
-    toolFooter: ownedToolFooter,
+    toolFooter(theme, options) {
+      const mode = getMode();
+      return (
+        toolFooter(theme, options, mode, owner) +
+        timestampSuffix(theme, mode, getTimestamp(options.context))
+      );
+    },
     card(theme, options, width) {
       const mode = getMode();
       const currentDensity = getDensity();
+      const timestamp = getTimestamp(options.context);
       if (
         currentDensity !== 'frame' &&
         options.surface === 'tool' &&
@@ -328,12 +419,13 @@ export function createRenderKit(
           mode,
           currentDensity,
           owner,
+          timestamp,
         );
       }
       if (options.footer !== undefined && options.context && options.status) {
         syncElapsedTicker(options.context, owner, options.status);
       }
-      return card(theme, options, width, ownedToolFooter, mode);
+      return card(theme, options, width, owner, mode, timestamp);
     },
     collapse(theme, rows, options = {}) {
       const mode = getMode();
@@ -380,7 +472,7 @@ export function createRenderKit(
         elapsedMs,
         elapsed,
         text: running
-          ? ownedToolFooter(theme, { status, elapsedMs, context })
+          ? toolFooter(theme, { status, elapsedMs, context }, mode, owner)
           : [theme.fg(role, label), elapsed ? theme.fg('dim', elapsed) : '']
               .filter(Boolean)
               .join(theme.fg('dim', ` ${icon('separator', mode)} `)),

@@ -4,7 +4,7 @@ import type {
   ToolRenderResultOptions,
 } from '@earendil-works/pi-coding-agent';
 import { detachRenderContext } from '@thoth-agents/pi-core';
-import { toolFooter } from '../render-kit/index.ts';
+import { framedToolCallFooter, framedToolFooter } from '../render-kit/index.ts';
 import { settingsComponent } from '../shared/cache.ts';
 import type { ThemeConfig } from '../shared/config.ts';
 import { expandHintSuffix } from '../shared/expand-hint.ts';
@@ -121,10 +121,12 @@ export function createCustomEditTool(cwd: string, config: ThemeConfig) {
 
         const comp = createComponent((width: number) => {
           const safeWidth = Math.max(0, width);
-          const footer =
-            context?.executionStarted && context.isPartial
-              ? toolFooter(theme, { status: 'running', context }, config.icons)
-              : undefined;
+          const footer = framedToolCallFooter(
+            theme,
+            context,
+            config,
+            safeWidth,
+          );
           const title = `${theme.fg('accent', editIcon)} ${theme.bold ? theme.bold(theme.fg('toolTitle', 'Edit')) : theme.fg('toolTitle', 'Edit')} ${theme.fg('accent', icon)} ${theme.fg('text', filePath)}`;
 
           if (hasToolResult(context)) {
@@ -222,7 +224,7 @@ export function createCustomEditTool(cwd: string, config: ThemeConfig) {
               ),
               ...renderFrameBottom(
                 theme,
-                toolFooter(theme, footerOptions, config.icons),
+                framedToolFooter(theme, footerOptions, config, safeWidth),
                 safeWidth,
                 borderTone,
               ),
@@ -243,13 +245,14 @@ export function createCustomEditTool(cwd: string, config: ThemeConfig) {
             removals > 0
               ? theme.fg('toolDiffRemoved', `-${removals}`)
               : theme.fg('dim', '-0');
-          const footer = toolFooter(
+          const footer = framedToolFooter(
             theme,
             {
               ...footerOptions,
               summary: [`${addedStr} ${removedStr}`, '1 file'],
             },
-            config.icons,
+            config,
+            safeWidth,
           );
 
           if (diffLines.length === 0) {

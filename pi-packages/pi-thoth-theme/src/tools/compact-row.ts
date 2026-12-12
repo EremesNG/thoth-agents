@@ -28,6 +28,8 @@ export interface CompactRowInput {
   summary?: string;
   /** Dim tail parts (elapsed, exit, counts); empty parts are skipped. */
   tail?: readonly (string | undefined)[];
+  /** Call time, the last dim tail part (first tail part dropped). */
+  timestamp?: string;
   /** `ElapsedRenderState.animationFrame`, for the running glyph. */
   frame?: unknown;
   /** First meaningful output line; shown by `compact` only, on a success card. */
@@ -123,7 +125,7 @@ export function buildCompactRows(
       : theme.fg('toolTitle', title)
     : '';
   const glyph = statusGlyph(theme, state, mode, input.frame);
-  const tailParts = (input.tail ?? [])
+  const tailParts = [...(input.tail ?? []), input.timestamp]
     .map(clean)
     .filter(Boolean)
     .map((part) => styleTail(theme, part));

@@ -14,6 +14,7 @@ import {
   type ThemeConfig,
   type ThemeConfigPatch,
   type ToolDensity,
+  timestampsEnabled,
 } from '../shared/config.ts';
 
 const ICON_MODES: readonly IconMode[] = ['nerd', 'unicode', 'ascii'];
@@ -36,6 +37,7 @@ export interface ThemeSettingsDraft {
   animation: AnimationLevel;
   density: ToolDensity;
   cacheExpiry: { enabled: boolean; ttlMinutes: number };
+  timestamps: boolean;
   modules: Record<ModuleKey, boolean>;
 }
 
@@ -77,6 +79,7 @@ export function draftFromConfig(config: ThemeConfig): ThemeSettingsDraft {
       enabled: config.cacheExpiry?.enabled !== false,
       ttlMinutes: config.cacheExpiry?.ttlMinutes ?? DEFAULT_CACHE_TTL_MINUTES,
     },
+    timestamps: timestampsEnabled(config),
     modules: {
       statusLine: config.statusLine.enabled,
       inputBox: config.inputBox?.enabled !== false,
@@ -102,6 +105,8 @@ export function patchFromDraft(
   if (draft.cacheExpiry.ttlMinutes !== initial.cacheExpiry.ttlMinutes)
     cache.ttlMinutes = draft.cacheExpiry.ttlMinutes;
   if (Object.keys(cache).length) patch.cacheExpiry = cache;
+  if (draft.timestamps !== initial.timestamps)
+    patch.timestamps = { enabled: draft.timestamps };
   for (const [key] of MODULES) {
     if (draft.modules[key] === initial.modules[key]) continue;
     if (key === 'tools')
@@ -153,6 +158,11 @@ export function createThemeSettingsPanel(
       id: 'cache:ttl',
       label: `${'Cache TTL'.padEnd(LABEL_WIDTH)}  ‹ ${draft.cacheExpiry.ttlMinutes}m ›`,
       dirty: draft.cacheExpiry.ttlMinutes !== initial.cacheExpiry.ttlMinutes,
+    },
+    {
+      id: 'timestamps',
+      label: `${draft.timestamps ? '[x]' : '[ ]'} Timestamps`,
+      dirty: draft.timestamps !== initial.timestamps,
     },
     ...MODULES.map(([id, label]) => ({
       id: `module:${id}`,
@@ -211,6 +221,11 @@ export function createThemeSettingsPanel(
         const id = selectedId();
         if (id === 'cache:enabled') {
           draft.cacheExpiry.enabled = !draft.cacheExpiry.enabled;
+          editor.invalidate();
+          return;
+        }
+        if (id === 'timestamps') {
+          draft.timestamps = !draft.timestamps;
           editor.invalidate();
           return;
         }

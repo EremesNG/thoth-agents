@@ -127,6 +127,7 @@ export function createCodemodeRenderer(config: ThemeConfig): ToolRenderers {
                 theme,
                 {
                   title: theme.fg('toolTitle', 'codemode'),
+                  context,
                   footer: hasResult
                     ? ''
                     : renderToolFooter(kit, theme, { status, context }),
@@ -210,6 +211,7 @@ export function createCodemodeRenderer(config: ThemeConfig): ToolRenderers {
                 {
                   part: context?.state?.[CALL_COMPONENT] ? 'end' : 'full',
                   title: theme.fg('toolTitle', 'codemode'),
+                  context,
                   body: (bodyWidth) => {
                     if (calls.length === 0) {
                       return options.expanded

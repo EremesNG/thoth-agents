@@ -78,7 +78,7 @@ describe('theme settings panel', () => {
     const { text, press } = open();
     press(' ');
     expect(text()).toContain('pending: none');
-    press(DOWN, DOWN, DOWN, DOWN, DOWN, ' ', RIGHT, LEFT);
+    press(DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, ' ', RIGHT, LEFT);
     expect(text()).toContain('‹ nerd ›');
     expect(text()).toContain('[ ] Status line');
     expect(text()).toContain('[x] Input box');
@@ -122,7 +122,7 @@ describe('theme settings panel', () => {
 
   it('marks changed rows dirty', () => {
     const { text, press } = open();
-    press(DOWN, RIGHT, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, ' ');
+    press(DOWN, RIGHT, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, ' ');
     expect(text()).toContain('pending: 2 changes');
   });
 
@@ -133,6 +133,7 @@ describe('theme settings panel', () => {
       DOWN,
       DOWN,
       RIGHT,
+      DOWN,
       DOWN,
       DOWN,
       DOWN,

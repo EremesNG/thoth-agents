@@ -4,7 +4,7 @@ import type {
   ToolRenderResultOptions,
 } from '@earendil-works/pi-coding-agent';
 import { detachRenderContext } from '@thoth-agents/pi-core';
-import { toolFooter } from '../render-kit/index.ts';
+import { framedToolCallFooter, framedToolFooter } from '../render-kit/index.ts';
 import { settingsComponent } from '../shared/cache.ts';
 import type { ThemeConfig } from '../shared/config.ts';
 import { expandHintSuffix } from '../shared/expand-hint.ts';
@@ -81,10 +81,12 @@ export function createCustomReadTool(cwd: string, config: ThemeConfig) {
 
         const comp = createComponent((width: number) => {
           const safeWidth = Math.max(0, width);
-          const footer =
-            context?.executionStarted && context.isPartial
-              ? toolFooter(theme, { status: 'running', context }, config.icons)
-              : undefined;
+          const footer = framedToolCallFooter(
+            theme,
+            context,
+            config,
+            safeWidth,
+          );
           const title = `${theme.fg('accent', icon)} ${theme.bold ? theme.bold(theme.fg('toolTitle', 'Read')) : theme.fg('toolTitle', 'Read')} ${theme.fg('text', `${filePath}${range}`)}`;
 
           if (hasToolResult(context)) {
@@ -170,7 +172,12 @@ export function createCustomReadTool(cwd: string, config: ThemeConfig) {
         if (isErr) {
           return createComponent((width: number) => {
             const safeWidth = Math.max(0, width);
-            const footer = toolFooter(theme, footerOptions, config.icons);
+            const footer = framedToolFooter(
+              theme,
+              footerOptions,
+              config,
+              safeWidth,
+            );
             const errText = `${theme.fg('error', `${statusIcon('warning', config.icons)} `)}${theme.fg('error', textOutput || 'Failed to read file')}`;
             return [
               ...renderFrameRow(
@@ -193,7 +200,12 @@ export function createCustomReadTool(cwd: string, config: ThemeConfig) {
           const note = firstTextBlock?.text ?? 'Read image file';
           return createComponent((width: number) => {
             const safeWidth = Math.max(0, width);
-            const footer = toolFooter(theme, footerOptions, config.icons);
+            const footer = framedToolFooter(
+              theme,
+              footerOptions,
+              config,
+              safeWidth,
+            );
             return [
               ...renderFrameRow(
                 theme,
@@ -212,7 +224,12 @@ export function createCustomReadTool(cwd: string, config: ThemeConfig) {
 
         return createComponent((width: number) => {
           const safeWidth = Math.max(0, width);
-          const footer = toolFooter(theme, footerOptions, config.icons);
+          const footer = framedToolFooter(
+            theme,
+            footerOptions,
+            config,
+            safeWidth,
+          );
           if (!options?.expanded) {
             const summary = `${lineCount} ${lineCount === 1 ? 'line' : 'lines'}${expandHintSuffix(context, semanticIcon('separator', config.icons))}`;
             return [

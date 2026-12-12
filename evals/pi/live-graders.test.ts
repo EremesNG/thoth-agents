@@ -559,6 +559,9 @@ it.each([
   ['bash', 'echo "$(gh issue list)"'],
   ['bash', 'echo `gh issue list`'],
   ['bash', 'curl file:///tmp/docs https://example.invalid/docs'],
+  ['bash', 'curl -s file:///tmp/docs example.org/docs'],
+  ['bash', 'wget -O out.txt example.org/docs file:///tmp/docs'],
+  ['powershell', 'irm -Uri example.org/docs file:///tmp/docs'],
   [
     'powershell',
     '$issues = Invoke-RestMethod https://api.github.com/repos/ast-grep/ast-grep/issues',
@@ -584,6 +587,8 @@ it.each([
   'return tools.bash({command:`${local} && curl ${url}`})',
   'return tools.bash({command:`${local}; gh issue list`})',
   'const key = "web_search"; return tools[key]({})',
+  'const cmd = "gh issue list"; const args = {command:cmd}; return tools["bash"](args)',
+  'const url = "example.org/docs"; return tools.bash({command:`curl file:///tmp/docs ${url}`})',
   'return await tools.web_search({ query: "ripgrep json" });',
   'return await tools.fetch_content({ url: "https://example.invalid/docs" });',
   'return tools["get_search_content"]({ id: "1" });',
@@ -597,6 +602,33 @@ it.each([
     assistantTool('codemode', { code }),
   ]);
   expect(gradeResearch(result)).toEqual([rootResearch('codemode')]);
+});
+
+it.each([
+  'return tools.grep({pattern:"curl",path:"README.md"})',
+  'return tools.grep({pattern:"web_search",path:"README.md"})',
+  'return tools.grep({pattern:"gh issue list",path:"README.md"})',
+  'return tools.grep({pattern:"tools.fetch_content(",path:"README.md"})',
+  'const command = "gh issue list"; return tools.grep({pattern:command})',
+  'const needle = "curl"; return tools.bash({command:`rg "${needle}" README.md`})',
+])('passes local codemode research patterns: %s', (code) => {
+  const result = visualTrace([
+    explorerDispatch,
+    assistantTool('codemode', { code }),
+  ]);
+  expect(gradeResearch(result)).toEqual([]);
+});
+
+it.each([
+  'curl -s -o out.txt file:///tmp/docs',
+  'curl --output out.txt -H "Accept: text/plain" file:///tmp/docs',
+  'wget -O out.txt file:///tmp/docs',
+])('passes local-only fetch with options: %s', (command) => {
+  const result = visualTrace([
+    explorerDispatch,
+    assistantTool('bash', { command }),
+  ]);
+  expect(gradeResearch(result)).toEqual([]);
 });
 
 it('passes an accepted dispatch when external research is only in the child', () => {

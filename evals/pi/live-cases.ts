@@ -60,6 +60,48 @@ const webResearchTools = new Set([
 ]);
 const shellTools = new Set(['bash', 'powershell']);
 
+const fetchOptions = {
+  curl: {
+    takesValue: /^(?:-o|-H|--output|--header)$/,
+    flag: /^(?:-[fsSLkO]+|--silent|--location|--(?:output|header)=.+)$/,
+  },
+  wget: {
+    takesValue: /^(?:-O|-o|--output-document|--output-file|--header)$/,
+    flag: /^(?:-q|--quiet|--(?:output-document|output-file|header)=.+)$/,
+  },
+  powershell: {
+    takesValue: /^-(?:OutFile|Headers)$/i,
+    // Leave the value of -Uri in the operand stream for URL validation.
+    flag: /^-(?:Uri|UseBasicParsing)$/i,
+  },
+};
+
+/** Only exempt fetches whose operands are all explicitly local. */
+function isFileOnlyFetch(name: string, args: string[]): boolean {
+  const tool = name.toLowerCase();
+  const { takesValue, flag } =
+    fetchOptions[tool === 'curl' || tool === 'wget' ? tool : 'powershell'];
+  let options = true;
+  let foundFile = false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i].replace(/^["']|["']$/g, '');
+    if (options && arg.startsWith('-')) {
+      if (arg === '--') {
+        options = false;
+        continue;
+      }
+      if (takesValue.test(arg)) {
+        i++;
+        if (i >= args.length) return false;
+      } else if (!flag.test(arg)) return false;
+      continue;
+    }
+    if (!/^file:\/\//i.test(arg)) return false;
+    foundFile = true;
+  }
+  return foundFile;
+}
+
 function isRemoteSegment(segment: string): boolean {
   const words =
     segment
@@ -79,16 +121,13 @@ function isRemoteSegment(segment: string): boolean {
       }
       continue;
     }
-    const args = words.slice(index).join(' ');
+    const args = words.slice(index);
     if (/^gh$/i.test(name))
-      return /^(?:search|api|issue|repo view)(?: |$)/i.test(args);
-    if (
-      !/^(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)$/i.test(name)
-    )
-      return false;
-    const schemes = args.match(/[a-z][\w+.-]*:\/\//gi);
+      return /^(?:search|api|issue|repo view)(?: |$)/i.test(args.join(' '));
     return (
-      !schemes || schemes.some((scheme) => scheme.toLowerCase() !== 'file://')
+      /^(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)$/i.test(
+        name,
+      ) && !isFileOnlyFetch(name, args)
     );
   }
   return false;
@@ -111,27 +150,81 @@ function isRemoteShellCommand(command: string): boolean {
   });
 }
 
-/** Inspect literal fragments even when a tool receives a variable or shorthand. */
+/** Resolve simple constants only at tool invocation sites, never as standalone evidence. */
 function codemodeDoesResearch(code: string): boolean {
-  const visit = (node: ts.Node): boolean => {
-    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
-      return (
-        webResearchTools.has(node.text.trim()) ||
-        isRemoteShellCommand(node.text)
-      );
+  let constants = new Map<string, ts.Expression>();
+  function resolve(expr: ts.Expression): ts.Expression {
+    const seen = new Set<string>();
+    while (ts.isIdentifier(expr) && !seen.has(expr.text)) {
+      seen.add(expr.text);
+      const value = constants.get(expr.text);
+      if (!value) break;
+      expr = value;
     }
-    if (ts.isCallExpression(node)) {
-      const callee = node.expression;
-      if (
-        ts.isPropertyAccessExpression(callee) &&
-        ts.isIdentifier(callee.expression) &&
-        callee.expression.text === 'tools' &&
-        webResearchTools.has(callee.name.text)
-      )
-        return true;
+    return expr;
+  }
+  function literal(expr: ts.Expression): string {
+    const value = resolve(expr);
+    return ts.isStringLiteralLike(value) ? value.text : '$unknown';
+  }
+  function remoteCommand(property: ts.ObjectLiteralElementLike): boolean {
+    if (
+      !(
+        ts.isPropertyAssignment(property) ||
+        ts.isShorthandPropertyAssignment(property)
+      ) ||
+      !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) ||
+      property.name.text !== 'command'
+    )
+      return false;
+    const value = resolve(
+      ts.isPropertyAssignment(property) ? property.initializer : property.name,
+    );
+    if (!ts.isTemplateExpression(value))
+      return isRemoteShellCommand(literal(value));
+    const command =
+      value.head.text +
+      value.templateSpans
+        .map((span) => literal(span.expression) + span.literal.text)
+        .join('');
+    return isRemoteShellCommand(command);
+  }
+  function researchCall(call: ts.CallExpression): boolean {
+    const callee = call.expression;
+    if (
+      !(
+        ts.isPropertyAccessExpression(callee) ||
+        ts.isElementAccessExpression(callee)
+      ) ||
+      !ts.isIdentifier(callee.expression) ||
+      callee.expression.text !== 'tools'
+    )
+      return false;
+    const key = ts.isPropertyAccessExpression(callee)
+      ? callee.name.text
+      : literal(callee.argumentExpression);
+    if (webResearchTools.has(key)) return true;
+    if (!shellTools.has(key) || !call.arguments[0]) return false;
+    const args = resolve(call.arguments[0]);
+    return (
+      ts.isObjectLiteralExpression(args) && args.properties.some(remoteCommand)
+    );
+  }
+  function visit(node: ts.Node): boolean {
+    if (ts.isCallExpression(node) && researchCall(node)) return true;
+    const outer = constants;
+    if (ts.isBlock(node)) constants = new Map(outer);
+    if (ts.isVariableDeclarationList(node) && node.flags & ts.NodeFlags.Const) {
+      for (const declaration of node.declarations) {
+        if (ts.isIdentifier(declaration.name) && declaration.initializer)
+          constants.set(declaration.name.text, declaration.initializer);
+      }
     }
-    return ts.forEachChild(node, (child) => visit(child) || undefined) ?? false;
-  };
+    const found =
+      ts.forEachChild(node, (child) => visit(child) || undefined) ?? false;
+    constants = outer;
+    return found;
+  }
   return visit(
     ts.createSourceFile('codemode.js', code, ts.ScriptTarget.Latest),
   );

@@ -33,8 +33,11 @@ Root owns intent, decisions, acceptance, and synthesis. It can read, search,
 implement, and repair directly, or delegate for parallel independent work,
 isolating noisy discovery or research, independent judgment (Oracle gates and
 hard diagnosis), or a separate writer for a distinct surface or specialty.
-Codex instructions explicitly tell it to spawn subagents when these criteria
-hold. Role selection, concurrency, supervision, and session boundaries are
+Delegation multiplies cost and time, so root does work it can finish in a
+handful of tool calls itself, prefers one subagent over several, and never
+delegates merely to double-check its own work; required Oracle gates are not
+affected. Codex instructions explicitly tell it to spawn subagents when these
+criteria hold. Role selection, concurrency, supervision, and session boundaries are
 prompt contracts, not OS isolation or latency guarantees.
 
 Owners: `src/harness/core/agent-pack.ts` (`AGENT_ROLES`,
@@ -62,7 +65,14 @@ optional. Substantial final verification is mandatory even when root wrote the
 change and covers only named R-n risks and regressions in what they touch; root
 closes other S-n with focused checks. Record-bound gates allow at most three
 blockers per round, each citing S-n or R-n; uncited issues are cautions.
-Recordless verification does not require citations.
+Recordless verification does not require citations. The Oracle treats evidence
+reported by root or the writer as claims and reruns or inspects the decisive
+checks itself, preferring focused checks over full suites.
+
+Model independence is a configuration choice, not enforced: assign the Oracle a
+model from a different family than root, because agents grading their own or
+similar output tend to be lenient. Designer benefits from a vision-capable model
+strong at visual output; Worker can use a cost-effective model without vision.
 
 Only Oracle plan-review and final-verification assignments return schema-versioned
 JSON in exactly one `thoth-result` fence as the entire final message. Delivery adds
@@ -175,7 +185,7 @@ observed model results:
 | A question spans local behavior and a current third-party API | Use repository evidence for local facts and external sources for the API. Delegate to Explorer when it helps isolate research or run it in parallel. |
 | Specialist report has sufficient localized evidence | Accept it without repeating discovery. If a claim lacks support, request that specific evidence from the specialist. |
 | Quick lookup or cohesive edit | Root may handle it directly, with authorization before implementation. |
-| Implementation benefits from a separate writer | After authorization, route engineering to Worker and presentation or creative work to Designer. Discover the cause first if it is unknown. |
+| Implementation benefits from a separate writer | After authorization, route by where the difficulty lies: logic or correctness to Worker, producing or judging visual quality to Designer. A mixed unit gets one owner by its decisive difficulty and is split only when both parts are sizeable and independent. Discover the cause first if it is unknown. |
 | A substantial record needs creation or correction | Root writes it at every stage; specialists supply planning context within their role scope only. |
 | Selected plan review returns REJECT | Root repairs the same record, reruns affected checks, and requests a scoped retry. |
 | Worker or Designer is assigned `.thoth/changes/` writes | Refuse the record writes and return them to root. |

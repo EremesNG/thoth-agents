@@ -304,19 +304,22 @@ diff. Writers never approve their own work.
 | Explorer | Oracle |
 | :---: | :---: |
 | <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
-| **Finds the relevant evidence.** Uses the repository for project-owned facts and external sources for third-party or current API facts, distinguishing official guidance from community examples. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it. |
+| **Finds the relevant evidence.** Uses the repository for project-owned facts and external sources for third-party or current API facts, distinguishing official guidance from community examples. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it, rerunning or inspecting the decisive checks instead of trusting reported results. |
 
 ### Design and implementation
 
 | Designer | Worker |
 | :---: | :---: |
 | <img src="img/agents/designer.webp" width="150" alt="Hathor as the Designer"> | <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> |
-| **Owns presentation and creative work in any medium.** Implements UI/UX, TUI/CLI presentation, interaction and game feel, 3D, audio, and interface copy. | **Owns engineering of any size.** Implements authoritative rules even in UI code, including validation, allowed ranges, data and state, persistence, networking, and builds. |
+| **Takes work whose difficulty is visual quality.** Produces or judges UI/UX, TUI/CLI presentation, interaction and game feel, 3D, assets, audio, and interface copy. | **Takes work whose difficulty is logic or correctness.** Implements authoritative rules even in UI code, including validation, allowed ranges, data and state, persistence, networking, and builds. |
 
-When delegating, route by what owns the behavior, not by the symptom or file:
-on-screen drag clamping goes to Designer; the authoritative allowed range goes
-to Worker. Find the cause before assigning a writer, and split mixed work at an
-agreed interface.
+When delegating, route by where the difficulty lies, not by the symptom or
+file: polishing on-screen drag feel goes to Designer; enforcing the
+authoritative allowed range goes to Worker. A mixed unit gets one owner chosen
+by its decisive difficulty; split it at an agreed interface only when both parts
+are sizeable and independent. Find the cause before assigning a writer.
+Delegation multiplies cost and time, so the Orchestrator does work it can finish
+in a handful of tool calls itself.
 
 Explorer and Oracle are read-only. Implementation work has one writer per area;
 independent areas can proceed in parallel when the harness supports it.
@@ -388,6 +391,11 @@ session → project pin → global active → read-only `default`. Profiles live
 `<project>/.opencode/thoth/profiles.json`; the CLI manages global profiles only.
 Other harnesses use their own model configuration and capability rules. In
 Claude Code, Explorer defaults to `sonnet` with `medium` effort.
+
+When choosing role models, give the Oracle a model from a different family than
+the Orchestrator so independent review does not share the writer's blind spots;
+give Designer a vision-capable model that is strong at visual output (frontend,
+3D, assets); and give Worker a cost-effective model, which does not need vision.
 
 In OpenCode, `/subagents-tools` edits global/project allow/ask/deny overrides for
 the four specialists, independently of model profiles. Project rules layer on

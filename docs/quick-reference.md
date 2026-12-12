@@ -57,9 +57,14 @@ block. Work execution never calls either CLI.
 | --- | --- | --- |
 | `orchestrator` | adaptive root | Agreement, dependency shaping, acceptance, recovery and final synthesis |
 | `explorer` | read-only | Uncertain repository behavior and third-party or current API/version facts |
-| `oracle` | read-only | Optional plan review and independent, risk-scoped final judgment for substantial work |
-| `designer` | writer | Material UI/UX, interaction, accessibility, visual quality, and creative/artistic work |
-| `worker` | writer | Engineering implementation, including coupled, edge-case-heavy, or high-risk changes |
+| `oracle` | read-only | Optional plan review and independent, risk-scoped final judgment for substantial work; rechecks decisive evidence itself |
+| `designer` | writer | Work whose difficulty is producing or judging visual quality: UI/UX, interaction, accessibility, motion, 3D/assets, creative work |
+| `worker` | writer | Work whose difficulty is logic or correctness, including coupled, edge-case-heavy, or high-risk changes |
+
+A mixed unit gets one owner by its decisive difficulty; split it only when both
+parts are sizeable and independent. Suggested models: Oracle from a different
+family than the orchestrator, a vision-capable visually strong model for Designer,
+and a cost-effective model for Worker.
 
 ## Workflow
 

@@ -36,7 +36,11 @@ hard diagnosis), or a separate writer for a distinct surface or specialty.
 Delegation multiplies cost and time, so root does work it can finish in a
 handful of tool calls itself, prefers one subagent over several, and never
 delegates merely to double-check its own work; required Oracle gates are not
-affected. Codex instructions explicitly tell it to spawn subagents when these
+affected. Two decision moments make this concrete: before discovery that would
+walk unfamiliar or third-party code beyond a handful of reads, root prefers
+Explorer; before the first implementation edit or writer dispatch, root states
+its classification and plan, with the decisive-difficulty specialist as default
+owner unless a handful of tool calls suffices or the user directs direct work. Codex instructions explicitly tell it to spawn subagents when these
 criteria hold. Role selection, concurrency, supervision, and session boundaries are
 prompt contracts, not OS isolation or latency guarantees.
 

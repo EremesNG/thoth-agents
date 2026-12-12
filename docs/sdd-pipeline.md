@@ -23,9 +23,13 @@ missing fact, or secret. Cancellation, denial, and `Stop` prevail.
 Use the resume test: **small** only if a new session could resume from the
 original request and `git diff` alone and risk is contained. Otherwise the
 change is **substantial**. Any named high risk forces substantial; file count
-never classifies. Before delegating or implementing small work, root states a
-brief in-session plan (scope, owner, focused checks); there is no persistent
-record or separate plan or archive phase. Material changes in intent, scope, or
+never classifies. Before the first implementation edit or writer dispatch, root
+states its classification with the resume-test reason and the plan (scope,
+owner, focused checks). The owner defaults to the specialist matching the
+decisive difficulty unless the remaining work fits a handful of tool calls or
+the user directs direct work; root explains when it keeps larger work. Small
+work keeps this brief plan in session, with no persistent record or separate
+plan or archive phase. Read-only answers and quick lookups need no checkpoint. Material changes in intent, scope, or
 risk reopen understanding, classification, and any necessary planning.
 
 ## Plan in one substantial-change record

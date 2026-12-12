@@ -242,8 +242,8 @@ describe('canonical agent routing', () => {
       expect(surface.root).toContain(
         'Await accepted fresh upstream results for dependent work',
       );
-      expect(surface.root).toContain(
-        'dispatch all independent ready units within native capacity before waiting',
+      expect(surface.root).toMatch(
+        /dispatch all independent ready units within native capacity before waiting/i,
       );
     }
   });
@@ -299,9 +299,7 @@ describe('canonical agent routing', () => {
       decision: { kind: 'direct-retention', expected: 'orchestrator' },
     });
     for (const { harness, root } of renderRoutingSurfaces()) {
-      expect(root, harness).toMatch(
-        /directly, e\.g\. a quick lookup or small edit/i,
-      );
+      expect(root, harness).toMatch(/directly[^.]*handful of tool calls/i);
     }
   });
 
@@ -317,9 +315,11 @@ describe('canonical agent routing', () => {
 
   test('does not route planning authorship to implementation specialists', () => {
     for (const surface of renderRoutingSurfaces()) {
-      expect(surface.root).toMatch(/root alone writes and validates records/i);
       expect(surface.root).toMatch(
-        /planning specialists supply context within role scope, not SDD edits/i,
+        /root alone writes(?: and |\/)validates records/i,
+      );
+      expect(surface.root).toMatch(
+        /planning specialists.*in-scope context only/i,
       );
     }
   });

@@ -1,3 +1,5 @@
+import { DELEGATION_COST_RULE } from './agent-pack';
+
 export type SddUnderstandingPhaseId = 'explore' | 'resolve';
 export type SddClassification = 'small' | 'substantial';
 export type SddIntent =
@@ -200,6 +202,7 @@ export const SDD_PHASE_PROTOCOLS = [
     instructions: [
       'Inspect repository evidence in proportion to the request to identify behavior, constraints, risks, and safe assumptions.',
       'Root owns completing understanding and acceptance and may gather evidence directly or delegate when worthwhile.',
+      DELEGATION_COST_RULE,
       'Give each evidence assignment one precise question and result. Independent questions may run in parallel within native capacity; dependent questions wait until the upstream output is accepted by root. Do not duplicate discovery.',
       'Complete this phase before resolving uncertainty. No document, agent, or interview is forced in this phase.',
     ],
@@ -306,6 +309,7 @@ export const SDD_PHASE_PROTOCOLS = [
       'For small work, root states a brief in-session plan (scope, owner, focused verification) before delegation or implementation; no record and no separate plan phase.',
       'Implementation writers start only after authorization; never write .thoth/changes/ records.',
       'Root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a separate writer for a distinct surface. Route delegated implementation to Worker for engineering or Designer for presentation or creative work.',
+      DELEGATION_COST_RULE,
       'Explicit direct-work or no-delegation instructions win. Preserve operator-selected model and effort. Use one writer per mutable surface.',
       'Work only from accepted inputs and named dependencies within the assigned outcome and interface boundaries.',
       'Return bounded progress for root acceptance before dependent work starts.',

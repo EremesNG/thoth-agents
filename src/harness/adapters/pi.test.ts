@@ -22,7 +22,7 @@ describe('Pi adapter', () => {
     );
     expect(root).toMatch(/Root:.*work directly.*delegate when/i);
     expect(block).toContain('Delegate when worthwhile:');
-    expect(block).toMatch(/directly, e\.g\. a quick lookup or small edit/i);
+    expect(block).toMatch(/directly[^.]*handful of tool calls/i);
   });
   test.each([
     ['provider/custom-model', 'provider/custom-model'],

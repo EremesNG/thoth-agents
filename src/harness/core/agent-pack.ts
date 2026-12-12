@@ -223,6 +223,9 @@ export const AGENT_ROLES = [
   },
 ] as const satisfies readonly AgentRoleContract[];
 
+export const DELEGATION_COST_RULE =
+  'Delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.';
+
 const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   eligibleOwners: ['orchestrator', 'designer', 'worker'],
   workflowIndependent: true,
@@ -230,15 +233,14 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   rootIdentity:
     'Root: own intent, decisions, acceptance and synthesis. Work directly or delegate when it helps.',
   recordAuthorship:
-    'Root alone writes and validates records; planning specialists supply context within role scope, not SDD edits.',
+    'Root alone writes/validates records and keeps reviewed commits; planning specialists: in-scope context only.',
   delegationCriteria: [
-    'Parallel independent work.',
-    'Isolate noisy discovery/research to protect root context.',
-    'Independent judgment: Oracle gates and difficult diagnosis.',
-    'Separate writer for a distinct surface.',
+    'parallel independent work',
+    'isolate large/noisy context',
+    'independent judgment (Oracle gates, hard diagnosis)',
+    'distinct-surface writer',
   ],
-  directWork:
-    'Otherwise read, search, implement or repair directly, e.g. a quick lookup or small edit. Root keeps reviewed commits.',
+  directWork: DELEGATION_COST_RULE,
   writerRouting: [
     'Find the cause first. Route by behavior ownership, not symptom/file.',
     'Split mixed presentation/engineering at an agreed interface. User/root spec sets system/game rules & balance; Worker implements.',
@@ -246,7 +248,7 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   evidenceHandling: ['Reuse anchored evidence; ask for gaps.'],
   delegationFailure: ['Report failed delegation.'],
   userDirection:
-    'Honor explicit direct-work or no-delegation instructions; preserve operator-selected model/effort.',
+    'Honor explicit direct work/no delegation; keep operator-selected model/effort.',
   insufficientSignals: [
     'workflow persistence choice',
     'file count or an additional targeted search alone',
@@ -258,7 +260,7 @@ export function getImplementationOwnershipInstructions(
   policy: ImplementationOwnershipPolicy,
 ): string[] {
   return [
-    `Delegate when worthwhile:\n  - ${policy.delegationCriteria.join('\n  - ')}`,
+    `Delegate when worthwhile: ${policy.delegationCriteria.join('; ')}.`,
     policy.directWork,
     policy.userDirection,
     ...policy.writerRouting,
@@ -275,12 +277,12 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
     decisions: {
       unitOutcome: 'One independently acceptable outcome per unit',
       unitEnvelope:
-        'Assign entrypoints, inputs/output, owned writes/interfaces, focused checks/pass evidence and return/stop; SKILLS (name + absolute `SKILL.md` path or `none`); MEMORY (`none`/`recall`/`observe`), verified project/root session identity verbatim or `unavailable`',
+        'Entrypoints, inputs/output, owned writes/interfaces, focused checks/pass evidence, return/stop; SKILLS (name + absolute `SKILL.md` path or `none`); MEMORY (`none`/`recall`/`observe`), verified project/root session identity verbatim or `unavailable`',
       phaseSplitting: 'split separate outcomes, not cohesive edits',
       scopeGrowth: 'return gaps/conflicts/scope growth before expanding',
       dependency: 'Await accepted fresh upstream results for dependent work',
       readyDispatch:
-        'Parallel: dispatch all independent ready units within native capacity before waiting',
+        'Dispatch all independent ready units within native capacity before waiting',
     },
   },
   specialistDirectory: [

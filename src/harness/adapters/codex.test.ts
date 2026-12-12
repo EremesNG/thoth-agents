@@ -48,7 +48,7 @@ describe('Codex adapter v0.3', () => {
     );
     expect(root).toMatch(/Root:.*work directly.*delegate when/i);
     expect(block).toContain('Delegate when worthwhile:');
-    expect(block).toMatch(/directly, e\.g\. a quick lookup or small edit/i);
+    expect(block).toMatch(/directly[^.]*handful of tool calls/i);
   });
   test('reports Codex capabilities and instruction-level boundaries', () => {
     expect(codexAdapter.id).toBe('codex');

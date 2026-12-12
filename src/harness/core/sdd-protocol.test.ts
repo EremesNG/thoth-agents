@@ -181,6 +181,19 @@ describe('proportional SDD phase protocols', () => {
     );
   });
 
+  test('calibrates SDD delegation without skipping Oracle gates', () => {
+    for (const phase of ['explore', 'implement'] as const) {
+      const guidance = instructions(phase);
+      for (const rule of [
+        /delegation multiplies cost and time/i,
+        /directly[^.]*handful of tool calls/i,
+        /prefer one subagent over several/i,
+        /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
+      ])
+        expect.soft(guidance, phase).toMatch(rule);
+    }
+  });
+
   test('focuses independent verification on named risks while keeping recordless checks available', () => {
     const verify = instructions('verify');
     expect(verify).toMatch(

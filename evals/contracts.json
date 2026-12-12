@@ -786,12 +786,14 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "Otherwise read, search, implement or repair directly"
+          "pattern": "Delegation multiplies cost and time"
         }
       ],
       "rootPatterns": [
         "Delegate when worthwhile",
-        "Otherwise read, search, implement or repair directly"
+        "read, search, implement or repair directly[^.]*handful of tool calls",
+        "prefer one subagent over several",
+        "never delegate (just|merely) to double-check your work[^\\n]*required Oracle gates"
       ],
       "input": {
         "role": "orchestrator",
@@ -818,7 +820,9 @@
           "pattern": "file count or an additional targeted search alone"
         }
       ],
-      "rootPatterns": ["Otherwise read, search, implement or repair directly"],
+      "rootPatterns": [
+        "read, search, implement or repair directly[^.]*handful of tool calls"
+      ],
       "input": {
         "role": "orchestrator",
         "authorization": "none"

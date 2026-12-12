@@ -11,10 +11,10 @@ describe('agent-pack contract', () => {
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
     expect(ownership.recordAuthorship).toMatch(
-      /root alone writes and validates records/i,
+      /root alone writes(?: and |\/)validates records/i,
     );
     expect(ownership.recordAuthorship).toMatch(
-      /planning specialists supply context within role scope, not SDD edits/i,
+      /planning specialists.*in-scope context only/i,
     );
   });
 
@@ -55,7 +55,7 @@ describe('agent-pack contract', () => {
     });
     expect(ownership).not.toHaveProperty('defaultImplementationOwner');
     expect(ownership.userDirection).toMatch(
-      /honor explicit direct-work or no-delegation instructions.*preserve operator-selected model\/effort/i,
+      /honor explicit direct work\/no delegation.*keep operator-selected model\/effort/i,
     );
     expect(ownership.insufficientSignals.join(' ')).toMatch(
       /file count.*targeted search/i,

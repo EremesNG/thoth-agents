@@ -42,7 +42,7 @@ describe('Claude Code adapter v0.3', () => {
     );
     expect(root).toMatch(/Root:.*work directly.*delegate when/i);
     expect(block).toContain('Delegate when worthwhile:');
-    expect(block).toMatch(/directly, e\.g\. a quick lookup or small edit/i);
+    expect(block).toMatch(/directly[^.]*handful of tool calls/i);
   });
   test('reports enforcement gaps truthfully', () => {
     expect(claudeCodeAdapter.id).toBe('claude');

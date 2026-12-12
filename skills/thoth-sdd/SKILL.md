@@ -53,11 +53,13 @@ Implementation writers start only after authorization and never write
 `.thoth/changes/`.
 
 Root owns user intent, scope, material decisions, understanding, classification,
-and final acceptance. Root may gather evidence directly or delegate when worthwhile.
-Delegate for parallel independent work, context isolation, independent judgment,
-or a separate writer for a distinct surface. Root may implement directly; when
-delegating, choose Worker for engineering or Designer for presentation or
-creative work. Root keeps reviewed commits.
+and final acceptance. Root may work directly or delegate when worthwhile:
+parallel independent work, context isolation, independent judgment, or a separate
+writer for a distinct surface. Delegation multiplies cost and time: read, search,
+implement or repair directly if a handful of tool calls suffices. Prefer one
+subagent over several. Never delegate just to double-check your work; required
+Oracle gates apply. When delegating implementation, choose Worker for engineering
+or Designer for presentation or creative work. Root keeps reviewed commits.
 Explicit direct-work or no-delegation instructions win. Preserve operator-selected
 model and effort, including max. Keep one writer per mutable surface.
 

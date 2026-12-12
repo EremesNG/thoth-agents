@@ -366,7 +366,7 @@ describe('AI-first prompt rendering', () => {
   )('keeps planning authorship with root in %s', (_harness, render) => {
     const prompt = render();
     expect(prompt).toMatch(
-      /root alone writes and validates records; planning specialists supply context within role scope, not SDD edits/i,
+      /root alone writes(?: and |\/)validates records.*planning specialists.*in-scope context only/i,
     );
     expect(prompt).toMatch(/plan REJECT: root fixes record and rechecks/i);
     expect(prompt).toContain(
@@ -461,17 +461,20 @@ describe('AI-first prompt rendering', () => {
     expect.soft(block).toMatch(/delegate when worthwhile/i);
     for (const criterion of [
       /parallel independent work/i,
-      /isolate noisy discovery\/research to protect root context/i,
-      /independent judgment.*Oracle gates.*difficult diagnosis/i,
-      /separate writer for a distinct surface/i,
-      /read, search, implement or repair directly/i,
+      /isolate.*large\/noisy context/i,
+      /independent judgment.*Oracle gates.*(?:hard|difficult) diagnosis/i,
+      /(?:distinct.surface writer|separate writer for a distinct surface)/i,
+      /delegation multiplies cost and time/i,
+      /read, search, implement or repair directly[^.]*handful of tool calls/i,
+      /prefer one subagent over several/i,
+      /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
       /reuse anchored evidence.*ask for gaps/i,
     ])
       expect.soft(block).toMatch(criterion);
     for (const obsolete of [
       /specialists execute by default|specialist-default|director-default/i,
       /Explorer before root read|before first read\/search\/shell|unknown cause\/owner.*Explorer first/i,
-      /two fragments|~200 code lines|direct consultation/i,
+      /two fragments|~200 code lines|direct consultation|\b(?:at most|up to)\s+\d+\s+(?:tool calls|lines|fragments)\b/i,
       /literal edit:|user-supplied exact old→new|one literal old-text search|direct-work exceptions/i,
     ])
       expect
@@ -486,7 +489,9 @@ describe('AI-first prompt rendering', () => {
       /<sdd-workflow>([\s\S]*?)<\/sdd-workflow>/,
     )?.[1];
     for (const rule of [
-      /Mandatory final verification:.*substantial work, even if root wrote it,.*read-only/i,
+      /substantial ready:.*review plan, then implement if OKAY.*conditional consent on valid OKAY/i,
+      /plan review is not final verification/i,
+      /Mandatory final verification:.*substantial work, even if root wrote it,.*read-only Oracle/i,
       /first judgment of each gate uses a fresh independent Oracle/i,
       /after any gate repair.*independent retry.*prior findings ledger and repair-diff regressions/i,
       /Same-gate retry may use.*prior.*if resumable; otherwise give a fresh Oracle the ledger/i,
@@ -572,11 +577,9 @@ describe('AI-first prompt rendering', () => {
     ROOT_RENDERERS,
   )('bounds execution without overriding operator effort in %s', (_harness, render) => {
     const prompt = render();
-    expect(prompt).toMatch(/root keeps reviewed commits/i);
-    expect(prompt).toMatch(
-      /honor explicit direct-work or no-delegation instructions/i,
-    );
-    expect(prompt).toMatch(/preserve operator-selected model\/effort/i);
+    expect(prompt).toMatch(/root[^.\n]*keeps reviewed commits/i);
+    expect(prompt).toMatch(/honor explicit direct work\/no delegation/i);
+    expect(prompt).toMatch(/keep operator-selected model\/effort/i);
     expect(prompt).toMatch(
       /native attention\/missed milestone\/two stalls: inspect; steer, narrow or stop/i,
     );
@@ -629,7 +632,7 @@ describe('AI-first prompt rendering', () => {
     for (const field of [
       'One independently acceptable outcome per unit',
       'split separate outcomes, not cohesive edits',
-      'entrypoints, inputs/output, owned writes/interfaces, focused checks/pass evidence and return/stop',
+      'Entrypoints, inputs/output, owned writes/interfaces, focused checks/pass evidence, return/stop',
       'SKILLS (name + absolute `SKILL.md` path or `none`)',
       'Missing required skill paths block dispatch',
       'MEMORY (`none`/`recall`/`observe`), verified project/root session identity verbatim or `unavailable`',
@@ -1258,7 +1261,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "3e1b81a0904af2bc4adca07ac93d0d72dcf7c67b1035e1633fdc8868cb167964",
+          "6fb1b81c44e7fa45790b238cce7320f7815d5f752bd71a5c2a32fa8169f33cd7",
           "7e406b829ba762a8265383a23fc58062271783089f398dd9d7ddec3ac9743861",
           "060bf2f678ccc35276a3c506e38686302390096306d3e4583bcdd69b8202b3be",
           "978fba82acbd042845aadac005d9c9ae70a685a2b9865e3d721eb0424ed30ea9",
@@ -1268,7 +1271,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "5d5d8b4a83a3038050d9286b771e1c7c2ab1281a0857f6ca2ac0f0d9b618cfbd",
+          "1449b8fb11cbd6af18898d3fc6f4b55e517a94439bb237c317794fa8f0e36ac6",
           "ba74604c669cff6c89e489e78428544d0526666c96408d03aafcae89ebc0754c",
           "3ca614c111006c1f6a8c2c46dc2c046f322daec1f6097577deb1cde349f2cdfb",
           "241719ccbca280b039976c3f1539650a3e80891666a2606a3987d4dbac59d9c5",
@@ -1278,7 +1281,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "37d1609141cfdde7a3a745ef05a47f4661767f38d83a4ee9ede0e5a94b8def6f",
+          "abbf503ca6a404550d2cf5bb5ddc25b5497f878993bf4fddf360545df01eb0cd",
           "de9b1debba3230c71ab1403a0e2b96e93eb8ea7bc1fd8db855d4ca8baec20e50",
           "814dc8fc6db12c7905b69417bba15e0455817c402c07420fba75c1049313855d",
           "c3d90d4a83c4e8f5c402bb8fb178f5ac55da595b70c8e4f0ca7e7f33895fabc1",
@@ -1293,15 +1296,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'ed1a23b9f47f3fcfd452343935d800fb0278b07eccabaee1b8543ec1bbdbad47',
+    '878ec213da7602d3a4014a7b2cd425da0de558084aa4e1d7b098e91d71d87716',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'a13389709fa5661aba265736f11910cfcee796de19fd01717b708ea3e8c87a93',
+    '21d265c646756077eff565e0241012d66595333bc7abc77c379b0ab2c8c4b905',
   ],
   [
     PI_PROMPT_DIALECT,
-    '5568f4773b1c06531313b64b200ff2b2fcf5293c5d0343a8b81dff1356951f8d',
+    'ddfd9f7a7add864cf33d603b82617be3532eca6ca0ddfd40b7da7894e4640ef6',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

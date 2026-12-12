@@ -180,15 +180,17 @@ export const AGENT_ROLES = [
     dispatch: 'task',
     canMutateWorkspace: true,
     scope:
-      'user-facing presentation and creative choices, implementation, and verification',
+      'visual quality, creative implementation across media, and verification',
     responsibility:
-      'Own and implement presentation and creative work in any medium.',
+      'Own implementation when its decisive difficulty is producing or judging visual quality, in any creative medium.',
     useWhen: [
-      'Implement user-facing UI/UX and creative work: web/mobile/desktop, TUI/CLI, interaction state (drag ordering, snapping, on-screen clamping, visual feedback), accessibility, motion, visual style/layouts, input/camera/game feel, levels/maps, 3D/Blender scenes/assets, audio, characters, branding, interface copy, narrative.',
+      'The decisive difficulty is producing or judging visual quality: user-facing UI/UX (web/mobile/desktop, TUI/CLI), interaction state (drag ordering, snapping, on-screen clamping, visual feedback), accessibility, motion, visual style/layouts, input/camera/game feel, levels/maps, 3D scenes/assets, audio, characters, branding, interface copy, narrative.',
     ],
-    doNotUseWhen: ['Engineering or authoritative rules.'],
+    doNotUseWhen: [
+      'The decisive difficulty is logic or correctness, including authoritative rules.',
+    ],
     escalateWhen: [
-      'Return engineering work (e.g. coupled contracts, migrations, high-risk engineering) to root for Worker.',
+      'Return work whose decisive difficulty is engineering correctness (e.g. coupled contracts, migrations, high-risk engineering) to root for Worker.',
     ],
     toolGovernance: [
       'may edit assigned presentation and creative work across media',
@@ -202,17 +204,18 @@ export const AGENT_ROLES = [
     mode: 'write-capable',
     dispatch: 'task',
     canMutateWorkspace: true,
-    scope: 'bounded engineering implementation and verification',
+    scope:
+      'bounded engineering for logic or correctness: implementation and verification',
     responsibility:
-      'Handle bounded engineering (business logic, backend, systems, mechanic scripts, calculations, AI) with full local context: exact low-risk edits through correctness-critical work (multi-file, edge-case-heavy, migration, concurrency, shared-contract, or high-risk).',
+      'Own bounded engineering when logic or correctness is decisive (business logic, backend, systems, mechanic scripts, calculations, AI). Use full local context for exact low-risk edits through correctness-critical work (multi-file, edge-case-heavy, migration, concurrency, shared-contract, or high-risk).',
     useWhen: [
-      'Known bounded engineering of any size, even in UI code: authoritative domain/game rules, validation, allowed ranges, data/state, persistence, network/build; correctness-critical too.',
+      'Known bounded engineering of any size when the decisive difficulty is logic or correctness, even in UI code: authoritative domain/game rules, validation, allowed ranges, data/state, persistence, network/build; correctness-critical too.',
     ],
     doNotUseWhen: [
-      'Presentation/creative work or design judgment; reviewed commits; user-retained root work.',
+      'The decisive difficulty is producing or judging visual quality. Not for reviewed commits or user-retained root work.',
     ],
     escalateWhen: [
-      'Return presentation or design judgment to root for Designer; return product or architecture choices to root.',
+      'Return work whose decisive difficulty is visual quality to root for Designer; return product or architecture choices to root.',
     ],
     toolGovernance: [
       'may edit implementation and tests within the assigned surface',
@@ -242,8 +245,9 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   ],
   directWork: DELEGATION_COST_RULE,
   writerRouting: [
-    'Find the cause first. Route by behavior ownership, not symptom/file.',
-    'Split mixed presentation/engineering at an agreed interface. User/root spec sets system/game rules & balance; Worker implements.',
+    'Locate unknown causes first. Route by decisive difficulty, not symptom/file.',
+    'Mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent.',
+    'User/root spec owns system/game rules & balance.',
   ],
   evidenceHandling: ['Reuse anchored evidence; ask for gaps.'],
   delegationFailure: ['Report failed delegation.'],
@@ -301,14 +305,14 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
     {
       role: 'designer',
       selectWhen:
-        'Implement user-facing UI/UX and creative work (interaction state: drag ordering, on-screen clamping; motion, game feel, levels/maps, assets).',
-      rejectWhen: 'Engineering or authoritative rules.',
+        'Produce/judge visual quality: user-facing UI/UX (drag ordering, on-screen clamping), interaction/game feel, motion, 3D scenes/assets, levels, any creative medium.',
+      rejectWhen: 'Decisive logic/correctness.',
     },
     {
       role: 'worker',
       selectWhen:
-        'Known bounded engineering, even in UI code: authoritative rules, allowed ranges, correctness-critical work.',
-      rejectWhen: 'Presentation/creative work or design judgment.',
+        'Bounded logic/correctness, even in UI code: authoritative rules, allowed ranges.',
+      rejectWhen: 'Decisive visual quality.',
     },
   ],
   rules: [

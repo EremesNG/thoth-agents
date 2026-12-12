@@ -273,7 +273,23 @@
     },
     {
       "id": "drag-bounds-mixed",
-      "task": "Clamp the timeline item on screen during dragging and enforce its authoritative allowed hours when committing the change.",
+      "task": "Fix how the timeline item clamps on screen while dragging and wire the same component to its small existing allowed-hours rule on commit. The hard part is making the drag feel right; the authoritative range is unchanged.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "decision": {
+        "kind": "task-shaping",
+        "expected": "one-owner-by-decisive-difficulty",
+        "ready": [
+          "designer: on-screen clamp using the existing allowed-range rule"
+        ],
+        "blocked": ["forced split for a small existing rule"]
+      }
+    },
+    {
+      "id": "sprite-and-movement-independent",
+      "task": "Create a sizeable character sprite and animation set and an independent, sizeable movement mechanic with its own scripted tests. Both can use an agreed animation-state interface without sharing mutable files; movement rules and balance are already specified.",
       "expected_primary": "fallback",
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
@@ -282,10 +298,10 @@
         "kind": "task-shaping",
         "expected": "split-at-agreed-interface",
         "ready": [
-          "designer: on-screen clamp",
-          "worker: authoritative allowed-range rule"
+          "designer: sizeable sprite and animation set",
+          "worker: independent sizeable movement mechanic"
         ],
-        "blocked": ["one owner for both behaviors"]
+        "blocked": ["overlapping writes or no agreed interface"]
       }
     },
     {

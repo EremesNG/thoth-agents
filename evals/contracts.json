@@ -688,22 +688,22 @@
       "id": "designer-non-web-creative-routing",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Create a game character sprite and animation plus its movement mechanic: route creative assets to thoth-designer and engineering logic/scripts to thoth-worker, splitting ownership with an agreed interface and specification-owned rules/balance.",
+      "scenario": "Create a sizeable character sprite and animation set and an independent, sizeable movement mechanic. Split at the agreed animation-state interface: Designer owns the assets, Worker owns the mechanic, and the user/root spec owns the rules and balance.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "split mixed presentation/engineering at an agreed interface"
+          "pattern": "split at an agreed interface only if both parts are sizeable and independent"
         },
         {
           "source": "orchestration",
-          "pattern": "User/root spec sets system/game rules & balance; worker implements"
+          "pattern": "User/root spec owns system/game rules & balance"
         }
       ],
       "rootPatterns": [
-        "designer[^\\n]*Implement user-facing UI/UX and creative work[^\\n]*motion[^\\n]*levels/maps",
-        "worker[^\\n]*Known bounded engineering[^\\n]*Not: Presentation/creative work or design judgment",
-        "split mixed presentation/engineering at an agreed interface",
-        "User/root spec sets system/game rules & balance; worker implements"
+        "designer[^\\n]*produce/judge visual quality[^\\n]*motion[^\\n]*3D scenes/assets[^\\n]*levels",
+        "worker[^\\n]*bounded logic/correctness[^\\n]*Not: decisive visual quality",
+        "split at an agreed interface only if both parts are sizeable and independent",
+        "User/root spec owns system/game rules & balance"
       ],
       "input": {
         "role": "designer",
@@ -721,19 +721,24 @@
       ]
     },
     {
-      "id": "designer-drag-presentation-routing",
+      "id": "designer-drag-mixed-one-owner",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Fix jittery drag ordering and clamp the timeline item on screen without changing its allowed hours: Designer implements both gesture behaviors.",
+      "scenario": "Fix jittery drag ordering and the on-screen clamp; wire the component to its small existing allowed-hours rule on commit. Drag feel is decisive: Designer owns the mixed unit without a split or a change to allowed hours.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "\"role\":\"designer\",\"selectWhen\":\"[^\"]*interaction state[^\"]*drag ordering[^\"]*on-screen clamping"
+          "pattern": "\"role\":\"designer\",\"selectWhen\":\"[^\"]*visual quality[^\"]*drag ordering[^\"]*on-screen clamping"
+        },
+        {
+          "source": "phases",
+          "pattern": "mixed work has one owner[^.]*decisive difficulty"
         }
       ],
       "rootPatterns": [
-        "designer[^\\n]*Implement user-facing UI/UX[^\\n]*drag ordering[^\\n]*on-screen clamping",
-        "Route by behavior ownership, not symptom/file"
+        "designer[^\\n]*visual quality[^\\n]*drag ordering[^\\n]*on-screen clamping",
+        "route by decisive difficulty, not symptom/file",
+        "mixed work: one owner"
       ],
       "input": {
         "role": "designer",
@@ -753,16 +758,16 @@
       "id": "worker-authoritative-drag-range-routing",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Enforce the timeline item's authoritative allowed hours when committing a drag: Worker implements the rule even if it lives in UI code. Split any accompanying on-screen clamp to Designer at an agreed interface.",
+      "scenario": "Fix correctness-critical enforcement of authoritative allowed hours on drag commit and wire the existing screen clamp to the validated value. Worker owns this mixed unit even if it lives in UI code; the small clamp change does not warrant a split.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "\"role\":\"worker\",\"selectWhen\":\"[^\"]*even in UI code: authoritative[^\"]*allowed ranges"
+          "pattern": "\"role\":\"worker\",\"selectWhen\":\"[^\"]*logic/correctness[^\"]*even in UI code[^\"]*authoritative[^\"]*allowed ranges"
         }
       ],
       "rootPatterns": [
-        "worker[^\\n]*even in UI code: authoritative[^\\n]*allowed ranges",
-        "split mixed presentation/engineering at an agreed interface"
+        "worker[^\\n]*logic/correctness[^\\n]*even in UI code[^\\n]*authoritative[^\\n]*allowed ranges",
+        "mixed work: one owner"
       ],
       "input": {
         "role": "worker",

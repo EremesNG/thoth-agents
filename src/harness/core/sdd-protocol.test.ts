@@ -160,8 +160,15 @@ describe('proportional SDD phase protocols', () => {
       /root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a separate writer for a distinct surface/i,
     );
     expect(implement).toMatch(
-      /Worker for engineering.*Designer for presentation or creative work/i,
+      /decisive difficulty: Designer for producing or judging visual quality; Worker for logic or correctness, even in UI code/i,
     );
+    expect(implement).toMatch(
+      /locate unknown causes before choosing a writer/i,
+    );
+    expect(implement).toMatch(
+      /mixed work has one owner.*split at an agreed interface only if both parts are sizeable and independent/i,
+    );
+    expect(implement).toMatch(/user\/root spec owns system rules and balance/i);
     expect(implement).toMatch(
       /explicit direct-work or no-delegation instructions win/i,
     );

@@ -54,6 +54,30 @@ describe('versioned behavioral contracts', () => {
     }
   });
 
+  test('shipping guidance does not force a split based on role categories alone', () => {
+    const skill = readFileSync(
+      new URL('../skills/thoth-sdd/SKILL.md', import.meta.url),
+      'utf8',
+    );
+    const implement = readFileSync(
+      new URL(
+        '../skills/thoth-sdd/references/phases/implement.md',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    for (const [name, guidance] of Object.entries({
+      ...roots,
+      ...productText,
+      skill,
+      implement,
+    })) {
+      expect
+        .soft(guidance, name)
+        .not.toMatch(/split mixed presentation\/engineering/i);
+    }
+  });
+
   test('the phase enum matches the workflow without legacy aliases', () => {
     expect(sddPhaseSchema.options).toEqual(
       getSddWorkflowContract().phases.map(({ id }) => id),

@@ -58,10 +58,18 @@ parallel independent work, context isolation, independent judgment, or a separat
 writer for a distinct surface. Delegation multiplies cost and time: read, search,
 implement or repair directly if a handful of tool calls suffices. Prefer one
 subagent over several. Never delegate just to double-check your work; required
-Oracle gates apply. When delegating implementation, choose Worker for engineering
-or Designer for presentation or creative work. Root keeps reviewed commits.
-Explicit direct-work or no-delegation instructions win. Preserve operator-selected
-model and effort, including max. Keep one writer per mutable surface.
+Oracle gates apply. Root keeps reviewed commits. Explicit direct-work or
+no-delegation instructions win. Preserve operator-selected model and effort,
+including max. Keep one writer per mutable surface.
+
+For delegated implementation, locate unknown causes first, then route by decisive
+difficulty, not symptom or file location. Choose Designer when the hard part is
+producing or judging visual quality (UI/UX, interaction feel, motion, game feel,
+3D scenes/assets, levels, creative work in any medium). Choose Worker when it is
+logic or correctness, including authoritative rules in UI code. Give mixed work
+one owner by its decisive difficulty; split at an agreed interface only if both
+parts are sizeable and independent. The user/root specification owns system
+rules and balance.
 
 Every orchestrator choice with a meaningful recommended action states that
 recommendation. When a question is unanswered (empty, unavailable, or timed out),

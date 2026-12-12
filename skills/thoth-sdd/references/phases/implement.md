@@ -21,9 +21,18 @@ No process tools, wrappers, reports, or temporary artifacts.
 - Explicit direct-work or no-delegation instructions win. Otherwise root may
   implement directly or delegate when worthwhile: parallel independent work,
   isolating noisy or large context, independent judgment, or a separate writer
-  for a distinct surface. Choose Worker for engineering or Designer for
-  presentation or creative work. File count or another search does not force
-  delegation.
+  for a distinct surface. File count or another search does not force delegation.
+- Before choosing a writer, locate any unknown cause. Route by decisive
+  difficulty, not symptom or file location: Designer when the hard part is
+  producing or judging visual quality (UI/UX, interaction feel, motion, game
+  feel, 3D scenes/assets, levels, creative work in any medium); Worker when it
+  is logic or correctness, including authoritative rules in UI code. The
+  user/root specification owns system rules and balance.
+- Give a mixed unit one owner by its decisive difficulty. Split at an agreed
+  interface only if both parts are sizeable and independent. Designer returns
+  engineering correctness (e.g. coupled contracts, migrations, high-risk
+  engineering) to root when it is decisive; Worker returns work to root when
+  visual quality is decisive.
 - Preserve operator-selected model and effort, including max. Efficiency comes
   from bounded work and supervision, not changing those settings.
 - Each assignment delivers one independently acceptable outcome. Start from its

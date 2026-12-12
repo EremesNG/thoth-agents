@@ -251,13 +251,23 @@ describe('canonical agent routing', () => {
   test.each([
     {
       id: 'drag-bounds-mixed',
+      expected: 'one-owner-by-decisive-difficulty',
+      ready: [
+        'designer: on-screen clamp using the existing allowed-range rule',
+      ],
+      blocked: ['forced split for a small existing rule'],
+      guidance: /decisive difficulty[^\n]*\n[^\n]*mixed work: one owner/i,
+    },
+    {
+      id: 'sprite-and-movement-independent',
       expected: 'split-at-agreed-interface',
       ready: [
-        'designer: on-screen clamp',
-        'worker: authoritative allowed-range rule',
+        'designer: sizeable sprite and animation set',
+        'worker: independent sizeable movement mechanic',
       ],
-      blocked: ['one owner for both behaviors'],
-      guidance: /split mixed presentation\/engineering at an agreed interface/i,
+      blocked: ['overlapping writes or no agreed interface'],
+      guidance:
+        /split at an agreed interface only if both parts are sizeable and independent/i,
     },
     {
       id: 'login-hang-unknown-cause',
@@ -267,8 +277,7 @@ describe('canonical agent routing', () => {
         'worker until an engineering cause is located',
         'designer based on visible symptom alone',
       ],
-      guidance:
-        /find the cause first\. Route by behavior ownership, not symptom\/file/i,
+      guidance: /locate unknown causes first.*not symptom\/file/i,
     },
   ])('$id follows task-shaping prerequisites in every harness', ({
     id,
@@ -402,19 +411,31 @@ describe('canonical agent routing', () => {
   });
 
   test.each([
-    ['designer', /user-facing.*UI\/UX/i, /engineering.*authoritative rules/i],
-    [
-      'worker',
-      /bounded engineering|multi-file|edge-case|high-risk/i,
-      /presentation.*design judgment/i,
-    ],
-  ] as const)('%s exposes deterministic positive and negative writer routing', (name, use, nonUse) => {
-    const role = getAgentRole(name);
-    expect(role.useWhen.join(' ')).toMatch(use);
-    expect(role.doNotUseWhen.join(' ')).toMatch(nonUse);
-    expect(role.escalateWhen.length).toBeGreaterThan(0);
-    expect(renderAgentRoutingDescription(role)).toMatch(/Use when:/);
-    expect(renderAgentRoutingDescription(role)).toMatch(/Do not use when:/);
+    {
+      name: 'designer',
+      use: /producing or judging visual quality.*user-facing.*UI\/UX/i,
+      nonUse: /decisive difficulty.*logic or correctness/i,
+      escalate:
+        /return.*engineering correctness.*coupled contracts.*migrations.*high-risk engineering.*to root/i,
+    },
+    {
+      name: 'worker',
+      use: /decisive difficulty.*logic or correctness.*even in UI code/i,
+      nonUse: /decisive difficulty.*visual quality/i,
+      escalate: /return.*visual quality.*to root for Designer/i,
+    },
+  ] as const)('$name publishes positive, negative and escalation triggers', ({
+    name,
+    use,
+    nonUse,
+    escalate,
+  }) => {
+    const description = renderAgentRoutingDescription(getAgentRole(name));
+    expect.soft(description).toMatch(use);
+    expect.soft(description).toMatch(nonUse);
+    expect.soft(description).toMatch(escalate);
+    expect(description).toMatch(/Use when:/);
+    expect(description).toMatch(/Do not use when:/);
   });
 
   test('keeps direct and delegated implementation eligible regardless of workflow', () => {

@@ -308,8 +308,10 @@ export const SDD_PHASE_PROTOCOLS = [
     instructions: [
       'For small work, root states a brief in-session plan (scope, owner, focused verification) before delegation or implementation; no record and no separate plan phase.',
       'Implementation writers start only after authorization; never write .thoth/changes/ records.',
-      'Root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a separate writer for a distinct surface. Route delegated implementation to Worker for engineering or Designer for presentation or creative work.',
+      'Root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a separate writer for a distinct surface.',
       DELEGATION_COST_RULE,
+      'Locate unknown causes before choosing a writer. Route by decisive difficulty: Designer for producing or judging visual quality; Worker for logic or correctness, even in UI code.',
+      'Mixed work has one owner by decisive difficulty; split at an agreed interface only if both parts are sizeable and independent. The user/root spec owns system rules and balance.',
       'Explicit direct-work or no-delegation instructions win. Preserve operator-selected model and effort. Use one writer per mutable surface.',
       'Work only from accepted inputs and named dependencies within the assigned outcome and interface boundaries.',
       'Return bounded progress for root acceptance before dependent work starts.',

@@ -95,7 +95,7 @@ describe('agent-pack contract', () => {
     );
   });
 
-  test('routes creative work to Designer and bounded engineering to Worker', () => {
+  test('preserves Worker engineering depth and Designer visual QA', () => {
     const worker = getAgentRole('worker');
     const contract = JSON.stringify(worker);
     expect(contract).not.toContain('regardless of complexity');
@@ -110,20 +110,8 @@ describe('agent-pack contract', () => {
     expect(contract).toContain(
       'business logic, backend, systems, mechanic scripts, calculations, AI',
     );
-    expect(worker.doNotUseWhen.join(' ')).toMatch(
-      /presentation.*design judgment/i,
-    );
-    expect(worker.escalateWhen.join(' ')).toMatch(
-      /return presentation or design judgment to root for Designer/i,
-    );
     const designer = getAgentRole('designer');
-    expect(designer.scope).toMatch(/presentation.*implementation/i);
-    expect(designer.doNotUseWhen.join(' ')).toMatch(
-      /engineering.*authoritative rules/i,
-    );
-    expect(designer.escalateWhen.join(' ')).toMatch(
-      /return.*engineering.*to root/i,
-    );
+    expect(designer.scope).toMatch(/visual quality.*implementation/i);
     expect(designer.toolGovernance.join(' ')).toContain(
       'visual and creative QA',
     );

@@ -114,15 +114,75 @@ case-sensitive `## Authorization` heading.
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS: inline and process-host children now render the updated deadline in their first prompt after a startup extension. The timeout delta matches the repair, and no blocking protocol or hang regression was found.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "record",
+      "locator": ".thoth/changes/pi-runtime-signals.md; HEAD 22130e418d73cd3a15b73f40fdc7ff640ac0ba4c",
+      "claim": "The clean checkout matched the assigned record-prefix digest and passed verify-stage validation against the unchanged spec baseline.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "test",
+      "locator": "pi-packages/pi-subagents/test/manager-startup-persistence.test.ts:107; test/runner/process-host-fallback.test.ts:337; process-host parity/control/core and timeout-attention suites",
+      "claim": "Six focused suites passed: 67 tests, one POSIX-only skip on Windows. The regressions check the first inline prompt and the first real process-host prompt for primary and fallback attempts in task and background modes.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E3",
+      "kind": "source",
+      "locator": "pi-packages/pi-subagents/src/process-host/host.ts:149–165,228–253; src/process-host/client.ts:189–198; src/runner/sdk-runner.ts:1140–1149",
+      "claim": "The parent samples the deadline and publishes the bridge in the same turn. The host checks reply identity and bounds, clears its one-second wait on reply or cancellation, and renders the prompt only after resolving the budget refresh.",
+      "basis": "observed",
+      "uncertainty": "Cancellation during this exact wait was source-checked, not separately forced in a test."
+    }
+  ],
+  "verification": [
+    {
+      "check": "R-2/S-1/S-7: startup extension and timeout delta",
+      "method": "Independent digest and validator, focused first-prompt regressions, and repair-diff review",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2", "E3"],
+      "reason": "The first prompt shows the current deadline without relying on a startup steering notice; enforcement still uses the manager's deadline."
+    },
+    {
+      "check": "R-3: protocol compatibility and bounded wait",
+      "method": "Focused wire tests and source review of timeout and abort paths",
+      "outcome": "pass",
+      "evidenceIds": ["E2", "E3"],
+      "reason": "Legacy payloads omit the budget section, bare notify remains passive, and missing or invalid deadline replies fall back without hanging."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "root → validate envelope and archive",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/pi-runtime-signals.md",
+    "reviewedRecordSha256": "7c95b6e37848f4c18f5845ea871fd27b6f3c8ef4c06d82ccac086e8bacb27bfc"
+  }
+}
 ```
 
 Record concrete PASS evidence for every S-n; a row can cover multiple outcomes,
 for example `- S-1, S-2: PASS | check | evidence`.
 
-- S-1: PENDING | check | evidence
+- S-1, S-2, S-3: PASS | pi-subagents package suite (--maxWorkers=3) + first-prompt regressions | 2,950 pass; inline and process-host first prompts (primary/fallback × task/background) show start/deadline/ceiling/remaining after a startup extension; checkpoint text has elapsed/remaining; subagent_extend returns child_notice sent|skipped (Oracle round 3 PASS E2/E3)
+- S-4: PASS | notification-outbox, orchestrator-tool, process-host control/fallback suites | problem kind wakes root once per session/task with dedupe, stale/foreign drops, post-handoff reservation surviving fallback; bare frames passive (Oracle round 1 R-1/R-3 pass)
+- S-5: PASS | src/harness/adapters/pi.test.ts + src/agents/prompt-rendering.test.ts | child guidance asserted for all four Pi roles; Pi root 8,499 ≤ 8,500; boundaries green (254 tests)
+- S-6: PASS | integration:sync + build + parity tests, check:ci, typecheck | README/CHANGELOG [Unreleased]/skill and four repo docs updated; only pi/agents/thoth-*.md and pi/.thoth-agents-assets.json regenerated; 279 tests pass; no version bump
+- S-7: PASS | verify-stage validator + Oracle delta comparison | three exact-title MODIFIED deltas match implementation; Source digest unchanged
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:95c866dade495a1302b65a559f9dc16916aed3e754d1c5f2569df02257a72ec4
 
 Set Archive to `READY` after recording the final PASS and evidence for every S-n.
 
-**Archive**: PENDING
+**Archive**: READY

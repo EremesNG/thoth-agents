@@ -124,7 +124,7 @@ Canonical skills and generated prompts MUST encode the seven phases explore, res
 
 - **GIVEN** generated plugin skills
 - **WHEN** packaging runs
-- **THEN** they match canonical skills with the seven-phase vocabulary and the single ready decision 
+- **THEN** they match canonical skills with the seven-phase vocabulary and the single ready decision
 
 ### Requirement: Fresh delegation at work boundaries
 
@@ -232,13 +232,13 @@ Pi root instructions MUST use ask_user_question for material user choices, follo
 
 ### Requirement: Keep Pi progress session-owned
 
-Pi root instructions MUST use the session-local task-list tool for useful multi-step progress, with the extension owning session-local task state. That tool MUST NOT replace Pi-native delegation lifecycle or canonical `.thoth/` project artifacts; child agents MUST report progress to root, and Thoth-generated Pi child definitions MUST use explicit tool lists that omit that tool, while operators whose selections use globs deny it through `disallowed_tools`. A child MAY report interim progress through `notify_orchestrator`, which records it on its task without triggering a root turn or waiting for a reply; otherwise it reports through its return contract.
+Pi root instructions MUST use the session-local task-list tool for useful multi-step progress, with the extension owning session-local task state. That tool MUST NOT replace Pi-native delegation lifecycle or canonical `.thoth/` project artifacts; child agents MUST report progress to root, and Thoth-generated Pi child definitions MUST use explicit tool lists that omit that tool, while operators whose selections use globs deny it through `disallowed_tools`. A child MAY report interim progress through `notify_orchestrator`, which records it on its task without triggering a root turn or waiting for a reply; a report with `kind: "problem"` (a task or environment problem such as a missing file, a broken credential or a silently failing tool) is also recorded and wakes the root through the native follow-up notification, deduplicated per task, while the child continues without waiting; otherwise it reports through its return contract.
 
 #### Scenario: Keep Pi progress session-owned
 
 - **GIVEN** a Thoth-generated child with its default explicit tool list and the task-list tool active in the root
-- **WHEN** it launches and later has progress
-- **THEN** the task-list tool is absent from the child, and its `notify_orchestrator` update is recorded on its task without triggering a root turn
+- **WHEN** it reports progress and later a missing credential with `kind: "problem"`
+- **THEN** the task-list tool is absent from the child, the progress update is recorded without a root turn, and the problem report is recorded and wakes the root once while the child keeps working 
 
 ### Requirement: Expose complementary Pi web tools
 
@@ -322,13 +322,13 @@ Default root orchestrator instructions MUST state that subagent completion notif
 
 ### Requirement: Pi children query the root orchestrator
 
-When enabled, every Pi child whose definition does not list it in `disallowed_tools` receives `ask_orchestrator` regardless of its tool selection form and may pose to its owning root a blocking question, continuing in the same live session with the root's `subagent_reply` answer; `ask_orchestrator` carries questions only. Independently, when `enable_notify_orchestrator` is enabled, every child whose definition does not deny it receives `notify_orchestrator`, a one-way message to its owning root that returns immediately and does not trigger a root turn. Pi agent definitions MAY declare `disallowed_tools`, exact tool names removed after `tools` resolution for every selection form including injected tools, while the native `subagent_*` exclusions always apply; denied names that are not installed are ignored and malformed values fail closed. Explicit exact-name `tools` lists are the default; globs, including `*`, are manual selections over all registered root tools, and `disallowed_tools` is edited manually in the definition file for injected tools and glob trimming. Pi agent definition frontmatter MUST parse as strict YAML; a definition that does not fails to load with a diagnostic and does not fall back to a lower-priority definition. Frontmatter is restricted to plain scalars, sequences and mappings; anchors, aliases, merge keys and explicit tags are errors. A definition's identity is its filename; a `name` that differs from it is an error. Selection-dependent wording elsewhere means this effective permitted selection. Thoth's generated specialist definitions use explicit tool lists, and only Oracle's declares `disallowed_tools`, denying `ask_orchestrator` to preserve independent judgment while keeping `notify_orchestrator`; children still never delegate.
+When enabled, every Pi child whose definition does not list it in `disallowed_tools` receives `ask_orchestrator` regardless of its tool selection form and may pose to its owning root a blocking question, continuing in the same live session with the root's `subagent_reply` answer; `ask_orchestrator` carries questions only. Independently, when `enable_notify_orchestrator` is enabled, every child whose definition does not deny it receives `notify_orchestrator`, a one-way message to its owning root that returns immediately and does not trigger a root turn, except that a `kind: "problem"` report wakes the root without blocking the child. Pi agent definitions MAY declare `disallowed_tools`, exact tool names removed after `tools` resolution for every selection form including injected tools, while the native `subagent_*` exclusions always apply; denied names that are not installed are ignored and malformed values fail closed. Explicit exact-name `tools` lists are the default; globs, including `*`, are manual selections over all registered root tools, and `disallowed_tools` is edited manually in the definition file for injected tools and glob trimming. Pi agent definition frontmatter MUST parse as strict YAML; a definition that does not fails to load with a diagnostic and does not fall back to a lower-priority definition. Frontmatter is restricted to plain scalars, sequences and mappings; anchors, aliases, merge keys and explicit tags are errors. A definition's identity is its filename; a `name` that differs from it is an error. Selection-dependent wording elsewhere means this effective permitted selection. Thoth's generated specialist definitions use explicit tool lists, and only Oracle's declares `disallowed_tools`, denying `ask_orchestrator` to preserve independent judgment while keeping `notify_orchestrator`; children still never delegate.
 
 #### Scenario: Pi children query the root orchestrator
 
 - **GIVEN** `enable_ask_orchestrator` and `enable_notify_orchestrator` true and Thoth-generated worker and Oracle definitions
 - **WHEN** both launch
-- **THEN** both receive `notify_orchestrator`, only the worker receives `ask_orchestrator`, Oracle's definition is the only one declaring `disallowed_tools`, and the worker's question returns the root's `subagent_reply` answer to that same child tool call
+- **THEN** both receive `notify_orchestrator`, only the worker receives `ask_orchestrator`, Oracle's definition is the only one declaring `disallowed_tools`, the worker's question returns the root's `subagent_reply` answer to that same child tool call, and a `kind: "problem"` notify from either wakes the root without blocking 
 
 ### Requirement: Uniform Pi SDK compatibility floor
 
@@ -372,13 +372,13 @@ Root instructions and the bundled SDD skill MUST let the Pi root mark every conc
 
 ### Requirement: Pi subagent timeout attention and extension
 
-The Pi subagent runtime MUST warn the owning root before a running child reaches its total execution deadline with progress context, MUST first hand off every blocking task-mode call of the same parent session to background when the warned child runs in task mode, MUST ask the child to checkpoint through `notify_orchestrator` only when that tool is in the child's verified selection, MUST let the root extend the deadline only through `subagent_extend` within a configurable hard total ceiling and extension count, and MUST include available partial progress context in the terminal result of a total timeout.
+The Pi subagent runtime MUST give each child its execution budget at launch and on continuation (start, current deadline and hard ceiling as absolute times plus the remaining duration), MUST warn the owning root before a running child reaches its total execution deadline with progress context, MUST first hand off every blocking task-mode call of the same parent session to background when the warned child runs in task mode, MUST ask the child to checkpoint through `notify_orchestrator` with its elapsed and remaining time only when that tool is in the child's verified selection, MUST let the root extend the deadline only through `subagent_extend` within a configurable hard total ceiling and extension count and best-effort notify a live background child of its new deadline and ceiling without claiming model receipt, and MUST include available partial progress context in the terminal result of a total timeout.
 
 #### Scenario: Pi subagent timeout attention and extension
 
-- **GIVEN** a running Pi child in task or background mode approaching its deadline
+- **GIVEN** a running Pi child in task or background mode launched with its budget shown (start, deadline, ceiling, remaining) and approaching its deadline
 - **WHEN** the warning lead is reached
-- **THEN** task-mode calls of that parent session return as background handoffs, a checkpoint request is sent only if the child has `notify_orchestrator`, the root receives one attention notification with progress context and may call `subagent_extend`, bounded by `max_total_timeout_ms` and `max_timeout_extensions`, otherwise the ceiling applies and the timeout result carries the latest checkpoint and preview
+- **THEN** task-mode calls of that parent session return as background handoffs, a checkpoint request with elapsed and remaining time is sent only if the child has `notify_orchestrator`, the root receives one attention notification with progress context and may call `subagent_extend`, bounded by `max_total_timeout_ms` and `max_timeout_extensions`, after which a live background child gets a best-effort notice of its new deadline and ceiling, otherwise the ceiling applies and the timeout result carries the latest checkpoint and preview 
 
 ### Requirement: Deliver Codex orchestration through plugin hooks
 

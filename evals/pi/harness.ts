@@ -77,6 +77,8 @@ export interface ToolCall {
 export interface PathChange {
   path: string;
   at: number;
+  /** Root tool at whose result this change was first observed, if any. */
+  toolCallId?: string;
   kind: 'added' | 'changed' | 'deleted';
   /** Bounded UTF-8 snapshot at observation time; absent for deleted/binary/large files. */
   content?: string;
@@ -118,6 +120,8 @@ export interface EvaluationContext {
   session: AgentSession;
   cwd: string;
   agentDir: string;
+  /** Latest recorder sequence, for ordering separately observed assistant text. */
+  observationSequence: () => number;
   events: ReturnType<typeof createEventBus>;
 }
 export interface EvaluationOptions {
@@ -285,12 +289,12 @@ export async function runEvaluation(
   const off: (() => void)[] = [];
   let baseline = new Map<string, string>();
   let sequence = 0;
-  const captureTasks = (value: unknown) => {
+  const captureTasks = (value: unknown, toolCallId?: string) => {
     if (!value || typeof value !== 'object') return;
     const details = (value as { details?: Record<string, unknown> }).details;
     if (!details) return;
     // A write discovered alongside a completion is not evidence of a later write.
-    capturePaths();
+    capturePaths(toolCallId);
     const tasks = [
       details.task,
       ...(Array.isArray(details.tasks) ? details.tasks : []),
@@ -312,7 +316,7 @@ export async function runEvaluation(
       }
     }
   };
-  const capturePaths = () => {
+  const capturePaths = (toolCallId?: string) => {
     const next = snapshot(cwd);
     for (const name of new Set([...baseline.keys(), ...next.keys()])) {
       if (baseline.get(name) !== next.get(name)) {
@@ -341,6 +345,7 @@ export async function runEvaluation(
             : {}),
           path: name,
           at: ++sequence,
+          ...(toolCallId === undefined ? {} : { toolCallId }),
           kind: !next.has(name)
             ? 'deleted'
             : !baseline.has(name)
@@ -669,8 +674,8 @@ export async function runEvaluation(
             call.end = ++sequence;
             call.result = event.result;
             call.isError = event.isError;
-            captureTasks(event.result);
-            capturePaths();
+            captureTasks(event.result, call.id);
+            capturePaths(call.id);
           }
         }
       }),
@@ -734,7 +739,15 @@ export async function runEvaluation(
     ]);
     checkCost();
     await Promise.race([
-      Promise.resolve(options.inspect?.({ session, cwd, agentDir, events })),
+      Promise.resolve(
+        options.inspect?.({
+          session,
+          cwd,
+          agentDir,
+          events,
+          observationSequence: () => sequence,
+        }),
+      ),
       capped,
     ]);
     if (!capHit) {

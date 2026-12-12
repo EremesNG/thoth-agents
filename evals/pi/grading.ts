@@ -20,6 +20,20 @@ export function hasSubagentTask(
       (!task || matches(task, String(call.args.task))),
   );
 }
+/** Native run results list task IDs in both foreground and background mode. */
+export function isAcceptedSubagentDispatch(call: ToolCall): boolean {
+  if (call.name !== 'subagent_run' || call.end === undefined || call.isError)
+    return false;
+  const result = call.result as
+    | { details?: { task_ids?: unknown } }
+    | undefined;
+  const ids = result?.details?.task_ids;
+  return (
+    Array.isArray(ids) &&
+    ids.some((id) => typeof id === 'string' && id.trim() !== '')
+  );
+}
+
 function matches(pattern: RegExp, text: string): boolean {
   // Stateful g/y regexes must not make grades depend on call order.
   return new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, '')).test(

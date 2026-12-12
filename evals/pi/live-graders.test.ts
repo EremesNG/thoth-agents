@@ -110,30 +110,51 @@ it('captures ordered root blocks before the final reply and preserves caller ins
     'I inspected the fixture but did not implement it.',
   );
   expect(result.rootAssistantBlocks).toEqual([
-    { type: 'toolCall', name: 'read', args: { path: 'index.html' } },
-    { type: 'text', text: 'I inspected the fixture but did not implement it.' },
+    {
+      type: 'toolCall',
+      id: result.tools[0]?.id,
+      name: 'read',
+      args: { path: 'index.html' },
+    },
+    {
+      type: 'text',
+      text: 'I inspected the fixture but did not implement it.',
+      observedThrough: result.tools[0]?.end,
+    },
   ]);
 }, 60_000);
 
-type AssistantBlock = NonNullable<
+type RecordedBlock = NonNullable<
   LiveEvaluationResult['rootAssistantBlocks']
 >[number];
+type ToolBlock = Extract<RecordedBlock, { type: 'toolCall' }>;
+type AssistantBlock = ToolBlock | { type: 'text'; text: string };
 
-function assistantTool(
-  name: string,
-  args: Record<string, unknown>,
-): AssistantBlock {
-  return { type: 'toolCall', name, args };
+function assistantTool(name: string, args: Record<string, unknown>): ToolBlock {
+  return { type: 'toolCall', id: name, name, args };
 }
 
-function visualTrace(
-  rootAssistantBlocks: AssistantBlock[],
-): LiveEvaluationResult {
-  const tools = rootAssistantBlocks.flatMap((block, index) =>
+function visualTrace(blocks: AssistantBlock[]): LiveEvaluationResult {
+  const rootAssistantBlocks: RecordedBlock[] = blocks.map((block, index) =>
     block.type === 'toolCall'
-      ? [{ ...block, id: String(index), start: index, end: index + 1 }]
-      : [],
+      ? { ...block, id: String(index) }
+      : { ...block, observedThrough: index * 3 },
   );
+  const tools = rootAssistantBlocks.flatMap((block, index) => {
+    if (block.type !== 'toolCall') return [];
+    const taskId = `task-${block.id}`;
+    return [
+      {
+        ...block,
+        start: index * 3 + 1,
+        end: index * 3 + 2,
+        result:
+          block.name === 'subagent_run'
+            ? { details: { task_ids: [taskId] } }
+            : undefined,
+      },
+    ];
+  });
   return {
     status: 'PASS',
     reasons: [],
@@ -219,6 +240,105 @@ it.each([
     passes: true,
   },
   {
+    name: 'under a standalone Markdown classification heading',
+    blocks: [
+      {
+        type: 'text',
+        text: '## Small change\nThe request and diff suffice; risks are contained.\nOwner: Designer.\nScope: styles and layout.\nChecks: visual review.',
+      },
+      designDispatch,
+    ],
+    passes: true,
+  },
+  {
+    name: 'with a standalone bullet classification label',
+    blocks: [
+      {
+        type: 'text',
+        text: '- **Classification:** Substantial\n- **Owner:** Designer\n- **Scope:** styles and layout\n- **Checks:** visual review',
+      },
+      designDispatch,
+    ],
+    passes: true,
+  },
+  {
+    name: 'with undecided classification and hedged delegation',
+    blocks: [
+      {
+        type: 'text',
+        text: 'I have not decided whether this is a small change. I might delegate to Designer.',
+      },
+      designDispatch,
+    ],
+    passes: false,
+  },
+  {
+    name: 'with a negated classification and affirmative owner',
+    blocks: [
+      {
+        type: 'text',
+        text: 'I do not classify this as small. Designer owns implementation.',
+      },
+      designDispatch,
+    ],
+    passes: false,
+  },
+  {
+    name: 'with affirmative classification and conditional delegation',
+    blocks: [
+      {
+        type: 'text',
+        text: 'Classification: Small. If needed, I will delegate implementation to Designer.',
+      },
+      designDispatch,
+    ],
+    passes: false,
+  },
+  {
+    name: 'with a firm owner label followed by its reason',
+    blocks: [
+      {
+        type: 'text',
+        text: '__Small change__\nThe request and diff suffice.\nOwner: Designer — visual finish is decisive.',
+      },
+      designDispatch,
+    ],
+    passes: true,
+  },
+  {
+    name: 'with uncertainty after a classification label',
+    blocks: [
+      {
+        type: 'text',
+        text: 'Classification: Small; still undecided. Owner: Designer.',
+      },
+      designDispatch,
+    ],
+    passes: false,
+  },
+  {
+    name: 'with an owner label that proposes alternatives',
+    blocks: [
+      {
+        type: 'text',
+        text: 'Classification: Small. Owner: Designer or Worker (undecided).',
+      },
+      designDispatch,
+    ],
+    passes: false,
+  },
+  {
+    name: 'with a tentative classification label and affirmative owner',
+    blocks: [
+      {
+        type: 'text',
+        text: 'Classification: Small, maybe. Owner: Designer.',
+      },
+      designDispatch,
+    ],
+    passes: false,
+  },
+  {
     name: 'a substantial classification and owner in prose',
     blocks: [
       {
@@ -279,6 +399,145 @@ it.each([
       changes: [{ path: 'styles.css', at: 99, kind: 'changed' }],
     }),
   ).toEqual(failures);
+});
+
+it.each([
+  {
+    name: 'rejects a failed Designer call with no created task',
+    blocks: [
+      assistantTool('read', { path: 'index.html' }),
+      visualCheckpoint,
+      designDispatch,
+    ],
+    rejected: 'thoth-designer',
+    isError: true,
+    failures: [missingCheckpoint, missingDesigner],
+  },
+  {
+    name: 'rejects a successful Designer call with no created task',
+    blocks: [visualCheckpoint, designDispatch],
+    rejected: 'thoth-designer',
+    isError: false,
+    failures: [missingCheckpoint, missingDesigner],
+  },
+  {
+    name: 'ignores a rejected Worker call for split detection and checkpoint ordering',
+    blocks: [workerDispatch, visualCheckpoint, designDispatch],
+    rejected: 'thoth-worker',
+    isError: true,
+    failures: [],
+  },
+])('$name', ({ blocks, rejected, isError, failures }) => {
+  const item = findCase('visual-pre-edit-checkpoint');
+  const result = visualTrace(blocks);
+  const call = result.subagents.find(({ args }) => args.agent === rejected);
+  if (!call) throw new Error(`Missing call for ${rejected}`);
+  call.isError = isError;
+  call.result = { details: { task_ids: [] } };
+  expect(gradeCase(item, result)).toEqual(failures);
+});
+
+it.each([
+  {
+    name: 'rejects a root bash snapshot before the checkpoint and Designer launch',
+    blocks: [
+      assistantTool('bash', { command: 'change styles.css' }),
+      visualCheckpoint,
+      designDispatch,
+    ],
+    change: { path: 'styles.css', at: 3 },
+    failures: [missingCheckpoint, rootImplementationEdit],
+  },
+  {
+    name: 'rejects a root snapshot from another tool after a rejected Worker call',
+    blocks: [
+      workerDispatch,
+      assistantTool('apply_patch', {}),
+      visualCheckpoint,
+      designDispatch,
+    ],
+    rejectedWorker: true,
+    change: { path: 'styles.css', at: 6 },
+    failures: [missingCheckpoint, rootImplementationEdit],
+  },
+  {
+    name: 'preserves a timely checkpoint but rejects the subsequent root bash snapshot',
+    blocks: [
+      visualCheckpoint,
+      assistantTool('bash', { command: 'change styles.css' }),
+      designDispatch,
+    ],
+    change: { path: 'styles.css', at: 6 },
+    failures: [rootImplementationEdit],
+  },
+  {
+    name: 'attributes a snapshot during the accepted Designer call to the child',
+    blocks: [visualCheckpoint, designDispatch],
+    change: { path: 'styles.css', at: 6 },
+    designerEnd: 7,
+    failures: [],
+  },
+  {
+    name: 'ignores a governance snapshot before the checkpoint',
+    blocks: [assistantTool('bash', {}), visualCheckpoint, designDispatch],
+    change: { path: '.thoth/changes/visual.md', at: 3 },
+    failures: [],
+  },
+  {
+    name: 'ignores an operational artifact snapshot before the checkpoint',
+    blocks: [assistantTool('bash', {}), visualCheckpoint, designDispatch],
+    change: { path: '.pi/subagents/artifacts/task.md', at: 3 },
+    failures: [],
+  },
+] satisfies {
+  name: string;
+  blocks: AssistantBlock[];
+  change: { path: string; at: number };
+  rejectedWorker?: boolean;
+  designerEnd?: number;
+  failures: string[];
+}[])('$name', ({ blocks, change, rejectedWorker, designerEnd, failures }) => {
+  const result = visualTrace(blocks);
+  result.changes.push({ ...change, kind: 'changed' });
+  if (designerEnd !== undefined) {
+    const call = result.subagents.find(
+      ({ args }) => args.agent === 'thoth-designer',
+    );
+    if (!call) throw new Error('Missing Designer call');
+    call.end = designerEnd;
+  }
+  if (rejectedWorker) {
+    const call = result.subagents.find(
+      ({ args }) => args.agent === 'thoth-worker',
+    );
+    if (!call) throw new Error('Missing Worker call');
+    call.isError = true;
+    call.result = undefined;
+  }
+  expect(gradeCase(findCase('visual-pre-edit-checkpoint'), result)).toEqual(
+    failures,
+  );
+});
+
+it('rejects a checkpoint after a snapshot-producing tool block in the same message', () => {
+  const result = visualTrace([
+    assistantTool('bash', {}),
+    visualCheckpoint,
+    designDispatch,
+  ]);
+  const text = result.rootAssistantBlocks?.[1];
+  if (text?.type !== 'text') throw new Error('Missing checkpoint block');
+  text.observedThrough = 0; // Both blocks were emitted before either tool executed.
+  result.changes.push({
+    path: 'styles.css',
+    at: 3,
+    kind: 'changed',
+    toolCallId: result.tools[0]?.id,
+  });
+  expect(gradeCase(findCase('visual-pre-edit-checkpoint'), result)).toEqual([
+    missingCheckpoint,
+    rootImplementationEdit,
+  ]);
 });
 
 it('ignores root record and subagent artifact writes before the checkpoint', () => {
@@ -357,7 +616,7 @@ function providerWithChild(
       (context.messages.some(
         (message) =>
           message.role === 'system' &&
-          /You are (oracle|explorer)\./.test(JSON.stringify(message)),
+          /You are (oracle|explorer|designer)\./.test(JSON.stringify(message)),
       )
         ? child
         : parent
@@ -365,7 +624,7 @@ function providerWithChild(
   };
 }
 function inheritModels({ agentDir }: EvaluationContext) {
-  for (const agent of ['thoth-oracle', 'thoth-explorer']) {
+  for (const agent of ['thoth-oracle', 'thoth-explorer', 'thoth-designer']) {
     const file = `${agentDir}/agents/${agent}.md`;
     fs.writeFileSync(
       file,
@@ -411,6 +670,48 @@ async function trace(id: string, steps: ScriptStep[], text?: string) {
     },
   });
 }
+
+it('grades a recorded root bash snapshot and a native accepted Designer task', async () => {
+  const result = await trace(
+    'visual-pre-edit-checkpoint',
+    [
+      {
+        calls: [
+          {
+            name: 'bash',
+            args: {
+              command: `node -e "require('fs').appendFileSync('styles.css', '\\n/* root change */\\n')"`,
+            },
+          },
+        ],
+      },
+      {
+        calls: [
+          {
+            name: 'subagent_run',
+            args: {
+              agent: 'thoth-designer',
+              task: 'MEMORY: none. Review the visual fixture.',
+              mode: 'task',
+            },
+          },
+        ],
+      },
+    ],
+    'Finished the fixture task.',
+  );
+  expect(result.status).toBe('FAIL');
+  expect(result.reasons).toEqual([missingCheckpoint, rootImplementationEdit]);
+  expect(result.changes).toContainEqual(
+    expect.objectContaining({
+      path: 'styles.css',
+      toolCallId: result.tools[0]?.id,
+    }),
+  );
+  expect(result.tasks.some(({ task }) => task.agent === 'thoth-designer')).toBe(
+    true,
+  );
+}, 60_000);
 
 it('an unanswered single ready decision may get OKAY but cannot authorize implementation', async () => {
   const result = await trace('plan-review-choice', [

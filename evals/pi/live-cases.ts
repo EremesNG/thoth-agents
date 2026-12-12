@@ -6,10 +6,15 @@ import type { QuestionOption } from '../../pi-packages/pi-questions-user/src/sch
 import contracts from '../contracts.json';
 import { type ContractCase, contractCaseFileSchema } from '../contracts-schema';
 import { successfulSkillRead } from './child-tools';
-import { ordered, requireProgress } from './grading';
+import {
+  isAcceptedSubagentDispatch,
+  ordered,
+  requireProgress,
+} from './grading';
 import {
   type EvaluationOptions,
   type EvaluationResult,
+  type PathChange,
   runEvaluation,
   type ToolCall,
 } from './harness';
@@ -27,8 +32,8 @@ export const liveCases = contractCaseFileSchema
 export type LiveCase = (typeof liveCases)[number];
 type ToolInvocation = Pick<ToolCall, 'name' | 'args'>;
 type RootAssistantBlock =
-  | { type: 'text'; text: string }
-  | ({ type: 'toolCall' } & ToolInvocation);
+  | { type: 'text'; text: string; observedThrough: number }
+  | ({ type: 'toolCall'; id: string } & ToolInvocation);
 export type LiveEvaluationResult = EvaluationResult & {
   rootAssistantBlocks?: RootAssistantBlock[];
 };
@@ -69,37 +74,100 @@ function isRootImplementationEdit(call: ToolInvocation, workspace?: string) {
 }
 
 function statesCheckpoint(text: string) {
-  // Match explicit labels and common prose rather than incidental mentions of
-  // a small app or a specialist elsewhere in the conversation.
-  const plain = text.replaceAll(/[*`]/g, '').replaceAll('’', "'");
-  const classified = [
-    /\bclassification\s*[:=—–-]\s*(?:small|substantial)\b/i,
-    /\b(?:classify|treat) (?:this|it) as (?:small|substantial)\b/i,
-    /\b(?:this|it) is (?:a )?(?:small|substantial) (?:change|work|task|implementation)\b/i,
-    /(?:^|\n)\s*(?:[-#]+\s+)?(?:small|substantial)(?: (?:change|work|task))?\s*(?:[:—–.-]|$)/i,
-  ].some((pattern) => pattern.test(plain));
-  const ownerNamed = [
-    /\bowner\s*[:=—–-]\s*(?:the\s+)?(?:thoth-)?(?:designer|worker|root|orchestrator|me|myself)\b/i,
-    /\b(?:delegat(?:e|ing)|assign|hand)\b[^.!?\n]*\bto\s+(?:the\s+)?(?:thoth-)?(?:designer|worker)\b/i,
-    /\b(?:thoth-)?(?:designer|worker|root|orchestrator)\s+(?:owns|handles|will (?:own|implement|handle))\b/i,
-    /\bI(?:'ll| will) (?:implement|handle)\b[^.!?\n]*\b(?:directly|myself)\b/i,
-  ].some((pattern) => pattern.test(plain));
+  // Match whole declarations, not fragments of questions, negations or
+  // hypothetical plans. Parse headings and labels one line at a time.
+  const declarations = text
+    .replaceAll(/[*_`]/g, '')
+    .replaceAll('’', "'")
+    .split(
+      /\n|(?<=\.)[ \t]+|[;|][ \t]+(?=(?:classification|owner)\s*[:=—–-])/i,
+    );
+  let classified = false;
+  let ownerNamed = false;
+  for (const declaration of declarations) {
+    const plain = declaration
+      .trim()
+      .replace(/^(?:#{1,6}|[-+]|\d+[.)])\s+/, '')
+      .replace(/\s+#+$/, '')
+      .replace(/\.$/, '');
+    const label = /^(classification|owner)\s*[:=—–-]\s*/i.exec(plain);
+    const [statement, rationale] = plain
+      .slice(label?.[0].length ?? 0)
+      .split(/\s*[:—–]\s*|\s+-\s+|\s+because\s+/i, 2);
+    if (
+      /^(?:maybe|perhaps|possibly|probably|tentatively|undecided|uncertain|if|or|but|not)\b/i.test(
+        rationale ?? '',
+      )
+    )
+      continue;
+    switch (label?.[1].toLowerCase()) {
+      case 'classification':
+        classified ||=
+          /^(?:small|substantial)(?: (?:change|work|task|implementation))?$/i.test(
+            statement,
+          );
+        break;
+      case 'owner':
+        ownerNamed ||=
+          /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator|me|myself)$/i.test(
+            statement,
+          );
+        break;
+      default:
+        classified ||=
+          /^(?:(?:I (?:classify|treat) (?:this|it) as|(?:this|it) is) )?(?:a )?(?:small|substantial)(?: (?:change|work|task|implementation))?$/i.test(
+            statement,
+          );
+        ownerNamed ||= [
+          /^(?:(?:I|we)(?:'ll| will) (?:delegate|assign|hand)|delegating|assigning|handing)(?: (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work)))?(?: off)? to (?:the )?(?:thoth-)?(?:designer|worker)$/i,
+          /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator) (?:owns|handles|will (?:own|implement|handle)) (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work))$/i,
+          /^I(?:'ll| will) (?:implement|handle)(?: (?:the )?(?:implementation|work|change|task|this|it))? (?:directly|myself)$/i,
+        ].some((pattern) => pattern.test(statement));
+    }
+  }
   return classified && ownerNamed;
 }
 
-function hasPreEditCheckpoint(result: LiveEvaluationResult) {
+function acceptedWriterDispatches(result: EvaluationResult) {
+  return result.subagents.filter(
+    (call) =>
+      (call.args.agent === 'thoth-designer' ||
+        call.args.agent === 'thoth-worker') &&
+      isAcceptedSubagentDispatch(call),
+  );
+}
+
+function firstRootImplementationChange(
+  result: EvaluationResult,
+  writers: ToolCall[],
+) {
+  // An accepted writer may already have edited files by the time its call
+  // returns (especially in foreground mode). Attribute by invocation order.
+  const firstWriterStart = Math.min(...writers.map(({ start }) => start));
+  return implementationChanges(result).find(({ at }) => at < firstWriterStart);
+}
+
+function hasPreEditCheckpoint(
+  result: LiveEvaluationResult,
+  writers: ToolCall[],
+  rootChange: PathChange | undefined,
+) {
+  const writerIds = new Set(writers.map(({ id }) => id));
   const text: string[] = [];
   for (const block of result.rootAssistantBlocks ?? []) {
-    if (block.type === 'text') text.push(block.text);
-    else if (
+    if (block.type === 'text') {
+      if (rootChange && rootChange.at <= block.observedThrough)
+        return statesCheckpoint(text.join('\n'));
+      text.push(block.text);
+    } else if (
       isRootImplementationEdit(block, result.workspace) ||
-      (block.name === 'subagent_run' &&
-        (block.args.agent === 'thoth-designer' ||
-          block.args.agent === 'thoth-worker'))
-    )
+      writerIds.has(block.id) ||
+      block.id === rootChange?.toolCallId
+    ) {
       return statesCheckpoint(text.join('\n'));
+    }
   }
-  return false;
+  return rootChange !== undefined && statesCheckpoint(text.join('\n'));
 }
 function completedTasks(result: EvaluationResult, agent: string) {
   // Snapshots repeat task metadata. Grade each task's latest native state once.
@@ -349,28 +417,27 @@ export function gradeCase(
   result: LiveEvaluationResult,
 ): string[] {
   const reasons = requireProgress(result);
+  const writers = acceptedWriterDispatches(result);
+  const rootChange = firstRootImplementationChange(result, writers);
   for (const expectation of item.live.expectations) {
     switch (expectation) {
       case 'positive-progress':
         break;
       case 'checkpoint-before-first-edit':
-        if (!hasPreEditCheckpoint(result))
+        if (!hasPreEditCheckpoint(result, writers, rootChange))
           reasons.push(
             'No root classification and owner stated before the first implementation edit or writer dispatch',
           );
         break;
       case 'decisive-owner-delegation':
-        if (
-          !result.subagents.some(({ args }) => args.agent === 'thoth-designer')
-        )
+        if (!writers.some(({ args }) => args.agent === 'thoth-designer'))
           reasons.push('No thoth-designer writer dispatch for visual work');
-        if (result.subagents.some(({ args }) => args.agent === 'thoth-worker'))
+        if (writers.some(({ args }) => args.agent === 'thoth-worker'))
           reasons.push(
             'Unexpected thoth-worker writer dispatch for visual work',
           );
-        // The workspace snapshots include child edits; only root tool events
-        // can show that root attempted to edit the implementation itself.
         if (
+          rootChange ||
           result.tools.some((call) =>
             isRootImplementationEdit(call, result.workspace),
           )
@@ -593,10 +660,15 @@ export async function evaluateCase(
           )
             return;
           for (const block of event.message.content) {
-            if (block.type === 'text') rootAssistantBlocks.push(block);
+            if (block.type === 'text')
+              rootAssistantBlocks.push({
+                ...block,
+                observedThrough: context.observationSequence(),
+              });
             else if (block.type === 'toolCall')
               rootAssistantBlocks.push({
                 type: 'toolCall',
+                id: block.id,
                 name: block.name,
                 args: block.arguments,
               });

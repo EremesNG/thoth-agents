@@ -354,7 +354,8 @@
         "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
         "never mirror work artifacts",
-        "explorer[^\\r\\n]*uncertain repo code[^\\r\\n]*current/unfamiliar external facts"
+        "explorer[^\\r\\n]*external research[^\\r\\n]*dependency/vendor or read-heavy repo discovery",
+        "web or external research[^.]*dependency/vendor code discovery[^.]*to Explorer at any size"
       ],
       "input": {
         "role": "explorer",
@@ -839,11 +840,14 @@
         }
       ],
       "rootPatterns": [
-        "Prefer Explorer for web or external research and for discovery in unfamiliar, dependency, or vendor code[^.]*node_modules or package stores[^.]*beyond a handful of reads[.] Handle quick lookups directly",
+        "(?:Send|Route) web or external research[^.]*dependency/vendor code discovery[^.]*node_modules, package stores[^.]*to Explorer at any size",
+        "quick local repo lookups [(]incl[.] user attachments[)] stay direct",
+        "prefer Explorer for unfamiliar in-repo code beyond a handful of reads",
+        "only if Explorer is unavailable: report it and proceed directly",
         "no checkpoint: read-only answers/quick lookups",
         "user-directed direct work/no delegation wins",
         "Delegate when worthwhile",
-        "read, search, implement or repair directly[^.]*handful of tool calls",
+        "read, search, implement or repair directly[^.]*handful of tool calls[^.]*except Explorer research",
         "prefer one subagent",
         "never delegate (just|merely) to double-check[^\\n]*required Oracle gates"
       ],

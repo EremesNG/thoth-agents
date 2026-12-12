@@ -424,7 +424,7 @@ describe('canonical workflow bundle contracts', () => {
     expect(sdd).toContain('Root owns user intent');
     expect(sdd).toMatch(/root may work directly or delegate when worthwhile/i);
     expect(sdd).toMatch(
-      /delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices/i,
+      /delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices[^.]*except Explorer research/i,
     );
     expect(sdd).toMatch(
       /prefer one subagent over several\. never delegate just to double-check your work; required Oracle gates apply/i,
@@ -433,11 +433,14 @@ describe('canonical workflow bundle contracts', () => {
       /gather evidence directly or delegate when worthwhile/i,
     );
     for (const guidance of [sdd, explore]) {
-      expect
-        .soft(guidance)
-        .toMatch(
-          /prefer Explorer for web or external research and for discovery in unfamiliar, dependency, or vendor code[^.]*node_modules[^.]*package stores[^.]*beyond a handful of reads\. Handle quick lookups directly/i,
-        );
+      for (const rule of [
+        /(?:send|route) web or external research[^.]*web search[^.]*pages\/docs[^.]*remote repos\/issue trackers[^.]*dependency\/vendor code discovery[^.]*node_modules[^.]*package stores[^.]*to Explorer at any size/i,
+        /only if Explorer is unavailable: report it and proceed directly/i,
+        /quick local repo lookups \(incl\. user attachments\) stay direct/i,
+        /explicit direct-work or no-delegation instructions win/i,
+        /prefer Explorer for unfamiliar in-repo code beyond a handful of reads/i,
+      ])
+        expect.soft(guidance).toMatch(rule);
       expect(guidance).not.toMatch(
         /specific discovery ownership|known-source question|unlocated discovery path/i,
       );

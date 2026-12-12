@@ -187,11 +187,15 @@ describe('proportional SDD phase protocols', () => {
   });
 
   test('places ownership decisions before broad discovery and before implementation', () => {
-    expect
-      .soft(instructions('explore'))
-      .toMatch(
-        /prefer Explorer for web or external research and for discovery in unfamiliar, dependency, or vendor code[^.]*node_modules or package stores[^.]*beyond a handful of reads\. Handle quick lookups directly/i,
-      );
+    const explore = instructions('explore');
+    for (const rule of [
+      /web or external research.*dependency\/vendor code discovery.*to Explorer at any size/i,
+      /only if Explorer is unavailable: report it and proceed directly/i,
+      /quick local repo lookups.*user attachments.*stay direct/i,
+      /user-directed direct work\/no delegation wins/i,
+      /prefer Explorer for unfamiliar in-repo code beyond a handful of reads/i,
+    ])
+      expect.soft(explore).toMatch(rule);
     const implement = instructions('implement');
     for (const rule of [
       /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner with decisive-difficulty reason, focused verification/i,
@@ -209,7 +213,7 @@ describe('proportional SDD phase protocols', () => {
       const guidance = instructions(phase);
       for (const rule of [
         /delegation multiplies cost and time/i,
-        /directly[^.]*handful of tool calls/i,
+        /directly[^.]*handful of tool calls[^.]*except Explorer research/i,
         /prefer one subagent over several/i,
         /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
       ])

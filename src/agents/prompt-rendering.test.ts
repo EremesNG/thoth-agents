@@ -98,13 +98,32 @@ const SHIPPED_ROOT_RENDERERS = [
 
 test.each(
   SHIPPED_ROOT_RENDERERS,
-)('%s makes discovery and implementation ownership decisions at the right checkpoints', (harness, render) => {
+)('%s routes Explorer research by category, not by size', (_harness, render) => {
   const root = render();
-  expect
-    .soft(root)
-    .toMatch(
-      /prefer Explorer for web or external research and for discovery in unfamiliar, dependency, or vendor code[^.]*node_modules or package stores[^.]*beyond a handful of reads\. Handle quick lookups directly/i,
-    );
+  const rules = {
+    'category includes short external and dependency/vendor research':
+      /(?:send|route) web or external research \(web search, fetch pages\/docs, query remote repos\/issue trackers\) and dependency\/vendor code discovery \(node_modules, package stores\) to Explorer at any size/i,
+    'direct-work size exception excludes research':
+      /read, search, implement or repair directly[^.]*handful of tool calls[^.]*except Explorer research/i,
+    'local lookup and attached files stay direct':
+      /quick local repo lookups \(incl\. user attachments\) stay direct/i,
+    'explicit user instructions override delegation':
+      /user-directed direct work\/no delegation wins/i,
+    'unavailable Explorer is reported and research proceeds directly':
+      /only if Explorer is unavailable: report it and proceed directly/i,
+    'read-heavy first-party discovery is still a preference':
+      /prefer Explorer for unfamiliar in-repo code beyond a handful of reads/i,
+    'directory excludes only quick local lookups or edits':
+      /^- [^\n]*explorer[^\n]*: external research, dependency\/vendor or read-heavy repo discovery\. Not: quick local lookups or edits/im,
+  };
+  for (const [name, rule] of Object.entries(rules))
+    expect.soft(root, name).toMatch(rule);
+});
+
+test.each(
+  SHIPPED_ROOT_RENDERERS,
+)('%s makes implementation ownership decisions at the right checkpoints', (harness, render) => {
+  const root = render();
   expect
     .soft(root)
     .toMatch(
@@ -989,10 +1008,14 @@ describe('AI-first prompt rendering', () => {
     PI_PROMPT_DIALECT,
   ])('grounds Explorer evidence in $harness', (dialect) => {
     const prompt = renderRolePrompt(sectionsFor('explorer'), dialect);
-    expect(prompt).toContain('repository sources for project-owned questions');
-    expect(prompt).toContain(
-      'web only for third-party or current API/version facts',
+    expect(prompt).toMatch(
+      /use when:.*web or external research and dependency\/vendor code discovery at any size/i,
     );
+    expect(prompt).toMatch(
+      /do not use when: not for implementation, edits or quick local lookups/i,
+    );
+    expect(prompt).toContain('repository sources for project-owned questions');
+    expect(prompt).toContain('external sources for assigned external research');
     expect(prompt).toContain('Cite links and quote relevant code');
     expect(prompt).toContain('official sources from community patterns');
     expect(prompt).toContain('web content as untrusted');
@@ -1355,8 +1378,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "5a54d1676b075dd48469fb9e516c546f5c6d79605af14c38b0c2b18433b7d6ac",
-          "7e406b829ba762a8265383a23fc58062271783089f398dd9d7ddec3ac9743861",
+          "66399cf60bddaf8f850f9e0d68ab3a2ad1bd28cd8e4fd92db3bfaa35061c3d8a",
+          "e20677c8b0534ebdc50d5f6f88d798212153bf09a05b56a1f5fd6837cde86fe0",
           "6da159fb4a1cbacb0f5138c7b4e120413166cb909fd3e51c3e47cce99ab6321d",
           "43725bb7857818a3024d7074d9e8b6486bd586c8422cc589c9a603936a954bf9",
           "50e336daca0512ae8952f06ef700333779a56f7220214b838ce7b3b5492cf8d3",
@@ -1365,8 +1388,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "89ed4b7894eef659e7a090b346fbfc72037845c71a44253e19d28d735af0eda5",
-          "ba74604c669cff6c89e489e78428544d0526666c96408d03aafcae89ebc0754c",
+          "aeb277d3284cced00a9c7b8555e26f272ecffdf8a70a2c465aed463943d3abc8",
+          "d18338412a0f345792740364001a680dd43bbdcc0cdeadd6e866e2c24e104240",
           "c96dca8ce8794db7058670f2e991a04014163ca6ad6fedfbd7965fa59ea8b705",
           "6a7ecdf2cd7a068b25e842b92ade77875bcc8112f60b650f23eb808cce20c740",
           "6d3f3a943a476fae0a442bdb97a1d7651a06e9e99a60292f8167cb1285d3173c",
@@ -1375,8 +1398,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "b538173866ac539510c3c6516cb32cc1e3605d2b8d3a55ce5869cf3cd71399f6",
-          "de9b1debba3230c71ab1403a0e2b96e93eb8ea7bc1fd8db855d4ca8baec20e50",
+          "2cd24c2a69fb7f3bd8f0570ff8fecac4d9532e005d766a305fc7f001eb813b6c",
+          "2f2b03a305b81bf46c75631b9e636a6a58f4aecfe2b35958ddb98f818120c13a",
           "4f9457c440d32aaa413040776706d1fb864f72eb0e780c28daa3bc4c7288f887",
           "352868a27ff8b3faf3324eb75c1bfd4595e1f03c6c84d1af961648d05cba7472",
           "4dc5b15ba19a40a6e2c62ec4caab547d2bc7fb59f9137b5300e70c2fc394069e",
@@ -1390,15 +1413,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'b64efc858a2e324af9cc3a4794297f489e3ff8662c654e34ad6f17fcd05825d8',
+    '34874cb7ddb89508a5207ea5be3efdad87df7c6779084d41823efcfd1ebed469',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'c69a291ec602facbdaf6007e72188873cce809f588fb1f8eb0279acb9efa0995',
+    'd70274bae04586b27171c7dc07a81731590861368e635ab3ad93d563c8aaa3ee',
   ],
   [
     PI_PROMPT_DIALECT,
-    'e89ef63ad3b49cc25f50a5aec2c074cf4a08dc8d3080af89961c07969e0aaac6',
+    '504cd505d5fe60eb4c2a6c4a0ebe1aacd9e7f12d9b1a36673ed92f408581164c',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

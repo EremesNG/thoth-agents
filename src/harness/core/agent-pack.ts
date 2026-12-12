@@ -142,11 +142,9 @@ export const AGENT_ROLES = [
     responsibility:
       'Resolve uncertain local or external facts with distilled evidence.',
     useWhen: [
-      'Read-heavy discovery of repository source, flow, ownership or behavior; research into current or unfamiliar external facts when it saves root context or can run in parallel.',
+      'Web or external research and dependency/vendor code discovery at any size; read-heavy discovery of repository source, flow, ownership or behavior.',
     ],
-    doNotUseWhen: [
-      'Not for implementation, edits, quick lookups or facts already known.',
-    ],
+    doNotUseWhen: ['Not for implementation, edits or quick local lookups.'],
     escalateWhen: [
       'Report contradictory or insufficient evidence or mutation scope to root.',
     ],
@@ -227,10 +225,10 @@ export const AGENT_ROLES = [
 ] as const satisfies readonly AgentRoleContract[];
 
 export const DELEGATION_COST_RULE =
-  'Delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.';
+  'Delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices, except Explorer research categories. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.';
 
 export const DISCOVERY_CHECKPOINT =
-  'Prefer Explorer for web or external research and for discovery in unfamiliar, dependency, or vendor code (such as node_modules or package stores) beyond a handful of reads. Handle quick lookups directly.';
+  'Route web or external research (web search, fetch pages/docs, query remote repos/issue trackers) and dependency/vendor code discovery (node_modules, package stores) to Explorer at any size. Only if Explorer is unavailable: report it and proceed directly. Quick local repo lookups (incl. user attachments) stay direct. Prefer Explorer for unfamiliar in-repo code beyond a handful of reads.';
 
 export const DEFAULT_IMPLEMENTATION_OWNER_RULE =
   'Default owner: decisive-difficulty specialist unless a handful of tool calls suffice. Explain keeping larger work.';
@@ -302,8 +300,8 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
     {
       role: 'explorer',
       selectWhen:
-        'Read-heavy: uncertain repo code or current/unfamiliar external facts.',
-      rejectWhen: 'Quick lookups or edits.',
+        'External research, dependency/vendor or read-heavy repo discovery.',
+      rejectWhen: 'Quick local lookups or edits.',
     },
     {
       role: 'oracle',

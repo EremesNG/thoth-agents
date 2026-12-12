@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { renderClaudeCodeRootInstructions } from '../src/harness/adapters/claude-code';
-import { renderCodexRootInstructions } from '../src/harness/adapters/codex';
+import {
+  codexAdapter,
+  renderCodexRootInstructions,
+} from '../src/harness/adapters/codex';
 import { renderOpenCodeAgentConfigs } from '../src/harness/adapters/opencode';
 import { renderPiRootInstructions } from '../src/harness/adapters/pi';
 import {
@@ -26,10 +29,15 @@ const raw: unknown = JSON.parse(
 );
 const fixture = contractCaseFileSchema.parse(raw);
 
-// Same root rendering seams as agent-routing.test.ts, with Pi added here only.
 const roots = {
   opencode: String(renderOpenCodeAgentConfigs().orchestrator?.prompt ?? ''),
   codex: renderCodexRootInstructions(),
+  codexHook:
+    codexAdapter
+      .render({ projectRoot: process.cwd() })
+      .artifacts.find(
+        ({ path }) => path === '.codex-plugin/codex-hooks/payloads/root.md',
+      )?.content ?? '',
   claude: renderClaudeCodeRootInstructions(),
   pi: renderPiRootInstructions(),
 };

@@ -214,9 +214,10 @@ export const SDD_PHASE_PROTOCOLS = [
       'Inspect repository evidence in proportion to the request to identify behavior, constraints, risks, and safe assumptions.',
       'Root owns completing understanding and acceptance and may gather evidence directly or delegate when worthwhile.',
       DISCOVERY_CHECKPOINT,
+      USER_OWNERSHIP_DIRECTION_RULE,
       DELEGATION_COST_RULE,
       'Give each evidence assignment one precise question and result. Independent questions may run in parallel within native capacity; dependent questions wait until the upstream output is accepted by root. Do not duplicate discovery.',
-      'Complete this phase before resolving uncertainty. No document, agent, or interview is forced in this phase.',
+      'Complete this phase before resolving uncertainty. No document, agent, or interview is forced by the phase itself.',
     ],
     outputSchema: [
       'confirmed facts',

@@ -1,0 +1,109 @@
+# Change: research-routing
+
+**Classification**: substantial
+**Scope**: cross-cutting
+**Uncertainty**: low
+**Risk**: medium
+
+## Log
+
+Verbatim request:
+
+> No parece haber utiliado a explorer `C:\Users\EremesNG\.pi\agent\sessions\--C--DEV-Proyectos-Webstorm-thoth-agents--\2026-12-12T21-40-45-802Z_01a26c33-8669-70aa-a2ed-5c497aec12b3.jsonl`
+>
+> Por eso creo que seguir tan al pie de la letra lo que dice https://claude.dev/blog/unhobbling-agent-harnesses/
+> No resulta como esperamos... o que estamos haciendo mal?
+
+Resolution answer (verbatim, question tool): "¿Cómo quieres que el root maneje la investigación y la exploración de código ajeno?"="Obligatorio por categoría (prompt)". The thoth-mem `tools.thoth_mem.*` codemode error is being fixed by another agent in the thoth-mem repo (out of scope).
+
+- Explore: the test session (Opus root, current roots loaded — system prompt contains "package stores") received an explicit web-research request. Its reasoning considered Explorer ("I could hand it to Explorer… I'll run the web searches myself instead, since it's only a handful of calls"), then ran ~15 tool calls (many codemode batches of 2–4 web_search/get_search_content/fetch_content/gh operations, >25 operations total) itself. The answer was correct; cost and context landed on the root model instead of the cheaper Explorer.
+- Root cause: (1) the size exception ("directly if a handful of tool calls suffices") competes with "Prefer Explorer for web or external research" and wins; (2) size is estimated up front, underestimated and never revisited, and codemode batching makes "tool calls" an unreliable unit; (3) a preference in a ~8,700-character prompt loses to the model's prior to do work itself. Rules tied to observable categories or moments (pre-edit checkpoint, Oracle gates, ready decision) were followed.
+- Resolve (user choice): web/external research and dependency or vendor code discovery route to Explorer by category, in prompt only (no tool removal, no runtime enforcement); everything else keeps judgment-based delegation.
+- Classify: substantial — changes the shipped `agent-delegation` requirement on every harness root (resume test: the spec delta and category boundary must be known to resume). Not a named high risk.
+- Authorization: the user's choice selects this policy for implementation; recommended path Implement (no named high risk), plan review not selected. Assumption logged.
+- Implementation S-1 (Worker subtask_thoth-worker_1797112008779_56c9dd98, accepted): roots OpenCode 8,304 / Codex 8,928 / Codex hook 8,851 / Claude 8,338 / Pi 8,994; DISCOVERY_CHECKPOINT routes web/external research and dependency/vendor discovery to Explorer at any size with unavailable fallback and local-lookup exemption; DELEGATION_COST_RULE names the exception; Explorer routing/role text excludes only quick local lookups; 649 focused tests, typecheck, check:ci pass.
+
+## Specs
+
+### Intent
+
+Make Explorer the owner of web/external research and dependency/vendor code discovery by category, so root stops estimating size for these and the cheaper, context-isolating Explorer does them, while leaving all other delegation judgment-based.
+
+### Non-goals
+
+- No removal of web tools from root, no runtime nudge or Pi extension enforcement.
+- No change to Oracle gates, ready decision, records or validators, Designer/Worker routing, or the pre-edit checkpoint.
+- Running the paid live eval is not part of acceptance; no version bump.
+
+### Acceptance
+
+- S-1: Every rendered root (OpenCode, Codex root and hook payload, Claude Code, Pi) states that web or external research (web search, fetching pages or docs, querying remote repositories or issue trackers) and discovery in dependency or vendor code (such as node_modules or package stores) go to Explorer by category regardless of expected size, that the handful-of-tool-calls exception does not apply to them, that quick lookups in the local repository stay direct, that an explicit user direct-work or no-delegation instruction wins, and that root reports and proceeds directly only when Explorer is unavailable. The cost rule's "directly if a handful suffices" names this exception; the Explorer routing line and Explorer role description no longer exclude quick external lookups. Unfamiliar in-repo code beyond a handful of reads stays a preference. thoth-sdd skill text (explore phase) agrees; every root ≤9,000 characters; the phase 1–3 boundary table stays green.
+- S-2: A live Pi eval case asks a web-research question in a fixture; its grader fails when root itself calls web research tools (`web_search`, `fetch_content`, `get_search_content`, `source_check`) or runs remote queries through bash/codemode (e.g. `gh search|api|issue`, `curl`, `wget`) instead of dispatching `thoth-explorer`; deterministic grader tests cover root-direct research (fail, including research inside a codemode script), Explorer dispatched (pass), and Explorer research not attributed to root (pass).
+- S-3: docs/agent/agents-and-delegation.md describes the category rule; generated `plugin/**` and `pi/**` are synced; typecheck, check:ci and build pass.
+- S-4: Before final verification, the declared delta matches the implemented wording and preflights against the unchanged baseline; thoth-archive applies it after PASS.
+
+## Decisions
+
+- D-1: Category over size for research and dependency/vendor discovery (user choice "Obligatorio por categoría (prompt)"); the unhobbling guidance stays for everything else.
+- D-2: Precedence: explicit user direct-work/no-delegation instruction > category rule > size exception. If Explorer is unavailable root proceeds directly and reports it.
+- D-3: Local in-repo lookups (CodeGraph, grep, reads of this repository) are not research; they stay direct.
+
+## Risks
+
+- R-1: The category wording could over-reach (routing local in-repo lookups or reading the user's own attached files to Explorer), override explicit user direct-work instructions, read as mandatory delegation beyond the two categories, or drop a phase 1–3 boundary / Oracle / ready rule (S-1).
+- R-2: The live grader could misattribute research — counting Explorer's child tool calls as root's, missing research inside codemode scripts or bash, or failing a root that only reads local files — yielding false passes or failures (S-2).
+
+## Deltas
+
+- `MODIFIED agent-delegation` **Root delegates when worthwhile** — Shipped root instructions on every harness MUST present specialist delegation as available rather than mandatory except for Explorer's research categories below, MUST state when it is worthwhile (parallel independent work, isolating noisy or large context, independent judgment and gates, a separate writer for a distinct surface), MUST state that delegation multiplies cost and time so root does directly work it can finish in a handful of tool calls, prefers one subagent over several and never delegates merely to double-check its own work, MUST route web or external research and discovery in dependency or vendor code (such as node_modules or package stores) to Explorer by category regardless of expected size while quick lookups in the local repository stay direct, an explicit user direct-work or no-delegation instruction wins, and root reports and proceeds directly only when Explorer is unavailable, MUST prefer Explorer before discovery that would walk unfamiliar repository code beyond a handful of reads, MUST let root read, search, implement and repair directly otherwise, and MUST keep a fresh independent Oracle for each gate's first judgment, including mandatory substantial final verification even when root wrote the change, with repairs re-verified by an independent ledger-scoped retry under `Bound gate retries`; selected plan review remains optional.
+  - GIVEN a user request to research a topic on the web or in remote repositories, with Explorer available and no direct-work instruction; WHEN root expects only a few searches; THEN root dispatches Explorer instead of calling web research tools itself .
+
+## Plan
+
+Approach: test-first. S-1 changes shared root policy (`src/harness/core/agent-pack.ts` DISCOVERY_CHECKPOINT, DELEGATION_COST_RULE, explorer role contract/routing text), `src/harness/core/sdd.ts` only if it states the rule, thoth-sdd explore phase, and tests. S-2 adds the live case after S-1 (both touch `evals/contracts.json`). Root then writes docs, syncs, builds and closes.
+
+- [x] S-1: Category routing to Explorer in shared root policy, Explorer role text, thoth-sdd and tests
+  - Owner: thoth-worker — decisive difficulty is policy correctness across five rendered roots and their tests, no visual quality
+  - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
+  - Inputs: this record (S-1, D-1..D-3, R-1, delta)
+  - Writes: src/harness/core/agent-pack.ts, src/harness/core/sdd.ts (if needed), src/agents/prompt-sections.ts (if needed), src/harness/adapters/*.ts only if they duplicate the text, skills/thoth-sdd/SKILL.md and references/phases/explore.md, tests under src/agents, src/harness/core, src/harness/adapters, src/harness/bundled-skills.test.ts (canonical-text cases), evals/contracts.json + evals/contracts.test.ts
+  - Check: `pnpm vitest run src/agents src/harness/core src/harness/adapters evals/contracts.test.ts --maxWorkers=3` and `pnpm vitest run src/harness/bundled-skills.test.ts -t "offers direct work" --maxWorkers=2` pass (generated parity deferred to S-3); assertions cover the category rule, local-lookup exemption, user precedence and unavailable fallback on every root; roots ≤9,000; typecheck and check:ci pass
+  - Return/stop: changed files, root sizes, check results
+- [ ] S-2: Live Pi eval case for research routing with deterministic grader tests
+  - Owner: thoth-worker (fresh assignment after root accepts S-1) — decisive difficulty is trace-attribution correctness
+  - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
+  - Inputs: accepted S-1 diff; this record (S-2, R-2); existing live cases and graders (`evals/pi/live-cases.ts`, `evals/pi/live-graders.test.ts`, `evals/contracts-schema.ts`, fixtures under `evals/pi/fixtures/`)
+  - Writes: evals/contracts.json, evals/contracts-schema.ts, evals/pi/live-cases.ts, evals/pi/live-graders.test.ts, evals/pi/fixtures/<new>/**
+  - Check: `pnpm vitest run evals --maxWorkers=3`, typecheck, check:ci pass; no paid run
+  - Return/stop: changed files, grader names, test counts
+- [ ] S-3: Docs, sync and build (root)
+  - Check: `pnpm run integration:sync`, `pnpm run typecheck`, `pnpm run check:ci`, `pnpm run build`; focused tests above green after sync
+- [ ] S-4: Delta readiness and final verification (root + fresh Oracle), archive after PASS
+
+## Authorization
+
+Accepted values: Plan review: `OKAY` or `NOT_REQUESTED`; Implementation:
+`AUTHORIZED`. Put notes on separate lines below the fields.
+
+**Plan review**: NOT_REQUESTED
+**Implementation**: AUTHORIZED
+
+Implementation authorized by the user's explicit policy choice "Obligatorio por categoría (prompt)"; no named high risk, so plan review was not recommended.
+
+## Verification
+
+After PASS, root pastes exactly one unchanged final-verification envelope bound to
+this record's path and the SHA-256 of the exact UTF-8 bytes before the
+case-sensitive `## Authorization` heading.
+
+**Oracle envelope**:
+
+```thoth-result
+PENDING
+```
+
+- S-1: PENDING | check | evidence
+- S-2: PENDING | check | evidence
+- S-3: PENDING | check | evidence
+- S-4: PENDING | check | evidence
+- Source: .thoth/specs/agent-delegation/spec.md | sha256:2ce64e1e6317c9da3770c270890d550687a4203931d2566ba82a4d579c199daa

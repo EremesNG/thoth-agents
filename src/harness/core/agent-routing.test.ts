@@ -114,7 +114,7 @@ const ROUTING_CASES: RoutingCase[] = [
     id: 'read-explorer-external',
     expectedOwner: 'explorer',
     forbiddenOwners: ['worker'],
-    ownerTrigger: /current or unfamiliar external facts/i,
+    ownerTrigger: /web or external research.*at any size/i,
   },
   {
     id: 'read-oracle-verification',

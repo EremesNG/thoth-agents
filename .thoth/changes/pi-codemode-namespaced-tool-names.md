@@ -30,6 +30,7 @@ Resolution (user answers, 2026-12-12):
 
 Plan review round 1 (Oracle, REJECT): (1) the S-7 grep could not pass because canonical specs, the new delta and the migration fixtures contain legacy names; rescoped to callable identifiers with explicit exemptions. (2) The S-6/R-1 Context7-conflict branch skipped the whole write, leaving a wildcard-grant definition's `AskCodex` denial unmigrated; added independent denial migration on that branch and a fail-closed rule for an emptied explicit grant list.
 Plan review round 2 (Oracle, REJECT): glob denials are rejected by both parsers, so denial matching is exact-name only (malformed globs keep the existing preserve-with-diagnostic path); the denied-grant rule now applies only to grants the migration replaces or adds.
+Final verification round 1 (Oracle, FAIL, R-2 PASS). Two R-1/S-6 repairs, owned by unit B: (1) `replaceDenials` breaks indentless YAML block sequences under `disallowed_tools`, so the Context7-conflict branch leaves `AskCodex` unmigrated. (2) The empty-list guard counts entries that native parsing or delegation filtering discards (quoted empty, `subagent_*`), so removing a denied replacement can let the tools fall back to defaults.
 
 ## Specs
 
@@ -137,7 +138,7 @@ PENDING
 - S-2: PASS | pi-antigravity-bridge typecheck + vitest (2,137 passed; 6 timing failures passed on isolated rerun) | BRIDGE_INTERNAL_TOOLS and SKIP_CIRCULAR use agy__ask/agy__web_search/agy__read_url; replay wrapper `antigravity` unchanged
 - S-3: PASS | pi-askcodex `pnpm run test` (320 passed, 4 skipped) and typecheck | root rerun
 - S-4: PASS | per-package namespaced-name invariant tests | each rejected the original registration (bg_task_spawn, AskAntigravity, AskCodex) before the rename (worker red evidence)
-- S-5, S-6: PASS | `pnpm vitest run src/harness/writers/pi-agent.test.ts src/cli/pi-tool-config.test.ts src/cli/pi-resources.test.ts` (189 passed, root rerun) | commit f13b1717; red first (11 + 8 failures)
+- S-5, S-6: PASS | `pnpm vitest run src/harness/writers/pi-agent.test.ts src/cli/pi-tool-config.test.ts src/cli/pi-resources.test.ts` (195 passed, root rerun after repair) | commits f13b1717 + repair; red first (11 + 8 failures, then 5 repair regressions: indentless LF/CRLF denials, quoted-empty and quoted subagent_ remainders)
 - S-7: PASS | scoped S-7 `git grep` prints nothing (root rerun); `node --test scripts/pi-extension-bundles.test.mjs` 19/19 | docs/CHANGELOG [Unreleased] updated
 - S-1, S-2, S-3, S-4, S-5, S-6, S-7: PASS | `pnpm run check:ci` exit 0 (warnings only), `pnpm run typecheck` exit 0, `pnpm run build` exit 0 | root closeout
 - Source: .thoth/specs/pi-ecosystem/spec.md | sha256:4c7ab325da770fec400f279f44ba94b7e82138a9a8b349baa5fdafe98fa59cd0

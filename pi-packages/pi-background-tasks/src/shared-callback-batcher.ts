@@ -1,6 +1,6 @@
 // Adapted from upstream packages/callback-batcher/index.ts; maintained locally.
 export type CallbackSource = "subagent" | "background-task";
-export type CallbackDetailTool = "subagent_result" | "bg_task_status";
+export type CallbackDetailTool = "subagent_result" | "bg_tasks__status";
 
 export interface CallbackBatchHost {
   /** Older Pi shares this object; newer Pi supplies per-extension wrappers. */
@@ -243,8 +243,8 @@ function boundedStatus(value: unknown): string {
 
 function inspectFor(event: Pick<CallbackBatchEvent, "id" | "detailTool">): string {
   const id = boundedField(event.id, MAX_ID_BYTES);
-  return event.detailTool === "bg_task_status"
-    ? `bg_task_status id=${id}`
+  return event.detailTool === "bg_tasks__status"
+    ? `bg_tasks__status id=${id}`
     : `subagent_result id=${JSON.stringify(id)}`;
 }
 
@@ -443,8 +443,8 @@ export function packUrgentCallback(
   const label = boundedField(event.label, MAX_LABEL_BYTES);
   const status = boundedStatus(event.status);
   const tool = event.detailTool
-    ?? (event.source === "background-task" ? "bg_task_status" : "subagent_result");
-  const inspectTarget = tool === "bg_task_status" ? `bg_task_status id=${id}` : `subagent_result id=${JSON.stringify(id)}`;
+    ?? (event.source === "background-task" ? "bg_tasks__status" : "subagent_result");
+  const inspectTarget = tool === "bg_tasks__status" ? `bg_tasks__status id=${id}` : `subagent_result id=${JSON.stringify(id)}`;
   const inspect = `Inspect: ${inspectTarget}`;
   const header = `${boundedField(event.source, 40)} id=${id} label=${JSON.stringify(label)} status=${status}`;
   const source = String(event.content ?? "").trim();

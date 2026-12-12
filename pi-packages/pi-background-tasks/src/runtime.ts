@@ -24,7 +24,7 @@ import { isTerminalStatus } from "./types.js";
 export const DEFAULT_WATCH_TIMEOUT_SECONDS = 15 * 60;
 /** Consecutive blind checks (exit 0, stderr, no condition matched) before a watch is flagged (#359). */
 export const DEFAULT_BLIND_CHECKS = 3;
-/** How long bg_task_watch waits for the first check before returning (#359). */
+/** How long bg_tasks__watch waits for the first check before returning (#359). */
 export const FIRST_WATCH_CHECK_WAIT_MS = 15_000;
 /** How to fix a false alarm: some tools write progress or warnings to stderr on success. */
 export const BLIND_CHECK_HINT = "If the stderr is expected (progress or warnings), redirect it (2>$null on PowerShell; 2>/dev/null on POSIX) or set blind_checks:0.";
@@ -990,7 +990,7 @@ function createTaskRuntime(owner: ExtensionAPI) {
       status: pending
         ? `${latest.status}; ${pending.incidents.length} incident${pending.incidents.length === 1 ? "" : "s"} need${pending.incidents.length === 1 ? "s" : ""} attention`
         : latest.status,
-      detailTool: "bg_task_status",
+      detailTool: "bg_tasks__status",
       outcome: facts.outcome,
       failureRows: facts.failureRows,
       decision: facts.decision,

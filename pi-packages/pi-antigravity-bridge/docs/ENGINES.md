@@ -24,7 +24,7 @@ Both engines use the official **agy CLI**, resolved through `AGY_BIN` or PATH, a
 
 Billing fields are not context occupancy: native prompt totals sum multiple inferences. Tool batches, not individual parallel calls, determine the fallback context divisor. Counts and occupancy reset each turn. API-equivalent costs still use Pi catalog prices, not subscription billing.
 
-Provider plan turns and `readOnly` turns are refused before startup on both engines: agy cannot enforce review-only writes. AskAntigravity remains a CLI delegation; do not treat its plan mode as a sandbox.
+Provider plan turns and `readOnly` turns are refused before startup on both engines: agy cannot enforce review-only writes. agy__ask remains a CLI delegation; do not treat its plan mode as a sandbox.
 
 ## MCP isolation and fallbacks
 

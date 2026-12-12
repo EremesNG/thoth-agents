@@ -39,9 +39,9 @@ export function lifecycleHost(sessionId: string, hasUI = false) {
       const result = await tools.get(name).execute("lifecycle-test", params, signal, undefined, ctx);
       return result.content.map((part: { text: string }) => part.text).join("\n") as string;
     },
-    async status(id: string) { return JSON.parse(await this.execute("bg_task_status", { id, verbose: true })); },
+    async status(id: string) { return JSON.parse(await this.execute("bg_tasks__status", { id, verbose: true })); },
     async spawn(params: Record<string, unknown>) {
-      const text = await this.execute("bg_task_spawn", params);
+      const text = await this.execute("bg_tasks__spawn", params);
       const id = text.match(/bg_[a-z0-9_]+/)?.[0]; if (!id) throw new Error(text); return id;
     },
     get editor() { return panel.editor; },

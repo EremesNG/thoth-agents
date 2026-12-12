@@ -150,7 +150,7 @@ export function failureAttentionFields(meta: BackgroundTaskMeta, state: FailureS
     status: "failure",
     customType: "background-task-failure",
     content: `Background task ${meta.id} is still running with ${due} failure observation${due === 1 ? "" : "s"} that need attention.${note ? ` ${note}` : ""}`,
-    detailTool: "bg_task_status" as const,
+    detailTool: "bg_tasks__status" as const,
     failureRows: rows,
     incidentCount: rows.length || undefined,
   };

@@ -39,39 +39,39 @@ describe("extension e2e", () => {
     const harness = createHarness();
 
     expect(Array.from(harness.tools.keys()).sort()).toEqual([
-      "bg_task_clear",
-      "bg_task_list",
-      "bg_task_log",
-      "bg_task_spawn",
-      "bg_task_status",
-      "bg_task_stop",
-      "bg_task_watch",
+      "bg_tasks__clear",
+      "bg_tasks__list",
+      "bg_tasks__log",
+      "bg_tasks__spawn",
+      "bg_tasks__status",
+      "bg_tasks__stop",
+      "bg_tasks__watch",
     ].sort());
   });
 
   it("documents compact default payloads in the tool registry", () => {
     const harness = createHarness();
 
-    expect(harness.tools.get("bg_task_status")?.description).toContain("compact model-facing summary");
-    expect(harness.tools.get("bg_task_status")?.description).toContain("verbose:true only");
-    expect(harness.tools.get("bg_task_log")?.description).toContain("compact 10-line terminal-aware tail");
-    expect(harness.tools.get("bg_task_log")?.description).toContain("lines:0 pages the retained raw log");
-    expect(harness.tools.get("bg_task_clear")?.description).toContain("without deleting their history");
+    expect(harness.tools.get("bg_tasks__status")?.description).toContain("compact model-facing summary");
+    expect(harness.tools.get("bg_tasks__status")?.description).toContain("verbose:true only");
+    expect(harness.tools.get("bg_tasks__log")?.description).toContain("compact 10-line terminal-aware tail");
+    expect(harness.tools.get("bg_tasks__log")?.description).toContain("lines:0 pages the retained raw log");
+    expect(harness.tools.get("bg_tasks__clear")?.description).toContain("without deleting their history");
   });
 
   it("coordinates long-running work with the parent plan", () => {
     const harness = createHarness();
 
-    const guidelines = harness.tools.get("bg_task_spawn")?.promptGuidelines ?? [];
+    const guidelines = harness.tools.get("bg_tasks__spawn")?.promptGuidelines ?? [];
     expect(guidelines.some((line) => line.includes("genuinely long-running"))).toBe(true);
     expect(guidelines.some((line) => line.includes("coordinator ledger"))).toBe(true);
     expect(guidelines.some((line) => line.includes("continue unblocked foreground work without polling"))).toBe(true);
     expect(guidelines.some((line) => line.includes("terminal, inspected, and integrated"))).toBe(true);
   });
 
-  it("#359 documents watch checks and blind detection only on bg_task_watch", async () => {
+  it("#359 documents watch checks and blind detection only on bg_tasks__watch", async () => {
     const harness = createHarness();
-    const tool = harness.tools.get("bg_task_watch");
+    const tool = harness.tools.get("bg_tasks__watch");
     expect(tool?.description).toContain("Never mask check errors with `exit 0`/`|| true`");
     expect(tool?.description).toContain("Unknown/unparseable states must fail, not stay pending");
     expect(tool?.description).toContain("jq -er");
@@ -79,8 +79,8 @@ describe("extension e2e", () => {
     const definitions = JSON.stringify([...harness.tools.values()]);
     expect(definitions.match(/Never mask check errors/g)).toHaveLength(1);
     expect(definitions.match(/possibly-blind incident/g)).toHaveLength(1);
-    expect([...harness.tools.values()].filter(tool => tool.promptGuidelines?.length).map(tool => tool.name)).toEqual(["bg_task_spawn"]);
-    const launch = await harness.execute("bg_task_watch", {
+    expect([...harness.tools.values()].filter(tool => tool.promptGuidelines?.length).map(tool => tool.name)).toEqual(["bg_tasks__spawn"]);
+    const launch = await harness.execute("bg_tasks__watch", {
       command: "echo STILL_UNKNOWN; echo 'ERROR: broken format' >&2; exit 0",
       interval_seconds: 60,
       timeout_seconds: 5,
@@ -89,13 +89,13 @@ describe("extension e2e", () => {
     });
     expect(launch).toContain("First check: exit 0");
     expect(launch).toContain("ERROR: broken format");
-    await harness.execute("bg_task_stop", { id: extractTaskId(launch) });
+    await harness.execute("bg_tasks__stop", { id: extractTaskId(launch) });
   });
 
-  it("starts a watcher through bg_task_watch and inspects it through status/log tools", async () => {
+  it("starts a watcher through bg_tasks__watch and inspects it through status/log tools", async () => {
     const harness = createHarness();
 
-    const launch = await harness.execute("bg_task_watch", {
+    const launch = await harness.execute("bg_tasks__watch", {
       name: "e2e watch",
       command: "node -e 'console.log(JSON.stringify({status:\"done\", source:\"e2e\"}))'",
       interval_seconds: 1,
@@ -107,17 +107,17 @@ describe("extension e2e", () => {
 
     await waitForMeta(id, (meta) => meta?.status === "succeeded");
 
-    const statusText = await harness.execute("bg_task_status", { id });
+    const statusText = await harness.execute("bg_tasks__status", { id });
     expect(statusText).toContain(`Background task ${id}`);
     expect(statusText).toContain("is succeeded");
     expect(statusText).toContain("Condition matched");
     expect(statusText).toContain("$.status");
     expect(statusText).not.toContain("success_when");
 
-    const verboseStatusText = await harness.execute("bg_task_status", { id, verbose: true });
+    const verboseStatusText = await harness.execute("bg_tasks__status", { id, verbose: true });
     expect(JSON.parse(verboseStatusText)).toMatchObject({ id, kind: "command_watch", status: "succeeded" });
 
-    const logText = await harness.execute("bg_task_log", { id, lines: 20 });
+    const logText = await harness.execute("bg_tasks__log", { id, lines: 20 });
     expect(logText).toContain('"source":"e2e"');
   });
 
@@ -191,7 +191,7 @@ describe("extension e2e", () => {
     vi.useFakeTimers();
     const harness = createHarness();
     const batcher = getCallbackBatcher(harness.pi);
-    batcher.enqueue({ source: "background-task", id: "before-context", label: "build", status: "succeeded", detailTool: "bg_task_status" });
+    batcher.enqueue({ source: "background-task", id: "before-context", label: "build", status: "succeeded", detailTool: "bg_tasks__status" });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(harness.messages).toEqual([]);
     await harness.fire(lifecycle); // An idle context refresh, not a foreground run.
@@ -213,10 +213,10 @@ describe("extension e2e", () => {
     writeMeta(meta);
     recordFailure(meta, "execution", "build failed with exit 9", "exit", { category: "exit" });
     try {
-      const list = await harness.execute("bg_task_list", { status: ["failed"], limit: 100 });
-      const status = await harness.execute("bg_task_status", { id });
-      const verbose = await harness.execute("bg_task_status", { id, verbose: true });
-      const log = await harness.execute("bg_task_log", { id });
+      const list = await harness.execute("bg_tasks__list", { status: ["failed"], limit: 100 });
+      const status = await harness.execute("bg_tasks__status", { id });
+      const verbose = await harness.execute("bg_tasks__status", { id, verbose: true });
+      const log = await harness.execute("bg_tasks__log", { id });
       await harness.fireSessionStart();
       const opened = harness.command('bg');
       const panel = harness.panel.detailRender(160).join("\n");
@@ -238,27 +238,27 @@ describe("extension e2e", () => {
     }
   });
 
-  it("stops a spawned process and dismisses it through bg_task_clear", async () => {
+  it("stops a spawned process and dismisses it through bg_tasks__clear", async () => {
     const harness = createHarness();
-    const spawn = await harness.execute("bg_task_spawn", {
+    const spawn = await harness.execute("bg_tasks__spawn", {
       name: "e2e stoppable process",
       command: "node -e 'setTimeout(() => {}, 10000)'",
       callback: false,
     });
     const id = extractTaskId(spawn);
-    const stopped = await harness.execute("bg_task_stop", { id });
+    const stopped = await harness.execute("bg_tasks__stop", { id });
     expect(stopped).toContain(`Background task ${id} is cancelled.`);
-    const cleared = await harness.execute("bg_task_clear", { id });
+    const cleared = await harness.execute("bg_tasks__clear", { id });
     expect(cleared).toContain(`Dismissed terminal background task ${id}`);
     expect(readMeta(id)?.dismissedAt).toBeTypeOf("number");
-    expect(await harness.execute("bg_task_clear", { id })).toContain("was already dismissed");
+    expect(await harness.execute("bg_tasks__clear", { id })).toContain("was already dismissed");
   });
 
   it("queues exactly one terminal callback for callback-enabled tasks", async () => {
     const harness = createHarness();
     await harness.fireSessionStart();
 
-    const launch = await harness.execute("bg_task_watch", {
+    const launch = await harness.execute("bg_tasks__watch", {
       name: "e2e callback watch",
       command: "node -e 'console.log(\"done\")'",
       interval_seconds: 1,
@@ -271,7 +271,7 @@ describe("extension e2e", () => {
 
     expect(harness.messages).toHaveLength(1);
     expect(harness.messages[0]).toContain(id);
-    expect(harness.messages[0]).toContain("bg_task_status");
+    expect(harness.messages[0]).toContain("bg_tasks__status");
     expect(harness.messages[0]).toContain("Full results and logs are intentionally omitted");
 
     await harness.fireSessionStart();
@@ -282,7 +282,7 @@ describe("extension e2e", () => {
     const originHarness = createHarness({ sessionId: "session-a", failUserMessage: true });
     await originHarness.fireSessionStart();
 
-    const launch = await originHarness.execute("bg_task_watch", {
+    const launch = await originHarness.execute("bg_tasks__watch", {
       name: "e2e callback isolation",
       command: "node -e 'console.log(\"done\")'",
       interval_seconds: 1,
@@ -304,7 +304,7 @@ describe("extension e2e", () => {
   it("keeps Work panel rows scoped to the active session", async () => {
     const sessionA = createHarness({ sessionId: "session-a", mode: "tui", hasUI: true });
     await sessionA.fireSessionStart();
-    const launch = await sessionA.execute("bg_task_spawn", {
+    const launch = await sessionA.execute("bg_tasks__spawn", {
       name: "session-a-task",
       shell: "none" as const,
       argv: [process.execPath, "-e", "setTimeout(() => {}, 30_000)"],
@@ -321,20 +321,20 @@ describe("extension e2e", () => {
       expect(sessionB.panel.render().join("\n")).not.toContain("session-a-task");
       expect(sessionB.panel.render().join("\n")).not.toContain(id);
     } finally {
-      await sessionA.execute("bg_task_stop", { id });
+      await sessionA.execute("bg_tasks__stop", { id });
     }
   });
 
   it("lingers recent idle Work panel rows and keeps older and manually dismissed terminal tasks in history", async () => {
     const harness = createHarness({ sessionId: "session-a", mode: "tui", hasUI: true });
-    const failedLaunch = await harness.execute("bg_task_spawn", {
+    const failedLaunch = await harness.execute("bg_tasks__spawn", {
       name: "recent-failure",
       shell: "none" as const,
       argv: [process.execPath, "-e", "process.exit(1)"],
       callback: false,
     });
     const failedId = extractTaskId(failedLaunch);
-    const succeededLaunch = await harness.execute("bg_task_spawn", {
+    const succeededLaunch = await harness.execute("bg_tasks__spawn", {
       name: "recent-success",
       shell: "none" as const,
       argv: [process.execPath, "-e", "process.exit(0)"],
@@ -374,21 +374,21 @@ describe("extension e2e", () => {
   it("clears terminal tasks for the active session without touching running or other-session tasks", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "bg-clear-test-"));
     const harness = createHarness({ cwd, sessionId: "session-a" });
-    const failedLaunch = await harness.execute("bg_task_spawn", {
+    const failedLaunch = await harness.execute("bg_tasks__spawn", {
       name: "clearable-failure",
       shell: "none" as const,
       argv: [process.execPath, "-e", "process.exit(1)"],
       callback: false,
     });
     const failedId = extractTaskId(failedLaunch);
-    const runningLaunch = await harness.execute("bg_task_spawn", {
+    const runningLaunch = await harness.execute("bg_tasks__spawn", {
       name: "keep-running",
       shell: "none" as const,
       argv: [process.execPath, "-e", "setTimeout(() => {}, 30_000)"],
       callback: false,
     });
     const runningId = extractTaskId(runningLaunch);
-    const otherSessionLaunch = await createHarness({ cwd, sessionId: "session-b" }).execute("bg_task_spawn", {
+    const otherSessionLaunch = await createHarness({ cwd, sessionId: "session-b" }).execute("bg_tasks__spawn", {
       name: "other-session-failure",
       shell: "none" as const,
       argv: [process.execPath, "-e", "process.exit(1)"],
@@ -400,14 +400,14 @@ describe("extension e2e", () => {
       await waitForMeta(failedId, (meta) => meta?.status === "failed");
       await waitForMeta(otherSessionId, (meta) => meta?.status === "failed");
 
-      const cleared = await harness.execute("bg_task_clear", {});
+      const cleared = await harness.execute("bg_tasks__clear", {});
 
       expect(cleared).toContain("Dismissed 1 terminal background task");
       expect(readMeta(failedId)?.dismissedAt).toBeTypeOf("number");
       expect(readMeta(runningId)?.dismissedAt).toBeUndefined();
       expect(readMeta(otherSessionId)?.dismissedAt).toBeUndefined();
     } finally {
-      await harness.execute("bg_task_stop", { id: runningId });
+      await harness.execute("bg_tasks__stop", { id: runningId });
     }
   });
 
@@ -415,7 +415,7 @@ describe("extension e2e", () => {
     const cwd = mkdtempSync(join(tmpdir(), "bg-stop-owner-"));
     const owner = createHarness({ cwd, sessionId: "owner-session" });
     const other = createHarness({ cwd, sessionId: "other-session" });
-    const launch = await owner.execute("bg_task_spawn", {
+    const launch = await owner.execute("bg_tasks__spawn", {
       name: "owned-sleeper",
       shell: "none" as const,
       argv: [process.execPath, "-e", "setTimeout(() => {}, 30_000)"],
@@ -423,15 +423,15 @@ describe("extension e2e", () => {
     });
     const id = extractTaskId(launch);
     try {
-      const refused = await other.execute("bg_task_stop", { id });
+      const refused = await other.execute("bg_tasks__stop", { id });
       expect(refused).toContain("not stopped");
       expect(readMeta(id)?.status).toBe("running");
       expect(readMeta(id)?.stopRequestedAt).toBeUndefined();
-      const stopped = await other.execute("bg_task_stop", { id, all: true });
+      const stopped = await other.execute("bg_tasks__stop", { id, all: true });
       expect(stopped).toContain("cancelled");
       await waitForMeta(id, (meta) => meta?.status === "cancelled");
     } finally {
-      await owner.execute("bg_task_stop", { id });
+      await owner.execute("bg_tasks__stop", { id });
     }
   });
 });

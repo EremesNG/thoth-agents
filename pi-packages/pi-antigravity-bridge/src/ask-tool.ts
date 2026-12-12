@@ -1,4 +1,4 @@
-// The AskAntigravity tool: delegate a self-contained sub-task to Google
+// The agy__ask tool: delegate a self-contained sub-task to Google
 // Antigravity's `agy` CLI. Ported from pi-ask-antigravity v1.1.0 so this
 // extension (pi-antigravity-bridge) provides BOTH the streaming provider AND
 // the one-shot delegation tool - the same shape as @thoth-agents/pi-claude-bridge.
@@ -429,7 +429,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 // --- Registration ----------------------------------------------------------
 
-/** Register the AskAntigravity tool. Call once from the extension entry.
+/** Register the agy__ask tool. Call once from the extension entry.
  *  `entries` is the merged live+overlay catalog discovered at load. */
 export async function registerAskAntigravityTool(
 	pi: Pick<ExtensionAPI, "registerTool">,
@@ -451,7 +451,7 @@ export async function registerAskAntigravityTool(
 		// a sweep failure must never block registration
 	}
 	pi.registerTool({
-		name: "AskAntigravity",
+		name: "agy__ask",
 		executionMode: "sequential",
 		namespace: ANTIGRAVITY_NAMESPACE,
 		label: "Ask Antigravity",
@@ -640,7 +640,7 @@ export async function registerAskAntigravityTool(
 			// Fail closed before staging, discovery, or spawn; no mode can bypass it.
 			if (config.readOnly) {
 				return {
-					content: [{ type: "text", text: "readOnly is on: AskAntigravity is refused. The agy CLI cannot enforce review-only (#1181). Enforce read-only in the host, then /agy readonly off (AGY_READONLY overrides config)." }],
+					content: [{ type: "text", text: "readOnly is on: agy__ask is refused. The agy CLI cannot enforce review-only (#1181). Enforce read-only in the host, then /agy readonly off (AGY_READONLY overrides config)." }],
 					isError: true,
 					details: emptyDetails(),
 				};
@@ -652,7 +652,7 @@ export async function registerAskAntigravityTool(
 					content: [
 						{
 							type: "text",
-							text: "Error: AskAntigravity cannot be used when the active provider is already antigravity - you're already running through it.",
+							text: "Error: agy__ask cannot be used when the active provider is already antigravity - you're already running through it.",
 						},
 					],
 					isError: true,

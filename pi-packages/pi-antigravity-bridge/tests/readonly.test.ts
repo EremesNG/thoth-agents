@@ -245,7 +245,7 @@ test("provider: normal accept-edits turn still reaches the driver unchanged", as
 	});
 });
 
-// --- 3. AskAntigravity default mode ------------------------------------------
+// --- 3. agy__ask default mode ------------------------------------------
 
 type RegisteredTool = {
 	description: string;
@@ -298,11 +298,11 @@ test("ask tool: AGY_READONLY refuses the tool entirely (fail-closed, even with a
 			async () => {
 				// No explicit mode: refused.
 				const r1 = await tool.execute("t1", { prompt: "look", cwd }, undefined, undefined, { cwd });
-				assert.match(r1.content[0].text, /readOnly is on: AskAntigravity is refused/);
+				assert.match(r1.content[0].text, /readOnly is on: agy__ask is refused/);
 				// Neither explicit mode can bypass the kill switch.
 				for (const mode of ["plan", "accept-edits"]) {
 					const r2 = await tool.execute("t2", { prompt: "look", mode, cwd }, undefined, undefined, { cwd });
-					assert.match(r2.content[0].text, /readOnly is on: AskAntigravity is refused/);
+					assert.match(r2.content[0].text, /readOnly is on: agy__ask is refused/);
 					assert.match(r2.content[0].text, /host/);
 					assert.match(r2.content[0].text, /\/agy readonly off/);
 					assert.equal(r2.content[0].text, r1.content[0].text);

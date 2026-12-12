@@ -99,8 +99,8 @@ describe("#325 background task structured intent", () => {
     const tools: Record<string, any> = {};
     registerTools({ on() {}, registerTool(tool: any) { tools[tool.name] = tool; } } as any);
     const raw = { command: "exit 3", callback: false, operation_id: null, expected_exit_codes: null };
-    const args = validateToolArguments({ name: "bg_task_spawn", parameters: tools.bg_task_spawn.parameters } as any,
-      { type: "toolCall", id: "spawn", name: "bg_task_spawn", arguments: structuredClone(raw) } as any);
+    const args = validateToolArguments({ name: "bg_tasks__spawn", parameters: tools.bg_tasks__spawn.parameters } as any,
+      { type: "toolCall", id: "spawn", name: "bg_tasks__spawn", arguments: structuredClone(raw) } as any);
     expect(args).toEqual(raw);
     const meta = spawnTask(pi, args, origin.cwd, origin, () => origin);
     ids.push(meta.id);
@@ -113,16 +113,16 @@ describe("#325 background task structured intent", () => {
     ids.push(watch.id);
     expect((await terminal(watch.id)).status).toBe("succeeded");
     // A genuinely malformed declaration is still refused before launch, by Pi's schema check.
-    expect(() => validateToolArguments({ name: "bg_task_spawn", parameters: tools.bg_task_spawn.parameters } as any,
-      { type: "toolCall", id: "bad", name: "bg_task_spawn", arguments: { command: "true", expected_exit_codes: [256] } } as any)).toThrow(/expected_exit_codes/);
+    expect(() => validateToolArguments({ name: "bg_tasks__spawn", parameters: tools.bg_tasks__spawn.parameters } as any,
+      { type: "toolCall", id: "bad", name: "bg_tasks__spawn", arguments: { command: "true", expected_exit_codes: [256] } } as any)).toThrow(/expected_exit_codes/);
   });
 
   it("#332 a declared exit code 0 is dropped, not refused: [0, 1] declares [1] and [0] declares nothing", async () => {
     const tools: Record<string, any> = {};
     registerTools({ on() {}, registerTool(tool: any) { tools[tool.name] = tool; } } as any);
     // Pi's schema check lets the 0 through to the tool.
-    expect(validateToolArguments({ name: "bg_task_spawn", parameters: tools.bg_task_spawn.parameters } as any,
-      { type: "toolCall", id: "zero", name: "bg_task_spawn", arguments: { command: "true", expected_exit_codes: [0, 1] } } as any))
+    expect(validateToolArguments({ name: "bg_tasks__spawn", parameters: tools.bg_tasks__spawn.parameters } as any,
+      { type: "toolCall", id: "zero", name: "bg_tasks__spawn", arguments: { command: "true", expected_exit_codes: [0, 1] } } as any))
       .toMatchObject({ expected_exit_codes: [0, 1] });
     const probe = spawn("exit 1", { expected_exit_codes: [0, 1] });
     expect(readMeta(probe.id)).toMatchObject({ expectedExitCodes: [1] });
@@ -191,10 +191,10 @@ describe("#325 background task structured intent", () => {
     expect(activeFailures(state(mine.id))).toHaveLength(0);
   });
 
-  it("bg_task_spawn and bg_task_watch expose the intent fields with provider-safe schemas", () => {
+  it("bg_tasks__spawn and bg_tasks__watch expose the intent fields with provider-safe schemas", () => {
     const tools: Record<string, any> = {};
     registerTools({ on() {}, registerTool(tool: any) { tools[tool.name] = tool; } } as any);
-    for (const name of ["bg_task_spawn", "bg_task_watch"]) {
+    for (const name of ["bg_tasks__spawn", "bg_tasks__watch"]) {
       const properties = tools[name].parameters.properties;
       // Each field admits an explicit null ("not declared"), which models routinely send.
       expect(properties.operation_id.anyOf).toEqual([{ type: "null" }, { type: "string" }]);

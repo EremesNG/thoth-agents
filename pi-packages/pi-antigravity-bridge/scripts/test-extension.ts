@@ -49,7 +49,7 @@ await result;
 const registered = getRegistered() as { id: string; config: Record<string, unknown> } | null;
 const command = getCommand() as { name: string; def: Record<string, unknown> } | null;
 const tools = getTools();
-const askTool = tools.find((t) => t.name === "AskAntigravity") ?? null;
+const askTool = tools.find((t) => t.name === "agy__ask") ?? null;
 
 let failures = 0;
 const check = (label: string, cond: boolean) => {
@@ -60,7 +60,7 @@ const check = (label: string, cond: boolean) => {
 console.log("extension load smoke test");
 check("registerProvider was called", registered !== null);
 check("registerCommand was called for /agy", command !== null && command.name === "agy");
-check("registerTool called for AskAntigravity", askTool !== null && askTool.name === "AskAntigravity");
+check("registerTool called for agy__ask", askTool !== null && askTool.name === "agy__ask");
 if (registered) {
 	check("provider id is 'antigravity'", registered.id === "antigravity");
 	const cfg = registered.config;

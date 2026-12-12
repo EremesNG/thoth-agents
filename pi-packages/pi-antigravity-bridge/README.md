@@ -1,9 +1,9 @@
 # @thoth-agents/pi-antigravity-bridge
 
-A Gemini model provider **and** the `AskAntigravity` delegation tool for [pi](https://github.com/earendil-works/pi), built on Google's official `agy` CLI: native **`agy acp`** by default, or **stream-json**. It registers `antigravity/gemini-*` models in pi's `/model` picker (streaming), and can provide the opt-in `AskAntigravity` tool for one-shot delegation (`askTool`, off by default).
+A Gemini model provider **and** the `agy__ask` delegation tool for [pi](https://github.com/earendil-works/pi), built on Google's official `agy` CLI: native **`agy acp`** by default, or **stream-json**. It registers `antigravity/gemini-*` models in pi's `/model` picker (streaming), and can provide the opt-in `agy__ask` tool for one-shot delegation (`askTool`, off by default).
 
 
-If you also have [`@estebanforge/pi-ask-antigravity`](https://github.com/EstebanForge/pi-extensions/tree/main/packages/pi-ask-antigravity) installed, this bridge takes over: pi-ask-antigravity detects the bridge and registers nothing, so the `AskAntigravity` tool is never duplicated.
+If you also have [`@estebanforge/pi-ask-antigravity`](https://github.com/EstebanForge/pi-extensions/tree/main/packages/pi-ask-antigravity) installed, this bridge takes over: pi-ask-antigravity detects the bridge and registers nothing, so the `agy__ask` tool is never duplicated.
 
 For per-call reasoning, set `thinking` (`minimal|low|medium|high|xhigh|max`), clamped to agy's `low|medium|high` tiers. It overrides tiers in friendly Gemini aliases (such as `flash high`) and the configured default; exact catalog slugs and fixed-thinking families keep their resolved tier. `effort` is agy's CLI term, not a tool parameter.
 
@@ -20,7 +20,7 @@ Turns run through one of two engines behind the same provider surface (`config.e
 - **acp** (default): native **`agy acp`**, JSON-RPC 2.0 over stdio, requiring **agy >=1.5.3**. Shares the CLI installation and Google sign-in. Model and `thought_level` are separate settings; cancel is a notification with bounded teardown as a safety net. Exact prompt billing fields replace labeled client estimates when available. The context gauge uses observed occupancy, otherwise input + output + ceil(cacheRead / (toolBatches + 1)), resetting each turn.
 - **stream-json**: the persistent `agy` CLI process; live token usage; conversation resume via `--conversation`.
 
-Both engines support user and tool-result images. Provider plan turns and `readOnly` turns remain refused before startup: agy cannot enforce review-only writes. `AskAntigravity` delegations use the CLI regardless of the provider engine.
+Both engines support user and tool-result images. Provider plan turns and `readOnly` turns remain refused before startup: agy cannot enforce review-only writes. `agy__ask` delegations use the CLI regardless of the provider engine.
 
 A first-run picker asks once (acp preselected; esc defers); `/agy engine` reopens it. Switches apply after restart. Install/update agy yourself, run `agy` in a terminal and complete Google sign-in. `/agy auth` and `/agy auth-manual` print instructions only; the bridge never runs an installer or a separate ACP OAuth flow. Missing CLI warnings apply to both engines on first Antigravity use.
 
@@ -50,7 +50,7 @@ This transport-independent port includes upstream `6289360` (exit diagnostics), 
 
 While agy is the active model it normally cannot see pi's universe of extensions: agentmemory, codegraph, web search, slack/asana, the `Ask*` delegations, and any other installed pi tool. This extension optionally bridges that gap.
 
-The bridge starts a localhost MCP server inside pi's process. The exposed catalog is computed live from pi's active tools on every `tools/list` and re-checked immediately before every `tools/call`: the `bridgeTools` mode, the session's `/agy tools` hidden set, and the bridge's own internal tools (`AskAntigravity`, the display-only `antigravity` wrapper, `activate_skill`, `bridge_poll_result`, `bridge_tool_info`, `bridge_call_tool`, the `agy_web_search`/`agy_read_url` wrappers) are filtered each time, and a call for anything outside the fresh set is rejected - a cached MCP catalog is not authorization. A call that passes routes into pi's own tool loop via the round-trip described below. Discovery is instance-private by default (`bridgeDiscovery: "private"`): each extension factory acquires a short `pi-agy-<8 hex>` server name, collision-checked against live PID-owned private configs and process-wide reservations (including separately loaded package copies), and writes only its own `.agents/mcp_config.json` under `~/.pi/agent/antigravity-bridge/agy-mcp-<pid>-<instance>/`. The stream driver passes this directory through `--add-dir`; ACP supplies the same owned name through its per-session `mcpServers`. Private mode never registers or suppresses global bridge entries. It still removes dead-process `pi-bridge-*` entries while preserving live and foreign servers. Both engines normally stage isolated homes while sharing CLI app data and credentials. Stream-json uses `--gemini_dir` and writes unrelated servers plus the acquired bridge into the home MCP config; ACP uses `--gemini-dir` and leaves the home MCP server list empty. Stream-json probe/staging failure warns and keeps additive private config (never global registration); legacy-global falls back to global registration. ACP staging errors fail the turn. `AGY_AGENTS_ROOT` keeps non-isolated legacy behavior; mixed-mode warnings apply when isolation is unavailable.
+The bridge starts a localhost MCP server inside pi's process. The exposed catalog is computed live from pi's active tools on every `tools/list` and re-checked immediately before every `tools/call`: the `bridgeTools` mode, the session's `/agy tools` hidden set, and the bridge's own internal tools (`agy__ask`, the display-only `antigravity` wrapper, `activate_skill`, `bridge_poll_result`, `bridge_tool_info`, `bridge_call_tool`, the `agy__web_search`/`agy__read_url` wrappers) are filtered each time, and a call for anything outside the fresh set is rejected - a cached MCP catalog is not authorization. A call that passes routes into pi's own tool loop via the round-trip described below. Discovery is instance-private by default (`bridgeDiscovery: "private"`): each extension factory acquires a short `pi-agy-<8 hex>` server name, collision-checked against live PID-owned private configs and process-wide reservations (including separately loaded package copies), and writes only its own `.agents/mcp_config.json` under `~/.pi/agent/antigravity-bridge/agy-mcp-<pid>-<instance>/`. The stream driver passes this directory through `--add-dir`; ACP supplies the same owned name through its per-session `mcpServers`. Private mode never registers or suppresses global bridge entries. It still removes dead-process `pi-bridge-*` entries while preserving live and foreign servers. Both engines normally stage isolated homes while sharing CLI app data and credentials. Stream-json uses `--gemini_dir` and writes unrelated servers plus the acquired bridge into the home MCP config; ACP uses `--gemini-dir` and leaves the home MCP server list empty. Stream-json probe/staging failure warns and keeps additive private config (never global registration); legacy-global falls back to global registration. ACP staging errors fail the turn. `AGY_AGENTS_ROOT` keeps non-isolated legacy behavior; mixed-mode warnings apply when isolation is unavailable.
 
 **Lazy lifecycle and catalog.** Every instance, including root, starts the MCP server/private config/approval hooks only when using an `antigravity` model: at session start, on model selection, or immediately before its first provider stream. Startup is single-flight and awaited before either engine launches; shutdown invalidates pending startup. Sessions using other providers do not start the bridge or a persistent agy process. Loading uses a fresh `models-cache.json`; a missing/stale catalog triggers bounded `agy models` discovery awaited before registration. Success populates the current session; failure retains the stale cache or uses the built-in fallback. The stream-json CLI version check is also deferred to first use. Existing root/UI onboarding guards are unchanged.
 
@@ -68,9 +68,9 @@ The bridge starts a localhost MCP server inside pi's process. The exposed catalo
 
 **Compact poll display (ACP).** Consecutive `bridge_poll_result` calls render as one counted transcript entry (`♊︎ bridge_poll_result Poll git_commit (x30)` in the native fallback), with the poll span in expanded view and a live muted footer counter while waiting. Counts reflect calls, not start/completion frames. Target switches, non-poll events, terminal results and turn/agent end close the run; session shutdown flushes and resets only that instance. Native-tool and usage footer statuses are muted too. The entry uses the existing pi-core render kit when installed, with a native fallback; it never executes a tool or adds model context.
 
-**Recursion safety.** Only the provider's agy receives its private `--add-dir`; `AskAntigravity` is filtered from the exposed tool list. In private mode delegated agy never receives the private bridge config, and no global suppression or suppression healing runs. `bridgeDiscovery: "legacy-global"` restores the upstream shared registration/suppression behavior: stream-json falls back to registering `pi-bridge-<pid>-<instance>` globally when isolation is unavailable, and AskAntigravity hides global bridge entries for its entire run, with marker-aware release/healing. Foreign global servers remain untouched. Discovery changes require a restart; do not mix private and legacy-global sessions.
+**Recursion safety.** Only the provider's agy receives its private `--add-dir`; `agy__ask` is filtered from the exposed tool list. In private mode delegated agy never receives the private bridge config, and no global suppression or suppression healing runs. `bridgeDiscovery: "legacy-global"` restores the upstream shared registration/suppression behavior: stream-json falls back to registering `pi-bridge-<pid>-<instance>` globally when isolation is unavailable, and agy__ask hides global bridge entries for its entire run, with marker-aware release/healing. Foreign global servers remain untouched. Discovery changes require a restart; do not mix private and legacy-global sessions.
 
-**Cost / fan-out.** Every registered pi tool except builtins and the bridge's own internal tools is exposed (respecting the `bridgeTools` mode and any `/agy tools` hides), including other delegation tools like `AskCodex`. agy can therefore chain into other models via the bridge, which is a new cost/time fan-out vector that did not exist before this feature.
+**Cost / fan-out.** Every registered pi tool except builtins and the bridge's own internal tools is exposed (respecting the `bridgeTools` mode and any `/agy tools` hides), including other delegation tools like `codex__ask`. agy can therefore chain into other models via the bridge, which is a new cost/time fan-out vector that did not exist before this feature.
 
 **Security.** The MCP server binds to `127.0.0.1` only and requires a per-session shared-secret header (`x-bridge-token`) that agy sends from the bridge config; browsers cannot set custom headers on a simple cross-origin POST, so this blocks web CSRF against the loopback server. Request bodies are size-capped. This is intended for single-user developer machines: any local process running as the same user can read the token from the per-pid config and call the exposed tools, so do not run it on a shared host where you do not trust other same-user processes.
 
@@ -95,7 +95,7 @@ colored diff lines, the command line, or the captured output - streamed as the
 steps start and complete. The stream-json engine keeps its native re-exec
 cards for read-only steps.
 
-`AskAntigravity` calls/results and the `agy-native-event` display-only messages
+`agy__ask` calls/results and the `agy-native-event` display-only messages
 render through the theme's Render KIT when present, discovered through
 `@thoth-agents/pi-core` at render time. Without the kit, they keep native Pi
 rendering; there is no dependency on `@thoth-agents/pi-thoth-theme`.
@@ -136,7 +136,7 @@ Or specify a model directly:
 /model antigravity/gemini-3-6-flash-medium
 ```
 
-Model ids are slugified from the `agy models` output (`Gemini 3.6 Flash (Medium)` becomes `gemini-3-6-flash-medium`). Extension load uses `models-cache.json` while fresh (five-minute TTL). Missing/stale caches trigger bounded `agy models` discovery (eight-second timeout) before registering provider and AskAntigravity models in the current session. Discovery failure retains the stale cache, then uses the built-in fallback (including Gemini 4 Argon). After an `agy update`, reload once the cache is stale to discover new models.
+Model ids are slugified from the `agy models` output (`Gemini 3.6 Flash (Medium)` becomes `gemini-3-6-flash-medium`). Extension load uses `models-cache.json` while fresh (five-minute TTL). Missing/stale caches trigger bounded `agy models` discovery (eight-second timeout) before registering provider and agy__ask models in the current session. Discovery failure retains the stale cache, then uses the built-in fallback (including Gemini 4 Argon). After an `agy update`, reload once the cache is stale to discover new models.
 
 If discovery fails and no usable cached catalog exists, the built-in fallback populates the picker. Bridge startup and the stream-json version check are deferred until an Antigravity model is used, so binary/auth/network failures surface at first use.
 
@@ -158,9 +158,9 @@ Load the bridge before the calling extension. In Pi 1.8.0, packages load in the 
 
 | Key | Values | Default |
 | --- | --- | --- |
-| `readOnly` | `true` refuses every provider turn and AskAntigravity call before startup; it does not run agy read-only. Enforce read-only in the host instead | `false` |
-| `askTool` | `true` (register the AskAntigravity delegation tool), `false` (no delegation tool; provider and models only) | `false` |
-| `webTools` | `false` (no web tools), `true` (register `agy_web_search` + `agy_read_url` as Pi tools, usable by ANY provider's model). Each call spawns a one-shot search-only `agy` agent (plan mode, bridge MCP inheritance off), gates the answer on an observed native `search_web`/`read_url_content` step, and spends Antigravity quota. Off by default: Antigravity sessions already have native web tools on both engines; these serve other providers | `false` |
+| `readOnly` | `true` refuses every provider turn and agy__ask call before startup; it does not run agy read-only. Enforce read-only in the host instead | `false` |
+| `askTool` | `true` (register the agy__ask delegation tool), `false` (no delegation tool; provider and models only) | `false` |
+| `webTools` | `false` (no web tools), `true` (register `agy__web_search` + `agy__read_url` as Pi tools, usable by ANY provider's model). Each call spawns a one-shot search-only `agy` agent (plan mode, bridge MCP inheritance off), gates the answer on an observed native `search_web`/`read_url_content` step, and spends Antigravity quota. Off by default: Antigravity sessions already have native web tools on both engines; these serve other providers | `false` |
 | `bridgeDiscovery` | `private` (per-instance discovery, no global registration/suppression), `legacy-global` (upstream shared behavior). Env `AGY_BRIDGE_DISCOVERY` overrides the file; restart required | `private` |
 | `bridgeTools` | `none` (bridge off), `all` (every non-builtin tool, incl. other `Ask*` delegations), `mcp` (pi-mcp-adapter tools + skills bridge only) | `all` |
 | `runCommandGuard` | `true`: in non-interactive sessions (`mode !== "tui"`) with an active, non-hidden Pi `bash` tool, stages a `PreToolUse` guard that refuses native `run_command` and routes shell commands to Pi's bridged `bash` tool (exposing built-in `bash` while active); `tui` sessions are unaffected. `false`: disables the guard everywhere. Guard state (hooks, prompt note, and built-in `bash` source admission) is frozen once per Pi session lifecycle (at session start or first bridge startup); mid-session changes to `runCommandGuard` or activating `bash` later apply on the next session (`/new`, `/resume`, or a new subagent). Hiding or deactivating `bash` mid-session still removes it from the live MCP catalog immediately while keeping hooks and the prompt note frozen until the next session. Explicit `systemPrompt: false` suppresses system-prompt and guard-refresh notes while the `PreToolUse` hook still enforces the guard | `true` |
@@ -197,22 +197,24 @@ The `activate_skill` catalog mirrors pi's directory-based skill discovery: the t
 /agy auth                 print shared CLI installation / Google sign-in instructions
 /agy mode plan            provider turns are REFUSED (the CLI cannot enforce review-only, #1181)
 /agy mode accept-edits    agy applies edits directly (default)
-/agy readonly on|off      refuse provider turns AND AskAntigravity outright (default off)
+/agy readonly on|off      refuse provider turns AND agy__ask outright (default off)
 /agy permissions on|off   auto-approve / prompt for tool calls (see warning)
-/agy ask on|off           register the AskAntigravity delegation tool (default off: only the provider and models, even with pi-ask-antigravity installed)
-/agy model flash|pro|argon|gemini   fallback model for the AskAntigravity tool; callers may override per call
-/agy thinking low|medium|high fallback thinking tier for the AskAntigravity tool; callers may override per call
+/agy ask on|off           register the agy__ask delegation tool (default off: only the provider and models, even with pi-ask-antigravity installed)
+/agy model flash|pro|argon|gemini   fallback model for the agy__ask tool; callers may override per call
+/agy thinking low|medium|high fallback thinking tier for the agy__ask tool; callers may override per call
 /agy digest on|off        inject pi-side context into agy prompts (default off; see table above)
 /agy system-prompt on|off portable carrier + one-shot inline retry on stream-json; full inline prompt on ACP (default on)
 /agy bridge all|mcp|none  which pi tools the MCP bridge exposes to agy (default all; none = bridge off; a running server picks up the new catalog immediately, a stopped one on the next start)
 /agy tools [hide|show <name>|reset]   session-only bridge-catalog hides (multi-word names OK; reset restores the full set; bare lists exposed + hidden; never touches saved config)
-/agy web on|off            register the agy_web_search + agy_read_url pi tools for ANY provider's model (default off; applies on the next pi start or /reload; every call spawns agy and spends Antigravity quota)
+/agy web on|off            register the agy__web_search + agy__read_url pi tools for ANY provider's model (default off; applies on the next pi start or /reload; every call spawns agy and spends Antigravity quota)
 /agy engine acp|stream-json   switch engine (restart to apply; default acp; native ACP requires agy >=1.5.3). No arguments opens the picker (TUI)
 /agy auth-manual             print shared CLI installation / Google sign-in instructions
 /agy clear                drop all session bindings (force fresh conversations)
 ```
 
-### AskAntigravity parameters
+### agy__ask parameters
+
+In codemode, call `tools.agy.ask(args)`. The optional web tools are `tools.agy.web_search(args)` and `tools.agy.read_url(args)`.
 
 Enable `askTool` to delegate a self-contained task:
 
@@ -236,11 +238,11 @@ Because agy runs non-interactively under this provider (nothing can answer a `y/
 
 **Provider turns cannot run review-only.** Upstream probes ([google-antigravity/antigravity-cli#1181](https://github.com/google-antigravity/antigravity-cli/issues/1181), 2026-10-07) found that both one-shot `-p` and stream-json plan runs can stage a plan and execute writes in the same turn, without a permission event for the write. ACP additionally has no plan mode. `/agy mode plan` therefore refuses provider turns visibly on both engines instead of running with a false safety label. No CLI path here guarantees read-only execution; enforce it in the host/sandbox rather than relying on mode or agent restrictions.
 
-`AskAntigravity` follows the configured mode unless the caller specifies one. Its plan runs stage a restricted reviewer without native file-editing tools as a **damper, not enforcement**. They **never** receive any spelling of `--dangerously-skip-permissions`, including flags injected through `AGY_EXTRA_ARGS`, even when the reviewer stages successfully. Command execution is not auto-approved and may fail or end the run without an answer: supply the review material in the prompt and do not depend on command-backed checks. Commands may still have side effects if approved. Staging failure keeps the no-skip rule and uses a stricter prompt forbidding commands. `accept-edits` runs retain the skip flag when enabled. Do not combine `--sandbox` with skip-permissions ([#36](https://github.com/google-antigravity/antigravity-cli/issues/36)).
+`agy__ask` follows the configured mode unless the caller specifies one. Its plan runs stage a restricted reviewer without native file-editing tools as a **damper, not enforcement**. They **never** receive any spelling of `--dangerously-skip-permissions`, including flags injected through `AGY_EXTRA_ARGS`, even when the reviewer stages successfully. Command execution is not auto-approved and may fail or end the run without an answer: supply the review material in the prompt and do not depend on command-backed checks. Commands may still have side effects if approved. Staging failure keeps the no-skip rule and uses a stricter prompt forbidding commands. `accept-edits` runs retain the skip flag when enabled. Do not combine `--sandbox` with skip-permissions ([#36](https://github.com/google-antigravity/antigravity-cli/issues/36)).
 
 ### readOnly
 
-`"readOnly": true` in `config.json`, `AGY_READONLY=1`, or `/agy readonly on` is a fail-closed kill switch: every provider turn and every AskAntigravity call returns a visible refusal before lazy turn startup or agy launch. An explicit tool `mode` cannot bypass it. The error points to host-side enforcement and `/agy readonly off`; it does not pretend agy can run safely read-only. Default false. Web/search tools and metadata probes are outside this switch.
+`"readOnly": true` in `config.json`, `AGY_READONLY=1`, or `/agy readonly on` is a fail-closed kill switch: every provider turn and every agy__ask call returns a visible refusal before lazy turn startup or agy launch. An explicit tool `mode` cannot bypass it. The error points to host-side enforcement and `/agy readonly off`; it does not pretend agy can run safely read-only. Default false. Web/search tools and metadata probes are outside this switch.
 
 `AGY_READONLY` overrides the file: empty, `0`, `false`, or `off` disable it; every other set value (including typos) enables refusal. `/agy readonly` shows the effective value, and toggles warn if the environment overrides the saved setting. Unrelated config saves merge raw file values, never baking environment overrides into disk.
 
@@ -248,13 +250,13 @@ For per-action review of agy's mutating native tools (`run_command`, `create_fil
 
 ### Windows process containment
 
-The stream-json driver, AskAntigravity, web delegates and ACP server each run inside a kill-on-close Windows Job Object. On any end, including agy exiting on its own, the job ends all descendants too. Anything agy starts that should outlive it (for example a cold browser) may therefore end with it. Processes created through brokers, COM or WMI can escape the job.
+The stream-json driver, agy__ask, web delegates and ACP server each run inside a kill-on-close Windows Job Object. On any end, including agy exiting on its own, the job ends all descendants too. Anything agy starts that should outlive it (for example a cold browser) may therefore end with it. Processes created through brokers, COM or WMI can escape the job.
 
 Short `--version` and `models` probes use plain spawn and end only their own leader. If the job launcher is unavailable, agent launches fall back to plain spawn with a warning and leader-only termination; there is no PID-tree fallback. Console windows stay hidden through `CREATE_NO_WINDOW`, the same mechanism as before. POSIX launches retain process-group termination.
 
 ### Windows quota console diagnosis
 
-`AskAntigravity` also uses `shell: false` and `windowsHide: true`. Windows launches are not detached, so agy's MCP descendants inherit the hidden console rather than allocating new visible consoles. POSIX launches remain detached for process-group termination; Windows agent termination uses the owned job described above.
+`agy__ask` also uses `shell: false` and `windowsHide: true`. Windows launches are not detached, so agy's MCP descendants inherit the hidden console rather than allocating new visible consoles. POSIX launches remain detached for process-group termination; Windows agent termination uses the owned job described above.
 
 `/agy quota` calls the CLI directly with `--print /usage --output-format json --print-timeout 30s`, piped output, `shell: false`, `windowsHide: true`, and `detached: false` on Windows. It does not run the configured ACP server. Prefer a real `agy.exe` in `AGY_BIN`: `.cmd`/`.bat` shims need a shell on Windows and are not supported by this direct-spawn path.
 
@@ -278,15 +280,15 @@ For isolation when running any agent that executes commands without a confirmati
 | `AGY_ENGINE` | Engine: `acp` (default) or `stream-json`. Wins over the config file. |
 | `AGY_ACP_BIN` | Retired and ignored; warns once at startup. Use `AGY_BIN`. |
 | `AGY_AGENTS_ROOT` | Custom carrier root; selects non-isolated legacy behavior on both engines. |
-| `AGY_EXTRA_ARGS` | Extra args for AskAntigravity CLI delegations only. Whitespace-split; not used by provider turns, web delegates, or quota calls. |
+| `AGY_EXTRA_ARGS` | Extra args for agy__ask CLI delegations only. Whitespace-split; not used by provider turns, web delegates, or quota calls. |
 | `AGY_CONVERSATIONS_DIR` | Override the conversations DB directory. |
-| `AGY_MODE` | Override configured mode: `plan` (provider turns refused; AskAntigravity uses a review damper) or `accept-edits` (default). Wins over the config file. |
-| `AGY_READONLY` | Fail-closed kill switch for provider turns and AskAntigravity: every set value except empty/`0`/`false`/`off` refuses before launch. Wins over the config file. |
+| `AGY_MODE` | Override configured mode: `plan` (provider turns refused; agy__ask uses a review damper) or `accept-edits` (default). Wins over the config file. |
+| `AGY_READONLY` | Fail-closed kill switch for provider turns and agy__ask: every set value except empty/`0`/`false`/`off` refuses before launch. Wins over the config file. |
 | `AGY_SKIP_PERMISSIONS` | `1`/`true` (default) to pass `--dangerously-skip-permissions` so commands don't hang on an unanswerable prompt in `-p` mode. `0`/`false` to prompt (may hang non-interactive commands). Never passed on plan runs; see Permissions. Wins over the config file. |
 | `AGY_USAGE_ESTIMATE` | ACP token display: `estimate` (default; live client-side per-delta text estimates), `direct` (one output token per streamed text/thought delta; input remains regex/text-estimated), `off` (no estimated usage display). Real server usage supersedes estimates. Anything else falls back to `estimate`. Wins over the config file. |
 | `AGY_AGENT` | Custom agy agent name for stream-json provider turns only; overrides config `agent`. ACP ignores it. |
-| `AGY_DEFAULT_MODEL` | Default model alias for the `AskAntigravity` tool (`flash`/`pro`/`argon`/`gemini`, or a tier/version qualifier). Wins over the config file. |
-| `AGY_DEFAULT_THINKING` | Default thinking tier for the `AskAntigravity` tool: `low`/`medium`/`high`. Anything else falls back to `medium`. Wins over the config file. |
+| `AGY_DEFAULT_MODEL` | Default model alias for the `agy__ask` tool (`flash`/`pro`/`argon`/`gemini`, or a tier/version qualifier). Wins over the config file. |
+| `AGY_DEFAULT_THINKING` | Default thinking tier for the `agy__ask` tool: `low`/`medium`/`high`. Anything else falls back to `medium`. Wins over the config file. |
 | `AGY_DEBUG` | `1`/`true`/`on` writes the full trail to the daily log (driver lifecycle, raw bridge traffic). Default off: **only `error` records land on disk** - routine disk writes are zero for regular users, and warnings surface as UI toasts instead. |
 | `AGY_APPROVALS` | Approval gate mode: `auto` (default; gate on only when a pi permission extension is detected), `shadow` (force the shadow-tool gate on), `dedicated`, `off`. Unknown values fall back to `auto`, so a typo can never force the gate on. Wins over `config.approvals.gateMode`. |
 | `AGY_APPROVALS_MODE` | Fallback decision when no permission extension answers a gated call: `ask` (interactive prompt), `allow`, `deny` (headless default). Wins over `config.approvals.mode`. |

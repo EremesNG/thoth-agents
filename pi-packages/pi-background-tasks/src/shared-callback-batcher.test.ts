@@ -10,7 +10,7 @@ import {
 } from "./shared-callback-batcher.js";
 
 function event(id: string, extra: Partial<CallbackBatchEvent> = {}): CallbackBatchEvent {
-  return { source: "background-task", id, label: id, status: "succeeded", detailTool: "bg_task_status", ...extra };
+  return { source: "background-task", id, label: id, status: "succeeded", detailTool: "bg_tasks__status", ...extra };
 }
 
 function recordingHost(events = {}) {

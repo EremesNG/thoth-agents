@@ -184,7 +184,7 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 	// ACP status cleanup, whose hooks run before the main teardown handler.
 	pi.on("session_shutdown", () => owner.close());
 	const { registerTool, registerAdaptiveTool } = createPublishedToolRegistrar(pi);
-	// Claim the AskAntigravity tool for this process. pi-ask-antigravity (if also
+	// Claim the agy__ask tool for this process. pi-ask-antigravity (if also
 	// installed) checks this in-process flag OR the bridge's package.json on disk
 	// and defers. See that extension's isBridgeInstalled().
 	const instanceId = randomUUID();
@@ -887,7 +887,7 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 		runAcpPickSetup,
 	});
 
-	// AskAntigravity tool: one-shot delegation to agy (ported from
+	// agy__ask tool: one-shot delegation to agy (ported from
 	// pi-ask-antigravity). When both extensions are installed, the bridge wins
 	// and pi-ask-antigravity registers nothing (its load-time defer guard
 	// detects this package via import.meta.resolve). Off by default; opt in with askTool=true
@@ -1502,7 +1502,7 @@ function settingsRows(ctx: AgyCommandCtx): string[] {
 	const row = (label: string, value: string) => `  ${label.padEnd(24)} ${value}`;
 	return [
 		row("mode:", config.mode),
-		row("readOnly:", config.readOnly ? "on (provider turns and AskAntigravity are refused)" : "off"),
+		row("readOnly:", config.readOnly ? "on (provider turns and agy__ask are refused)" : "off"),
 		row("permissions:", perm),
 		row("AskAntigravity tool:", config.askTool ? "on" : "off"),
 		row("Web tools:", config.webTools ? "on" : "off"),
@@ -1674,7 +1674,7 @@ function registerAgyCommand(pi: ExtensionAPI, ctx: AgyCommandCtx): void {
 					notifyUi(ui, effective.readOnly
 						? `mode set to ${next.mode}, but readOnly is on: provider turns are refused. /agy readonly off to lift (AGY_READONLY overrides config).`
 						: effective.mode === "plan"
-							? "mode set to plan: provider turns are REFUSED (the CLI does not gate writes under plan, #1181). Only AskAntigravity uses this mode."
+							? "mode set to plan: provider turns are REFUSED (the CLI does not gate writes under plan, #1181). Only agy__ask uses this mode."
 							: `mode set to ${next.mode}`, "info");
 				} else {
 					const cfg = loadConfig();
@@ -1686,7 +1686,7 @@ function registerAgyCommand(pi: ExtensionAPI, ctx: AgyCommandCtx): void {
 				if (val === "on" || val === "off") {
 					const next = saveConfig({ readOnly: val === "on" });
 					notifyUi(ui, next.readOnly
-						? "readOnly is on: provider turns and AskAntigravity are REFUSED (the agy CLI cannot enforce review-only, #1181). Enforce read-only in the host, then /agy readonly off."
+						? "readOnly is on: provider turns and agy__ask are REFUSED (the agy CLI cannot enforce review-only, #1181). Enforce read-only in the host, then /agy readonly off."
 						: "readOnly off: provider turns follow /agy mode again.", "info");
 					const effective = loadConfig().readOnly;
 					if (effective !== next.readOnly) {
@@ -1694,7 +1694,7 @@ function registerAgyCommand(pi: ExtensionAPI, ctx: AgyCommandCtx): void {
 					}
 				} else {
 					const cfg = loadConfig();
-					notifyUi(ui, `readOnly is ${cfg.readOnly ? "on (provider turns and AskAntigravity are refused)" : "off"}\nusage: /agy readonly on|off. The CLI cannot enforce review-only; on = refuse. Enforce read-only in the host.`, "info");
+					notifyUi(ui, `readOnly is ${cfg.readOnly ? "on (provider turns and agy__ask are refused)" : "off"}\nusage: /agy readonly on|off. The CLI cannot enforce review-only; on = refuse. Enforce read-only in the host.`, "info");
 				}
 				return;
 			}
@@ -1953,9 +1953,9 @@ function registerAgyCommand(pi: ExtensionAPI, ctx: AgyCommandCtx): void {
 			if (sub === "model") {
 				if (val && val.length > 0) {
 					const next = saveConfig({ defaultModel: val });
-					notifyUi(ui, `AskAntigravity default model set to ${next.defaultModel}`, "info");
+					notifyUi(ui, `agy__ask default model set to ${next.defaultModel}`, "info");
 				} else {
-					notifyUi(ui, `AskAntigravity model: ${loadConfig().defaultModel} (fallback; callers may override per call)\nusage: /agy model flash|pro|argon|gemini|<exact>`, "info");
+					notifyUi(ui, `agy__ask model: ${loadConfig().defaultModel} (fallback; callers may override per call)\nusage: /agy model flash|pro|argon|gemini|<exact>`, "info");
 				}
 				return;
 			}
@@ -1964,12 +1964,12 @@ function registerAgyCommand(pi: ExtensionAPI, ctx: AgyCommandCtx): void {
 					const next = saveConfig({ askTool: val === "on" });
 					notifyUi(ui,
 						next.askTool
-							? "AskAntigravity tool on. Registered on the next pi start (or /reload)."
-							: "AskAntigravity tool off. It is removed from the model's tool list on the next pi start (or /reload). Provider and models stay.",
+							? "agy__ask tool on. Registered on the next pi start (or /reload)."
+							: "agy__ask tool off. It is removed from the model's tool list on the next pi start (or /reload). Provider and models stay.",
 						"info",
 					);
 				} else {
-					notifyUi(ui, `AskAntigravity tool: ${loadConfig().askTool ? "on" : "off"}\nusage: /agy ask on|off`, "info");
+					notifyUi(ui, `agy__ask tool: ${loadConfig().askTool ? "on" : "off"}\nusage: /agy ask on|off`, "info");
 				}
 				return;
 			}
@@ -1978,12 +1978,12 @@ function registerAgyCommand(pi: ExtensionAPI, ctx: AgyCommandCtx): void {
 					const next = saveConfig({ webTools: val === "on" });
 					notifyUi(ui,
 						next.webTools
-							? "Web tools on: agy_web_search and agy_read_url register on the next pi start (or /reload). Each call spends Antigravity quota."
-							: "Web tools off: agy_web_search and agy_read_url will not register on the next pi start (or /reload).",
+							? "Web tools on: agy__web_search and agy__read_url register on the next pi start (or /reload). Each call spends Antigravity quota."
+							: "Web tools off: agy__web_search and agy__read_url will not register on the next pi start (or /reload).",
 						"info",
 					);
 				} else {
-					notifyUi(ui, `Web tools: ${loadConfig().webTools ? "on" : "off"}\nusage: /agy web on|off\nExposes agy_web_search + agy_read_url as Pi tools for ANY provider (Antigravity sessions already have native web tools). Default off; each call spends Antigravity quota.`, "info");
+					notifyUi(ui, `Web tools: ${loadConfig().webTools ? "on" : "off"}\nusage: /agy web on|off\nExposes agy__web_search + agy__read_url as Pi tools for ANY provider (Antigravity sessions already have native web tools). Default off; each call spends Antigravity quota.`, "info");
 				}
 				return;
 			}
@@ -2019,9 +2019,9 @@ function registerAgyCommand(pi: ExtensionAPI, ctx: AgyCommandCtx): void {
 			if (sub === "thinking") {
 				if (val === "low" || val === "medium" || val === "high") {
 					const next = saveConfig({ defaultThinking: val as ThinkingTier });
-					notifyUi(ui, `AskAntigravity default thinking set to ${next.defaultThinking}`, "info");
+					notifyUi(ui, `agy__ask default thinking set to ${next.defaultThinking}`, "info");
 				} else {
-					notifyUi(ui, `AskAntigravity thinking: ${loadConfig().defaultThinking} (fallback; callers may override per call)\nusage: /agy thinking low|medium|high`, "info");
+					notifyUi(ui, `agy__ask thinking: ${loadConfig().defaultThinking} (fallback; callers may override per call)\nusage: /agy thinking low|medium|high`, "info");
 				}
 				return;
 			}
@@ -2058,14 +2058,14 @@ async function openAgyPicker(ui: ExtensionUIContext, ctx: AgyCommandCtx): Promis
 			id: "mode",
 			label: "Execution mode",
 			description:
-				"accept-edits: agy applies edits. plan: provider turns are REFUSED (#1181); AskAntigravity stages a restricted agent as a damper, not a read-only guarantee. Takes effect next turn.",
+				"accept-edits: agy applies edits. plan: provider turns are REFUSED (#1181); agy__ask stages a restricted agent as a damper, not a read-only guarantee. Takes effect next turn.",
 			currentValue: config.mode,
 			values: ["accept-edits", "plan"],
 		},
 		{
 			id: "readonly",
 			label: "Read-only kill switch",
-			description: "on: provider turns and AskAntigravity are REFUSED. The CLI cannot enforce review-only; enforce read-only in the host instead.",
+			description: "on: provider turns and agy__ask are REFUSED. The CLI cannot enforce review-only; enforce read-only in the host instead.",
 			currentValue: config.readOnly ? "on" : "off",
 			values: ["off", "on"],
 		},
@@ -2081,7 +2081,7 @@ async function openAgyPicker(ui: ExtensionUIContext, ctx: AgyCommandCtx): Promis
 			id: "ask",
 			label: "AskAntigravity tool",
 			description:
-				"Register the AskAntigravity one-shot delegation tool. off removes it from the model's tool list (provider and models stay, even with the separate pi-ask-antigravity package installed). Takes effect on the next pi start (or /reload).",
+				"Register the agy__ask one-shot delegation tool. off removes it from the model's tool list (provider and models stay, even with the separate pi-ask-antigravity package installed). Takes effect on the next pi start (or /reload).",
 			currentValue: config.askTool ? "on" : "off",
 			values: ["on", "off"],
 		},
@@ -2089,7 +2089,7 @@ async function openAgyPicker(ui: ExtensionUIContext, ctx: AgyCommandCtx): Promis
 			id: "web",
 			label: "Web tools",
 			description:
-				"Register agy_web_search + agy_read_url as Pi tools for ANY provider. Default off: Antigravity sessions already have native web tools, and each call spends Antigravity quota. Takes effect on the next pi start (or /reload).",
+				"Register agy__web_search + agy__read_url as Pi tools for ANY provider. Default off: Antigravity sessions already have native web tools, and each call spends Antigravity quota. Takes effect on the next pi start (or /reload).",
 			currentValue: config.webTools ? "on" : "off",
 			values: ["on", "off"],
 		},
@@ -2097,7 +2097,7 @@ async function openAgyPicker(ui: ExtensionUIContext, ctx: AgyCommandCtx): Promis
 			id: "model",
 			label: "AskAntigravity model",
 			description:
-				"AskAntigravity one-shot delegation tool: model used when its caller omits the model param. Callers may override per call; this is only the fallback. flash/pro/argon/gemini, another catalogued Gemini family, or an exact id. Does not affect the provider model you pick in /model.",
+				"agy__ask one-shot delegation tool: model used when its caller omits the model param. Callers may override per call; this is only the fallback. flash/pro/argon/gemini, another catalogued Gemini family, or an exact id. Does not affect the provider model you pick in /model.",
 			currentValue: config.defaultModel,
 			values: ["flash", "pro", "argon", "gemini"],
 		},
@@ -2105,7 +2105,7 @@ async function openAgyPicker(ui: ExtensionUIContext, ctx: AgyCommandCtx): Promis
 			id: "thinking",
 			label: "AskAntigravity thinking",
 			description:
-				"AskAntigravity one-shot delegation tool: thinking tier used when the call names none. Callers may override per call; this is only the fallback. Pro has no Medium; it falls back to nearest.",
+				"agy__ask one-shot delegation tool: thinking tier used when the call names none. Callers may override per call; this is only the fallback. Pro has no Medium; it falls back to nearest.",
 			currentValue: config.defaultThinking,
 			values: ["low", "medium", "high"],
 		},
@@ -2213,10 +2213,10 @@ async function openAgyPicker(ui: ExtensionUIContext, ctx: AgyCommandCtx): Promis
 			pending.skipPermissions !== undefined
 				? `permissions=${next.skipPermissions ? "auto-approved" : "prompt"}`
 				: null,
-			pending.askTool !== undefined ? `AskAntigravity tool=${next.askTool ? "on" : "off"}` : null,
+			pending.askTool !== undefined ? `agy__ask tool=${next.askTool ? "on" : "off"}` : null,
 			pending.webTools !== undefined ? `webTools=${next.webTools ? "on" : "off"}` : null,
-			pending.defaultModel !== undefined ? `AskAntigravity model=${next.defaultModel}` : null,
-			pending.defaultThinking !== undefined ? `AskAntigravity thinking=${next.defaultThinking}` : null,
+			pending.defaultModel !== undefined ? `agy__ask model=${next.defaultModel}` : null,
+			pending.defaultThinking !== undefined ? `agy__ask thinking=${next.defaultThinking}` : null,
 			pending.bridgeTools !== undefined ? `bridge=${next.bridgeTools}` : null,
 			pending.digest !== undefined ? `digest=${next.digest ? "on" : "off"}` : null,
 			pending.systemPrompt !== undefined ? `system-prompt=${next.systemPrompt ? "on" : "off"}` : null,

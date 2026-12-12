@@ -26,7 +26,10 @@ function session(hasUI: boolean, active: string[] = []) {
 	};
 	const pi = {
 		on: (name: string, fn: (...args: any[]) => any) => handlers.set(name, [...handlers.get(name) ?? [], fn]),
-		registerTool: (tool: ToolDefinitionLike) => {
+		registerTool: (tool: ToolDefinitionLike & { namespace?: { name: string } }) => {
+			if (tool.namespace) {
+				expect(tool.name.split("__")).toEqual([tool.namespace.name, expect.stringMatching(/^[a-z][a-z0-9_]*$/)]);
+			}
 			const index = tools.findIndex(entry => entry.name === tool.name);
 			if (index < 0) tools.push(tool); else tools[index] = tool;
 		},
@@ -57,15 +60,15 @@ test("UI session_start publishes the exact host definitions, including opt-in de
 	configure();
 	const s = session(true);
 	await extension(s.pi);
-	assert.deepEqual(s.tools.map(tool => tool.name), ["AskAntigravity", "agy_web_search", "agy_read_url", "antigravity"]);
+	assert.deepEqual(s.tools.map(tool => tool.name), ["agy__ask", "agy__web_search", "agy__read_url", "antigravity"]);
 	for (const tool of s.tools) assert.equal(getPublishedToolDefinition(tool.name), undefined, "loading alone must not publish");
 	await s.emit("session_start");
 	for (const tool of s.tools) assert.strictEqual(getPublishedToolDefinition(tool.name), tool);
-	for (const name of ["AskAntigravity", "agy_web_search", "agy_read_url"]) {
+	for (const name of ["agy__ask", "agy__web_search", "agy__read_url"]) {
 		expect(getPublishedToolDefinition(name)).toMatchObject({
 			exposure: "direct",
 			defaultActive: true,
-			namespace: { name: "antigravity", instructions: expect.stringContaining(name) },
+			namespace: { name: "agy", instructions: expect.stringContaining(name) },
 		});
 	}
 	const version = getToolDefinitionRegistryVersion();
@@ -117,14 +120,14 @@ test.each([true, false])("post-startup shadow tools publish only for UI sessions
 		tool.name,
 		"executionMode" in tool ? tool.executionMode : undefined,
 	]))).toStrictEqual({
-		AskAntigravity: "sequential",
+		agy__ask: "sequential",
 		antigravity: "sequential",
 		bash: "sequential",
 		write: "sequential",
 		edit: "sequential",
 		agy_native_approval: "sequential",
-		agy_web_search: undefined,
-		agy_read_url: undefined,
+		agy__web_search: undefined,
+		agy__read_url: undefined,
 	});
 	for (const tool of s.tools) assert.strictEqual(getPublishedToolDefinition(tool.name), hasUI ? tool : undefined);
 	await s.emit("session_shutdown");
@@ -139,7 +142,7 @@ test("opt-out delegation and web tools are neither registered nor published", as
 	await extension(s.pi);
 	await s.emit("session_start");
 	assert.deepEqual(s.tools.map(tool => tool.name), ["antigravity"]);
-	for (const name of ["AskAntigravity", "agy_web_search", "agy_read_url"]) assert.equal(getPublishedToolDefinition(name), undefined);
+	for (const name of ["agy__ask", "agy__web_search", "agy__read_url"]) assert.equal(getPublishedToolDefinition(name), undefined);
 });
 
 test("withdrawing a newer UI instance reveals the earlier instance's same-name tools", async () => {
@@ -165,7 +168,7 @@ test("withdrawing a newer UI instance reveals the earlier instance's same-name t
  ])("occasional tools reconcile with %s active and override %s", async (discovery, override, exposure) => {
   configure();
   vi.stubEnv("THOTH_AGENTS_PI_EXPOSURE", override);
-  const names = ["AskAntigravity", "agy_web_search", "agy_read_url"];
+  const names = ["agy__ask", "agy__web_search", "agy__read_url"];
   const s = session(true, [...names, "antigravity", "read", ...(discovery ? [discovery] : [])]);
   await extension(s.pi);
   for (const name of names) expect(s.tools.find(tool => tool.name === name)).toMatchObject({ exposure: "direct", defaultActive: true });

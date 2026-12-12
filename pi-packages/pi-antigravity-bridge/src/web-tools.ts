@@ -1,4 +1,4 @@
-// Web tools for Pi: agy_web_search + agy_read_url, backed by one-shot
+// Web tools for Pi: agy__web_search + agy__read_url, backed by one-shot
 // search-only `agy` runs. Off by default (config.webTools); their audience is
 // sessions driven by NON-Antigravity providers - inside agy sessions the model
 // already has search_web/read_url_content natively (live-probed 2026-09-23 on
@@ -103,7 +103,7 @@ export type WebRunResult =
 	| { ok: false; error: string };
 
 export interface WebRunOptions {
-	/** Query (agy_web_search) or URL-reading instruction (agy_read_url). */
+	/** Query (agy__web_search) or URL-reading instruction (agy__read_url). */
 	prompt: string;
 	/** The single allowed tool whose DONE step the answer is gated on. */
 	gatedTool: "search_web" | "read_url_content";
@@ -261,7 +261,7 @@ const QUOTA_NOTE =
 const toolText = (text: string) => ({ content: [{ type: "text" as const, text }], details: {} });
 const toolError = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true as const, details: {} });
 
-/** Register agy_web_search + agy_read_url. Call only when config.webTools is
+/** Register agy__web_search + agy__read_url. Call only when config.webTools is
  *  on - registration is the opt-in. */
 export function registerWebTools(
 	pi: Pick<ExtensionAPI, "registerTool">,
@@ -270,7 +270,7 @@ export function registerWebTools(
 	sweepStaleWebAgents();
 
 	pi.registerTool({
-		name: "agy_web_search",
+		name: "agy__web_search",
 		namespace: ANTIGRAVITY_NAMESPACE,
 		label: "Antigravity Web Search",
 		description: `Search the live web via Google Antigravity. Returns a short cited answer, not raw results. Use when the question needs current information. ${QUOTA_NOTE}`,
@@ -298,7 +298,7 @@ export function registerWebTools(
 	});
 
 	pi.registerTool({
-		name: "agy_read_url",
+		name: "agy__read_url",
 		namespace: ANTIGRAVITY_NAMESPACE,
 		label: "Antigravity Read URL",
 		description: `Fetch the content of a public http(s) URL via Google Antigravity and get its main content back as text. Use for pages you need to read. ${QUOTA_NOTE}`,

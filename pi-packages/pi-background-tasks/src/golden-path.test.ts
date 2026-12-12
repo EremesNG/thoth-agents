@@ -18,7 +18,7 @@ describe("golden path: background process journey", () => {
     const release = join(directory, "release");
     let id: string | undefined;
     try {
-      const launchText = await harness.execute("bg_task_spawn", {
+      const launchText = await harness.execute("bg_tasks__spawn", {
         name: "golden path process",
         shell: "none" as const,
         argv: [process.execPath, "-e", `
@@ -36,11 +36,11 @@ describe("golden path: background process journey", () => {
       });
       id = extractTaskId(launchText);
 
-      const initialStatus = JSON.parse(await harness.execute("bg_task_status", { id, verbose: true }));
+      const initialStatus = JSON.parse(await harness.execute("bg_tasks__status", { id, verbose: true }));
       expect(initialStatus).toMatchObject({ id, kind: "process", status: "running" });
 
-      await expect.poll(() => harness.execute("bg_task_log", { id }), { timeout: 5000 }).toContain("golden:start");
-      const midStatus = JSON.parse(await harness.execute("bg_task_status", { id, verbose: true }));
+      await expect.poll(() => harness.execute("bg_tasks__log", { id }), { timeout: 5000 }).toContain("golden:start");
+      const midStatus = JSON.parse(await harness.execute("bg_tasks__status", { id, verbose: true }));
       expect(midStatus.status).toBe("running");
 
       writeFileSync(release, "finish");
@@ -48,14 +48,14 @@ describe("golden path: background process journey", () => {
       expect(finalStatus).toMatchObject({ id, kind: "process", status: "succeeded", lastExitCode: 0 });
       expect(finalStatus.result).toMatchObject({ exitCode: 0, signal: null });
 
-      const logText = await harness.execute("bg_task_log", { id, lines: 40 });
+      const logText = await harness.execute("bg_tasks__log", { id, lines: 40 });
       expect(logText).toContain("golden:start");
       expect(logText).toContain("golden:done");
 
-      const listText = await harness.execute("bg_task_list", { status: ["succeeded"], limit: 20 });
+      const listText = await harness.execute("bg_tasks__list", { status: ["succeeded"], limit: 20 });
       expect(listText).toContain(id);
     } finally {
-      if (id) await harness.execute("bg_task_stop", { id });
+      if (id) await harness.execute("bg_tasks__stop", { id });
       rmSync(directory, { recursive: true, force: true });
     }
   }, 10_000);
@@ -102,11 +102,11 @@ async function waitForPublicStatus(
 ) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const status = JSON.parse(await harness.execute("bg_task_status", { id, verbose: true })) as Record<string, unknown>;
+    const status = JSON.parse(await harness.execute("bg_tasks__status", { id, verbose: true })) as Record<string, unknown>;
     if (done(status)) return status;
     await sleep(50);
   }
-  const status = JSON.parse(await harness.execute("bg_task_status", { id, verbose: true })) as Record<string, unknown>;
+  const status = JSON.parse(await harness.execute("bg_tasks__status", { id, verbose: true })) as Record<string, unknown>;
   throw new Error(`task ${id} did not reach expected golden-path state: ${JSON.stringify(status)}`);
 }
 

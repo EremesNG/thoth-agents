@@ -40,7 +40,7 @@ function event(
     id: `bg_${n}`,
     label: `job ${n}`,
     status: 'completed',
-    detailTool: 'bg_task_status',
+    detailTool: 'bg_tasks__status',
     outcome: 'exit 0',
     ...extra,
   };
@@ -141,7 +141,7 @@ describe('notification details', () => {
           status: 'failed',
           customType: 'background-task-failure',
           content: 'é'.repeat(20_000),
-          detailTool: 'bg_task_status',
+          detailTool: 'bg_tasks__status',
         }),
       ).toBe(true);
       expect(sent.map((message) => message.customType)).toEqual([
@@ -154,7 +154,7 @@ describe('notification details', () => {
           new TextEncoder().encode(message.content).byteLength,
         ).toBeLessThanOrEqual(maxBytes);
         expect(message.content).not.toContain('�');
-        expect(message.content).toContain('bg_task_status');
+        expect(message.content).toContain('bg_tasks__status');
       }
     } finally {
       batcher.cancel();
@@ -206,7 +206,7 @@ describe('notification details', () => {
       status: 'failure',
       customType: 'background-task-failure',
       content: 'still running with 2 failure observations',
-      detailTool: 'bg_task_status',
+      detailTool: 'bg_tasks__status',
       failureRows: ['first', 'second'],
       incidentCount: 2,
     };

@@ -22,7 +22,7 @@ import { fixtureProvider } from './fixtures/provider-fixture.js';
 const extension = fileURLToPath(
   new URL('../../../pi-background-tasks/src/index.ts', import.meta.url),
 );
-const sideEffectTool = 'bg_task_clear';
+const sideEffectTool = 'bg_tasks__clear';
 const reply = 'Fixture completed';
 const providerId = 'ordered-tools';
 let cwd: string;

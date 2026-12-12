@@ -517,7 +517,7 @@ describe('Background task history', () => {
       expect(panel.selectedItem()?.dismissedAt).toBeUndefined();
     } finally {
       panel.dispose();
-      await host.execute('bg_task_stop', { id });
+      await host.execute('bg_tasks__stop', { id });
       await host.emit('session_shutdown', 'reload');
       rmSync(taskDir(id), { recursive: true, force: true });
     }

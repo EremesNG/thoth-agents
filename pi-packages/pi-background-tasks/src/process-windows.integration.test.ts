@@ -35,7 +35,7 @@ describe.skipIf(process.platform !== 'win32')('Windows declared shell integratio
     host.ctx.cwd = dir;
     const launched = vi.mocked(spawn);
     try {
-      for (const name of ['bg_task_spawn', 'bg_task_watch']) {
+      for (const name of ['bg_tasks__spawn', 'bg_tasks__watch']) {
         await expect(host.execute(name, { command: 'echo unreachable', success_when: { type: 'exit_code', equals: 0 } })).rejects.toThrow(/Requested shell "bash".*Available shells: PowerShell Desktop 5.1.*shell:"powershell"/);
       }
       expect(launched).not.toHaveBeenCalled();
@@ -75,7 +75,7 @@ describe.skipIf(process.platform !== 'win32')('Windows declared shell integratio
         { shell: 'powershell', command: "[Console]::WriteLine('5.1 watch café'); [Console]::Error.WriteLine('5.1 stderr π')" },
         { shell: 'none', argv: [process.execPath, '-e', "console.log('argv watch café'); console.error('argv stderr π')"] },
       ]) {
-        const text = await host.execute('bg_task_watch', { ...params, callback: false, success_when: { type: 'stdout_contains', value: 'watch café' } });
+        const text = await host.execute('bg_tasks__watch', { ...params, callback: false, success_when: { type: 'stdout_contains', value: 'watch café' } });
         taskIds.push(text.match(/bg_[a-z0-9_]+/)![0]);
         expect(text).toContain('watch café');
         expect(text).toContain('stderr π');

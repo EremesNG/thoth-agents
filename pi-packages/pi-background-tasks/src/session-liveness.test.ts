@@ -38,7 +38,7 @@ describe('background session liveness', () => {
       if (kind === 'process') {
         id = await host.spawn({ shell: 'none', argv: [process.execPath, '-e', 'setInterval(() => {}, 10000)'] });
       } else {
-        const text = await host.execute('bg_task_watch', {
+        const text = await host.execute('bg_tasks__watch', {
           shell: 'none', argv: [process.execPath, '-e', "console.log('waiting')"],
           success_when: { type: 'stdout_contains', value: 'ready' }, interval_seconds: 60, timeout_seconds: 0,
         });
@@ -50,10 +50,10 @@ describe('background session liveness', () => {
       expect(registry?.hasActiveProvider({ sessionId: 'owner' })).toBe(true);
       await host.emit('session_start');
       expect(registry?.hasActiveProvider({ sessionId: 'owner' })).toBe(true);
-      await host.execute('bg_task_stop', { id });
+      await host.execute('bg_tasks__stop', { id });
       expect(registry?.hasActiveProvider({ sessionId: 'owner' })).toBe(false);
     } finally {
-      if (id) await host.execute('bg_task_stop', { id });
+      if (id) await host.execute('bg_tasks__stop', { id });
       await host.emit('session_shutdown', 'quit');
       await child.emit('session_shutdown', 'quit');
     }
@@ -77,7 +77,7 @@ describe('background session liveness', () => {
       expect(registry?.hasActiveProvider({ sessionId: 'before' })).toBe(false);
       await host.emit('session_shutdown', 'reload');
     } finally {
-      await host.execute('bg_task_stop', { id });
+      await host.execute('bg_tasks__stop', { id });
       await host.emit('session_shutdown', 'quit');
     }
   });

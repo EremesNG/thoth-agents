@@ -22,9 +22,9 @@ const BASELINE_CHARACTERS = 30_933;
 // definitions compact even when discovered; namespace metadata is not a per-tool declaration.
 const BUDGET_CHARACTERS = 10_300;
 // Description + schema-description baselines with the frozen shell fixture.
-const DESCRIPTION_BUDGETS = { bg_task_spawn: 937, bg_task_watch: 1603 }; // <= 70% of 1339 / 2290
+const DESCRIPTION_BUDGETS = { bg_tasks__spawn: 937, bg_tasks__watch: 1603 }; // <= 70% of 1339 / 2290
 // Original HEAD description fields with this same fixture, excluding schema prose.
-const DESCRIPTION_FIELD_BASELINES = { bg_task_spawn: 468, bg_task_watch: 829 };
+const DESCRIPTION_FIELD_BASELINES = { bg_tasks__spawn: 468, bg_tasks__watch: 829 };
 
 function schemaDescriptionCharacters(value: unknown): number {
   if (!value || typeof value !== 'object') return 0;
@@ -55,7 +55,7 @@ it('publishes exactly seven standalone tools within the compact definition budge
   const total = Object.values(sizes).reduce((sum, size) => sum + size, 0);
   process.stdout.write(`Serialized background tool characters: ${total}; ${JSON.stringify(sizes)}\n`);
   expect(definitions.map(tool => tool.name).sort()).toEqual([
-    'bg_task_clear', 'bg_task_list', 'bg_task_log', 'bg_task_spawn', 'bg_task_status', 'bg_task_stop', 'bg_task_watch',
+    'bg_tasks__clear', 'bg_tasks__list', 'bg_tasks__log', 'bg_tasks__spawn', 'bg_tasks__status', 'bg_tasks__stop', 'bg_tasks__watch',
   ]);
   expect(total, JSON.stringify(sizes)).toBeLessThanOrEqual(BUDGET_CHARACTERS);
   expect(total).toBeLessThanOrEqual(BASELINE_CHARACTERS / 2);

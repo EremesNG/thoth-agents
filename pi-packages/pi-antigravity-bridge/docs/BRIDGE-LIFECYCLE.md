@@ -10,7 +10,7 @@ Private mode never registers, suppresses, or heals global bridge entries. Unless
 
 Startup still sweeps dead-process legacy entries while preserving live and foreign entries. Stream-json probe or staging failure warns and keeps today's additive private config (never global registration); a live legacy-global bridge then produces a mixed-mode diagnostic once. ACP staging failure fails the turn visibly. `AGY_AGENTS_ROOT` bypasses isolation and the stream capability probe. Avoid mixing modes on a non-isolated fallback.
 
-`legacy-global` retains upstream global-registration fallback when stream-json isolation is unavailable, plus the reference-counted AskAntigravity suppression/marker-aware healing behavior. This compatibility fallback is not cross-session isolation.
+`legacy-global` retains upstream global-registration fallback when stream-json isolation is unavailable, plus the reference-counted agy__ask suppression/marker-aware healing behavior. This compatibility fallback is not cross-session isolation.
 
 ## Qualified tool-name limit
 
@@ -18,7 +18,7 @@ agy uses `mcp_<server>_<tool>` names with a 64-character limit. The advertised c
 
 ## Lazy start
 
-Loading the extension reads a fresh `models-cache.json` without spawning agy. Missing/stale caches await `agy models` (eight-second timeout, capped stdout) before provider and AskAntigravity registration, so new models are available in this session. Failed discovery retains stale data, then the built-in fallback. Concurrent loads sharing the binary/cache coalesce discovery; cache-write failures do not discard discovered models.
+Loading the extension reads a fresh `models-cache.json` without spawning agy. Missing/stale caches await `agy models` (eight-second timeout, capped stdout) before provider and agy__ask registration, so new models are available in this session. Failed discovery retains stale data, then the built-in fallback. Concurrent loads sharing the binary/cache coalesce discovery; cache-write failures do not discard discovered models.
 
 Bridge startup is model-gated for every instance: `session_start` with an Antigravity model, `model_select` to Antigravity, or the first provider stream if lifecycle events have not reached the instance. Startup is single-flight, awaited before engine launch, and fenced against concurrent shutdown. MCP configuration and approval hooks are ready before agy launches or ACP opens a session. The stream-json version check is also deferred until first use. Non-Antigravity sessions do not start bridges; load-time catalog discovery may still spawn agy when the cache is missing/stale; explicit commands/tools and existing interactive onboarding remain separately user-initiated operations.
 

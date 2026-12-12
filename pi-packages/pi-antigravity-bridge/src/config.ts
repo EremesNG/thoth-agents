@@ -109,7 +109,7 @@ export interface AgyConfig {
 	 *  and models (no delegation tool in the model's window context).
 	 *  Takes effect at pi start (or /reload). */
 	askTool: boolean;
-	/** Register the agy_web_search + agy_read_url Pi tools. Default OFF:
+	/** Register the agy__web_search + agy__read_url Pi tools. Default OFF:
 	 *  inside Antigravity sessions the model already has native web tools;
 	 *  these exist for NON-Antigravity provider sessions and every call
 	 *  spends Antigravity quota. Takes effect at pi start (or /reload). */

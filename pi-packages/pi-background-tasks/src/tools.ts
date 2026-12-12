@@ -118,14 +118,14 @@ const BACKGROUND_ORCHESTRATION_GUIDELINES = [
 
 const BACKGROUND_NAMESPACE = {
   name: "bg_tasks",
-  description: "Background processes and watches; discover bg_task_list (inventory), bg_task_log (output), bg_task_stop (cancel), bg_task_clear (dismiss).",
+  description: "Background processes and watches; discover bg_tasks__list (inventory), bg_tasks__log (output), bg_tasks__stop (cancel), bg_tasks__clear (dismiss).",
   instructions: [
     ...BACKGROUND_ORCHESTRATION_GUIDELINES,
-    "Deferred tools: use tool_search. In codemode, batch lookups with api('bg_tasks') when available; otherwise use searchTools/describeTool.",
-    "bg_task_list lists newest tasks without blocking; nextCursor pages inventory, statusCursor tracks changes/failures.",
-    "After a terminal callback, inspect bg_task_status first. Use bg_task_log only if insufficient: default 10-line tail; lines:0 pages retained raw bytes. Retention/capture loss cannot be recovered.",
-    "bg_task_stop cancels a watcher or terminates an owned process; foreign/unverifiable ownership requires all:true.",
-    "bg_task_clear dismisses terminal tasks without deleting history; stop running tasks first. Bulk clear stays current-session only.",
+    "Deferred tools: use tool_search. In codemode, call tools.bg_tasks.<verb>(...); batch lookups with api('bg_tasks') when available; otherwise use searchTools/describeTool.",
+    "bg_tasks__list lists newest tasks without blocking; nextCursor pages inventory, statusCursor tracks changes/failures.",
+    "After a terminal callback, inspect bg_tasks__status first. Use bg_tasks__log only if insufficient: default 10-line tail; lines:0 pages retained raw bytes. Retention/capture loss cannot be recovered.",
+    "bg_tasks__stop cancels a watcher or terminates an owned process; foreign/unverifiable ownership requires all:true.",
+    "bg_tasks__clear dismisses terminal tasks without deleting history; stop running tasks first. Bulk clear stays current-session only.",
     "Cursors are caller-owned/session-scoped: replay with the same cursor, continue with nextCursor. Default scope is the current session; all:true includes others where supported.",
   ].join(" "),
 };
@@ -175,11 +175,11 @@ export function registerTools(pi: ExtensionAPI): void {
   });
 
   pi.registerTool({
-    name: "bg_task_spawn",
+    name: "bg_tasks__spawn",
     executionMode: "sequential",
     exposure: "direct",
     namespace: BACKGROUND_NAMESPACE,
-    ...backgroundToolRenderers("bg_task_spawn"),
+    ...backgroundToolRenderers("bg_tasks__spawn"),
     label: "BG Spawn",
     description: `Start a long process; return task id immediately. ${shellGuidance}`,
     promptGuidelines: BACKGROUND_ORCHESTRATION_GUIDELINES,
@@ -193,11 +193,11 @@ export function registerTools(pi: ExtensionAPI): void {
   });
 
   pi.registerTool({
-    name: "bg_task_watch",
+    name: "bg_tasks__watch",
     executionMode: "sequential",
     exposure: "direct",
     namespace: BACKGROUND_NAMESPACE,
-    ...backgroundToolRenderers("bg_task_watch"),
+    ...backgroundToolRenderers("bg_tasks__watch"),
     label: "BG Watch",
     description: `Poll a command until success_when, failure_when, or timeout. ${WATCH_CHECK_GUIDANCE} ${shellGuidance}`,
     parameters: WatchParams,
@@ -210,9 +210,9 @@ export function registerTools(pi: ExtensionAPI): void {
   });
 
   occasional.register({
-    name: "bg_task_list",
+    name: "bg_tasks__list",
     namespace: BACKGROUND_NAMESPACE,
-    ...backgroundToolRenderers("bg_task_list"),
+    ...backgroundToolRenderers("bg_tasks__list"),
     label: "BG List",
     description: "List durable tasks as compact rows, newest first, nonblocking. nextCursor pages all tasks; statusCursor gives no-change/failure-only updates. Increase limit/max_bytes for larger pages.",
     parameters: ListParams,
@@ -223,12 +223,12 @@ export function registerTools(pi: ExtensionAPI): void {
   });
 
   pi.registerTool({
-    name: "bg_task_status",
+    name: "bg_tasks__status",
     exposure: "direct",
     namespace: BACKGROUND_NAMESPACE,
-    ...backgroundToolRenderers("bg_task_status"),
+    ...backgroundToolRenderers("bg_tasks__status"),
     label: "BG Status",
-    description: "Inspect a compact model-facing summary: matched condition, exit/signal, stop error, failure counts before progress. Use verbose:true only for metadata recovery. Accepts raw-log nextCursor or incidentCursor as cursor. After a terminal callback, call this first; bg_task_log only if insufficient.",
+    description: "Inspect a compact model-facing summary: matched condition, exit/signal, stop error, failure counts before progress. Use verbose:true only for metadata recovery. Accepts raw-log nextCursor or incidentCursor as cursor. After a terminal callback, call this first; bg_tasks__log only if insufficient.",
     parameters: StatusParams,
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       activeSession = getCallbackOrigin(ctx);
@@ -237,9 +237,9 @@ export function registerTools(pi: ExtensionAPI): void {
   });
 
   occasional.register({
-    name: "bg_task_log",
+    name: "bg_tasks__log",
     namespace: BACKGROUND_NAMESPACE,
-    ...backgroundToolRenderers("bg_task_log"),
+    ...backgroundToolRenderers("bg_tasks__log"),
     label: "BG Log",
     description: "Read a compact 10-line terminal-aware tail, nonblocking; lines:0 pages the retained raw log. Capture/retention loss is disclosed, not recoverable as full history.",
     parameters: LogParams,
@@ -250,10 +250,10 @@ export function registerTools(pi: ExtensionAPI): void {
   });
 
   occasional.register({
-    name: "bg_task_stop",
+    name: "bg_tasks__stop",
     executionMode: "sequential",
     namespace: BACKGROUND_NAMESPACE,
-    ...backgroundToolRenderers("bg_task_stop"),
+    ...backgroundToolRenderers("bg_tasks__stop"),
     label: "BG Stop",
     description: "Cancel a watcher or terminate a task owned by this session; foreign/unverifiable ownership requires all:true.",
     parameters: StatusParams,
@@ -266,10 +266,10 @@ export function registerTools(pi: ExtensionAPI): void {
   });
 
   occasional.register({
-    name: "bg_task_clear",
+    name: "bg_tasks__clear",
     executionMode: "sequential",
     namespace: BACKGROUND_NAMESPACE,
-    ...backgroundToolRenderers("bg_task_clear"),
+    ...backgroundToolRenderers("bg_tasks__clear"),
     label: "BG Clear",
     description: "Dismiss terminal tasks without deleting their history; stop running tasks first.",
     parameters: ClearParams,
@@ -387,7 +387,7 @@ function logText(id: string, options: OutputOptions) {
 
 export function buildBackgroundTaskLogDisplayDetails(body: string) {
   const fullLines = String(body ?? "").split(/\r?\n/);
-  const head = fullLines[0] || "bg_task_log";
+  const head = fullLines[0] || "bg_tasks__log";
   const rest = fullLines.slice(1);
   const compactLines = nonEmptyPreviewLines(rest);
   return {

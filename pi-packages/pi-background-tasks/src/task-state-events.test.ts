@@ -656,7 +656,7 @@ describe('background task state events', () => {
       await vi.waitFor(() =>
         expect(snapshots.at(-1)?.data.tasks[0]?.status).toBe('succeeded'),
       );
-      expect(host.tools.has('bg_task_spawn')).toBe(true);
+      expect(host.tools.has('bg_tasks__spawn')).toBe(true);
       expect(host.commands.has('bg')).toBe(true);
     } finally {
       await host.emit('session_shutdown', 'reload');

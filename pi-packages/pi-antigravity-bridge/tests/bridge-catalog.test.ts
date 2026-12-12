@@ -14,9 +14,9 @@ const all = [
 	{ name: "mcp:files", sourceInfo: { source: "pi-mcp-adapter" } },
 	{ name: "read", sourceInfo: { source: "builtin" } },
 	{ name: "antigravity", sourceInfo: { source: "pi-antigravity-bridge" } },
-	{ name: "AskAntigravity", sourceInfo: { source: "pi-antigravity-bridge" } },
-	{ name: "agy_web_search", sourceInfo: { source: "pi-antigravity-bridge" } },
-	{ name: "agy_read_url", sourceInfo: { source: "pi-antigravity-bridge" } },
+	{ name: "agy__ask", sourceInfo: { source: "pi-antigravity-bridge" } },
+	{ name: "agy__web_search", sourceInfo: { source: "pi-antigravity-bridge" } },
+	{ name: "agy__read_url", sourceInfo: { source: "pi-antigravity-bridge" } },
 	{ name: "bridge_tool_info", sourceInfo: { source: "pi-antigravity-bridge" } },
 	{ name: "bridge_call_tool", sourceInfo: { source: "pi-antigravity-bridge" } },
 ];
@@ -39,6 +39,10 @@ describe("live Pi bridge catalog", () => {
 });
 
 describe("hybrid partition and proxy helpers", () => {
+	it.each(["agy__ask", "agy__web_search", "agy__read_url"])("rejects %s even in a stale authorized list", (name) => {
+		expect(parseBridgeCallRequest({ name }, [{ name }]).ok).toBe(false);
+	});
+
 	it("keeps only Pi default tool names in direct and moves all extension tools to proxied", () => {
 		const tools = [
 			{ name: "read", description: "Read file" },

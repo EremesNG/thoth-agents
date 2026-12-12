@@ -205,7 +205,7 @@ describe("runtime", () => {
 
     expect(terminal?.status).toBe("succeeded");
     expect(messages).toHaveLength(1);
-    expect(messages[0]?.message).toContain("bg_task_status");
+    expect(messages[0]?.message).toContain("bg_tasks__status");
     expect(messages[0]?.message).toContain("Full results and logs are intentionally omitted");
     expect(messages[0]?.message).not.toContain(sentinel);
     expect(messages[0]?.options).toMatchObject({ deliverAs: "followUp" });
@@ -237,7 +237,7 @@ describe("runtime", () => {
       expect(messages[0]).toContain(ids[0]);
       expect(messages[0]).toContain(ids[1]);
       expect(messages[0]).not.toContain(ids[2]);
-      expect(messages[0]).toContain("bg_task_status");
+      expect(messages[0]).toContain("bg_tasks__status");
       expect(messages[0]).not.toMatch(/RESULT_SENTINEL_A|RAW_LOG_SENTINEL_B/);
       expect(readMeta(ids[0]!)?.callbackSentAt).toBeTypeOf("number");
       expect(readMeta(ids[1]!)?.callbackSentAt).toBeTypeOf("number");

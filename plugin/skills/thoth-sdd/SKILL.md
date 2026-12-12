@@ -13,15 +13,20 @@ metadata:
 The seven phases are **explore → resolve uncertainty → classify → plan → implement task by task → verify → archive**. Plan and archive apply only to substantial work; authorization and final verification apply to every change.
 
 1. **Explore** proportionally to understand current behavior, constraints, and uncertainty.
+   Before discovery that would walk unfamiliar or third-party code beyond a
+   handful of reads, prefer Explorer.
 2. **Resolve uncertainty**: settle the intended outcome, non-goals, and observable
    acceptance. Use evidence or safe bounded assumptions that preserve intent. Ask
    only for material human-owned decisions that cannot safely be inferred.
 3. **Classify** using the resume test. **Small** only if a new session could
    resume from the original request and `git diff` alone and risk is contained.
    Otherwise the work is **substantial**. Any named high risk forces substantial;
-   file count never classifies. For small work state a brief in-session plan
-   (scope, owner, focused verification) before delegation or implementation;
-   no persistent record or separate plan or archive phase.
+   file count never classifies. Before the first implementation edit or writer
+   dispatch, root states classification with its resume-test reason and the plan
+   (scope, owner, focused verification). Small work keeps a brief in-session plan,
+   with no persistent record or separate plan or archive phase. Substantial work
+   continues through its record and ready decision. Read-only answers and quick
+   lookups need no checkpoint.
 4. **Plan** substantial work in one record. Validate the full plan at its
    single `ready` checkpoint and follow the ready decision below.
 5. **Implement task by task** after authorization. Test first; use focused checks
@@ -58,11 +63,14 @@ parallel independent work, context isolation, independent judgment, or a separat
 writer for a distinct surface. Delegation multiplies cost and time: read, search,
 implement or repair directly if a handful of tool calls suffices. Prefer one
 subagent over several. Never delegate just to double-check your work; required
-Oracle gates apply. Root keeps reviewed commits. Explicit direct-work or
-no-delegation instructions win. Preserve operator-selected model and effort,
-including max. Keep one writer per mutable surface.
+Oracle gates apply. Root keeps reviewed commits. Preserve operator-selected model
+and effort, including max. Keep one writer per mutable surface.
 
-For delegated implementation, locate unknown causes first, then route by decisive
+The owner defaults to the specialist matching the decisive difficulty unless
+remaining work fits a handful of tool calls. Explicit direct-work or no-delegation
+instructions win. Root states why it keeps larger work.
+
+For implementation, locate unknown causes first, then route by decisive
 difficulty, not symptom or file location. Choose Designer when the hard part is
 producing or judging visual quality (UI/UX, interaction feel, motion, game feel,
 3D scenes/assets, levels, creative work in any medium). Choose Worker when it is

@@ -29,6 +29,9 @@ Resolution answer (verbatim, question tool): "¿Cómo quieres que el root maneje
 - Repair efb88d1c41fc364a46d77e020e1030f6430bb7dd (Worker subtask_thoth-worker_1797115615011_010f6e4a, accepted): static scan of every codemode string literal and template fragment; shell segments split on separators/substitutions with env prefixes, wrappers and PowerShell assignments stripped; curl/wget/Invoke-WebRequest/Invoke-RestMethod remote unless all URLs are file://; all five counterexamples verbatim plus class variants; 312 focused tests, typecheck, check:ci pass.
 - Final verification round 2 (same Oracle): FAIL, record sha256 03c95fd6…b375. Round-1 ledger fixed. Repair-diff regressions R-2/S-2: (1) scanning every codemode literal falsely fails local grep for "curl"/"web_search"/"gh issue list"; (2) a file:// operand masks a schemeless remote operand in curl. Owner: Worker.
 - Repair 1ea8679c2c7ada08a3a6b831ec56c34b4e0a6053 (Worker subtask_thoth-worker_1797115615011_010f6e4a, accepted): codemode detection restricted to invoked web research tools and the command argument of bash/powershell calls (simple const and template resolution); fetch commands local only when every non-option operand is file:// (value-taking options skipped). Counterexample matrix in live-graders tests; research-filtered 53 passed, contracts 32, typecheck, check:ci pass.
+- Final verification round 3 (same Oracle): FAIL, record sha256 8ea05064…17f5. Round-2 ledger fixed; repair-diff regression R-2/S-2: string concatenation and Promise.all over literal command arrays in codemode escape detection. Three consecutive FAILs on this gate: escalated to the user.
+- User decision after escalation (verbatim): "Que rayos estas haciendo? porque esta tomando tanto tiempo esto, si de  alguna manera el explorer ya funcionaba antes bien, no podemos aprender de lo que teniamos? …" then "Entiendo lo del grader, pero que valor tiene para estarle invirtiendo tanto? quiero decir, más allá de las pruebas que haga yo aquí, es complicado con otros usuarios, hay miles de paquetes y herramientas..." then "Si adelante" to: simplify the grader to positive good-faith signals, drop R-2 from the gate, confirm roots with the Oracle and archive (D-4).
+- Simplification f8d13c5ff9b278db957d67363e089457a5ed733c (root, bounded per D-4): grader `explorer-research-delegation` keeps the accepted-Explorer-dispatch requirement and fails only direct root calls to web_search/fetch_content/get_search_content/source_check or a root codemode script invoking them; shell/codemode command parsing removed (-256 lines). Focused evals 286/286, typecheck, check:ci pass.
 
 ## Specs
 
@@ -45,7 +48,7 @@ Make Explorer the owner of web/external research and dependency/vendor code disc
 ### Acceptance
 
 - S-1: Every rendered root (OpenCode, Codex root and hook payload, Claude Code, Pi) states that web or external research (web search, fetching pages or docs, querying remote repositories or issue trackers) and discovery in dependency or vendor code (such as node_modules or package stores) go to Explorer by category regardless of expected size, that the handful-of-tool-calls exception does not apply to them, that quick lookups in the local repository stay direct, that an explicit user direct-work or no-delegation instruction wins, and that root reports and proceeds directly only when Explorer is unavailable. The cost rule's "directly if a handful suffices" names this exception; the Explorer routing line and Explorer role description no longer exclude quick external lookups. Unfamiliar in-repo code beyond a handful of reads stays a preference. thoth-sdd skill text (explore phase) agrees; every root ≤9,000 characters; the phase 1–3 boundary table stays green.
-- S-2: A live Pi eval case asks a web-research question in a fixture; its grader fails when root itself calls web research tools (`web_search`, `fetch_content`, `get_search_content`, `source_check`) or runs remote queries through bash/codemode (e.g. `gh search|api|issue`, `curl`, `wget`) instead of dispatching `thoth-explorer`; deterministic grader tests cover root-direct research (fail, including research inside a codemode script), Explorer dispatched (pass), and Explorer research not attributed to root (pass).
+- S-2: A live Pi eval case asks a web-research question in a fixture; its grader `explorer-research-delegation` is a good-faith positive signal (D-4): it fails without an accepted `thoth-explorer` dispatch, or when root itself calls `web_search`, `fetch_content`, `get_search_content` or `source_check` directly or from a codemode script; shell and other remote forms are not graded. Deterministic tests cover root-direct web tools (fail), codemode web calls (fail), Explorer research only in the child (pass), local-only root lookups (pass) and rejected dispatches (fail).
 - S-3: docs/agent/agents-and-delegation.md describes the category rule; generated `plugin/**` and `pi/**` are synced; typecheck, check:ci and build pass.
 - S-4: Before final verification, the declared delta matches the implemented wording and preflights against the unchanged baseline; thoth-archive applies it after PASS.
 
@@ -54,11 +57,11 @@ Make Explorer the owner of web/external research and dependency/vendor code disc
 - D-1: Category over size for research and dependency/vendor discovery (user choice "Obligatorio por categoría (prompt)"); the unhobbling guidance stays for everything else.
 - D-2: Precedence: explicit user direct-work/no-delegation instruction > category rule > size exception. If Explorer is unavailable root proceeds directly and reports it.
 - D-3: Local in-repo lookups (CodeGraph, grep, reads of this repository) are not research; they stay direct.
+- D-4: After three final-verification FAILs on exhaustive research detection, the user chose to stop: live graders check positive, robust signals (accepted dispatch, known web tools) rather than parsing every shell/JS form of remote access, which cannot be complete across users' tools; R-2 removed from the gate. Lesson: do not put exhaustive negative detection into acceptance for live graders.
 
 ## Risks
 
 - R-1: The category wording could over-reach (routing local in-repo lookups or reading the user's own attached files to Explorer), override explicit user direct-work instructions, read as mandatory delegation beyond the two categories, or drop a phase 1–3 boundary / Oracle / ready rule (S-1).
-- R-2: The live grader could misattribute research — counting Explorer's child tool calls as root's, missing research inside codemode scripts or bash, or failing a root that only reads local files — yielding false passes or failures (S-2).
 
 ## Deltas
 
@@ -79,7 +82,7 @@ Approach: test-first. S-1 changes shared root policy (`src/harness/core/agent-pa
 - [x] S-2: Live Pi eval case for research routing with deterministic grader tests
   - Owner: thoth-worker (fresh assignment after root accepts S-1) — decisive difficulty is trace-attribution correctness
   - SKILLS: tdd — C:\Users\EremesNG\.pi\agent\skills\tdd\SKILL.md
-  - Inputs: accepted S-1 diff; this record (S-2, R-2); existing live cases and graders (`evals/pi/live-cases.ts`, `evals/pi/live-graders.test.ts`, `evals/contracts-schema.ts`, fixtures under `evals/pi/fixtures/`)
+  - Inputs: accepted S-1 diff; this record (S-2, D-4); existing live cases and graders (`evals/pi/live-cases.ts`, `evals/pi/live-graders.test.ts`, `evals/contracts-schema.ts`, fixtures under `evals/pi/fixtures/`)
   - Writes: evals/contracts.json, evals/contracts-schema.ts, evals/pi/live-cases.ts, evals/pi/live-graders.test.ts, evals/pi/fixtures/<new>/**
   - Check: `pnpm vitest run evals --maxWorkers=3`, typecheck, check:ci pass; no paid run
   - Return/stop: changed files, grader names, test counts

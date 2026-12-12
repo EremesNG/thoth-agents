@@ -40,6 +40,7 @@ import {
   sendSubagentCompletionMessage,
 } from '../render/completion-message.js';
 import {
+  renderSubagentProblemMessage,
   SUBAGENT_PROBLEM_MESSAGE,
   sendSubagentProblemMessage,
 } from '../render/problem-message.js';
@@ -169,6 +170,10 @@ export default function subagentsExtension(pi: any): void {
   pi.registerMessageRenderer?.(
     'subagent-question',
     renderSubagentQuestionMessage,
+  );
+  pi.registerMessageRenderer?.(
+    SUBAGENT_PROBLEM_MESSAGE,
+    renderSubagentProblemMessage,
   );
   let activeSessionId: string | undefined;
   let unregisterLiveness: (() => void) | undefined;

@@ -1,5 +1,10 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { resolveIcon } from '@thoth-agents/pi-core';
+import { themeDim, themeFg, themeWarning } from '../ui/theme.js';
 import { SUBAGENT_NOTIFICATION_MARKER } from './completion-message.js';
+import { iconAwareRenderer } from './icon-aware-component.js';
+import { boxedComponent } from './tools/components.js';
+import { resolveExpandHint } from './tools/expansion-hint.js';
 
 export const SUBAGENT_PROBLEM_MESSAGE = 'subagent-problem';
 const PROBLEM_PREVIEW_LIMIT = 4_096;
@@ -25,8 +30,43 @@ export function sendSubagentProblemMessage(
         '',
         preview,
       ].join('\n'),
-      details: { task_id: taskId, wake_id: wakeId },
+      details: { task_id: taskId, wake_id: wakeId, report: preview },
     },
     { triggerTurn: true, deliverAs: 'followUp' },
   );
 }
+
+const COLLAPSED_REPORT_LINES = 3;
+
+export const renderSubagentProblemMessage = iconAwareRenderer(
+  function renderSubagentProblemMessage(
+    message: any,
+    options: any,
+    theme: any,
+  ) {
+    const details = message.details ?? {};
+    const sep = resolveIcon('separator', '·');
+    const report = String(details.report ?? '').split('\n');
+    const clipped = report.length > COLLAPSED_REPORT_LINES;
+    const shown = options?.expanded
+      ? report
+      : report.slice(0, COLLAPSED_REPORT_LINES);
+    const expandHint = options?.expanded
+      ? undefined
+      : resolveExpandHint('to expand', options);
+    const lines = [
+      themeDim(theme, `task_id: ${details.task_id}`),
+      ...shown.map((text) => themeFg(theme, 'customMessageText', text)),
+      ...(clipped && expandHint ? [themeDim(theme, expandHint)] : []),
+    ];
+    return boxedComponent(lines, {
+      title: themeWarning(
+        theme,
+        `! [subagent] problem ${sep} needs orchestrator attention`,
+      ),
+      theme,
+      message: true,
+      wrapped: true,
+    });
+  },
+);

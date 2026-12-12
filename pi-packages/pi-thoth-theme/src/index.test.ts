@@ -650,6 +650,38 @@ describe('chat timestamp transformer', () => {
     ).toContain('21:31:00');
   });
 
+  it.each([
+    'custom',
+    'summary',
+  ] as const)('refreshes a warmed index before trusting an older equal %s entry', async (messageType) => {
+    const session = loadTheme();
+    await session.start();
+    const transform = session.registerMarkdownTransformer.mock.calls[0][0];
+    const add = (id: string, timestamp: string): SessionEntry =>
+      messageType === 'summary'
+        ? { ...summary, id, timestamp, summary: 'Same text' }
+        : {
+            type: 'custom_message',
+            id,
+            parentId: null,
+            timestamp,
+            content: 'Same text',
+            customType: 'notice',
+            display: true,
+          };
+    session.entries.push(add('old', previousDay));
+    const context = {
+      messageType,
+      isStreaming: false,
+      availableWidth: 40,
+    } as const;
+    transform('Warm the session index', context);
+    // A standalone append emits no extension events; only the leaf changes.
+    session.entries.push(add('new', sameDay));
+    expect(transform('Same text', context)).toContain('14:32:05');
+    expect(transform('Same text', context)).not.toContain('2026-12-11');
+  });
+
   it('keeps a live fallback time across resize, while persisted metadata overrides it', () => {
     const transform = loadTheme().registerMarkdownTransformer.mock.calls[0][0];
     const context = {
@@ -839,9 +871,59 @@ describe('tool timestamps in the composed theme', () => {
     } as const;
     expect(kit?.card(theme, card, 80).at(-1)).toContain(stamp);
     const narrowed = kit?.card(theme, card, 28).at(-1) ?? '';
-    expect(stripTerminalSequences(narrowed)).toContain('✓ · 3 lines · ctrl+o');
+    const unstamped = kit?.toolFooter?.(theme, {
+      status: 'completed',
+      context: context('unknown-call'),
+      summary: '3 lines · ctrl+o to expand',
+    });
+    expect(narrowed).toBe(
+      kit?.card(theme, { ...card, footer: unstamped }, 28).at(-1),
+    );
+    expect(stripTerminalSequences(narrowed)).toMatch(/^╰── ✓ · 3 lines/);
     expect(narrowed).not.toMatch(/2026|14:32/);
     expect(visibleWidth(narrowed)).toBe(28);
+  });
+
+  it.each([
+    'nerd',
+    'unicode',
+    'ascii',
+  ] as const)('never changes a %s frame footer that cannot fit the time (only drops the time)', async (icons) => {
+    const session = loadTheme({ icons });
+    session.entries.push(entry('producer'));
+    await session.start();
+    const kit = getRenderKit();
+    const summary = '3 lines · ctrl+o to expand';
+    const bottom = (id: string, width: number, repeatContext: boolean) =>
+      kit
+        ?.card(
+          theme,
+          {
+            surface: 'tool',
+            status: 'completed',
+            ...(repeatContext ? { context: context(id) } : {}),
+            footer: kit?.toolFooter?.(theme, {
+              status: 'completed',
+              context: context(id),
+              summary,
+            }),
+          },
+          width,
+        )
+        .at(-1) ?? '';
+    for (let width = 12; width <= 60; width++) {
+      for (const repeatContext of [true, false]) {
+        const stamped = bottom('producer', width, repeatContext);
+        const baseline = bottom('unknown-call', width, repeatContext);
+        if (stamped.includes(stamp)) {
+          expect(visibleWidth(stamped)).toBe(width);
+          continue;
+        }
+        // Without room for the whole time, the footer is the unstamped one.
+        expect(stamped).not.toMatch(/2026|14:3/);
+        expect(stamped).toBe(baseline);
+      }
+    }
   });
 
   it.each([

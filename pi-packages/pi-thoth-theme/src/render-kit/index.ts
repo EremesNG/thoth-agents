@@ -21,7 +21,7 @@ import {
 import { cachedComponent } from '../shared/cache.ts';
 import type { IconMode, ThemeConfig, ToolDensity } from '../shared/config.ts';
 import { formatDuration } from '../shared/duration.ts';
-import { fitExpandHint, resolveExpandHint } from '../shared/expand-hint.ts';
+import { resolveExpandHint } from '../shared/expand-hint.ts';
 import { frames, icon, statusIcon } from '../shared/icons.ts';
 import { toolTimestamp } from '../timestamps/tool.ts';
 import { getBorderTone } from '../tools/border.ts';
@@ -203,7 +203,6 @@ function card(
       options.wrap ? wrapTextWithAnsi(row, bodyWidth) : [row],
     );
   };
-  const suffix = timestampSuffix(theme, mode, timestamp);
   let footer = options.footer ?? '';
   if (options.footer === undefined && options.status) {
     footer = options.context
@@ -216,7 +215,7 @@ function card(
           },
           mode,
           owner,
-        ) + suffix
+        ) + timestampSuffix(theme, mode, timestamp)
       : statusGlyph(theme, options.status, mode);
   } else if (
     options.status &&
@@ -229,7 +228,11 @@ function card(
   }
   const body = rows(options.body);
   const ellipsis = icon('ellipsis', mode);
-  footer = fitStampedFooter(footer, suffix, safeWidth, ellipsis);
+  footer = fitStampedFooter(
+    footer,
+    stampedSuffix(theme, mode, footer, timestamp),
+    safeWidth,
+  );
   const borderState = {
     isError: options.isError,
     isSuccess: options.isSuccess === true,
@@ -314,17 +317,39 @@ function timestampSuffix(
     : '';
 }
 
+const STAMP_TAIL = /(?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2}:\d{2}$/;
+
+/**
+ * The timestamp suffix a standard footer ends with, also when it was built by
+ * `kit.toolFooter` and passed to `kit.card` without repeating its context.
+ */
+function stampedSuffix(
+  theme: RenderKitTheme,
+  mode: IconMode,
+  footer: string,
+  timestamp: string | undefined,
+): string {
+  const known = timestampSuffix(theme, mode, timestamp);
+  if (known && footer.endsWith(known)) return known;
+  const found = STAMP_TAIL.exec(stripTerminalSequences(footer))?.[0];
+  const suffix = timestampSuffix(theme, mode, found);
+  return suffix && footer.endsWith(suffix) ? suffix : '';
+}
+
+/**
+ * The time is optional: a footer that cannot fit it whole is the unstamped
+ * footer, left to the frame's usual fitting so glyph and key keep their place.
+ */
 function fitStampedFooter(
   footer: string,
   suffix: string,
   width: number,
-  ellipsis: string,
 ): string {
   // Frame bottom needs eight columns for corners, spaces and border strokes.
   const room = width <= 4 ? width : Math.max(1, width - 8);
   if (!suffix || !footer.endsWith(suffix) || visibleWidth(footer) <= room)
     return footer;
-  return fitExpandHint(footer.slice(0, -suffix.length), room, ellipsis);
+  return footer.slice(0, -suffix.length);
 }
 
 /** Footer for theme renderers that draw their own frame, rather than using kit.card. */
@@ -340,12 +365,7 @@ export function framedToolFooter(
     config.icons,
     toolTimestamp(config, options.context),
   );
-  return fitStampedFooter(
-    base + suffix,
-    suffix,
-    width,
-    icon('ellipsis', config.icons),
-  );
+  return fitStampedFooter(base + suffix, suffix, width);
 }
 
 /** Leave pending call frames unchanged unless a persisted call time exists. */
@@ -369,13 +389,11 @@ export function framedToolCallFooter(
     toolTimestamp(config, context),
   );
   if (!suffix) return;
-  const base = statusGlyph(theme, 'pending', config.icons);
-  return fitStampedFooter(
-    base + suffix,
-    suffix,
-    width,
-    icon('ellipsis', config.icons),
-  );
+  const footer = statusGlyph(theme, 'pending', config.icons) + suffix;
+  // Like the unstamped call frame, a frame without room for the time has no footer.
+  return fitStampedFooter(footer, suffix, width) === footer
+    ? footer
+    : undefined;
 }
 
 /** Theme primitives exposed structurally; producers never import this package. */

@@ -179,7 +179,9 @@ export function registerTimestamps(pi: ExtensionAPI) {
       const memo = liveMessages.get(key);
       if (memo !== undefined) return formatTime(memo, now);
       const live = liveEvents.get(key);
-      if (live === undefined && !messageEntries.has(key)) rebuildOnMiss();
+      // A warmed index can hold an older equal text; the guarded rebuild picks
+      // up a newer append (standalone custom messages emit no extension events).
+      if (live === undefined) rebuildOnMiss();
       const time = live ?? messageEntries.get(key) ?? now;
       liveMessages.set(key, time);
       return formatTime(time, now);

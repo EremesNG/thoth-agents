@@ -36,13 +36,13 @@ Every canonical dispatch MUST support `none`, `recall`, or `observe` authorizati
 
 ### Requirement: Root delegates when worthwhile
 
-Shipped root instructions on every harness MUST present specialist delegation as available rather than mandatory, MUST state when it is worthwhile (parallel independent work, isolating noisy or large context, independent judgment and gates, a separate writer for a distinct surface), MUST state that delegation multiplies cost and time so root does directly work it can finish in a handful of tool calls, prefers one subagent over several and never delegates merely to double-check its own work, MUST prefer Explorer before discovery that would walk unfamiliar or third-party code beyond a handful of reads, MUST let root read, search, implement and repair directly otherwise, and MUST keep a fresh independent Oracle for each gate's first judgment, including mandatory substantial final verification even when root wrote the change, with repairs re-verified by an independent ledger-scoped retry under `Bound gate retries`; selected plan review remains optional.
+Shipped root instructions on every harness MUST present specialist delegation as available rather than mandatory except for Explorer's research categories below, MUST state when it is worthwhile (parallel independent work, isolating noisy or large context, independent judgment and gates, a separate writer for a distinct surface), MUST state that delegation multiplies cost and time so root does directly work it can finish in a handful of tool calls, prefers one subagent over several and never delegates merely to double-check its own work, MUST route web or external research and discovery in dependency or vendor code (such as node_modules or package stores) to Explorer by category regardless of expected size while quick lookups in the local repository stay direct, an explicit user direct-work or no-delegation instruction wins, and root reports and proceeds directly only when Explorer is unavailable, MUST prefer Explorer before discovery that would walk unfamiliar repository code beyond a handful of reads, MUST let root read, search, implement and repair directly otherwise, and MUST keep a fresh independent Oracle for each gate's first judgment, including mandatory substantial final verification even when root wrote the change, with repairs re-verified by an independent ledger-scoped retry under `Bound gate retries`; selected plan review remains optional.
 
 #### Scenario: Root delegates when worthwhile
 
-- **GIVEN** a root prompt rendered for any supported harness
-- **WHEN** root locates and implements a substantial change itself without dispatching Explorer or Worker after judging the work small enough to do directly
-- **THEN** the prompt still requires a fresh independent Oracle final verification before PASS or archive, and the no-double-check rule does not remove that gate 
+- **GIVEN** a user request to research a topic on the web or in remote repositories, with Explorer available and no direct-work instruction
+- **WHEN** root expects only a few searches
+- **THEN** root dispatches Explorer instead of calling web research tools itself 
 
 ### Requirement: Planning authorship stays with root on every harness
 

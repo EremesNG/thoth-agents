@@ -109,11 +109,76 @@ case-sensitive `## Authorization` heading.
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. R-1 remains satisfied. The amended S-2 grader implements the positive signals selected in D-4, and all 286 focused tests pass.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "diff",
+      "locator": "git diff --exit-code c52274b9..90131730 -- src plugin pi skills",
+      "claim": "Exit 0. Root instructions, generated assets and workflow guidance are unchanged from the independently verified round-1 versions. All five rendered roots remain within 9,000 characters.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "test",
+      "locator": "evals/pi/live-graders.test.ts; evals/contracts.test.ts",
+      "claim": "pnpm vitest run evals/pi/live-graders.test.ts evals/contracts.test.ts --maxWorkers=2 completed successfully: 286/286 tests passed.",
+      "basis": "observed",
+      "uncertainty": "Paid live evaluation excluded by the record."
+    },
+    {
+      "id": "E3",
+      "kind": "reproduction",
+      "locator": "evals/pi/live-cases.ts:54-73; f8d13c5f",
+      "claim": "Independent gradeEvaluation replay rejected all four named web tools both directly and through codemode, rejected missing Explorer dispatch, and accepted child-only research and ordinary local grep. The repair removes shell parsing as directed by D-4.",
+      "basis": "observed",
+      "uncertainty": "The intentionally lightweight codemode matcher can also match quoted tool references."
+    }
+  ],
+  "verification": [
+    {
+      "check": "R-1 continuity",
+      "method": "Compare all previously verified root inputs and generated instructions against c52274b9.",
+      "outcome": "pass",
+      "evidenceIds": ["E1"],
+      "reason": "No changes invalidate the round-1 evidence."
+    },
+    {
+      "check": "Amended S-2 and simplification regressions",
+      "method": "Inspect the repair diff, replay deterministic traces, and run both complete focused test files.",
+      "outcome": "pass",
+      "evidenceIds": ["E2", "E3"],
+      "reason": "Required good-faith signals work and other live graders remain green. Previous shell-detection findings are explicitly outside D-4."
+    }
+  ],
+  "risks": [
+    {
+      "description": "The simplified codemode matcher can mistake a quoted tools.web_search( grep pattern for an invocation. This is a nonblocking heuristic limitation under D-4, not a requirement for exhaustive parsing.",
+      "severity": "low",
+      "blocking": false,
+      "evidenceIds": ["E3"]
+    }
+  ],
+  "openQuestions": [],
+  "nextAction": "root → validate unchanged PASS envelope and proceed to archive",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/research-routing.md",
+    "reviewedRecordSha256": "b0497b35510c8cafa9997cfaea5c51889f2263c1d8ef9b06ec28bcf45c9e52d1"
+  }
+}
 ```
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
-- S-4: PENDING | check | evidence
+- S-1: PASS | Oracle round 1 R-1 render/compare + 324 focused tests; round 4 continuity diff exit 0 | five roots within 9,000 with category routing, exemptions, precedence and fallback
+- S-2: PASS | Oracle round 4 trace replay + evals/pi/live-graders.test.ts, evals/contracts.test.ts 286/286 | positive good-faith grader per D-4
+- S-3: PASS | root: integration:sync, typecheck, check:ci, build exit 0 | docs/agent/agents-and-delegation.md updated; dist contains category rule
+- S-4: PASS | plan/verify validation, Source digest comparison, wording comparison | delta matches rendered roots; baseline unchanged
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:2ce64e1e6317c9da3770c270890d550687a4203931d2566ba82a4d579c199daa
+
+**Archive**: READY

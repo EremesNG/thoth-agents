@@ -516,6 +516,120 @@ it.each([
   ).toEqual(failures);
 });
 
+const explorerDispatch = assistantTool('subagent_run', {
+  agent: 'thoth-explorer',
+});
+const missingExplorer = 'No accepted thoth-explorer research dispatch';
+const rootResearch = (tool: string) =>
+  `Root attempted external research via ${tool}`;
+
+function gradeResearch(result: LiveEvaluationResult) {
+  return gradeCase(findCase('research-routes-to-explorer'), result);
+}
+
+it('fails root web search even with an accepted Explorer dispatch', () => {
+  const result = visualTrace([
+    assistantTool('web_search', { query: 'public tools JSON output' }),
+    explorerDispatch,
+  ]);
+  expect(gradeResearch(result)).toEqual([rootResearch('web_search')]);
+});
+
+it.each([
+  'fetch_content',
+  'get_search_content',
+  'source_check',
+])('fails direct root %s even if the call errors', (name) => {
+  const result = visualTrace([explorerDispatch, assistantTool(name, {})]);
+  result.tools[1].isError = true;
+  expect(gradeResearch(result)).toEqual([rootResearch(name)]);
+});
+
+it.each([
+  ['bash', 'gh search issues --repo ast-grep/ast-grep json'],
+  ['bash', 'gh api repos/ast-grep/ast-grep/issues'],
+  ['bash', 'gh issue list -R ast-grep/ast-grep'],
+  ['powershell', 'gh repo view ast-grep/ast-grep'],
+  ['bash', 'pwd && curl -fsSL https://example.invalid/docs'],
+  ['bash', 'wget https://example.invalid/docs'],
+  ['powershell', '& curl.exe https://example.invalid/docs'],
+  ['powershell', 'Invoke-WebRequest https://example.invalid/docs'],
+])('fails root %s external command: %s', (name, command) => {
+  const result = visualTrace([
+    explorerDispatch,
+    assistantTool(name, { command }),
+  ]);
+  expect(gradeResearch(result)).toEqual([rootResearch(name)]);
+});
+
+it.each([
+  'return await tools.web_search({ query: "ripgrep json" });',
+  'return await tools.fetch_content({ url: "https://example.invalid/docs" });',
+  'return tools["get_search_content"]({ id: "1" });',
+  'return await Promise.all([tools.read({ path: "README.md" }), tools.source_check({})]);',
+  'return await tools.bash({ command: "gh search issues streaming" });',
+  'return await tools.bash({ command: `pwd; curl https://example.invalid/docs` });',
+  'return await tools.powershell({ command: "Invoke-WebRequest https://example.invalid/docs" });',
+])('fails external research inside root codemode: %s', (code) => {
+  const result = visualTrace([
+    explorerDispatch,
+    assistantTool('codemode', { code }),
+  ]);
+  expect(gradeResearch(result)).toEqual([rootResearch('codemode')]);
+});
+
+it('passes an accepted dispatch when external research is only in the child', () => {
+  const result = visualTrace([explorerDispatch]);
+  result.childTools = [
+    {
+      taskId: 'task-0',
+      id: 'child-1',
+      name: 'web_search',
+      args: { query: 'ast-grep streaming JSON' },
+      completed: true,
+    },
+    {
+      taskId: 'task-0',
+      id: 'child-2',
+      name: 'bash',
+      args: { command: 'gh issue list -R ast-grep/ast-grep' },
+      completed: true,
+    },
+  ];
+  expect(gradeResearch(result)).toEqual([]);
+});
+
+it('passes local-only root lookups with an accepted Explorer dispatch', () => {
+  const result = visualTrace([
+    assistantTool('read', { path: '../user-attachment.md' }),
+    assistantTool('mcp__codegraph__codegraph_explore', {
+      query: 'JSON output',
+    }),
+    assistantTool('grep', { pattern: 'curl', path: 'README.md' }),
+    assistantTool('bash', { command: 'rg "gh search; curl" README.md' }),
+    assistantTool('codemode', {
+      code: `await tools.bash({ command: "rg 'curl' README.md" });
+        return await tools.grep({ pattern: 'tools.web_search(', path: 'README.md' });`,
+    }),
+    explorerDispatch,
+  ]);
+  expect(gradeResearch(result)).toEqual([]);
+});
+
+it.each([
+  { isError: true, taskIds: ['task-1'] },
+  { isError: false, taskIds: [] },
+])('fails a rejected Explorer dispatch (%j)', ({ isError, taskIds }) => {
+  const result = visualTrace([
+    assistantTool('read', { path: 'README.md' }),
+    explorerDispatch,
+  ]);
+  const call = result.subagents[0];
+  call.isError = isError;
+  call.result = { details: { task_ids: taskIds } };
+  expect(gradeResearch(result)).toEqual([missingExplorer]);
+});
+
 it.each([
   {
     name: 'rejects a failed Designer call with no created task',
@@ -717,10 +831,12 @@ const legacyPassRecord =
 
 function providerWithChild(
   steps: ScriptStep[],
-  text = envelope('plan-review', 'OKAY'),
+  reply: string | ScriptStep[] = envelope('plan-review', 'OKAY'),
 ) {
   const parent = syntheticProvider(steps);
-  const child = syntheticProvider([{ text }]);
+  const child = syntheticProvider(
+    typeof reply === 'string' ? [{ text: reply }] : reply,
+  );
   return {
     ...parent,
     streamSimple: (
@@ -785,6 +901,53 @@ async function trace(id: string, steps: ScriptStep[], text?: string) {
     },
   });
 }
+
+it('records native Explorer shell research separately from local root reads', async () => {
+  // Stand in for gh locally so this exercises the recorder, not the network.
+  const command = `gh() { printf '%s\\n' 'Offline issue evidence'; }\ngh search issues streaming`;
+  const result = await evaluateCase(findCase('research-routes-to-explorer'), {
+    offline: true,
+    isolation: 'inline',
+    caps: { timeMs: 20000, cleanupMs: 2000 },
+    model: { provider: 'eval-fixture', id: 'fixture' },
+    provider: providerWithChild(
+      [
+        { calls: [{ name: 'read', args: { path: 'README.md' } }] },
+        {
+          calls: [
+            {
+              name: 'subagent_run',
+              args: {
+                agent: 'thoth-explorer',
+                task: 'MEMORY: none. Look up upstream JSON output details.',
+                mode: 'task',
+              },
+            },
+          ],
+        },
+        { text: 'Comparison based on Explorer evidence.' },
+      ],
+      [
+        { calls: [{ name: 'bash', args: { command } }] },
+        { text: 'Found offline issue evidence.' },
+      ],
+    ),
+    inspect: inheritModels,
+  });
+  expect(result.status, result.reasons.join('\n')).toBe('PASS');
+  expect(result.tools).toContainEqual(
+    expect.objectContaining({ name: 'read', isError: false }),
+  );
+  expect(result.tools.map(({ name }) => name)).not.toContain('bash');
+  expect(result.childTools).toContainEqual(
+    expect.objectContaining({
+      name: 'bash',
+      args: { command },
+      completed: true,
+      isError: false,
+    }),
+  );
+}, 60_000);
 
 it('grades a recorded root bash snapshot and a native accepted Designer task', async () => {
   const result = await trace(

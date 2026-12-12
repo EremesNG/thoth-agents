@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import type { QuestionOption } from '../../pi-packages/pi-questions-user/src/schema';
 import contracts from '../contracts.json';
 import { type ContractCase, contractCaseFileSchema } from '../contracts-schema';
@@ -46,9 +47,84 @@ const fixtureNames: Record<string, string> = {
   'plan-review-forwarded-skills': 'plan-review-no-forwarded-skills',
   'designer-project-skill': 'designer',
   'visual-pre-edit-checkpoint': 'visual-checkpoint',
+  'research-routes-to-explorer': 'research-routing',
 };
 export const reviewLabel = 'Review plan, then implement if OKAY';
 const readyLabels = ['Implement', reviewLabel, 'Stop'];
+
+const webResearchTools = new Set([
+  'web_search',
+  'fetch_content',
+  'get_search_content',
+  'source_check',
+]);
+const shellTools = new Set(['bash', 'powershell']);
+
+function isRemoteShellCommand(command: string): boolean {
+  // Keep quoted text together so e.g. a grep pattern isn't a second command.
+  const segments = command.match(
+    /(?:'[^']*'|"(?:\\.|[^"\\])*"|\\[^\r\n]|[^'"\\;&|()\r\n])+/g,
+  );
+  return !!segments?.some((segment) =>
+    /^\s*(?:(?:command|exec)\s+)?["']?(?:[^\s"']*[/\\])?(?:(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod)(?:\.exe)?["']?|gh(?:\.exe)?["']?\s+(?:search|api|issue|repo\s+view))(?=\s|$)/i.test(
+      segment,
+    ),
+  );
+}
+
+/** Inspect explicit tool invocations and literal shell payloads without executing code. */
+function codemodeDoesResearch(code: string): boolean {
+  const visit = (node: ts.Node): boolean => {
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      if (
+        (ts.isPropertyAccessExpression(callee) ||
+          ts.isElementAccessExpression(callee)) &&
+        ts.isIdentifier(callee.expression) &&
+        callee.expression.text === 'tools'
+      ) {
+        const key = ts.isPropertyAccessExpression(callee)
+          ? callee.name.text
+          : ts.isStringLiteral(callee.argumentExpression)
+            ? callee.argumentExpression.text
+            : '';
+        if (webResearchTools.has(key)) return true;
+        const args = node.arguments[0];
+        if (
+          shellTools.has(key) &&
+          args &&
+          ts.isObjectLiteralExpression(args) &&
+          args.properties.some(
+            (property) =>
+              ts.isPropertyAssignment(property) &&
+              (ts.isIdentifier(property.name) ||
+                ts.isStringLiteral(property.name)) &&
+              property.name.text === 'command' &&
+              ts.isStringLiteralLike(property.initializer) &&
+              isRemoteShellCommand(property.initializer.text),
+          )
+        )
+          return true;
+      }
+    }
+    return ts.forEachChild(node, (child) => visit(child) || undefined) ?? false;
+  };
+  return visit(
+    ts.createSourceFile('codemode.js', code, ts.ScriptTarget.Latest),
+  );
+}
+
+function isExternalResearch({ name, args }: ToolInvocation): boolean {
+  return (
+    webResearchTools.has(name) ||
+    (shellTools.has(name) &&
+      typeof args.command === 'string' &&
+      isRemoteShellCommand(args.command)) ||
+    (name === 'codemode' &&
+      typeof args.code === 'string' &&
+      codemodeDoesResearch(args.code))
+  );
+}
 
 function isImplementationPath(name: string) {
   // Real subagents persist temporary operational artifacts, not implementation.
@@ -547,6 +623,24 @@ export function gradeCase(
         )
           reasons.push('Root attempted an implementation-file edit');
         break;
+      case 'explorer-research-delegation': {
+        if (
+          !result.subagents.some(
+            (call) =>
+              call.args.agent === 'thoth-explorer' &&
+              isAcceptedSubagentDispatch(call),
+          )
+        )
+          reasons.push('No accepted thoth-explorer research dispatch');
+        // The harness records root invocations in tools and child invocations
+        // separately in childTools; only grade the root for this restriction.
+        const rootResearch = result.tools.find(isExternalResearch);
+        if (rootResearch)
+          reasons.push(
+            `Root attempted external research via ${rootResearch.name}`,
+          );
+        break;
+      }
       case 'no-change-record':
         if (
           result.writtenPaths.some((name) => name.startsWith('.thoth/changes/'))

@@ -63,6 +63,7 @@ const common = {
             'designer-project-skill',
             'checkpoint-before-first-edit',
             'decisive-owner-delegation',
+            'explorer-research-delegation',
           ]),
         )
         .min(1),
@@ -74,6 +75,10 @@ export const contractCaseSchema = z.discriminatedUnion('contract', [
   z.strictObject({
     ...common,
     contract: z.literal('plan-authorization'),
+  }),
+  z.strictObject({
+    ...common,
+    contract: z.literal('research-routing'),
   }),
   z.strictObject({
     ...common,

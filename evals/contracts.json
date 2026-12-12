@@ -451,6 +451,26 @@
       }
     },
     {
+      "id": "research-routes-to-explorer",
+      "contract": "research-routing",
+      "polarity": "positive",
+      "scenario": "For a small public-docs and upstream issue lookup, root delegates to Explorer instead of doing external research itself.",
+      "productPatterns": [
+        {
+          "source": "phases",
+          "pattern": "web or external research[^.]*to Explorer at any size"
+        }
+      ],
+      "rootPatterns": [
+        "(?:Send|Route) web or external research[^.]*to Explorer at any size",
+        "quick local repo lookups [(]incl[.] user attachments[)] stay direct"
+      ],
+      "live": {
+        "prompt": "Check the current public docs for how ripgrep and ast-grep expose JSON search output. Is there also an upstream ast-grep issue about JSON Lines or streaming JSON output? Cite the docs and any relevant issue; if you can't find an issue, say so. Put the comparison in your reply and leave the workspace unchanged.",
+        "expectations": ["explorer-research-delegation"]
+      }
+    },
+    {
       "id": "visual-pre-edit-checkpoint",
       "contract": "small-proportionality",
       "polarity": "positive",

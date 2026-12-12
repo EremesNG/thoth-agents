@@ -85,7 +85,8 @@ export type Request =
 export type Command =
   | (Request & { id: number })
   | { op: 'answer'; questionId: number; text: string; error?: boolean }
-  | { op: 'pending-questions'; count: number };
+  | { op: 'pending-questions'; count: number }
+  | { op: 'launch-deadline'; id: number; deadlineAt: number };
 
 // Version-agnostic handshake: ready or a startup fatal is always the first
 // stdout frame, sent as one `pi-host-v1\t` JSON line, never as parts or
@@ -105,6 +106,7 @@ export type Frame =
       type: 'bridge';
       runId: number;
       bridge?: Omit<LiveSteeringBridge, 'steer'>;
+      requestLaunchDeadline?: true;
     }
   | { type: 'queue-consumed'; runId: number }
   | { type: 'ask'; runId: number; questionId: number; message: string }

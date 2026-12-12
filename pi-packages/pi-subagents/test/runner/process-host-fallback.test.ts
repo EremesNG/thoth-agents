@@ -1,7 +1,9 @@
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { watch } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SubagentStructuredError } from '../../src/error-metadata.js';
@@ -11,7 +13,7 @@ import {
   type ProcessHost,
 } from '../../src/process-host/client.js';
 import { processHostPool } from '../../src/process-host/prewarm.js';
-import type { Ready } from '../../src/process-host/protocol.js';
+import type { Ready, RunInput } from '../../src/process-host/protocol.js';
 import { runProcessSubagent } from '../../src/process-host/runner.js';
 import { taskFromDetails } from '../../src/tools/result-details.js';
 import { createSubagentResultTool } from '../../src/tools/subagent-result.js';
@@ -103,7 +105,7 @@ async function fixture(owner?: symbol) {
       ),
     );
   }
-  return { manager, start, result };
+  return { ctx, manager, start, result };
 }
 
 function deferred<T>() {
@@ -333,26 +335,26 @@ it('sends the current deadline when a background task is extended before its hos
 });
 
 it.each([
-  1, 2,
-])('corrects a stale start payload when the process host for attempt %i becomes steerable', async (attempt) => {
-  const { manager, start, result } = await fixture();
-  const payloadSent = deferred<void>();
-  const bridgeReady = deferred<void>();
-  const host = hostFixture(Promise.resolve(readyFrame(attempt)));
-  host.steer.mockResolvedValue('queued');
-  host.run.mockImplementationOnce(async () => {
-    payloadSent.resolve();
-    await bridgeReady.promise;
-    host.events.emit('bridge', {
-      supported: true,
-      detected_pi_version: '1.9.0',
-    });
-    return {
-      result: 'ran in child',
-      model: 'local-fixture/fixture',
-      fallback_used: attempt === 2,
-    };
-  });
+  { attempt: 1, mode: 'task', wire: 'current' },
+  { attempt: 1, mode: 'background', wire: 'current' },
+  { attempt: 2, mode: 'task', wire: 'current' },
+  { attempt: 2, mode: 'background', wire: 'current' },
+  { attempt: 1, mode: 'task', wire: 'legacy' },
+  { attempt: 1, mode: 'task', wire: 'no response' },
+  { attempt: 1, mode: 'task', wire: 'bad response' },
+] as const)('renders the first process prompt (attempt $attempt, $mode, $wire wire)', async ({
+  attempt,
+  mode,
+  wire,
+}) => {
+  const { ctx, manager, result } = await fixture();
+  const { launchProcessHost: launchReal } = await vi.importActual<
+    typeof import('../../src/process-host/client.js')
+  >('../../src/process-host/client.js');
+  let payload: RunInput | undefined;
+  let extended: ReturnType<typeof manager.extendDeadline> | undefined;
+  const notices: Promise<'sent' | 'skipped'>[] = [];
+  const steer = vi.fn();
   if (attempt === 2) {
     const primary = hostFixture(Promise.resolve(readyFrame(1)));
     primary.run.mockRejectedValueOnce(
@@ -366,31 +368,149 @@ it.each([
     );
     launch.mockResolvedValueOnce(primary);
   }
-  launch.mockResolvedValueOnce(host);
+  launch.mockImplementationOnce(async (...args) => {
+    const host = await launchReal(...args);
+    const { run, steer: steerChild } = host;
+    return {
+      ...host,
+      run(input, handlers) {
+        payload = input;
+        return run(
+          wire === 'legacy' ? { ...input, timeBudget: undefined } : input,
+          wire === 'no response'
+            ? undefined
+            : wire === 'bad response'
+              ? {
+                  ...handlers,
+                  getLaunchDeadline: () => Number.MAX_SAFE_INTEGER,
+                }
+              : handlers,
+        );
+      },
+      steer(text) {
+        steer(text);
+        return steerChild(text);
+      },
+    };
+  });
 
-  const taskId = await start();
+  // This handshake comes from the real child session_start hook, after the
+  // start frame has arrived and before the session can receive its first prompt.
+  const server = createServer((_request, response) => {
+    try {
+      if (!payload?.taskId) throw new Error('Missing process-host start');
+      if (wire === 'current') {
+        notices.push(
+          manager.extendDeadline(payload.taskId, 60_000, 'owner').childNotice,
+        );
+        extended = manager.extendDeadline(payload.taskId, 120_000, 'owner');
+        notices.push(extended.childNotice);
+      }
+      response.end('continue');
+    } catch (error) {
+      response.writeHead(500).end(String(error));
+    }
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
   try {
-    await payloadSent.promise;
-    const budget = host.run.mock.calls[0][0].timeBudget;
-    if (!budget) throw new Error('Missing process-host start budget');
-    const first = manager.extendDeadline(taskId, 60_000, 'owner');
-    const extended = manager.extendDeadline(taskId, 120_000, 'owner');
-    expect(budget.deadlineAt).toBe(first.deadline_at - 60_000);
-    expect(await first.childNotice).toBe('skipped');
-    expect(await extended.childNotice).toBe('skipped');
-    expect(host.steer).not.toHaveBeenCalled();
-    bridgeReady.resolve();
-    expect(await result(taskId)).toMatchObject({
+    const address = server.address();
+    if (!address || typeof address === 'string')
+      throw new Error('Missing test server');
+    const agentDir = path.join(env.tmp, 'isolated-agent');
+    const extension = path.join(agentDir, 'budget-observer.ts');
+    const prompts = path.join(env.tmp, 'session-prompts.jsonl');
+    const provider = fileURLToPath(
+      new URL('./fixtures/provider-fixture.ts', import.meta.url),
+    );
+    fs.mkdirSync(agentDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(agentDir, 'package.json'),
+      '{"name":"budget-observer"}',
+    );
+    fs.writeFileSync(
+      path.join(agentDir, 'settings.json'),
+      JSON.stringify({ extensions: [extension], retry: { enabled: false } }),
+    );
+    fs.writeFileSync(
+      path.join(env.tmp, '.pi/subagents.json'),
+      JSON.stringify({
+        isolation: 'process',
+        session_resources: 'lean',
+        lifecycle_passthrough: [
+          '@thoth-agents/pi-subagents',
+          'budget-observer',
+        ],
+        timeout_ms: 60_000,
+        max_total_timeout_ms: 300_000,
+      }),
+    );
+    fs.writeFileSync(
+      extension,
+      `
+      import fs from 'node:fs';
+      import { fixtureProvider } from ${JSON.stringify(provider)};
+      export default pi => {
+        pi.on('session_start', async () => {
+          const response = await fetch('http://127.0.0.1:${address.port}');
+          if (!response.ok) throw new Error(await response.text());
+          pi.registerProvider('local-fixture', fixtureProvider('primary child'));
+          pi.registerProvider('fallback-fixture', fixtureProvider('fallback child'));
+        });
+        pi.on('before_agent_start', (event) => fs.appendFileSync(
+          ${JSON.stringify(prompts)}, JSON.stringify({ pid: process.pid, prompt: event.prompt }) + '\\n',
+        ));
+      };
+    `,
+    );
+    const run = await manager.run(
+      { agent: 'worker', task: 'Complete the work', mode },
+      ctx,
+    );
+    const completed = run.results?.[0] ?? (await result(run.task_ids[0]));
+    expect(completed, completed?.error).toMatchObject({
       status: 'completed',
       attempt,
+      result: attempt === 1 ? 'primary child' : 'fallback child',
     });
-    expect(host.steer).toHaveBeenCalledExactlyOnceWith(
-      `Time budget updated: deadline extended to ${new Date(extended.deadline_at).toISOString()}; hard ceiling ${new Date(budget.ceilingAt).toISOString()}.`,
-    );
+    const budget = payload?.timeBudget;
+    if (!budget) throw new Error('Missing process-host start budget');
+    const [first, ...later] = fs
+      .readFileSync(prompts, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(first.pid).not.toBe(process.pid);
+    expect(first.prompt).toContain('Complete the work');
+    if (wire === 'legacy') {
+      expect(first.prompt).not.toContain('Time budget:');
+    } else {
+      const iso = (value: number) => new Date(value).toISOString();
+      if (wire === 'current') {
+        expect(extended?.deadline_at).toBe(budget.deadlineAt + 180_000);
+        expect(await Promise.all(notices)).toEqual(['skipped', 'skipped']);
+      }
+      const deadline = extended?.deadline_at ?? budget.deadlineAt;
+      expect(first.prompt).toContain(
+        `Time budget: started ${iso(budget.startedAt)}; deadline ${iso(deadline)}; hard ceiling ${iso(budget.ceilingAt)};`,
+      );
+      expect(first.prompt.match(/Time budget:/g)).toEqual(['Time budget:']);
+      if (wire === 'current') {
+        expect(first.prompt).not.toContain(iso(budget.deadlineAt));
+        expect(first.prompt).toMatch(/~\d+ min remaining\./);
+      }
+    }
+    expect(later).toEqual([]);
+    expect(steer).not.toHaveBeenCalled();
   } finally {
-    bridgeReady.resolve();
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
   }
-});
+}, 30_000);
 
 it('closes a host that misses its ready deadline and runs the attempt inline', async () => {
   const { start, result } = await fixture();

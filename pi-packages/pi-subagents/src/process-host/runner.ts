@@ -231,7 +231,6 @@ export async function runProcessSubagent(
   }
   let abortTimer: ReturnType<typeof setTimeout> | undefined;
   let hasBridge = false;
-  let promptDeadlineAt: number | undefined;
   const abort = () => {
     void host.abort().catch(() => {});
     // Acknowledging the abort is not settlement: the host may still be
@@ -246,10 +245,7 @@ export async function runProcessSubagent(
   host.events.on('bridge', (bridge) => {
     if (bridge) {
       hasBridge = true;
-      input.registerLiveBridge?.(
-        { ...bridge, steer: host.steer },
-        promptDeadlineAt,
-      );
+      input.registerLiveBridge?.({ ...bridge, steer: host.steer });
     } else if (hasBridge) {
       hasBridge = false;
       input.clearLiveBridge?.();
@@ -268,15 +264,13 @@ export async function runProcessSubagent(
     // the host is ready. On inline fallback the answer stays in the parent.
     signal.throwIfAborted();
     const payload = startInput(input);
-    // The host only knows the budget sent in this frame, which may become
-    // stale while its session starts. Reconcile it when the bridge arrives.
-    promptDeadlineAt = payload.timeBudget?.deadlineAt;
     host.events.on('provider-limit', (entry) =>
       relayProviderLimit(entry, payload),
     );
     signal.throwIfAborted();
     signal.addEventListener('abort', abort, { once: true });
     const result = await host.run(payload, {
+      getLaunchDeadline: () => input.timeBudget?.deadlineAt,
       ask:
         orchestratorChannel &&
         ((message, questionSignal) =>

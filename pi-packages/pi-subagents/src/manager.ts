@@ -2332,8 +2332,8 @@ export class SubagentManager {
             signal: controller.signal,
             effectiveProfile: activeProfile,
             get timeBudget() {
-              // Read at prompt assembly inline, or at start-frame send for
-              // the process host: the root can extend during startup.
+              // Read when the runner is ready to prompt: the root can extend
+              // while the child session starts.
               return {
                 startedAt: timeoutStartedAt,
                 deadlineAt: task.timeout_deadline_at!,
@@ -2348,7 +2348,7 @@ export class SubagentManager {
                   previous_snapshot: activePreviousSnapshot,
                 }
               : undefined,
-            registerLiveBridge: (bridge, promptDeadlineAt) => {
+            registerLiveBridge: (bridge) => {
               if (!isCurrent()) return;
               this.registerLiveBridge(
                 id,
@@ -2356,20 +2356,6 @@ export class SubagentManager {
                 parentSessionId,
                 runnerAttempt ?? 1,
               );
-              const deadline = task.timeout_deadline_at;
-              if (
-                parentSessionId &&
-                promptDeadlineAt !== undefined &&
-                deadline !== undefined &&
-                deadline !== promptDeadlineAt
-              ) {
-                void this.sendDeadlineNotice(
-                  task,
-                  parentSessionId,
-                  deadline,
-                  timeoutCeilingAt,
-                );
-              }
             },
             clearLiveBridge: () => this.clearLiveBridge(id, runnerAttempt ?? 1),
             onQueuedMessageStart: () => this.consumeQueuedMessage(id),

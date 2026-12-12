@@ -34,12 +34,13 @@ import type {
 } from './protocol.js';
 import { createSnapshotDecoder, type WireFrame } from './snapshot-wire.js';
 
-interface InteractionHandlers {
+interface RunHandlers {
+  getLaunchDeadline?: () => number | undefined;
   ask?: (message: string, signal: AbortSignal) => string | Promise<string>;
   onPendingChange?: SubagentOrchestratorChannel['onPendingChange'];
   closeQuestions?: SubagentOrchestratorChannel['close'];
 }
-interface Options extends InteractionHandlers {
+interface Options extends RunHandlers {
   env?: NodeJS.ProcessEnv;
   probeTree?: boolean;
 }
@@ -110,7 +111,7 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
   let receivedReady = false;
   let sequence = 0;
   let activeRun: number | undefined;
-  let activeHandlers: InteractionHandlers | undefined;
+  let activeHandlers: RunHandlers | undefined;
   let unsubscribePending: (() => void) | undefined;
   const questions = new Map<number, AbortController>();
   const snapshots = createSnapshotDecoder();
@@ -186,7 +187,15 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
             events.emit('provider-limit', frame.entry);
           break;
         case 'bridge':
-          if (frame.runId === activeRun) events.emit('bridge', frame.bridge);
+          if (frame.runId !== activeRun) break;
+          // Sample and publish the live bridge in the same parent turn. Any
+          // later extension takes the normal live steering path.
+          if (frame.requestLaunchDeadline === true) {
+            const deadlineAt = activeHandlers?.getLaunchDeadline?.();
+            if (deadlineAt !== undefined)
+              write({ op: 'launch-deadline', id: frame.runId, deadlineAt });
+          }
+          events.emit('bridge', frame.bridge);
           break;
         case 'queue-consumed':
           if (frame.runId === activeRun) events.emit('queue-consumed');
@@ -357,10 +366,7 @@ export async function launchProcessHost(cwd: string, options: Options = {}) {
         throw new Error('Process host returned no probe result');
       return result;
     },
-    async run(
-      input: RunInput,
-      handlers?: InteractionHandlers,
-    ): Promise<RunResult> {
+    async run(input: RunInput, handlers?: RunHandlers): Promise<RunResult> {
       const result = await request({ op: 'start', input }, handlers);
       if (
         !result ||

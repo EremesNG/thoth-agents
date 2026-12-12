@@ -585,11 +585,7 @@ export type SubagentRunner = (input: {
     attempt: number;
     previous_snapshot?: SubagentThreadSnapshot;
   };
-  /** Pass the prompt deadline when the runner had to freeze it before startup. */
-  registerLiveBridge?: (
-    bridge: LiveSteeringBridge,
-    promptDeadlineAt?: number,
-  ) => void;
+  registerLiveBridge?: (bridge: LiveSteeringBridge) => void;
   clearLiveBridge?: () => void;
   onQueuedMessageStart?: () => void;
   orchestratorChannel?: SubagentOrchestratorChannel;

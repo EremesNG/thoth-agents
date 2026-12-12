@@ -46,6 +46,10 @@ stdout.write = process.stderr.write.bind(process.stderr);
 const describe = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 const cancellation = new AbortController();
+const LAUNCH_DEADLINE_RESPONSE_TIMEOUT_MS = 1_000;
+let pendingLaunchDeadline:
+  | { id: number; finish: (deadlineAt?: number) => void }
+  | undefined;
 const questions = new Map<number, (text: string, error?: boolean) => void>();
 let questionId = 0;
 let pendingQuestionCount = 0;
@@ -134,6 +138,33 @@ function makeChannel(id: number): SubagentOrchestratorChannel {
   };
 }
 
+function publishBridge(id: number, requestLaunchDeadline?: true) {
+  const details = bridge && {
+    supported: bridge.supported,
+    detected_pi_version: bridge.detected_pi_version,
+  };
+  send({ type: 'bridge', runId: id, bridge: details, requestLaunchDeadline });
+}
+
+function requestLaunchDeadline(id: number): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    const signal = cancellation.signal;
+    if (signal.aborted) return resolve(undefined);
+    const abort = () => finish();
+    const finish = (deadlineAt?: number) => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+      pendingLaunchDeadline = undefined;
+      resolve(deadlineAt);
+    };
+    const timer = setTimeout(finish, LAUNCH_DEADLINE_RESPONSE_TIMEOUT_MS);
+    timer.unref();
+    signal.addEventListener('abort', abort, { once: true });
+    pendingLaunchDeadline = { id, finish };
+    publishBridge(id, true);
+  });
+}
+
 async function run(id: number, input: RunInput): Promise<RunResult> {
   const {
     parentCwd,
@@ -145,6 +176,7 @@ async function run(id: number, input: RunInput): Promise<RunResult> {
     interactionResponse,
     ...runnerInput
   } = input;
+  const { timeBudget } = runnerInput;
   process.chdir(input.cwd);
   const sdk = await loadPiSdkModule();
   const modelRuntime = await sdk.ModelRuntime.create({
@@ -182,20 +214,32 @@ async function run(id: number, input: RunInput): Promise<RunResult> {
           send({ type: 'activity', runId: id, activity }),
         registerLiveBridge(value) {
           bridge = value;
-          const { supported, detected_pi_version } = value;
-          send({
-            type: 'bridge',
-            runId: id,
-            bridge: { supported, detected_pi_version },
-          });
+          if (!timeBudget) publishBridge(id);
         },
         clearLiveBridge() {
           bridge = undefined;
-          send({ type: 'bridge', runId: id });
+          publishBridge(id);
         },
         onQueuedMessageStart: () => send({ type: 'queue-consumed', runId: id }),
       },
-      { virtualModel, waitForEventCapacity: writer.waitForCapacity },
+      {
+        virtualModel,
+        waitForEventCapacity: writer.waitForCapacity,
+        refreshTimeBudget:
+          timeBudget &&
+          (async () => {
+            const deadlineAt = await requestLaunchDeadline(id);
+            // An older parent ignores the request flag. Only update this
+            // window's deadline, and keep the start snapshot on a bad reply.
+            if (
+              deadlineAt !== undefined &&
+              Number.isSafeInteger(deadlineAt) &&
+              deadlineAt >= timeBudget.deadlineAt &&
+              deadlineAt <= timeBudget.ceilingAt
+            )
+              return { ...timeBudget, deadlineAt };
+          }),
+      },
     );
   } finally {
     unsubscribe();
@@ -203,6 +247,11 @@ async function run(id: number, input: RunInput): Promise<RunResult> {
 }
 
 async function handle(command: Command): Promise<void> {
+  if (command.op === 'launch-deadline') {
+    if (pendingLaunchDeadline && pendingLaunchDeadline.id === command.id)
+      pendingLaunchDeadline.finish(command.deadlineAt);
+    return;
+  }
   if (command.op === 'answer') {
     questions.get(command.questionId)?.(command.text, command.error);
     return;
@@ -304,13 +353,14 @@ async function serve() {
       if (
         !command ||
         typeof command.op !== 'string' ||
-        !Number.isSafeInteger(
-          command.op === 'answer'
-            ? command.questionId
-            : command.op === 'pending-questions'
-              ? command.count
-              : command.id,
-        )
+        (command.op !== 'launch-deadline' &&
+          !Number.isSafeInteger(
+            command.op === 'answer'
+              ? command.questionId
+              : command.op === 'pending-questions'
+                ? command.count
+                : command.id,
+          ))
       )
         throw new Error('Invalid process host command');
       void handle(command).catch(fatal);

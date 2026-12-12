@@ -963,6 +963,9 @@ export async function runSdkSubagent(
   input: Parameters<SubagentRunner>[0],
   host?: {
     virtualModel?: boolean;
+    refreshTimeBudget?: () => Promise<
+      Parameters<SubagentRunner>[0]['timeBudget']
+    >;
     waitForEventCapacity?: () => Promise<void> | undefined;
   },
 ): ReturnType<SubagentRunner> {
@@ -1137,9 +1140,12 @@ export async function runSdkSubagent(
         typeof session.systemPrompt === 'string'
           ? session.systemPrompt
           : systemPrompt;
-      // The inline budget is a live getter: session creation may have taken
-      // long enough for the parent to extend the deadline.
-      const budget = budgetPrompt(input.timeBudget);
+      // Read at the point of use, after child session startup. Inline uses a
+      // live getter; process hosts refresh their initial snapshot over IPC.
+      const refreshed =
+        host?.refreshTimeBudget && (await host.refreshTimeBudget());
+      if (signal.aborted) throw new Error('Subagent was aborted');
+      const budget = budgetPrompt(refreshed ?? input.timeBudget);
       const prompt = budget ? `${basePrompt}\n\n${budget}` : basePrompt;
       const {
         result,

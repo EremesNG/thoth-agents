@@ -885,6 +885,45 @@ describe('tool timestamps in the composed theme', () => {
   });
 
   it.each([
+    ['disabled timestamps', false, 'producer'],
+    ['an unresolved call', true, 'unknown-call'],
+  ] as const)('keeps timestamp-shaped producer summaries with %s', async (_case, enabled, id) => {
+    const session = loadTheme({ icons: 'unicode', timestamps: { enabled } });
+    session.entries.push(entry('producer'));
+    await session.start();
+    const kit = getRenderKit();
+    for (const summary of [
+      ['Deadline', '2026-12-30 14:30:00'],
+      ['Took', '01:23:45'],
+    ]) {
+      const options = {
+        status: 'completed',
+        context: context(id),
+        summary,
+      } as const;
+      const explicit = kit?.toolFooter?.(theme, options);
+      const plain = `✓ · ${summary.join(' · ')}`;
+      expect(stripTerminalSequences(explicit ?? '')).toBe(plain);
+      for (const card of [
+        { surface: 'tool', ...options },
+        { surface: 'tool', status: 'completed', footer: explicit },
+        { surface: 'tool', ...options, footer: explicit },
+      ] as const) {
+        for (const width of [37, 80]) {
+          const bottom = stripTerminalSequences(
+            kit?.card(theme, card, width).at(-1) ?? '',
+          );
+          expect(bottom).toContain(
+            width === 80
+              ? plain
+              : `✓ · ${summary[0]} · ${summary[1].slice(0, 2)}`,
+          );
+        }
+      }
+    }
+  });
+
+  it.each([
     'nerd',
     'unicode',
     'ascii',

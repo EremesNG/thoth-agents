@@ -204,7 +204,10 @@ function card(
     );
   };
   let footer = options.footer ?? '';
+  let suffix =
+    options.footer === undefined ? '' : (stampedFooters.get(footer) ?? '');
   if (options.footer === undefined && options.status) {
+    if (options.context) suffix = timestampSuffix(theme, mode, timestamp);
     footer = options.context
       ? toolFooter(
           theme,
@@ -215,7 +218,7 @@ function card(
           },
           mode,
           owner,
-        ) + timestampSuffix(theme, mode, timestamp)
+        ) + suffix
       : statusGlyph(theme, options.status, mode);
   } else if (
     options.status &&
@@ -228,11 +231,7 @@ function card(
   }
   const body = rows(options.body);
   const ellipsis = icon('ellipsis', mode);
-  footer = fitStampedFooter(
-    footer,
-    stampedSuffix(theme, mode, footer, timestamp),
-    safeWidth,
-  );
+  footer = fitStampedFooter(footer, suffix, safeWidth);
   const borderState = {
     isError: options.isError,
     isSuccess: options.isSuccess === true,
@@ -317,23 +316,20 @@ function timestampSuffix(
     : '';
 }
 
-const STAMP_TAIL = /(?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2}:\d{2}$/;
+// Footers `kit.toolFooter` stamped, so `kit.card` drops only a time the theme
+// added (never producer data that looks like one). Bounded: footers churn.
+const stampedFooters = new Map<string, string>();
+const STAMPED_FOOTER_LIMIT = 512;
 
-/**
- * The timestamp suffix a standard footer ends with, also when it was built by
- * `kit.toolFooter` and passed to `kit.card` without repeating its context.
- */
-function stampedSuffix(
-  theme: RenderKitTheme,
-  mode: IconMode,
-  footer: string,
-  timestamp: string | undefined,
-): string {
-  const known = timestampSuffix(theme, mode, timestamp);
-  if (known && footer.endsWith(known)) return known;
-  const found = STAMP_TAIL.exec(stripTerminalSequences(footer))?.[0];
-  const suffix = timestampSuffix(theme, mode, found);
-  return suffix && footer.endsWith(suffix) ? suffix : '';
+function rememberStampedFooter(footer: string, suffix: string): string {
+  if (!suffix) return footer;
+  stampedFooters.delete(footer);
+  stampedFooters.set(footer, suffix);
+  if (stampedFooters.size > STAMPED_FOOTER_LIMIT) {
+    const oldest = stampedFooters.keys().next().value;
+    if (oldest !== undefined) stampedFooters.delete(oldest);
+  }
+  return footer;
 }
 
 /**
@@ -416,9 +412,14 @@ export function createRenderKit(
     ...(resolveToolRenderers ? { resolveToolRenderers } : {}),
     toolFooter(theme, options) {
       const mode = getMode();
-      return (
-        toolFooter(theme, options, mode, owner) +
-        timestampSuffix(theme, mode, getTimestamp(options.context))
+      const suffix = timestampSuffix(
+        theme,
+        mode,
+        getTimestamp(options.context),
+      );
+      return rememberStampedFooter(
+        toolFooter(theme, options, mode, owner) + suffix,
+        suffix,
       );
     },
     card(theme, options, width) {

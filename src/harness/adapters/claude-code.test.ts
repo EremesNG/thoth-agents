@@ -40,7 +40,9 @@ describe('Claude Code adapter v0.3', () => {
         .map((instruction) => `- ${instruction}`)
         .join('\n'),
     );
-    expect(root).toMatch(/Root:.*work directly.*delegate when/i);
+    expect(root).toMatch(
+      /Root: own intent, decisions, acceptance and synthesis/i,
+    );
     expect(block).toContain('Delegate when worthwhile:');
     expect(block).toMatch(/directly[^.]*handful of tool calls/i);
   });
@@ -142,7 +144,7 @@ describe('Claude Code adapter v0.3', () => {
     expect(instructions).toContain('thoth-sdd');
     expect(instructions).toContain('thoth-agents:oracle');
     expect(instructions).toContain('Mandatory final verification:');
-    expect(instructions).toContain('small uses focused root verification');
+    expect(instructions).toContain('small: focused root checks');
     expect(instructions).not.toContain('delegate-first');
     expect(instructions).not.toContain('requirements-interview');
     expect(instructions).not.toContain('<phase-protocols>');

@@ -3,10 +3,14 @@
 Use the settled small request or authorized substantial record, exact mutable
 bounds, and focused checks. Root owns user decisions and acceptance. Keep one
 writer per surface. Root alone writes the record; implementation writers start
-only after authorization and never write `.thoth/changes/`. For small work, root
-states a brief in-session plan (scope, owner, focused verification) before
-delegating or implementing, without creating a persistent record.
+only after authorization and never write `.thoth/changes/`.
 No process tools, wrappers, reports, or temporary artifacts.
+
+Before the first implementation edit or writer dispatch, root states
+classification with its resume-test reason and plan (scope, owner, focused
+verification). Small work keeps a brief in-session plan without a persistent
+record; substantial work continues through its record and ready decision.
+Read-only answers and quick lookups need no checkpoint.
 
 ## Choose ownership, then bound the outcome
 
@@ -18,8 +22,10 @@ No process tools, wrappers, reports, or temporary artifacts.
   restarting exploration, planning, or delegation. Small work has no automatic
   commit. Push, PR creation, and merge require separate explicit user
   authorization.
-- Explicit direct-work or no-delegation instructions win. Otherwise root may
-  implement directly or delegate when worthwhile: parallel independent work,
+- The owner defaults to the specialist matching the decisive difficulty unless
+  remaining work fits a handful of tool calls. Explicit direct-work or
+  no-delegation instructions win. Root states why it keeps larger work.
+  Root may implement directly or delegate when worthwhile: parallel independent work,
   isolating noisy or large context, independent judgment, or a separate writer
   for a distinct surface. File count or another search does not force delegation.
 - Before choosing a writer, locate any unknown cause. Route by decisive

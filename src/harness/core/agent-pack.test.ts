@@ -45,7 +45,7 @@ describe('agent-pack contract', () => {
     );
   });
 
-  test('offers delegation without a default implementation owner', () => {
+  test('offers delegation without a fixed default implementation role', () => {
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
     expect(ownership).toMatchObject({
@@ -55,7 +55,7 @@ describe('agent-pack contract', () => {
     });
     expect(ownership).not.toHaveProperty('defaultImplementationOwner');
     expect(ownership.userDirection).toMatch(
-      /honor explicit direct work\/no delegation.*keep operator-selected model\/effort/i,
+      /user-directed direct work\/no delegation wins.*keep operator-selected model\/effort/i,
     );
     expect(ownership.insufficientSignals.join(' ')).toMatch(
       /file count.*targeted search/i,
@@ -88,10 +88,10 @@ describe('agent-pack contract', () => {
     const { decisions } =
       getAgentPackContract().orchestrationPolicy.taskShaping;
     expect(decisions.dependency).toMatch(
-      /accepted fresh upstream results for dependent work/i,
+      /dependent work awaits accepted fresh upstream results/i,
     );
     expect(decisions.readyDispatch).toMatch(
-      /dispatch all independent ready units within native capacity before waiting/i,
+      /before waiting, dispatch independent ready units to native capacity/i,
     );
   });
 

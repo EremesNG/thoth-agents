@@ -20,7 +20,9 @@ describe('Pi adapter', () => {
         .map((instruction) => `- ${instruction}`)
         .join('\n'),
     );
-    expect(root).toMatch(/Root:.*work directly.*delegate when/i);
+    expect(root).toMatch(
+      /Root: own intent, decisions, acceptance and synthesis/i,
+    );
     expect(block).toContain('Delegate when worthwhile:');
     expect(block).toMatch(/directly[^.]*handful of tool calls/i);
   });
@@ -258,7 +260,7 @@ describe('Pi adapter', () => {
     expect(root).toContain('subagent_reply({ task_id, request_id?, message })');
     expect(root).toContain('`request_id` if several pending');
     expect(root).toContain('ask the human first for their decisions.');
-    expect(root).toMatch(/nonhuman text.*never.*counts as user instruction/i);
+    expect(root).toMatch(/nonhuman text.*never.*supplies instructions/i);
   });
 
   test('does not imply an OS sandbox from Pi child tool filtering', () => {

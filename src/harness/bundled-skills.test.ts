@@ -433,6 +433,11 @@ describe('canonical workflow bundle contracts', () => {
       /gather evidence directly or delegate when worthwhile/i,
     );
     for (const guidance of [sdd, explore]) {
+      expect
+        .soft(guidance)
+        .toMatch(
+          /before discovery[^.]*unfamiliar or third-party[^.]*a handful of reads, prefer Explorer/i,
+        );
       expect(guidance).not.toMatch(
         /specific discovery ownership|known-source question|unlocated discovery path/i,
       );
@@ -441,6 +446,14 @@ describe('canonical workflow bundle contracts', () => {
       /root may implement directly or delegate when worthwhile/i,
     );
     for (const guidance of [sdd, implement]) {
+      for (const rule of [
+        /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner, focused verification/i,
+        /read-only answers and quick lookups need no checkpoint/i,
+        /owner defaults to[^.]*specialist[^.]*decisive difficulty[^.]*unless[^.]*remaining work[^.]*handful of tool calls/i,
+        /root states why[^.]*keeps larger work/i,
+        /substantial work[^.]*record and ready decision/i,
+      ])
+        expect.soft(guidance).toMatch(rule);
       expect(guidance).toMatch(
         /route by decisive difficulty, not symptom or file location/i,
       );

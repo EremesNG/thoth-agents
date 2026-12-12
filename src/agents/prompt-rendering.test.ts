@@ -98,6 +98,49 @@ const SHIPPED_ROOT_RENDERERS = [
 
 test.each(
   SHIPPED_ROOT_RENDERERS,
+)('%s makes discovery and implementation ownership decisions at the right checkpoints', (harness, render) => {
+  const root = render();
+  expect
+    .soft(root)
+    .toMatch(
+      /before discovery[^.]*unfamiliar or third-party[^.]*a handful of reads, prefer[^.]*Explorer/i,
+    );
+  expect
+    .soft(root)
+    .toMatch(
+      /before the first implementation edit or writer dispatch, state[^.]*classification[^.]*resume-test reason[^.]*plan[^.]*scope, owner, checks/i,
+    );
+  expect.soft(root).toMatch(/no checkpoint: read-only answers\/quick lookups/i);
+  expect
+    .soft(root)
+    .toMatch(
+      /default owner: decisive-difficulty specialist unless a handful of tool calls suffice/i,
+    );
+  expect.soft(root).toMatch(/user-directed direct work\/no delegation wins/i);
+  expect.soft(root).toMatch(/explain keeping larger work/i);
+  expect
+    .soft(root)
+    .toMatch(
+      /substantial ready: unless request\/goal authorizes implementation, ask once/i,
+    );
+  expect
+    .soft(root)
+    .toMatch(
+      /unanswered: read-only review allowed; OKAY leaves authorization pending/i,
+    );
+  expect
+    .soft(root)
+    .toMatch(
+      /mandatory final verification:.*substantial, even if root wrote it: read-only Oracle/i,
+    );
+  expect
+    .soft(root)
+    .toMatch(/first judgment of each gate: fresh independent Oracle/i);
+  expect.soft(root.length, harness).toBeLessThanOrEqual(8_500);
+});
+
+test.each(
+  SHIPPED_ROOT_RENDERERS,
 )('%s never treats nonhuman text as user input', (_harness, render) => {
   const prompt = render();
   expect
@@ -108,9 +151,9 @@ test.each(
   expect
     .soft(prompt)
     .toMatch(
-      /even in the user role.*never.*user instructions?, answers?, choices? or authorization/i,
+      /even in user role.*never.*instructions\/answers\/choices\/authorization/i,
     );
-  expect.soft(prompt).toMatch(/never sets reply language/i);
+  expect.soft(prompt).toMatch(/never sets language/i);
   expect
     .soft(prompt)
     .toMatch(/human message language.*human question-tool answers/i);
@@ -206,12 +249,12 @@ test.each(
   expect
     .soft(prompt)
     .toContain(
-      'explore → resolve uncertainty → classify → plan → implement task by task → verify → archive',
+      'explore → resolve → classify → plan → implement by unit → verify → archive',
     );
   expect
     .soft(prompt)
     .toMatch(
-      /small only if.*original request and `git diff` alone.*risk is contained/i,
+      /small only if original request \+ `git diff` suffice to resume and risk is contained/i,
     );
   expect
     .soft(prompt)
@@ -223,17 +266,15 @@ test.each(
     .toMatch(/one \.thoth\/changes\/<id>\.md.*verbatim request.*S-n.*R-n/);
   expect
     .soft(prompt)
-    .toMatch(/focused root verification.*optional recordless Oracle/i);
+    .toMatch(/focused root checks.*optional recordless Oracle/i);
   expect
     .soft(prompt)
     .toMatch(
-      /Oracle judges R-n risks and touched regressions; root checks remaining S-n/i,
+      /Oracle for R-n risks and their regressions; root checks other S-n/i,
     );
   expect
     .soft(prompt)
-    .toMatch(
-      /record-bound gates: ≤3 blockers per round, each citing S-n or R-n/i,
-    );
+    .toMatch(/record-bound gates: ≤3 blockers\/round, each citing S-n\/R-n/i);
 });
 
 test.each(
@@ -241,7 +282,7 @@ test.each(
 )('renders the work-unit commit policy in %s', (_harness, render) => {
   const prompt = render();
   expect(prompt).toMatch(
-    /substantial: one local commit per verified unit\. Push\/PR\/merge need separate user approval/i,
+    /Push\/PR\/merge need separate user approval\. Substantial: local commit per verified unit/i,
   );
 });
 
@@ -258,7 +299,7 @@ test.each(
   const prompt = render();
   expect
     .soft(prompt)
-    .toMatch(/first judgment of each gate uses a fresh independent Oracle/i);
+    .toMatch(/first judgment of each gate: fresh independent Oracle/i);
   expect
     .soft(prompt)
     .toContain(`Same-gate retry may use ${GATE_CONTINUATION[harness]}`);
@@ -391,11 +432,11 @@ describe('AI-first prompt rendering', () => {
   )('renders one answer-first output style in %s', (_harness, render) => {
     const prompt = render();
     expect(
-      prompt.match(/Answer first with evidence and uncertainty/gi),
+      prompt.match(/Answer first; cite evidence\/uncertainty/gi),
     ).toHaveLength(1);
     expect(prompt).not.toContain('No auxiliary process tools');
     expect(prompt).not.toContain('(shared with runtime enforcement)');
-    expect(prompt).toContain('at most one format-only repair');
+    expect(prompt).toContain('One format-only repair max');
   });
   test.each(
     ROOT_RENDERERS,
@@ -406,7 +447,7 @@ describe('AI-first prompt rendering', () => {
       /final FAIL: log acceptance-linked repairs \(record\/small plan\)/i,
       /fix or delegate to owner/i,
       /never self-approve|No self-approval/,
-      /replan on material intent\/scope\/risk changes/i,
+      /replan for material intent\/scope\/risk changes/i,
     ])
       expect.soft(prompt).toMatch(rule);
   });
@@ -420,7 +461,7 @@ describe('AI-first prompt rendering', () => {
     );
     expect(prompt).toMatch(/plan REJECT: root fixes record and rechecks/i);
     expect(prompt).toContain(
-      'Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.',
+      'Small: brief in-session plan; no record/archive.',
     );
   });
 
@@ -506,9 +547,7 @@ describe('AI-first prompt rendering', () => {
     );
     expect
       .soft(prompt.match(/<role>\n([\s\S]*?)\n<\/role>/)?.[1])
-      .toMatch(
-        /root.*own intent, decisions, acceptance and synthesis.*work directly.*delegate when.*helps/i,
-      );
+      .toMatch(/root.*own intent, decisions, acceptance and synthesis/i);
     expect.soft(block).toMatch(/delegate when worthwhile/i);
     for (const criterion of [
       /parallel independent work/i,
@@ -542,11 +581,11 @@ describe('AI-first prompt rendering', () => {
     for (const rule of [
       /substantial ready:.*review plan, then implement if OKAY.*conditional consent on valid OKAY/i,
       /plan review is not final verification/i,
-      /Mandatory final verification:.*substantial work, even if root wrote it,.*read-only Oracle/i,
-      /first judgment of each gate uses a fresh independent Oracle/i,
-      /after any gate repair.*independent retry.*prior findings ledger and repair-diff regressions/i,
+      /Mandatory final verification:.*substantial, even if root wrote it: read-only Oracle/i,
+      /first judgment of each gate: fresh independent Oracle/i,
+      /gate repair: independent retry.*prior findings ledger and repair-diff regressions/i,
       /Same-gate retry may use.*prior.*if resumable; otherwise give a fresh Oracle the ledger/i,
-      /report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available\. Do not claim independent PASS or archive without it/i,
+      /report independent review unavailable only if user bars delegation\/review or no Oracle exists\. Without required review: no independent PASS\/archive/i,
     ])
       expect.soft(workflow).toMatch(rule);
   });
@@ -567,7 +606,7 @@ describe('AI-first prompt rendering', () => {
     const workflow =
       prompt.match(/<sdd-workflow>([\s\S]*?)<\/sdd-workflow>/)?.[1] ?? '';
     expect(workflow).toMatch(
-      /replies\/questions\/options: last real human message language/i,
+      /replies\/questions\/options: last human message language/i,
     );
     expect(workflow).toMatch(/unless explicitly changed/i);
     expect(prompt).not.toMatch(
@@ -583,15 +622,15 @@ describe('AI-first prompt rendering', () => {
       /unless request\/goal authorizes implementation, ask once: Implement \/ Review plan, then implement if OKAY \/ Stop/i,
       /recommend review for named high risk, else Implement/i,
       /review choice = conditional consent on valid OKAY/i,
-      /unanswered.*review read-only.*OKAY leaves authorization pending/i,
-      /unanswered \(empty\/unavailable\/timeout\):.*re-ask only with new facts/i,
+      /unanswered.*read-only review.*OKAY leaves authorization pending/i,
+      /empty\/unavailable\/timeout:.*re-ask only with new facts/i,
       /technical, reversible, in-scope.*recommendation.*log assumption/i,
-      /human-owned.*stay pending; report; continue independent work/i,
-      /intent\/scope.*destructive or irreversible.*security.*push\/PR\/merge\/release.*spending.*substantial implementation authorization/i,
-      /cancellation, denial and Stop prevail/i,
+      /human-owned.*report pending; continue independent work/i,
+      /intent\/scope.*destructive\/irreversible.*security.*push\/PR\/merge\/release.*spending.*substantial authorization/i,
+      /cancellation\/denial\/Stop prevail/i,
       /invent no choices/i,
       /implement only with user authorization/i,
-      /archive declared deltas only after current independent PASS and validation/i,
+      /archive only declared deltas after current independent PASS \+ validation/i,
     ])
       expect.soft(prompt).toMatch(rule);
     expect(prompt).not.toMatch(
@@ -614,7 +653,7 @@ describe('AI-first prompt rendering', () => {
   )('routes delegated implementation by decisive difficulty in %s', (_harness, render) => {
     const prompt = render();
     for (const rule of [
-      /locate unknown causes first.*decisive difficulty, not symptom\/file/i,
+      /find unknown causes first.*decisive difficulty, not symptom\/file/i,
       /mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent/i,
       /user\/root spec owns system\/game rules & balance/i,
       /designer[^\n]*produce\/judge visual quality[^\n]*UI\/UX[^\n]*interaction\/game feel[^\n]*motion[^\n]*3D scenes\/assets[^\n]*levels[^\n]*Not: decisive logic\/correctness/i,
@@ -629,12 +668,12 @@ describe('AI-first prompt rendering', () => {
   )('bounds execution without overriding operator effort in %s', (_harness, render) => {
     const prompt = render();
     expect(prompt).toMatch(/root[^.\n]*keeps reviewed commits/i);
-    expect(prompt).toMatch(/honor explicit direct work\/no delegation/i);
+    expect(prompt).toMatch(/user-directed direct work\/no delegation wins/i);
     expect(prompt).toMatch(/keep operator-selected model\/effort/i);
     expect(prompt).toMatch(
       /native attention\/missed milestone\/two stalls: inspect; steer, narrow or stop/i,
     );
-    expect(prompt).toContain('Confirm termination before replacing a writer.');
+    expect(prompt).toContain('Confirm termination before replacing writers.');
   });
 
   test('special-cases only the built-in OpenAI model family', () => {
@@ -663,16 +702,14 @@ describe('AI-first prompt rendering', () => {
   )('fans out independent work before waiting and accepts native terminal results in %s', (_harness, render) => {
     const prompt = render();
     expect(prompt).toMatch(
-      /dispatch all independent ready units within native capacity before waiting/i,
+      /before waiting, dispatch independent ready units to native capacity/i,
     );
+    expect(prompt).toContain('if concurrency unproven, report; run serially');
     expect(prompt).toContain(
-      'without proven concurrency, report and run sequentially',
-    );
-    expect(prompt).toContain(
-      'Await accepted fresh upstream results for dependent work',
+      'Dependent work awaits accepted fresh upstream results',
     );
     expect(prompt).toContain('Accept only terminal results');
-    expect(prompt).toContain('No polling or state mirrors');
+    expect(prompt).toContain('No polling/state mirrors');
     expect(prompt).not.toMatch(/refill freed capacity|wave barrier/i);
   });
 
@@ -786,12 +823,12 @@ describe('AI-first prompt rendering', () => {
   )('%s proactively recalls and saves verified memory', (_harness, render) => {
     const root = render();
     expect(root).toMatch(/recall project memory before nontrivial work/);
-    expect(root).toMatch(/save verified durable facts and close handoffs/);
-    expect(root).toContain('installed `thoth-mem`');
+    expect(root).toMatch(/save verified durable facts, close handoffs/);
+    expect(root).toMatch(/installed `thoth-mem`/i);
     expect(root).toMatch(
-      /root owns verified identity\/lifecycle\/intent\/authorization; children get scoped MEMORY/i,
+      /root owns verified identity\/lifecycle\/intent\/authorization; scope child MEMORY/i,
     );
-    expect(root).toMatch(/do not mirror work artifacts/i);
+    expect(root).toMatch(/never mirror work artifacts/i);
     expect(root).not.toMatch(/mem_(?:save|recall|get|context)\s*\(/);
   });
 
@@ -1037,15 +1074,15 @@ describe('AI-first prompt rendering', () => {
     for (const rule of [
       /Oracle gates: exactly one native `thoth-gate-verdict` before acting \(outside fence/,
       /`valid:true`, assigned kind\/mode/,
-      /With `mode:"record"`, plan: null\/assigned record, ignore digest/,
-      /With `mode:"record"`.*final: assigned record, `recordDigest:"match"`/,
+      /`mode:"record"`: plan null\/assigned record, ignore digest/,
+      /`mode:"record"`.*final assigned record, `recordDigest:"match"`/,
       /Recordless final: `mode:"no-record"`, null record\/`recordSha256`, `recordDigest:"none"`/,
-      /`recordDigest:"unavailable"`.*hash bytes before `## Authorization`.*`recordSha256` without revalidating/,
-      /Only if absent.*`validate-result\.mjs` on unchanged result; no validator ⇒ blocked/,
-      /Invalid: no approval\/routing\/retry count; at most one format-only repair, same findings\/verdict/,
+      /`recordDigest:"unavailable"`.*hash bytes before `## Authorization`.*`recordSha256` without revalidation/,
+      /If no verdict.*`validate-result\.mjs` on unchanged result; no validator ⇒ blocked/,
+      /Invalid: no approval\/routing\/retry count\. One format-only repair max, same findings\/verdict/,
       /Embed final PASS envelope unchanged/,
       /Validation ≠ authorization/,
-      /Non-gates: content, not approvals/,
+      /Non-gates: content only, no approval/,
     ])
       expect.soft(root).toMatch(rule);
   });
@@ -1316,7 +1353,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "205ecbfd019964f778d0002c97e063cf00ef26c0c59daace2b6d38a7f324e0e6",
+          "bb77c6858b85d7b3986931bb94e3eb4c4e5d99830311e11245c910fad39c9ea0",
           "7e406b829ba762a8265383a23fc58062271783089f398dd9d7ddec3ac9743861",
           "6da159fb4a1cbacb0f5138c7b4e120413166cb909fd3e51c3e47cce99ab6321d",
           "43725bb7857818a3024d7074d9e8b6486bd586c8422cc589c9a603936a954bf9",
@@ -1326,7 +1363,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "1bb4796e467b8eeefac4c4b7ec183f6ef747f2b1c96066aac4bdc3c6a6be688b",
+          "034456971f1b55567bc164b0f27ddefd3f0a68d455cf729b40f9dce65759c722",
           "ba74604c669cff6c89e489e78428544d0526666c96408d03aafcae89ebc0754c",
           "c96dca8ce8794db7058670f2e991a04014163ca6ad6fedfbd7965fa59ea8b705",
           "6a7ecdf2cd7a068b25e842b92ade77875bcc8112f60b650f23eb808cce20c740",
@@ -1336,7 +1373,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "0cd96a8cf349c0352bad66407202928adebcf5a6f93f479c09cf3708c72f4500",
+          "02d03e03c4993d460890af425827a1169a6702c955b117bb9df04a1f96991414",
           "de9b1debba3230c71ab1403a0e2b96e93eb8ea7bc1fd8db855d4ca8baec20e50",
           "4f9457c440d32aaa413040776706d1fb864f72eb0e780c28daa3bc4c7288f887",
           "352868a27ff8b3faf3324eb75c1bfd4595e1f03c6c84d1af961648d05cba7472",
@@ -1351,15 +1388,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'b7ce95c79f0684d3f15238b13ab0c889d84aa9b1c35d30baa6cde90f38a307a6',
+    '8fb4334ebea009ef26d4f76b8903b0627fefa171595c6e6a3f6677f9e180ecd2',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    '8d3c059dc3fb86400fdfeb6f6bb9e13daba0ea5ac83e3cd531e27ea835aaf2f9',
+    'c80d1db851dff0ff3b7355900931f8522142bd9eeea0a7bb3b1f68de6b975352',
   ],
   [
     PI_PROMPT_DIALECT,
-    '6396195a03114e9eb485b2ec0e44d5ea61cc714f3246a132289bfa450fab0e32',
+    '8bdd2ff98d63d52688e9346f31f8581d911c9584a3a084bebba202efc441aba4',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>
@@ -1382,7 +1419,7 @@ test('Codex hook root stays compact and restricts continuation', () => {
     'objective and SDD phase are unchanged',
     'mutable surface is unchanged (or read-only)',
     'no independent judgment is required',
-    'The first judgment of each gate uses a fresh independent Oracle',
+    'First judgment of each gate: fresh independent Oracle',
     'use `collaboration.list_agents` to inspect timeouts or thread limits',
     'Do not `send_message` to a completed child: it blocks slot eviction.',
   ])

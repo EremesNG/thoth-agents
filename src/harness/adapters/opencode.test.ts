@@ -23,7 +23,9 @@ describe('OpenCode harness adapter v0.3', () => {
         .map((instruction) => `- ${instruction}`)
         .join('\n'),
     );
-    expect(root).toMatch(/Root:.*work directly.*delegate when/i);
+    expect(root).toMatch(
+      /Root: own intent, decisions, acceptance and synthesis/i,
+    );
     expect(block).toContain('Delegate when worthwhile:');
     expect(block).toMatch(/directly[^.]*handful of tool calls/i);
   });
@@ -57,8 +59,8 @@ describe('OpenCode harness adapter v0.3', () => {
     expect(root).toContain('Root:');
     expect(root).toContain('.thoth/changes/<id>.md');
     expect(root).toContain('Use `thoth-sdd`');
-    expect(root).toContain('read-only Oracle judges R-n risks');
-    expect(root).toContain('small uses focused root verification');
+    expect(root).toContain('read-only Oracle for R-n risks');
+    expect(root).toContain('small: focused root checks');
     expect(root).not.toMatch(/@sdd-(?:specify|plan|tasks)/);
     expect(root).toContain('`subagent`');
     expect(root).not.toMatch(/task_status|task_id|subagent_type|@oracle/);

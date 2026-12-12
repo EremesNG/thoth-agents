@@ -150,7 +150,7 @@ describe('proportional SDD phase protocols', () => {
   test('implements only authorized bounded units and commits verified substantial work locally', () => {
     const implement = instructions('implement');
     expect(implement).toMatch(
-      /brief in-session plan \(scope, owner, focused verification\) before delegation or implementation; no record/i,
+      /for small work, keep the brief plan in session; no record or separate plan phase/i,
     );
     expect(implement).toMatch(
       /writers start only after authorization; never write .thoth\/changes\/ records/i,
@@ -169,9 +169,7 @@ describe('proportional SDD phase protocols', () => {
       /mixed work has one owner.*split at an agreed interface only if both parts are sizeable and independent/i,
     );
     expect(implement).toMatch(/user\/root spec owns system rules and balance/i);
-    expect(implement).toMatch(
-      /explicit direct-work or no-delegation instructions win/i,
-    );
+    expect(implement).toMatch(/user-directed direct work\/no delegation wins/i);
     expect(implement).toMatch(/preserve operator-selected model and effort/i);
     expect(implement).toMatch(/test-first.*red before green/i);
     expect(implement).toMatch(
@@ -186,6 +184,24 @@ describe('proportional SDD phase protocols', () => {
     expect(implement).toMatch(
       /bounded progress.*root reassessment before expansion/i,
     );
+  });
+
+  test('places ownership decisions before broad discovery and before implementation', () => {
+    expect
+      .soft(instructions('explore'))
+      .toMatch(
+        /before discovery[^.]*unfamiliar or third-party[^.]*a handful of reads, prefer Explorer/i,
+      );
+    const implement = instructions('implement');
+    for (const rule of [
+      /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner, focused verification/i,
+      /read-only answers and quick lookups need no checkpoint/i,
+      /default owner: decisive-difficulty specialist unless a handful of tool calls suffice/i,
+      /user-directed direct work\/no delegation wins/i,
+      /explain keeping larger work/i,
+      /substantial work[^.]*record and ready decision/i,
+    ])
+      expect.soft(implement).toMatch(rule);
   });
 
   test('calibrates SDD delegation without skipping Oracle gates', () => {

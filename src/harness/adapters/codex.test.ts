@@ -46,7 +46,9 @@ describe('Codex adapter v0.3', () => {
         .map((instruction) => `- ${instruction}`)
         .join('\n'),
     );
-    expect(root).toMatch(/Root:.*work directly.*delegate when/i);
+    expect(root).toMatch(
+      /Root: own intent, decisions, acceptance and synthesis/i,
+    );
     expect(block).toContain('Delegate when worthwhile:');
     expect(block).toMatch(/directly[^.]*handful of tool calls/i);
   });
@@ -90,7 +92,7 @@ describe('Codex adapter v0.3', () => {
     expect(root).toContain('request_user_input');
     expect(root).toContain('thoth-sdd');
     expect(root).toContain('Mandatory final verification:');
-    expect(root).toContain('small uses focused root verification');
+    expect(root).toContain('small: focused root checks');
     expect(root).toContain('oracle');
     expect(root).not.toContain('delegate-first');
     expect(root).not.toContain('requirements-interview');

@@ -218,7 +218,7 @@ describe('canonical agent routing', () => {
       expect(
         surface.root,
         `${routingCase.id}:${surface.harness}:workflow-owner`,
-      ).toMatch(/work directly.*delegate when.*helps/i);
+      ).toMatch(/read, search, implement or repair directly/i);
       if (specialistDecision) {
         expect(surface.root).toContain(
           `${specialistDecision.selectWhen} Not: ${specialistDecision.rejectWhen}`,
@@ -230,9 +230,7 @@ describe('canonical agent routing', () => {
         expect(
           surface.root,
           `${routingCase.id}:${surface.harness}:root`,
-        ).toContain(
-          'The first judgment of each gate uses a fresh independent Oracle.',
-        );
+        ).toContain('First judgment of each gate: fresh independent Oracle.');
         expect(
           surface.root,
           `${routingCase.id}:${surface.harness}:root`,
@@ -240,10 +238,10 @@ describe('canonical agent routing', () => {
       }
 
       expect(surface.root).toContain(
-        'Await accepted fresh upstream results for dependent work',
+        'Dependent work awaits accepted fresh upstream results',
       );
       expect(surface.root).toMatch(
-        /dispatch all independent ready units within native capacity before waiting/i,
+        /before waiting, dispatch independent ready units to native capacity/i,
       );
     }
   });
@@ -277,7 +275,7 @@ describe('canonical agent routing', () => {
         'worker until an engineering cause is located',
         'designer based on visible symptom alone',
       ],
-      guidance: /locate unknown causes first.*not symptom\/file/i,
+      guidance: /find unknown causes first.*not symptom\/file/i,
     },
   ])('$id follows task-shaping prerequisites in every harness', ({
     id,

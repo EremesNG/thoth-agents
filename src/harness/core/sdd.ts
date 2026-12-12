@@ -1,4 +1,9 @@
-import { DELEGATION_COST_RULE } from './agent-pack';
+import {
+  DEFAULT_IMPLEMENTATION_OWNER_RULE,
+  DELEGATION_COST_RULE,
+  DISCOVERY_CHECKPOINT,
+  USER_OWNERSHIP_DIRECTION_RULE,
+} from './agent-pack';
 
 export type SddUnderstandingPhaseId = 'explore' | 'resolve';
 export type SddClassification = 'small' | 'substantial';
@@ -190,6 +195,11 @@ const FINAL_FAILURE_RULE =
 const INDEPENDENT_REVIEW_UNAVAILABLE_RULE =
   'Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available. Do not claim independent PASS or archive without required independent review.';
 
+const IMPLEMENTATION_CHECKPOINT =
+  'Before the first implementation edit or writer dispatch, root states classification with its resume-test reason and plan (scope, owner, focused verification). Read-only answers and quick lookups need no checkpoint.';
+const SMALL_PLAN_RULE =
+  'For small work, keep the brief plan in session; no record or separate plan phase.';
+
 const UNANSWERED_QUESTION_RULE =
   'State a meaningful recommendation and report host limits truthfully. If unanswered (empty, unavailable, or timed out), do not repeat mechanically; re-ask only with new information. For technical, reversible, in-scope choices, follow the recommendation and record the assumption in Decisions/Log or the small in-session plan. Human-owned choices (unsettled intent or scope, destructive or irreversible actions, security, push/PR/merge/release, spending, substantial implementation authorization) stay pending and reported while independent work continues. Cancellation, denial, and Stop prevail. Never claim an explicit user choice that did not occur or fabricate facts or secrets.';
 
@@ -202,6 +212,7 @@ export const SDD_PHASE_PROTOCOLS = [
     instructions: [
       'Inspect repository evidence in proportion to the request to identify behavior, constraints, risks, and safe assumptions.',
       'Root owns completing understanding and acceptance and may gather evidence directly or delegate when worthwhile.',
+      DISCOVERY_CHECKPOINT,
       DELEGATION_COST_RULE,
       'Give each evidence assignment one precise question and result. Independent questions may run in parallel within native capacity; dependent questions wait until the upstream output is accepted by root. Do not duplicate discovery.',
       'Complete this phase before resolving uncertainty. No document, agent, or interview is forced in this phase.',
@@ -306,13 +317,17 @@ export const SDD_PHASE_PROTOCOLS = [
       'Focused checks',
     ],
     instructions: [
-      'For small work, root states a brief in-session plan (scope, owner, focused verification) before delegation or implementation; no record and no separate plan phase.',
+      IMPLEMENTATION_CHECKPOINT,
+      SMALL_PLAN_RULE,
+      'Substantial work continues through its record and ready decision.',
       'Implementation writers start only after authorization; never write .thoth/changes/ records.',
       'Root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a separate writer for a distinct surface.',
       DELEGATION_COST_RULE,
       'Locate unknown causes before choosing a writer. Route by decisive difficulty: Designer for producing or judging visual quality; Worker for logic or correctness, even in UI code.',
       'Mixed work has one owner by decisive difficulty; split at an agreed interface only if both parts are sizeable and independent. The user/root spec owns system rules and balance.',
-      'Explicit direct-work or no-delegation instructions win. Preserve operator-selected model and effort. Use one writer per mutable surface.',
+      DEFAULT_IMPLEMENTATION_OWNER_RULE,
+      USER_OWNERSHIP_DIRECTION_RULE,
+      'Preserve operator-selected model and effort. Use one writer per mutable surface.',
       'Work only from accepted inputs and named dependencies within the assigned outcome and interface boundaries.',
       'Return bounded progress for root acceptance before dependent work starts.',
       'For substantial work, root makes one local commit per verified task unit; no commit SHA in the record. Push, PR creation, and merge require separate explicit authorization.',
@@ -400,7 +415,8 @@ const workflow: SddWorkflowContract = {
     'Material changes in intent, scope, or risk reopen exploration, resolution, and classification before more work.',
   ],
   artifactRules: [
-    'For small work, root states a brief in-session plan (scope, owner, focused verification) before delegation or implementation; no record and no separate plan phase. Test-first implementation and focused verification remain required.',
+    IMPLEMENTATION_CHECKPOINT,
+    `${SMALL_PLAN_RULE} Test-first implementation and focused verification remain required.`,
     RECORD_AUTHORSHIP_RULE,
     `Substantial work creates one \`${recordPath}\` record after classification, with Log, Specs, Decisions, Risks, Deltas, Plan, Authorization, and Verification.`,
     `Archive to \`${archivePath}\` after independent PASS. Preserve historical changes; collisions and symlinked ancestors fail closed.`,

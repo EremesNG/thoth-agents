@@ -229,12 +229,20 @@ export const AGENT_ROLES = [
 export const DELEGATION_COST_RULE =
   'Delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.';
 
+export const DISCOVERY_CHECKPOINT =
+  'Before discovery in unfamiliar or third-party code beyond a handful of reads, prefer Explorer.';
+
+export const DEFAULT_IMPLEMENTATION_OWNER_RULE =
+  'Default owner: decisive-difficulty specialist unless a handful of tool calls suffice. Explain keeping larger work.';
+
+export const USER_OWNERSHIP_DIRECTION_RULE =
+  'User-directed direct work/no delegation wins.';
+
 const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   eligibleOwners: ['orchestrator', 'designer', 'worker'],
   workflowIndependent: true,
   delegationPosture: 'offered',
-  rootIdentity:
-    'Root: own intent, decisions, acceptance and synthesis. Work directly or delegate when it helps.',
+  rootIdentity: 'Root: own intent, decisions, acceptance and synthesis.',
   recordAuthorship:
     'Root alone writes/validates records and keeps reviewed commits; planning specialists: in-scope context only.',
   delegationCriteria: [
@@ -245,14 +253,14 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   ],
   directWork: DELEGATION_COST_RULE,
   writerRouting: [
-    'Locate unknown causes first. Route by decisive difficulty, not symptom/file.',
+    'Find unknown causes first; route by decisive difficulty, not symptom/file.',
     'Mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent.',
     'User/root spec owns system/game rules & balance.',
+    DEFAULT_IMPLEMENTATION_OWNER_RULE,
   ],
   evidenceHandling: ['Reuse anchored evidence; ask for gaps.'],
   delegationFailure: ['Report failed delegation.'],
-  userDirection:
-    'Honor explicit direct work/no delegation; keep operator-selected model/effort.',
+  userDirection: `${USER_OWNERSHIP_DIRECTION_RULE} Keep operator-selected model/effort.`,
   insufficientSignals: [
     'workflow persistence choice',
     'file count or an additional targeted search alone',
@@ -265,9 +273,10 @@ export function getImplementationOwnershipInstructions(
 ): string[] {
   return [
     `Delegate when worthwhile: ${policy.delegationCriteria.join('; ')}.`,
+    DISCOVERY_CHECKPOINT,
     policy.directWork,
-    policy.userDirection,
     ...policy.writerRouting,
+    policy.userDirection,
     ...policy.evidenceHandling,
     ...policy.delegationFailure,
   ];
@@ -284,28 +293,28 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
         'Entrypoints, inputs/output, owned writes/interfaces, focused checks/pass evidence, return/stop; SKILLS (name + absolute `SKILL.md` path or `none`); MEMORY (`none`/`recall`/`observe`), verified project/root session identity verbatim or `unavailable`',
       phaseSplitting: 'split separate outcomes, not cohesive edits',
       scopeGrowth: 'return gaps/conflicts/scope growth before expanding',
-      dependency: 'Await accepted fresh upstream results for dependent work',
+      dependency: 'Dependent work awaits accepted fresh upstream results',
       readyDispatch:
-        'Dispatch all independent ready units within native capacity before waiting',
+        'Before waiting, dispatch independent ready units to native capacity',
     },
   },
   specialistDirectory: [
     {
       role: 'explorer',
       selectWhen:
-        'Read-heavy discovery of uncertain repository source or current or unfamiliar external facts.',
+        'Read-heavy: uncertain repo code or current/unfamiliar external facts.',
       rejectWhen: 'Quick lookups or edits.',
     },
     {
       role: 'oracle',
       selectWhen:
-        'Gates, persistent bugs, architecture/security or conflicting evidence.',
+        'Gates, persistent bugs, architecture/security, conflicting evidence.',
       rejectWhen: 'Implementation or self-review.',
     },
     {
       role: 'designer',
       selectWhen:
-        'Produce/judge visual quality: user-facing UI/UX (drag ordering, on-screen clamping), interaction/game feel, motion, 3D scenes/assets, levels, any creative medium.',
+        'Produce/judge visual quality: UI/UX (drag ordering, on-screen clamping), interaction/game feel, motion, 3D scenes/assets, levels, any creative medium.',
       rejectWhen: 'Decisive logic/correctness.',
     },
     {

@@ -36,10 +36,10 @@
         "Plan REJECT: root fixes record and rechecks",
         "Final FAIL: log acceptance-linked repairs [(]record/small plan[)]; fix or delegate to owner",
         "Mandatory final verification:.*No self-approval;",
-        "After any gate repair, get an independent retry limited to the prior findings ledger and repair-diff regressions.*After three consecutive REJECT/FAIL rounds on one gate, stop and ask the user",
+        "Gate repair: independent retry on prior findings ledger and repair-diff regressions only.*Three consecutive REJECT/FAIL rounds on one gate: stop; ask the user",
         "if resumable; otherwise give a fresh Oracle the ledger|Give a fresh Oracle the ledger on retry",
-        "Settle intent/acceptance before classification; replan on material intent/scope/risk changes",
-        "Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available"
+        "Settle intent/acceptance before classification[.] Replan for material intent/scope/risk changes",
+        "Report independent review unavailable only if user bars delegation/review or no Oracle exists"
       ]
     },
     {
@@ -82,7 +82,7 @@
         }
       ],
       "rootPatterns": [
-        "Unanswered: may review read-only; OKAY leaves authorization pending",
+        "Unanswered: read-only review allowed; OKAY leaves authorization pending",
         "plan review is not final verification"
       ]
     },
@@ -103,7 +103,7 @@
       ],
       "rootPatterns": [
         "re-ask only with new facts.*technical, reversible, in-scope.*log assumption",
-        "Human-owned.*stay pending; report; continue independent work[.] Cancellation, denial and Stop prevail"
+        "Human-owned.*report pending; continue independent work[.] Cancellation/denial/Stop prevail"
       ]
     },
     {
@@ -130,9 +130,9 @@
         }
       ],
       "rootPatterns": [
-        "The first judgment of each gate uses a fresh independent Oracle",
+        "First judgment of each gate: fresh independent Oracle",
         "Mandatory final verification:.*No self-approval;",
-        "For substantial work, even if root wrote it, a read-only Oracle judges R-n risks and touched regressions; root checks remaining S-n"
+        "substantial, even if root wrote it: read-only Oracle for R-n risks and their regressions; root checks other S-n"
       ],
       "input": {
         "classification": "substantial",
@@ -175,7 +175,7 @@
         }
       ],
       "rootPatterns": [
-        "The first judgment of each gate uses a fresh independent Oracle",
+        "First judgment of each gate: fresh independent Oracle",
         "Mandatory final verification:.*No self-approval;"
       ],
       "input": {
@@ -208,9 +208,9 @@
         }
       ],
       "rootPatterns": [
-        "The first judgment of each gate uses a fresh independent Oracle",
+        "First judgment of each gate: fresh independent Oracle",
         "Mandatory final verification:.*No self-approval;",
-        "small uses focused root verification [(]optional recordless Oracle[)]"
+        "small: focused root checks [(]optional recordless Oracle[)]"
       ],
       "input": {
         "classification": "small",
@@ -238,9 +238,9 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "never mirror work artifacts"
       ],
       "input": {
         "role": "worker",
@@ -273,9 +273,9 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "never mirror work artifacts"
       ],
       "input": {
         "role": "explorer",
@@ -312,9 +312,9 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "never mirror work artifacts"
       ],
       "input": {
         "role": "worker",
@@ -351,10 +351,10 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts",
-        "explorer[^\\r\\n]*uncertain repository source[^\\r\\n]*current or unfamiliar external facts"
+        "never mirror work artifacts",
+        "explorer[^\\r\\n]*uncertain repo code[^\\r\\n]*current/unfamiliar external facts"
       ],
       "input": {
         "role": "explorer",
@@ -384,9 +384,9 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "never mirror work artifacts"
       ],
       "input": {
         "role": "orchestrator",
@@ -410,7 +410,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -422,8 +422,8 @@
         }
       ],
       "rootPatterns": [
-        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
-        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
         "resumableFromRequestAndDiff": true,
@@ -457,7 +457,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -469,8 +469,8 @@
         }
       ],
       "rootPatterns": [
-        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
-        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
         "resumableFromRequestAndDiff": true,
@@ -496,7 +496,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -508,8 +508,8 @@
         }
       ],
       "rootPatterns": [
-        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
-        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
         "resumableFromRequestAndDiff": true,
@@ -535,7 +535,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -547,8 +547,8 @@
         }
       ],
       "rootPatterns": [
-        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
-        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
         "resumableFromRequestAndDiff": false,
@@ -574,7 +574,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -586,8 +586,8 @@
         }
       ],
       "rootPatterns": [
-        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
-        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
         "resumableFromRequestAndDiff": true,
@@ -653,9 +653,9 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "never mirror work artifacts"
       ],
       "input": {
         "role": "designer",
@@ -736,6 +736,8 @@
         }
       ],
       "rootPatterns": [
+        "default owner: decisive-difficulty specialist unless a handful of tool calls suffice",
+        "explain keeping larger work",
         "designer[^\\n]*visual quality[^\\n]*drag ordering[^\\n]*on-screen clamping",
         "route by decisive difficulty, not symptom/file",
         "mixed work: one owner"
@@ -795,10 +797,13 @@
         }
       ],
       "rootPatterns": [
+        "before discovery in unfamiliar or third-party code beyond a handful of reads, prefer Explorer",
+        "no checkpoint: read-only answers/quick lookups",
+        "user-directed direct work/no delegation wins",
         "Delegate when worthwhile",
         "read, search, implement or repair directly[^.]*handful of tool calls",
-        "prefer one subagent over several",
-        "never delegate (just|merely) to double-check your work[^\\n]*required Oracle gates"
+        "prefer one subagent",
+        "never delegate (just|merely) to double-check[^\\n]*required Oracle gates"
       ],
       "input": {
         "role": "orchestrator",

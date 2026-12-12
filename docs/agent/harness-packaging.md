@@ -260,12 +260,12 @@
   `enable_notify_orchestrator` flags and `disallowed_tools`; they are not checkboxes. The panel does not read runtime
   flags or edit denials.
   Generated defaults are explicit:
-  `read, bash, grep, find, ls, mem_recall, mem_get, thoth_mem__mem_recall, thoth_mem__mem_get`
+  `read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get`
   for Oracle; Explorer adds
   `codemode` and research tools (`mcp__context7`, `mcp`, `web_search`,
   `fetch_content`, `get_search_content`, `source_check`); Designer and Worker
-  add `edit, write` before the search tools. All four roles grant both spellings
-  of the two memory tools during the thoth-mem transition. All omit `ask_user_question`, `todo` and
+  add `edit, write` before the search tools. All four roles grant only the
+  namespaced thoth-mem tools. All omit `ask_user_question`, `todo` and
   third-party delegation tools. Every enabled child receives `ask_orchestrator`
   regardless of selection form unless denied. Only Oracle's generated definition
   declares `disallowed_tools`, denying `ask_orchestrator` for independent judgment
@@ -401,9 +401,9 @@
 - Managed Pi sync also updates `tools` and `disallowed_tools`: `bg_task_*`
   becomes `bg_tasks__*`, `AskAntigravity` becomes `agy__ask`, the web tools
   with the single-underscore `agy_` prefix become `agy__web_search` and
-  `agy__read_url`, and `AskCodex` becomes `codex__ask`. Sync adds
-  `thoth_mem__mem_recall` and `thoth_mem__mem_get` alongside the corresponding
-  `mem_recall` and `mem_get` entries in both lists. Denials migrate even when
+  `agy__read_url`, and `AskCodex` becomes `codex__ask`. Sync replaces legacy
+  memory names in both lists with `thoth_mem__mem_recall` and
+  `thoth_mem__mem_get`. Denials migrate even when
   a denial conflict blocks the Context7 substitution. Sync omits denied new or
   replacement grants; if this would empty an explicit `tools` list, it leaves
   the definition unchanged and reports a diagnostic.

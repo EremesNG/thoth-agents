@@ -20,8 +20,6 @@ describe('Pi agent writer', () => {
           'grep',
           'find',
           'ls',
-          'mem_recall',
-          'mem_get',
           'thoth_mem__mem_recall',
           'thoth_mem__mem_get',
           'codemode',
@@ -41,8 +39,6 @@ describe('Pi agent writer', () => {
           'grep',
           'find',
           'ls',
-          'mem_recall',
-          'mem_get',
           'thoth_mem__mem_recall',
           'thoth_mem__mem_get',
         ],
@@ -57,8 +53,6 @@ describe('Pi agent writer', () => {
           'grep',
           'find',
           'ls',
-          'mem_recall',
-          'mem_get',
           'thoth_mem__mem_recall',
           'thoth_mem__mem_get',
         ],
@@ -73,8 +67,6 @@ describe('Pi agent writer', () => {
           'grep',
           'find',
           'ls',
-          'mem_recall',
-          'mem_get',
           'thoth_mem__mem_recall',
           'thoth_mem__mem_get',
         ],
@@ -103,13 +95,13 @@ describe('Pi agent writer', () => {
     ).toBe(false);
     const expectedTools: Record<string, string> = {
       'agents/thoth-explorer.md':
-        'read, bash, grep, find, ls, mem_recall, mem_get, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check',
+        'read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check',
       'agents/thoth-oracle.md':
-        'read, bash, grep, find, ls, mem_recall, mem_get, thoth_mem__mem_recall, thoth_mem__mem_get',
+        'read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get',
       'agents/thoth-designer.md':
-        'read, bash, edit, write, grep, find, ls, mem_recall, mem_get, thoth_mem__mem_recall, thoth_mem__mem_get',
+        'read, bash, edit, write, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get',
       'agents/thoth-worker.md':
-        'read, bash, edit, write, grep, find, ls, mem_recall, mem_get, thoth_mem__mem_recall, thoth_mem__mem_get',
+        'read, bash, edit, write, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get',
     };
     for (const artifact of agents) {
       expect(artifact.content).toContain('managed-by: thoth-agents');

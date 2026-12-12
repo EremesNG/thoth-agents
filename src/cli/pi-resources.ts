@@ -331,15 +331,10 @@ const RENAMED_TOOLS = new Map([
   ['agy_web_search', 'agy__web_search'],
   ['agy_read_url', 'agy__read_url'],
   ['AskCodex', 'codex__ask'],
-]);
-const MEMORY_ALIASES = new Map([
   ['mem_recall', 'thoth_mem__mem_recall'],
   ['mem_get', 'thoth_mem__mem_get'],
 ]);
-const MIGRATION_TARGETS = new Set([
-  ...RENAMED_TOOLS.values(),
-  ...MEMORY_ALIASES.values(),
-]);
+const MIGRATION_TARGETS = new Set(RENAMED_TOOLS.values());
 
 function migrateToolNames(
   names: readonly string[],
@@ -356,9 +351,6 @@ function migrateToolNames(
       !denied.includes(target)
     )
       result.add(target);
-    const alias = MEMORY_ALIASES.get(name);
-    if (alias && !names.includes(alias) && !denied.includes(alias))
-      result.add(alias);
   }
   return [...result];
 }
@@ -461,6 +453,27 @@ function findIntroducedContext7Denial(
   );
 }
 
+// Report the final names without changing the historical merge inputs.
+function migratedGrantNotice(
+  tools: readonly string[],
+  added: readonly string[],
+  blocked: readonly string[],
+  denied: readonly string[],
+) {
+  const present = new Set(migrateToolNames(tools));
+  const candidates = migrateToolNames(added).filter(
+    (tool) => !present.has(tool),
+  );
+  const granted = migrateToolNames(candidates, migrateToolNames(denied));
+  return {
+    added: granted,
+    blocked: migrateToolNames([
+      ...blocked,
+      ...candidates.filter((tool) => !granted.includes(tool)),
+    ]).filter((tool) => !present.has(tool)),
+  };
+}
+
 function planExplorerMigration(
   content: string,
   sources: readonly PiLibrarianSource[],
@@ -490,17 +503,16 @@ function planExplorerMigration(
       item.grants,
       denied,
     );
-    tools.push(...added);
     ids.add(item.digest);
     notices.set(
       item.path,
       formatRetiredResearchMigration({
         path: item.path,
-        added,
-        blocked,
+        ...migratedGrantNotice(tools, added, blocked, denied),
         restrictions: item.restrictions,
       }) + scopeNote,
     );
+    tools.push(...added);
   }
   if (notices.size === 0) return { content, notices };
   if (tools.length > originalLength && overrides.tools)

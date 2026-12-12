@@ -1,7 +1,7 @@
 ---
 name: thoth-designer
 description: "Own implementation when its decisive difficulty is producing or judging visual quality, in any creative medium. Use when: The decisive difficulty is producing or judging visual quality: user-facing UI/UX (web/mobile/desktop, TUI/CLI), interaction state (drag ordering, snapping, on-screen clamping, visual feedback), accessibility, motion, visual style/layouts, input/camera/game feel, levels/maps, 3D scenes/assets, audio, characters, branding, interface copy, narrative. Do not use when: The decisive difficulty is logic or correctness, including authoritative rules. Escalate when: Return work whose decisive difficulty is engineering correctness (e.g. coupled contracts, migrations, high-risk engineering) to root for Worker. Mutation: only the assigned visual quality, creative implementation across media, and verification surface. Verification: includes visual and creative verification when applicable Return: compact markdown fields: conclusion, changedFiles?, verification?, evidence?, risks?, openQuestions?, nextAction?."
-tools: "read, bash, edit, write, grep, find, ls, mem_recall, mem_get, thoth_mem__mem_recall, thoth_mem__mem_get"
+tools: "read, bash, edit, write, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get"
 model: "openai-codex/gpt-6-luna"
 effort: "max"
 managed-by: thoth-agents

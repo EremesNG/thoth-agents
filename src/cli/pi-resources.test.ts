@@ -71,14 +71,14 @@ function markerFor(content: string): string {
 const preMergeExplorerTools =
   'read, bash, grep, find, ls, mem_recall, mem_get, codemode';
 const migratedPreMergeTools =
-  'read, bash, grep, find, ls, mem_recall, thoth_mem__mem_recall, mem_get, thoth_mem__mem_get, codemode';
+  'read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode';
 
 describe('Pi specialist synchronization', () => {
   test.each([
     [
-      'read, mem_recall, bg_task_list, custom_tool',
+      'read, mem_recall, mem_get, bg_task_list, custom_tool',
       'AskAntigravity, thoth_mem__mem_recall',
-      'read, mem_recall, bg_tasks__list, custom_tool',
+      'read, thoth_mem__mem_get, bg_tasks__list, custom_tool',
       'agy__ask, thoth_mem__mem_recall',
     ],
     ['read, bash, AskCodex', 'bash', 'read, bash, codex__ask', 'bash'],
@@ -91,14 +91,14 @@ describe('Pi specialist synchronization', () => {
     [
       'bg_task_spawn, bg_tasks__spawn, mem_get, thoth_mem__mem_get, mem_recall',
       'mem_recall, thoth_mem__mem_recall, bg_task_stop, bg_tasks__stop',
-      'bg_tasks__spawn, mem_get, thoth_mem__mem_get, mem_recall',
-      'mem_recall, thoth_mem__mem_recall, bg_tasks__stop',
+      'bg_tasks__spawn, thoth_mem__mem_get',
+      'thoth_mem__mem_recall, bg_tasks__stop',
     ],
     [
       'mem_recall, mem_get, bg_task_log',
       'bg_task_watch, mem_get, bg_task_clear, bg_task_status',
-      'mem_recall, thoth_mem__mem_recall, mem_get, bg_tasks__log',
-      'bg_tasks__watch, mem_get, thoth_mem__mem_get, bg_tasks__clear, bg_tasks__status',
+      'thoth_mem__mem_recall, bg_tasks__log',
+      'bg_tasks__watch, thoth_mem__mem_get, bg_tasks__clear, bg_tasks__status',
     ],
   ])('migrates managed grants %s and denials %s once with a backup', (tools, deny, grants, denials) => {
     const options = fixture();
@@ -120,13 +120,14 @@ describe('Pi specialist synchronization', () => {
   });
 
   test.each([
-    'AskCodex',
-    "AskCodex, ''",
-    "AskCodex, 'subagent_run'",
-  ])('preserves the definition when a denied replacement would effectively empty tools: %s', (tools) => {
+    ['AskCodex', 'codex__ask'],
+    ["AskCodex, ''", 'codex__ask'],
+    ["AskCodex, 'subagent_run'", 'codex__ask'],
+    ['mem_recall', 'thoth_mem__mem_recall'],
+  ])('preserves the definition when a denied replacement would effectively empty tools: %s', (tools, deny) => {
     const options = fixture();
     const target = join(options.piRoot, 'agents/thoth-worker.md');
-    const original = `---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: "${tools}"\ndisallowed_tools: codex__ask\n---\nKeep this body.\n`;
+    const original = `---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: "${tools}"\ndisallowed_tools: ${deny}\n---\nKeep this body.\n`;
     writeDefinition(target, original);
     const result = syncPiSpecialists(options);
     expect(result.diagnostics.join('\n')).toMatch(/worker.*empty/i);
@@ -174,7 +175,7 @@ describe('Pi specialist synchronization', () => {
     const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
     const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
     const original =
-      `---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: "*, mcp__context7__query_docs"\ndisallowed_tools:\n${indent}- mcp__context7\n${indent}- AskCodex\n---\nKeep this body.\n`.replaceAll(
+      `---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: "*, mem_get, mcp__context7__query_docs"\ndisallowed_tools:\n${indent}- mcp__context7\n${indent}- AskCodex\n${indent}- mem_recall\n---\nKeep this body.\n`.replaceAll(
         '\n',
         newline,
       );
@@ -187,8 +188,8 @@ describe('Pi specialist synchronization', () => {
     expect(
       readPiToolConfig(options.piRoot, ['explorer']).roles[0],
     ).toMatchObject({
-      tools: ['*', 'mcp__context7__query_docs'],
-      disallowedTools: ['mcp__context7', 'codex__ask'],
+      tools: ['*', 'thoth_mem__mem_get', 'mcp__context7__query_docs'],
+      disallowedTools: ['mcp__context7', 'codex__ask', 'thoth_mem__mem_recall'],
     });
     expect(readFileSync(explorer, 'utf8')).toContain('Keep this body.');
     expect(readFileSync(librarian, 'utf8')).toBe(shippedLibrarian());
@@ -490,24 +491,24 @@ Keep this exact file on conflict.
     const source = join(options.piRoot, 'agents/thoth-librarian.md.bak');
     writeDefinition(
       explorer,
-      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\ndisallowed_tools: "blocked_tool, web_search"\n---\n',
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\ndisallowed_tools: "blocked_tool, web_search, thoth_mem__mem_recall"\n---\n',
     );
     writeDefinition(
       source,
       librarianDefinition(
-        'tools: "blocked_tool, web_search, new_tool"\ndisallowed_tools: bash\n',
+        'tools: "blocked_tool, web_search, new_tool, mem_recall"\ndisallowed_tools: bash\n',
       ),
     );
     expect(syncPiSpecialists(options).diagnostics).toEqual([
       expect.stringMatching(
-        /added tools: new_tool; blocked grants: blocked_tool, web_search; unmigrated restrictions: bash/,
+        /added tools: new_tool; blocked grants: blocked_tool, web_search, thoth_mem__mem_recall; unmigrated restrictions: bash/,
       ),
     ]);
     expect(
       readPiToolConfig(options.piRoot, ['explorer']).roles[0],
     ).toMatchObject({
       tools: ['read', 'new_tool'],
-      disallowedTools: ['blocked_tool', 'web_search'],
+      disallowedTools: ['blocked_tool', 'web_search', 'thoth_mem__mem_recall'],
     });
   });
 
@@ -598,7 +599,11 @@ Keep this exact file on conflict.
     });
     const additions = defaults
       ? 'none'
-      : 'bash, find, ls, mem_recall, mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check';
+      : 'bash, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check';
+    if (!defaults)
+      expect(
+        readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
+      ).toEqual(['grep', 'read', ...additions.split(', ')]);
     expect(result).toMatchObject({
       success: true,
       diagnostics: [expect.stringContaining(`added tools: ${additions};`)],
@@ -944,10 +949,7 @@ Keep this exact file on conflict.
       readPiToolConfig(options.piRoot, ['explorer']).roles[0],
     ).toMatchObject({
       tools: [
-        ...preMergeExplorerTools.split(', ').slice(0, -1),
-        'thoth_mem__mem_recall',
-        'thoth_mem__mem_get',
-        'codemode',
+        ...migratedPreMergeTools.split(', '),
         'mcp__context7',
         'mcp',
         'fetch_content',
@@ -1155,7 +1157,7 @@ Old body.
     expect(workerContent).toContain('effort: max');
     const explorerContent = readFileSync(explorer, 'utf8');
     expect(explorerContent).toContain(
-      'tools: "read, bash, grep, find, ls, mem_recall, mem_get, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check"',
+      'tools: "read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check"',
     );
     expect(explorerContent).not.toMatch(/^subagent_mode:/m);
     expect(syncPiSpecialists(options).changed).toEqual([]);

@@ -377,8 +377,12 @@ function replaceDenials(content: string, denials: string[]): string {
   const start = header.length + range[0];
   const end = header.length + range[1];
   const newline = content.slice(start, end).match(/\r?\n$/)?.[0] ?? '';
+  // Unlike a block sequence, a scalar on the following line must be
+  // indented beyond its key. The range begins at the first dash.
+  const indent = isSeq(node) && !node.flow ? '  ' : '';
   const next =
     content.slice(0, start) +
+    indent +
     JSON.stringify(denials.join(', ')) +
     newline +
     content.slice(end);
@@ -388,6 +392,15 @@ function replaceDenials(content: string, denials: string[]): string {
   )
     throw new Error('Cannot safely migrate disallowed_tools.');
   return next;
+}
+
+// Managed grants serialize as comma-separated inline tools. Mirror native
+// parseInlineTools and sanitizeTools before an empty list triggers defaults.
+function hasEffectiveGrant(grants: readonly string[]): boolean {
+  return grants.some((grant) => {
+    const name = grant.trim().replace(/^['"]|['"]$/g, '');
+    return name.length > 0 && !name.startsWith('subagent_');
+  });
 }
 
 function migrateManagedTools(
@@ -400,12 +413,14 @@ function migrateManagedTools(
   // A Librarian merge must not mask the loss of every installed grant.
   if (
     installed.tools &&
-    !migrateToolNames(installed.tools, denied, installed.tools).length
+    !hasEffectiveGrant(
+      migrateToolNames(installed.tools, denied, installed.tools),
+    )
   )
     return undefined;
   if (tools) {
     const grants = migrateToolNames(tools, denied, installed.tools);
-    if (!grants.length) return undefined;
+    if (!hasEffectiveGrant(grants)) return undefined;
     if (grants.join(', ') !== tools.join(', '))
       content = replaceToolsField(content, grants);
   }

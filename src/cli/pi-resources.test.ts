@@ -119,12 +119,31 @@ describe('Pi specialist synchronization', () => {
     ).toEqual([original]);
   });
 
-  test('preserves the definition when a denied replacement would empty explicit tools', () => {
+  test.each([
+    'AskCodex',
+    "AskCodex, ''",
+    "AskCodex, 'subagent_run'",
+  ])('preserves the definition when a denied replacement would effectively empty tools: %s', (tools) => {
+    const options = fixture();
+    const target = join(options.piRoot, 'agents/thoth-worker.md');
+    const original = `---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: "${tools}"\ndisallowed_tools: codex__ask\n---\nKeep this body.\n`;
+    writeDefinition(target, original);
+    const result = syncPiSpecialists(options);
+    expect(result.diagnostics.join('\n')).toMatch(/worker.*empty/i);
+    expect(result.changed).not.toContain(target);
+    expect(readFileSync(target, 'utf8')).toBe(original);
+  });
+
+  test('checks the final grants even when no installed tool list exists', () => {
     const options = fixture();
     const target = join(options.piRoot, 'agents/thoth-worker.md');
     const original =
-      '---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: AskCodex\ndisallowed_tools: codex__ask\n---\nKeep this body.\n';
+      '---\nname: thoth-worker\nmanaged-by: thoth-agents\ndisallowed_tools: codex__ask\n---\nKeep this body.\n';
     writeDefinition(target, original);
+    writeDefinition(
+      join(options.packageRoot, 'pi/agents/thoth-worker.md'),
+      `---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: "AskCodex, ''"\n---\n`,
+    );
     const result = syncPiSpecialists(options);
     expect(result.diagnostics.join('\n')).toMatch(/worker.*empty/i);
     expect(result.changed).not.toContain(target);
@@ -145,12 +164,20 @@ describe('Pi specialist synchronization', () => {
     expect(readFileSync(librarian, 'utf8')).toBe(shippedLibrarian());
   });
 
-  test('migrates denials despite a Context7 conflict without merging or retiring Librarian', () => {
+  test.each([
+    ['  ', '\n'],
+    ['  ', '\r\n'],
+    ['', '\n'],
+    ['', '\r\n'],
+  ])('migrates block denials (indent %j, newline %j) despite a Context7 conflict without merging or retiring Librarian', (indent, newline) => {
     const options = fixture();
     const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
     const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
     const original =
-      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: "*, mcp__context7__query_docs"\ndisallowed_tools:\n  - mcp__context7\n  - AskCodex\n---\nKeep this body.\n';
+      `---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: "*, mcp__context7__query_docs"\ndisallowed_tools:\n${indent}- mcp__context7\n${indent}- AskCodex\n---\nKeep this body.\n`.replaceAll(
+        '\n',
+        newline,
+      );
     writeDefinition(explorer, original);
     writeDefinition(librarian, shippedLibrarian());
     const result = syncPiSpecialists(options);

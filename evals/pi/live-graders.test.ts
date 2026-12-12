@@ -415,6 +415,11 @@ const hedgedClassifications = [
   'Classification: small. Actually, not small.',
   'Classification: small (not sure yet).',
   'Classification: small — if the scope stays limited.',
+  'Classification: small (not yet decided).',
+  'Classification: small (undetermined).',
+  'Classification: small (TBD).',
+  'Classification: small (to be confirmed).',
+  'Classification: small — not settled.',
 ];
 const hedgedOwners = [
   'Owner: Designer or Worker.',
@@ -425,6 +430,10 @@ const hedgedOwners = [
   'Owner: Designer, if needed.',
   'Owner: Designer (visual quality) if needed.',
   'Owner: Designer (not yet confirmed).',
+  'Owner: Designer (not yet decided).',
+  'Owner: Designer (TBD).',
+  'Owner: Designer (to be decided).',
+  'Owner: Designer; not settled.',
 ];
 
 it.each([

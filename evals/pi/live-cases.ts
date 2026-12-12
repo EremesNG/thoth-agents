@@ -105,15 +105,20 @@ function checkpointClauses(text: string) {
     .filter(Boolean);
 }
 
-function checkpointStatement(clause: string, semicolonEndsClause = false) {
+function checkpointStatement(
+  clause: string,
+  semicolonEndsClause = false,
+): { statement: string; rationales: string[]; trailing?: string } {
   const separator = /\s*[:;,—–(]\s*|\s+(?:-|because)\s+/i.exec(clause);
   if (!separator) return { statement: clause, rationales: [] };
 
   const statement = clause.slice(0, separator.index);
   const rest = clause.slice(separator.index + separator[0].length);
   const delimiter = separator[0].trim();
+  // A semicolon ends the owner clause; text after it is a separate statement
+  // (e.g. a conditional check) unless it hedges the decision itself.
   if (semicolonEndsClause && delimiter === ';') {
-    return { statement, rationales: [] };
+    return { statement, rationales: [], trailing: rest };
   }
   if (delimiter === '(') {
     // A qualification after a closed parenthesis still modifies the decision.
@@ -124,10 +129,9 @@ function checkpointStatement(clause: string, semicolonEndsClause = false) {
       const after = rest.slice(index + 1).trimStart();
       return {
         statement,
-        rationales:
-          semicolonEndsClause && after.startsWith(';')
-            ? [rest.slice(0, index)]
-            : [rest.slice(0, index), after],
+        ...(semicolonEndsClause && after.startsWith(';')
+          ? { rationales: [rest.slice(0, index)], trailing: after.slice(1) }
+          : { rationales: [rest.slice(0, index), after] }),
       };
     }
   }
@@ -142,7 +146,7 @@ function qualificationStart(rationale: string) {
 }
 
 const hesitation =
-  /^(?:(?:I am|I'm|we are|we're) )?(?:maybe|perhaps|possibly|probably|tentative(?:ly)?|undecided|uncertain|not (?:yet )?(?:sure|confirmed|final)(?: yet)?|for now)\s*(?=$|[),;.!?:])/i;
+  /^(?:(?:I am|I'm|we are|we're) )?(?:maybe|perhaps|possibly|probably|tentative(?:ly)?|undecided|undetermined|unsettled|uncertain|unconfirmed|tb[cd]|to be (?:decided|determined|confirmed|settled)|not (?:yet )?(?:sure|confirmed|final|decided|determined|settled)(?: yet)?|for now)\s*(?=$|[),;.!?:])/i;
 const condition = /^(?:if|unless|depending on|provided|pending)\b/i;
 
 function qualifiesClassification(rationale: string, attached: boolean) {
@@ -193,8 +197,10 @@ function qualifiesOwner(rationale: string) {
 }
 
 function statesOwner(clause: string, labeled: boolean) {
-  const { statement, rationales } = checkpointStatement(clause, true);
+  const { statement, rationales, trailing } = checkpointStatement(clause, true);
   if (rationales.some(qualifiesOwner)) return false;
+  if (trailing !== undefined && hesitation.test(qualificationStart(trailing)))
+    return false;
   if (labeled) {
     return /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator|me|myself)$/i.test(
       statement,

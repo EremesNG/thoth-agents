@@ -131,7 +131,71 @@ case-sensitive `## Authorization` heading.
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS: both prior R-1/S-6 blockers are resolved. No regression found in the repair diff.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "repository",
+      "locator": "git diff 9d37b232..7a061065",
+      "claim": "Inspected repair edcf6679 and record update 7a061065. Worktree clean; independently computed record-prefix digest matches.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "test",
+      "locator": "src/cli/pi-resources.test.ts:122-195",
+      "claim": "Independent focused Vitest run passed 130/130 tests, including the new denial-list and effectively-empty grant regressions.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E3",
+      "kind": "adversarial-check",
+      "locator": "src/cli/pi-resources.ts:366-394",
+      "claim": "All 16 in-memory block-list combinations passed, covering indented and indentless sequences, LF/CRLF, comments and following fields. Native parsing and permission resolution confirmed migrated denials, preserved Context7 grants and no renamed-tool access.",
+      "basis": "observed",
+      "uncertainty": "Focused combinations, not exhaustive YAML coverage."
+    },
+    {
+      "id": "E4",
+      "kind": "adversarial-check",
+      "locator": "src/cli/pi-resources.ts:397-429",
+      "claim": "Both original effectively-empty reproductions now yield no write and an empty-list diagnostic. Seven dry-run cases preserved native grants correctly; 169 comparisons between hasEffectiveGrant and the native loader agreed.",
+      "basis": "observed",
+      "uncertainty": "Adversarial filesystem inputs were simulated in memory."
+    }
+  ],
+  "verification": [
+    {
+      "check": "R-1/S-6 indentless denial replacement",
+      "method": "Inspect repair and independently run focused tests and native permission probes.",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2", "E3"],
+      "reason": "Block sequences now serialize with sufficient scalar indentation, preserving denial enforcement."
+    },
+    {
+      "check": "R-1/S-6 effectively-empty grant detection",
+      "method": "Replay prior failures and compare repaired normalization against native loading.",
+      "outcome": "pass",
+      "evidenceIds": ["E2", "E4"],
+      "reason": "Both installed and final grant checks reject remainders that would trigger default-tool fallback."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root → archive validation.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/pi-codemode-namespaced-tool-names.md",
+    "reviewedRecordSha256": "1f5fcddb1d18a000a318abf18915b340abdd2009f1b54ebc91c5c3a3e87c5e5a"
+  }
+}
 ```
 
 - S-1: PASS | pi-background-tasks typecheck + vitest (818 passed; 2 Windows timing/EPERM failures passed on isolated `--maxWorkers=1` rerun), pi-core adaptive-tool-exposure (23), pi-subagents real-SDK (11) | commit a8716116; tool budget 10,211/10,300
@@ -144,4 +208,4 @@ PENDING
 - Source: .thoth/specs/pi-ecosystem/spec.md | sha256:4c7ab325da770fec400f279f44ba94b7e82138a9a8b349baa5fdafe98fa59cd0
 - Source: .thoth/specs/cli-installation/spec.md | sha256:6ff0dcfa8822b92882851e056e49f894475644b61470325c5f462de79033b15b
 
-**Archive**: PENDING
+**Archive**: READY

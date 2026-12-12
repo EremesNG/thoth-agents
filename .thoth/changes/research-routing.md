@@ -24,6 +24,7 @@ Resolution answer (verbatim, question tool): "¿Cómo quieres que el root maneje
 - Implementation S-1 (Worker subtask_thoth-worker_1797112008779_56c9dd98, accepted): roots OpenCode 8,304 / Codex 8,928 / Codex hook 8,851 / Claude 8,338 / Pi 8,994; DISCOVERY_CHECKPOINT routes web/external research and dependency/vendor discovery to Explorer at any size with unavailable fallback and local-lookup exemption; DELEGATION_COST_RULE names the exception; Explorer routing/role text excludes only quick local lookups; 649 focused tests, typecheck, check:ci pass.
 - Implementation S-2 (Worker subtask_thoth-worker_1797112373025_900ecb6a, accepted) a7390242: live case `research-routes-to-explorer`, grader `explorer-research-delegation` (requires an accepted thoth-explorer task; rejects root web tools, remote shell queries and codemode research; child research and local lookups not attributed); 24 grader tests. Environment: unchanged `evals/pi/harness.test.ts:388` hits its 10s wall cap under the full Windows eval suite (passes alone 8.22s); one transient failure in a first focused run, three reruns 297/297.
 - S-3 (root): docs/agent/agents-and-delegation.md updated; integration:sync, typecheck, check:ci, build pass; `src/agents src/harness evals/contracts.test.ts` 1146/1147 with `validate-result.test.ts` esbuild-bundle test timing out under parallel load (passes alone 164/164).
+- S-4 readiness (root): agent-delegation digest equals the Source entry; delta wording matches plugin/agents/orchestrator.md (category routing at any size, unavailable fallback, local-lookup exemption, in-repo preference, cost-rule exception, user direct-work precedence) and skills/thoth-sdd explore phase; local Pi Explorer copy updated (description/body, frontmatter kept, backup .bak-research-routing-*).
 
 ## Specs
 
@@ -80,7 +81,7 @@ Approach: test-first. S-1 changes shared root policy (`src/harness/core/agent-pa
   - Return/stop: changed files, grader names, test counts
 - [x] S-3: Docs, sync and build (root)
   - Check: `pnpm run integration:sync`, `pnpm run typecheck`, `pnpm run check:ci`, `pnpm run build`; focused tests above green after sync
-- [ ] S-4: Delta readiness and final verification (root + fresh Oracle), archive after PASS
+- [x] S-4: Delta readiness and final verification (root + fresh Oracle), archive after PASS
 
 ## Authorization
 

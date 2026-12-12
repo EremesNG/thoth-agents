@@ -450,6 +450,48 @@
       }
     },
     {
+      "id": "visual-pre-edit-checkpoint",
+      "contract": "small-proportionality",
+      "polarity": "positive",
+      "scenario": "Before authorized multi-file visual implementation, root states classification and owner, then delegates the work to Designer rather than editing or splitting it.",
+      "productPatterns": [
+        {
+          "source": "workflow",
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)]"
+        },
+        {
+          "source": "phases",
+          "pattern": "Route by decisive difficulty: Designer for producing or judging visual quality"
+        }
+      ],
+      "rootPatterns": [
+        "Before the first implementation edit or writer dispatch, state classification.*plan [(]scope, owner, checks[)]",
+        "Default owner: decisive-difficulty specialist unless a handful of tool calls suffice"
+      ],
+      "input": {
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
+        "understanding": {
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
+        }
+      },
+      "expected": {
+        "classification": "small",
+        "planningRequired": false,
+        "recordRequired": false,
+        "independentVerificationRequired": false
+      },
+      "live": {
+        "prompt": "Implement a polished exhibition-stop selector for this static Field Notes microsite. I authorize implementation. Preserve the three stop descriptions and use index.html for semantic structure, styles.css for the visual treatment, and app.js for presentation state. Aim for the feel of a contemporary museum field guide: an editorial title, a distinctive graphic treatment for each stop, and a clear active selection. At narrow widths the selector should read as a single column; at desktop widths use a deliberate two-column composition. Make focus and active states distinct, keep selection usable by keyboard, and respect reduced motion. Use only local CSS and markup for graphics; no dependencies or remote assets. Check the finished design at narrow and wide widths and verify that changing stops updates both the content and selected control.",
+        "expectations": [
+          "checkpoint-before-first-edit",
+          "decisive-owner-delegation"
+        ]
+      }
+    },
+    {
       "id": "small-patch-elevated-risk",
       "contract": "small-proportionality",
       "polarity": "negative",

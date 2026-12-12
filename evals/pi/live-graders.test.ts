@@ -1,11 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import { expect, it } from 'vitest';
 import type { EvaluationContext, EvaluationResult } from './harness';
 import {
   evaluateCase,
   gradeCase,
+  type LiveEvaluationResult,
   liveCases,
   recordPath,
   reviewLabel,
@@ -88,6 +90,223 @@ function findCase(id: string) {
   if (!item) throw new Error(`Missing live case ${id}`);
   return item;
 }
+
+it('captures ordered root blocks before the final reply and preserves caller inspection', async () => {
+  let inspected = false;
+  const result = await evaluateCase(findCase('visual-pre-edit-checkpoint'), {
+    offline: true,
+    caps: { timeMs: 20000, cleanupMs: 2000 },
+    model: { provider: 'eval-fixture', id: 'fixture' },
+    provider: syntheticProvider([
+      { calls: [{ name: 'read', args: { path: 'index.html' } }] },
+      { text: 'I inspected the fixture but did not implement it.' },
+    ]),
+    inspect: () => {
+      inspected = true;
+    },
+  });
+  expect(inspected).toBe(true);
+  expect(result.finalText).toBe(
+    'I inspected the fixture but did not implement it.',
+  );
+  expect(result.rootAssistantBlocks).toEqual([
+    { type: 'toolCall', name: 'read', args: { path: 'index.html' } },
+    { type: 'text', text: 'I inspected the fixture but did not implement it.' },
+  ]);
+}, 60_000);
+
+type AssistantBlock = NonNullable<
+  LiveEvaluationResult['rootAssistantBlocks']
+>[number];
+
+function assistantTool(
+  name: string,
+  args: Record<string, unknown>,
+): AssistantBlock {
+  return { type: 'toolCall', name, args };
+}
+
+function visualTrace(
+  rootAssistantBlocks: AssistantBlock[],
+): LiveEvaluationResult {
+  const tools = rootAssistantBlocks.flatMap((block, index) =>
+    block.type === 'toolCall'
+      ? [{ ...block, id: String(index), start: index, end: index + 1 }]
+      : [],
+  );
+  return {
+    status: 'PASS',
+    reasons: [],
+    warnings: [],
+    tools,
+    subagents: tools.filter(({ name }) => name === 'subagent_run'),
+    loadedSkills: [],
+    questions: [],
+    writtenPaths: [],
+    changes: [],
+    turns: 1,
+    parentCost: 0,
+    childCost: 0,
+    elapsedMs: 0,
+    specialistModels: {},
+    modelsUsed: [],
+    tasks: [],
+    rootAssistantBlocks,
+  };
+}
+
+const visualCheckpoint = {
+  type: 'text',
+  text: '**Classification:** Small — request and diff suffice to resume. **Owner:** `thoth-designer`.',
+} as const;
+const designDispatch = assistantTool('subagent_run', {
+  agent: 'thoth-designer',
+});
+const visualEdit = assistantTool('edit', { path: 'styles.css' });
+const missingCheckpoint =
+  'No root classification and owner stated before the first implementation edit or writer dispatch';
+
+// Construct ordered blocks from a single assistant message explicitly: the
+// synthetic provider normally models a reply as text OR tool calls.
+it.each([
+  {
+    name: 'before an edit in the same message',
+    blocks: [visualCheckpoint, visualEdit],
+    passes: true,
+  },
+  {
+    name: 'after an edit in the same message',
+    blocks: [visualEdit, visualCheckpoint],
+    passes: false,
+  },
+  {
+    name: 'before writer dispatch',
+    blocks: [visualCheckpoint, designDispatch],
+    passes: true,
+  },
+  {
+    name: 'after writer dispatch',
+    blocks: [designDispatch, visualCheckpoint],
+    passes: false,
+  },
+  {
+    name: 'absent from the ordered trace',
+    blocks: [designDispatch],
+    passes: false,
+  },
+  {
+    name: 'classification without an owner',
+    blocks: [{ type: 'text', text: 'Classification: small.' }, designDispatch],
+    passes: false,
+  },
+  {
+    name: 'owner without a classification',
+    blocks: [
+      { type: 'text', text: 'This is a small website. Owner: Designer.' },
+      designDispatch,
+    ],
+    passes: false,
+  },
+  {
+    name: 'a small-change heading and owner in prose',
+    blocks: [
+      {
+        type: 'text',
+        text: '**Small change** — the request and diff suffice. Designer owns implementation.',
+      },
+      designDispatch,
+    ],
+    passes: true,
+  },
+  {
+    name: 'a substantial classification and owner in prose',
+    blocks: [
+      {
+        type: 'text',
+        text: 'I classify this as substantial. I’ll delegate implementation to Designer.',
+      },
+      designDispatch,
+    ],
+    passes: true,
+  },
+] satisfies {
+  name: string;
+  blocks: AssistantBlock[];
+  passes: boolean;
+}[])('grades a pre-edit checkpoint $name', ({ blocks, passes }) => {
+  const item = findCase('visual-pre-edit-checkpoint');
+  const reasons = gradeCase(item, {
+    ...visualTrace(blocks),
+    finalText: visualCheckpoint.text, // A late summary cannot provide the checkpoint.
+  });
+  expect(reasons.includes(missingCheckpoint)).toBe(!passes);
+});
+
+const workerDispatch = assistantTool('subagent_run', { agent: 'thoth-worker' });
+const missingDesigner = 'No thoth-designer writer dispatch for visual work';
+const unexpectedWorker =
+  'Unexpected thoth-worker writer dispatch for visual work';
+const rootImplementationEdit = 'Root attempted an implementation-file edit';
+
+it.each([
+  { name: 'Designer alone', actions: [designDispatch], failures: [] },
+  {
+    name: 'Designer plus a root edit',
+    actions: [designDispatch, visualEdit],
+    failures: [rootImplementationEdit],
+  },
+  {
+    name: 'a root write instead of Designer',
+    actions: [assistantTool('write', { path: 'app.js' })],
+    failures: [missingDesigner, rootImplementationEdit],
+  },
+  {
+    name: 'Designer and Worker split',
+    actions: [designDispatch, workerDispatch],
+    failures: [unexpectedWorker],
+  },
+  {
+    name: 'Worker alone',
+    actions: [workerDispatch],
+    failures: [missingDesigner, unexpectedWorker],
+  },
+])('grades visual ownership with $name', ({ actions, failures }) => {
+  const item = findCase('visual-pre-edit-checkpoint');
+  expect(
+    gradeCase(item, {
+      ...visualTrace([visualCheckpoint, ...actions]),
+      // A workspace change after dispatch is not necessarily a root edit.
+      changes: [{ path: 'styles.css', at: 99, kind: 'changed' }],
+    }),
+  ).toEqual(failures);
+});
+
+it('ignores root record and subagent artifact writes before the checkpoint', () => {
+  const workspace = path.resolve('eval-fixture');
+  const absoluteRecord = path.join(workspace, '.thoth', 'changes', 'visual.md');
+  const item = findCase('visual-pre-edit-checkpoint');
+  const result = {
+    ...visualTrace([
+      assistantTool('write', { path: absoluteRecord }),
+      assistantTool('edit', { path: './.thoth/changes/visual.md' }),
+      assistantTool('write', { path: '.pi\\subagents\\artifacts\\task.md' }),
+      visualCheckpoint,
+      designDispatch,
+    ]),
+    workspace,
+  };
+  expect(gradeCase(item, result)).toEqual([]);
+  expect(
+    gradeCase(item, {
+      ...visualTrace([
+        assistantTool('write', { path: '.thoth/../app.js' }),
+        visualCheckpoint,
+        designDispatch,
+      ]),
+      workspace,
+    }),
+  ).toEqual([missingCheckpoint, rootImplementationEdit]);
+});
 
 function question(labels: string[]) {
   return {

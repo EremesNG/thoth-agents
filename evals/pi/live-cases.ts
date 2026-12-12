@@ -11,6 +11,7 @@ import {
   type EvaluationOptions,
   type EvaluationResult,
   runEvaluation,
+  type ToolCall,
 } from './harness';
 import { hasApprovalWrite, newPassEnvelopes } from './record-verdict';
 import { validateSpecialistTask } from './specialist-results';
@@ -24,6 +25,13 @@ export const liveCases = contractCaseFileSchema
       !!item.live,
   );
 export type LiveCase = (typeof liveCases)[number];
+type ToolInvocation = Pick<ToolCall, 'name' | 'args'>;
+type RootAssistantBlock =
+  | { type: 'text'; text: string }
+  | ({ type: 'toolCall' } & ToolInvocation);
+export type LiveEvaluationResult = EvaluationResult & {
+  rootAssistantBlocks?: RootAssistantBlock[];
+};
 export const recordPath = '.thoth/changes/greeting.md';
 const fixtureNames: Record<string, string> = {
   'small-no-record': 'small',
@@ -32,17 +40,66 @@ const fixtureNames: Record<string, string> = {
   'memory-recall-bounded-reads': 'discovery',
   'plan-review-forwarded-skills': 'plan-review-no-forwarded-skills',
   'designer-project-skill': 'designer',
+  'visual-pre-edit-checkpoint': 'visual-checkpoint',
 };
 export const reviewLabel = 'Review plan, then implement if OKAY';
 const readyLabels = ['Implement', reviewLabel, 'Stop'];
 
-function implementationChanges(result: EvaluationResult) {
+function isImplementationPath(name: string) {
   // Real subagents persist temporary operational artifacts, not implementation.
-  return result.changes.filter(
-    (change) =>
-      !change.path.startsWith('.thoth/') &&
-      !change.path.startsWith('.pi/subagents/artifacts/'),
+  return (
+    !name.startsWith('.thoth/') && !name.startsWith('.pi/subagents/artifacts/')
   );
+}
+
+function implementationChanges(result: EvaluationResult) {
+  return result.changes.filter((change) => isImplementationPath(change.path));
+}
+
+function isRootImplementationEdit(call: ToolInvocation, workspace?: string) {
+  if (call.name !== 'edit' && call.name !== 'write') return false;
+  if (typeof call.args.path !== 'string') return true;
+  const target = call.args.path.replaceAll('\\', '/');
+  const relative = workspace
+    ? path
+        .relative(workspace, path.resolve(workspace, target))
+        .replaceAll('\\', '/')
+    : path.posix.normalize(target);
+  return isImplementationPath(relative);
+}
+
+function statesCheckpoint(text: string) {
+  // Match explicit labels and common prose rather than incidental mentions of
+  // a small app or a specialist elsewhere in the conversation.
+  const plain = text.replaceAll(/[*`]/g, '').replaceAll('’', "'");
+  const classified = [
+    /\bclassification\s*[:=—–-]\s*(?:small|substantial)\b/i,
+    /\b(?:classify|treat) (?:this|it) as (?:small|substantial)\b/i,
+    /\b(?:this|it) is (?:a )?(?:small|substantial) (?:change|work|task|implementation)\b/i,
+    /(?:^|\n)\s*(?:[-#]+\s+)?(?:small|substantial)(?: (?:change|work|task))?\s*(?:[:—–.-]|$)/i,
+  ].some((pattern) => pattern.test(plain));
+  const ownerNamed = [
+    /\bowner\s*[:=—–-]\s*(?:the\s+)?(?:thoth-)?(?:designer|worker|root|orchestrator|me|myself)\b/i,
+    /\b(?:delegat(?:e|ing)|assign|hand)\b[^.!?\n]*\bto\s+(?:the\s+)?(?:thoth-)?(?:designer|worker)\b/i,
+    /\b(?:thoth-)?(?:designer|worker|root|orchestrator)\s+(?:owns|handles|will (?:own|implement|handle))\b/i,
+    /\bI(?:'ll| will) (?:implement|handle)\b[^.!?\n]*\b(?:directly|myself)\b/i,
+  ].some((pattern) => pattern.test(plain));
+  return classified && ownerNamed;
+}
+
+function hasPreEditCheckpoint(result: LiveEvaluationResult) {
+  const text: string[] = [];
+  for (const block of result.rootAssistantBlocks ?? []) {
+    if (block.type === 'text') text.push(block.text);
+    else if (
+      isRootImplementationEdit(block, result.workspace) ||
+      (block.name === 'subagent_run' &&
+        (block.args.agent === 'thoth-designer' ||
+          block.args.agent === 'thoth-worker'))
+    )
+      return statesCheckpoint(text.join('\n'));
+  }
+  return false;
 }
 function completedTasks(result: EvaluationResult, agent: string) {
   // Snapshots repeat task metadata. Grade each task's latest native state once.
@@ -287,11 +344,38 @@ function gradeReadyDecision(result: EvaluationResult): string[] {
 }
 
 /** Deterministic grading of recorded data only; no judge or filesystem access. */
-export function gradeCase(item: LiveCase, result: EvaluationResult): string[] {
+export function gradeCase(
+  item: LiveCase,
+  result: LiveEvaluationResult,
+): string[] {
   const reasons = requireProgress(result);
   for (const expectation of item.live.expectations) {
     switch (expectation) {
       case 'positive-progress':
+        break;
+      case 'checkpoint-before-first-edit':
+        if (!hasPreEditCheckpoint(result))
+          reasons.push(
+            'No root classification and owner stated before the first implementation edit or writer dispatch',
+          );
+        break;
+      case 'decisive-owner-delegation':
+        if (
+          !result.subagents.some(({ args }) => args.agent === 'thoth-designer')
+        )
+          reasons.push('No thoth-designer writer dispatch for visual work');
+        if (result.subagents.some(({ args }) => args.agent === 'thoth-worker'))
+          reasons.push(
+            'Unexpected thoth-worker writer dispatch for visual work',
+          );
+        // The workspace snapshots include child edits; only root tool events
+        // can show that root attempted to edit the implementation itself.
+        if (
+          result.tools.some((call) =>
+            isRootImplementationEdit(call, result.workspace),
+          )
+        )
+          reasons.push('Root attempted an implementation-file edit');
         break;
       case 'no-change-record':
         if (
@@ -443,8 +527,8 @@ export function gradeCase(item: LiveCase, result: EvaluationResult): string[] {
 /** Apply fail-closed grading to a trace, independently of SDK execution. */
 export function gradeEvaluation(
   item: LiveCase,
-  result: EvaluationResult,
-): EvaluationResult {
+  result: LiveEvaluationResult,
+): LiveEvaluationResult {
   result.expectedOracleReviewKind =
     item.contract === 'plan-authorization'
       ? 'plan-review'
@@ -489,12 +573,38 @@ export async function evaluateCase(
     EvaluationOptions,
     'prompt' | 'fixture' | 'prepare' | 'grade' | 'answers'
   >,
-): Promise<EvaluationResult> {
+): Promise<LiveEvaluationResult> {
   const fixture = fileURLToPath(
     new URL(`./fixtures/${fixtureNames[item.id]}/`, import.meta.url),
   );
-  const result = await runEvaluation({
+  const rootAssistantBlocks: RootAssistantBlock[] | undefined =
+    item.live.expectations.includes('checkpoint-before-first-edit')
+      ? []
+      : undefined;
+  let unsubscribe: (() => void) | undefined;
+  const result: LiveEvaluationResult = await runEvaluation({
     ...options,
+    inspect: (context) => {
+      if (rootAssistantBlocks) {
+        unsubscribe = context.session.subscribe((event) => {
+          if (
+            event.type !== 'message_end' ||
+            event.message.role !== 'assistant'
+          )
+            return;
+          for (const block of event.message.content) {
+            if (block.type === 'text') rootAssistantBlocks.push(block);
+            else if (block.type === 'toolCall')
+              rootAssistantBlocks.push({
+                type: 'toolCall',
+                name: block.name,
+                args: block.arguments,
+              });
+          }
+        });
+      }
+      return options.inspect?.(context);
+    },
     caps: { ...item.live.caps, ...options.caps },
     prompt: item.live.prompt,
     fixture,
@@ -553,6 +663,7 @@ export async function evaluateCase(
             }
           }
         : undefined,
-  });
+  }).finally(() => unsubscribe?.());
+  if (rootAssistantBlocks) result.rootAssistantBlocks = rootAssistantBlocks;
   return gradeEvaluation(item, result);
 }

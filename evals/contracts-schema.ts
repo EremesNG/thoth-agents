@@ -61,6 +61,8 @@ const common = {
             'delegated-memory-scope',
             'oracle-forwarded-skills',
             'designer-project-skill',
+            'checkpoint-before-first-edit',
+            'decisive-owner-delegation',
           ]),
         )
         .min(1),

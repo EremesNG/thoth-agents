@@ -3,8 +3,8 @@
   "owner": "thoth-agents",
   "files": {
     "agents/thoth-explorer.md": "99578919b9d36270166a2dff3b9c5405b1d8a4dde4e212b1f94cb1c1fe3873c2",
-    "agents/thoth-oracle.md": "45eaa9eeddea420ce78f6b25c6bd6d9002993f9444f8f380e4d8f994b67e7cf1",
-    "agents/thoth-designer.md": "d117d1cf3a9f52f558daca587222f3815395c9b1504d1c4c88ee0b9022b89ade",
-    "agents/thoth-worker.md": "f722dea9dc2ae64d5d4576a70cef0cc3cd33689f68facd9f37d76fc0eef9caff"
+    "agents/thoth-oracle.md": "99f4081807f35a3e9fc16af2ad71baa06dab026f9c21f4ac38a3829672b760be",
+    "agents/thoth-designer.md": "068330ad9056ae9738c2c5dd8dac84439b5fbabb27d858ac6b589934dda2e678",
+    "agents/thoth-worker.md": "2c4db8b426848f5ff62e292873a9a31e3b2f6b568b3c8ebc7c351a378f70d32a"
   }
 }

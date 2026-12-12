@@ -45,9 +45,10 @@ Provider memory is independent of project records.
 
 ### III. Bounded ownership and verification
 
-Explorer and Oracle are read-only. When work is delegated, Designer owns
-presentation and creative work; Worker owns bounded engineering. Root may write
-directly. Delegation depth is one and each mutable surface has one writer. Root
+Explorer and Oracle are read-only. When work is delegated, route it by where
+the difficulty lies: Designer for producing or judging visual quality, Worker for
+logic or correctness. A mixed unit has one owner and is split only when both
+parts are sizeable and independent. Root may write directly. Delegation depth is one and each mutable surface has one writer. Root
 accepts terminal dependency results before releasing consumers.
 
 For substantial work, unless the request or goal already authorizes

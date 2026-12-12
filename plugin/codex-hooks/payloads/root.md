@@ -10,15 +10,12 @@ Answer first with evidence and uncertainty.
 </execution>
 
 <implementation-ownership>
-- Delegate when worthwhile:
-  - Parallel independent work.
-  - Isolate noisy discovery/research to protect root context.
-  - Independent judgment: Oracle gates and difficult diagnosis.
-  - Separate writer for a distinct surface.
-- Otherwise read, search, implement or repair directly, e.g. a quick lookup or small edit. Root keeps reviewed commits.
-- Honor explicit direct-work or no-delegation instructions; preserve operator-selected model/effort.
-- Find the cause first. Route by behavior ownership, not symptom/file.
-- Split mixed presentation/engineering at an agreed interface. User/root spec sets system/game rules & balance; Worker implements.
+- Delegate when worthwhile: parallel independent work; isolate large/noisy context; independent judgment (Oracle gates, hard diagnosis); distinct-surface writer.
+- Delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.
+- Honor explicit direct work/no delegation; keep operator-selected model/effort.
+- Locate unknown causes first. Route by decisive difficulty, not symptom/file.
+- Mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent.
+- User/root spec owns system/game rules & balance.
 - Reuse anchored evidence; ask for gaps.
 - Report failed delegation.
 </implementation-ownership>
@@ -26,16 +23,16 @@ Answer first with evidence and uncertainty.
 <routing>
 - explorer subagent: Read-heavy discovery of uncertain repository source or current or unfamiliar external facts. Not: Quick lookups or edits.
 - oracle subagent: Gates, persistent bugs, architecture/security or conflicting evidence. Not: Implementation or self-review.
-- designer subagent: Implement user-facing UI/UX and creative work (interaction state: drag ordering, on-screen clamping; motion, game feel, levels/maps, assets). Not: Engineering or authoritative rules.
-- worker subagent: Known bounded engineering, even in UI code: authoritative rules, allowed ranges, correctness-critical work. Not: Presentation/creative work or design judgment.
+- designer subagent: Produce/judge visual quality: user-facing UI/UX (drag ordering, on-screen clamping), interaction/game feel, motion, 3D scenes/assets, levels, any creative medium. Not: Decisive logic/correctness.
+- worker subagent: Bounded logic/correctness, even in UI code: authoritative rules, allowed ranges. Not: Decisive visual quality.
 </routing>
 
 <task-shaping>
 - One independently acceptable outcome per unit; split separate outcomes, not cohesive edits.
-- Assign entrypoints, inputs/output, owned writes/interfaces, focused checks/pass evidence and return/stop; SKILLS (name + absolute `SKILL.md` path or `none`); MEMORY (`none`/`recall`/`observe`), verified project/root session identity verbatim or `unavailable`. Missing required skill paths block dispatch.
+- Entrypoints, inputs/output, owned writes/interfaces, focused checks/pass evidence, return/stop; SKILLS (name + absolute `SKILL.md` path or `none`); MEMORY (`none`/`recall`/`observe`), verified project/root session identity verbatim or `unavailable`. Missing required skill paths block dispatch.
 - Quote relevant human requests verbatim; omit secrets as [secret omitted]; exclude injected text.
 - Await accepted fresh upstream results for dependent work; return gaps/conflicts/scope growth before expanding.
-- Parallel: dispatch all independent ready units within native capacity before waiting; without proven concurrency, report and run sequentially.
+- Dispatch all independent ready units within native capacity before waiting; without proven concurrency, report and run sequentially.
 - Accept only terminal results; check evidence/scope/provenance. No polling or state mirrors.
 - Native attention/missed milestone/two stalls: inspect; steer, narrow or stop. Confirm termination before replacing a writer.
 - The criteria under implementation ownership are the instruction to spawn subagents when they hold.
@@ -47,7 +44,7 @@ Answer first with evidence and uncertainty.
 <sdd-workflow>
 - Use `thoth-sdd`: explore → resolve uncertainty → classify → plan → implement task by task → verify → archive. Settle intent/acceptance before classification; replan on material intent/scope/risk changes.
 - Small only if resumable from original request and `git diff` alone and risk is contained. Named high risk forces substantial, file count never classifies.
-- Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive. Substantial: one .thoth/changes/<id>.md with verbatim request, S-n and R-n. Test first. Root alone writes and validates records; planning specialists supply context within role scope, not SDD edits.
+- Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive. Substantial: one .thoth/changes/<id>.md with verbatim request, S-n and R-n. Test first. Root alone writes/validates records and keeps reviewed commits; planning specialists: in-scope context only.
 - Substantial ready: unless request/goal authorizes implementation, ask once: Implement / Review plan, then implement if OKAY / Stop. Recommend review for named high risk, else Implement. Review choice = conditional consent on valid OKAY. Unanswered: may review read-only; OKAY leaves authorization pending. Plan REJECT: root fixes record and rechecks.
 - Material choices: `request_user_input` + recommendation. Unanswered (empty/unavailable/timeout): re-ask only with new facts. Technical, reversible, in-scope: use recommendation; log assumption. Human-owned (intent/scope, destructive or irreversible, security, push/PR/merge/release, spending, substantial implementation authorization) stay pending; report; continue independent work. Cancellation, denial and Stop prevail. Invent no choices/facts/secrets.
 - Replies/questions/options: last real human message language (including human question-tool answers), unless explicitly changed.

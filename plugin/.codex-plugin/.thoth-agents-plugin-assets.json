@@ -17,7 +17,7 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/designer.md",
       "reference": "./codex-hooks/payloads/designer.md",
-      "sha256": "sha256:635d902069735c5db28c71f414306d55c2df4ca2e91b71314786d9ee9b653ae5"
+      "sha256": "sha256:cd34002cc8d3e59f515895cee52c8cb87df5a63f830da71891ae3121ca364f87"
     },
     {
       "field": "hooks",
@@ -29,19 +29,19 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/oracle.md",
       "reference": "./codex-hooks/payloads/oracle.md",
-      "sha256": "sha256:ffb21bc87ce4e8e36926a335556f19bb69f93f2299b7742f7cd05d784cfeb2ee"
+      "sha256": "sha256:a55d51238745cfa2267b2f52fbbbf3785d55134a1a44da5b3d825f99e53b8b7f"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/root.md",
       "reference": "./codex-hooks/payloads/root.md",
-      "sha256": "sha256:2dbe979ecd6c93ec80e261585c968e4db04fd519f275c2d1d0efce1a2382a953"
+      "sha256": "sha256:0677be4a81569f9e43396dc7a633da2efbee57ac5b4440baa94f0a5f9aa68820"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/worker.md",
       "reference": "./codex-hooks/payloads/worker.md",
-      "sha256": "sha256:deb5137f9e8e3a30b29d201d701c3c27989da075d6abb93def95bc91abfb26ea"
+      "sha256": "sha256:d55fdcd2112f217dc3f1f2e9c3bc91c6526b44b0653c47fdec8f1d871eeea7e9"
     },
     {
       "field": "mcpServers",

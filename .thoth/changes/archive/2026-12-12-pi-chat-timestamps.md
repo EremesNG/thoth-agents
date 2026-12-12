@@ -124,10 +124,87 @@ case-sensitive `## Authorization` heading.
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS: the remaining R-1/S-4 collision and eviction finding is resolved. No blocking regression was found in the repair diff.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "git",
+      "locator": "e2c5d16c..9fb66847",
+      "claim": "Inspected the three-file repair diff, confirmed clean HEAD 9fb66847 and independently matched the record-prefix SHA-256.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "test",
+      "locator": "pi-packages/pi-thoth-theme/src/index.test.ts:926",
+      "claim": "All 17 selected Vitest tests passed, including provenance, retained footers, narrow-width fitting and persisted tool renderers.",
+      "basis": "observed",
+      "uncertainty": "Focused selection; unrelated tests were not rerun."
+    },
+    {
+      "id": "E3",
+      "kind": "runtime-probe",
+      "locator": "src/render-kit/index.ts:305-327,407-414",
+      "claim": "Repeated both prior counterexamples with Pi 1.10. Disabled and unresolved lookalike footers retained producer dates. Retained stamped footers remained byte-identical through 1,100 intervening calls, preserving ctrl+o at width 28 with and without repeated context.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E4",
+      "kind": "runtime-probe",
+      "locator": "src/render-kit/index.ts:231,305-385",
+      "claim": "Pi 1.10 measures the marker at zero cells and strips it from plain text. All 4,800 frame comparisons across widths 1–80, three icon modes, both timestamp lengths and five footer paths passed without overflow, partial stamps or changes to unstamped narrow rows.",
+      "basis": "observed",
+      "uncertainty": "Bounded rendering matrix using the real Pi dark theme."
+    }
+  ],
+  "verification": [
+    {
+      "check": "Frozen repair inputs and focused tests",
+      "method": "Git inspection, independent record hashing and targeted Vitest execution",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2"],
+      "reason": "Reviewed inputs match the assignment and all selected tests passed."
+    },
+    {
+      "check": "R-1/S-4 suffix provenance",
+      "method": "Repeat the identical-looking producer collision and retained-footer eviction reproductions",
+      "outcome": "pass",
+      "evidenceIds": ["E3"],
+      "reason": "Provenance travels with the generated suffix and no longer depends on shared history."
+    },
+    {
+      "check": "Repair-diff width and styling regressions",
+      "method": "Real Pi 1.10 marker measurements and comparative frame sweep",
+      "outcome": "pass",
+      "evidenceIds": ["E4"],
+      "reason": "The marker adds no visible width, and narrow frames preserve baseline rendering."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root: validate the gate result and proceed with archive-stage bookkeeping.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/pi-chat-timestamps.md",
+    "reviewedRecordSha256": "663fe681acfc87a496410ac230864de1a2e0b8f7908cc1daa53d5e415c68deb2"
+  }
+}
 ```
 
-- S-1: PENDING | check | evidence
+- S-1: PASS | theme vitest (src/index.test.ts chat timestamp transformer + tool timestamps) | format today/other day with seconds, persisted override, live memo stable across resize, live event time beats older equal entry, delayed summary expansion uses entry time, warmed-index refresh, tool entry preferred over tool_execution_start, appended call resolved without session_start; Oracle PASS on R-2
+- S-2: PASS | theme vitest (user border test) + Oracle R-1 sweeps | width-safe idempotent user border, narrow widths omit the time
+- S-3: PASS | theme vitest (assistant/custom/summary stamp, real pi-tui Markdown, streaming/thinking excluded, single registration surface list) | dim right-aligned trailing line
+- S-4: PASS | theme vitest (all built-ins + generic in frame/compact/line, footer sweeps 12–60 x 3 icon modes, provenance/eviction tests) + Oracle PASS (4,800-case frame sweep) | time in footer/compact tail, dropped whole before glyph/key, producer data preserved
+- S-5: PASS | theme vitest (config defaults, panel toggle/patch, live apply) | `timestamps.enabled` default true, `/thoth-theme` toggle applies live
+- S-6: PASS | README `Chat timestamps` section and CHANGELOG `[Unreleased]` Added entry | documents placement, format, setting, limitations
+- Checks: theme vitest 1853/1853, theme tsc, biome (theme) clean, root `pnpm run typecheck`, `pnpm run build`, `pnpm run test:pi-extensions` 19/19; repo-wide `pnpm run check:ci` fails only on untouched files (pi-contained-shell, pi-core, pi-junie-bridge; unchanged from 6e82c83d), reported as unrelated
 - Source: .thoth/specs/pi-ecosystem/spec.md | sha256:4c7ab325da770fec400f279f44ba94b7e82138a9a8b349baa5fdafe98fa59cd0
 
-**Archive**: PENDING
+**Archive**: READY

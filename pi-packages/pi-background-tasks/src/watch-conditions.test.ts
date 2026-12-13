@@ -13,7 +13,7 @@ registerTools({
   on() {},
   registerTool(tool: ToolDefinition) { tools.set(tool.name, tool); },
 } as unknown as ExtensionAPI);
-const watch = tools.get("bg_task_watch")!;
+const watch = tools.get("bg_tasks__watch")!;
 const pi = { sendUserMessage: async () => undefined } as unknown as ExtensionAPI;
 const origin = { cwd: process.cwd(), sessionId: "watch-condition-validation" };
 const validSuccess: Condition = { type: "exit_code", equals: 0 };

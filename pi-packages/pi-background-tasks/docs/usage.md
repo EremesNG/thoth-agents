@@ -2,7 +2,7 @@
 
 ## Spawn
 
-Use `bg_task_spawn` for a long-running command. Supply `command` and declare `shell:"bash"` (default) or `shell:"powershell"` with matching syntax, or use `shell:"none"` with `argv` for literal executable arguments. Boolean shell values are no longer accepted. Optional fields include `name`, `cwd`, `env`, `callback`, `timeout_seconds`, and `max_log_bytes`.
+Use `bg_tasks__spawn` for a long-running command. Supply `command` and declare `shell:"bash"` (default) or `shell:"powershell"` with matching syntax, or use `shell:"none"` with `argv` for literal executable arguments. Boolean shell values are no longer accepted. Optional fields include `name`, `cwd`, `env`, `callback`, `timeout_seconds`, and `max_log_bytes`.
 
 ```json
 {"name":"build","shell":"none","argv":["node","build.mjs"],"timeout_seconds":1800}
@@ -27,21 +27,21 @@ Persisted pre-enum metadata is normalized on reload: old `false` becomes `none`;
 
 ## Watch
 
-Use `bg_task_watch` for repeated checks. Supply a command plus `success_when`, and optionally `failure_when`, `interval_seconds`, `timeout_seconds`, and `blind_checks`. Conditions support exit codes, stdout/stderr substrings, and root-prefixed JSON paths (`$.status`, `$.steps[0].status`).
+Use `bg_tasks__watch` for repeated checks. Supply a command plus `success_when`, and optionally `failure_when`, `interval_seconds`, `timeout_seconds`, and `blind_checks`. Conditions support exit codes, stdout/stderr substrings, and root-prefixed JSON paths (`$.status`, `$.steps[0].status`).
 
 ```json
 {"shell":"none","argv":["node","health-check.mjs"],"interval_seconds":5,"success_when":{"type":"exit_code","equals":0}}
 ```
 
-Spawn and watch use the same shell contract and report the shell used. The first check is reported after at most 15 seconds. Cancelling that tool call stops waiting, not the watch; use `bg_task_stop` to cancel the job. Watch timeout defaults to 900 seconds; zero disables it. A broken check should exit nonzero rather than swallowing errors with `exit 0`. Repeated exit-zero checks with stderr and no matching condition are flagged as possibly blind; intentional stderr can be redirected or `blind_checks:0` used deliberately.
+Spawn and watch use the same shell contract and report the shell used. The first check is reported after at most 15 seconds. Cancelling that tool call stops waiting, not the watch; use `bg_tasks__stop` to cancel the job. Watch timeout defaults to 900 seconds; zero disables it. A broken check should exit nonzero rather than swallowing errors with `exit 0`. Repeated exit-zero checks with stderr and no matching condition are flagged as possibly blind; intentional stderr can be redirected or `blind_checks:0` used deliberately.
 
 ## Inspect and stop
 
-- `bg_task_list`: compact task rows, status filtering, caller-owned cursors.
-- `bg_task_status`: status, failures, decision, and progress; `verbose:true` returns bounded metadata with environment values omitted.
-- `bg_task_log`: compact trailing evidence; `raw:true` or `lines:0` pages retained log bytes.
-- `bg_task_stop`: cancel an owned task; `history:true` includes failure history in the result.
-- `bg_task_clear`: dismiss owned terminal tasks, optionally filtered by `status`, or one terminal task by `id` (ignoring `status`), without deleting history. Omitted or empty `status` means all terminal statuses; running tasks are never dismissed. `max_bytes` bounds missing-task and ownership diagnostics.
+- `bg_tasks__list`: compact task rows, status filtering, caller-owned cursors.
+- `bg_tasks__status`: status, failures, decision, and progress; `verbose:true` returns bounded metadata with environment values omitted.
+- `bg_tasks__log`: compact trailing evidence; `raw:true` or `lines:0` pages retained log bytes.
+- `bg_tasks__stop`: cancel an owned task; `history:true` includes failure history in the result.
+- `bg_tasks__clear`: dismiss owned terminal tasks, optionally filtered by `status`, or one terminal task by `id` (ignoring `status`), without deleting history. Omitted or empty `status` means all terminal statuses; running tasks are never dismissed. `max_bytes` bounds missing-task and ownership diagnostics.
 
 Use `max_bytes` for a UTF-8 output budget and `lines` for log tail rows; the old aliases `maxBytes`/`tail_lines` are not supported.
 

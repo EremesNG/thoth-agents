@@ -1,5 +1,5 @@
 import { makeNodeFixture } from "./helpers/node-fixture.js";
-// Tests for the AskAntigravity tool's catalog parsing and alias resolution.
+// Tests for the agy__ask tool's catalog parsing and alias resolution.
 //
 // agy prints TWO columns per line: "<slug>  <display label>". --model takes
 // only the slug (col 1); the label is display-only. Gemini and Claude split
@@ -325,9 +325,9 @@ async function registerTool(modelEntries: typeof entries = []): Promise<Register
 test("registers delegation in the discoverable Antigravity namespace", async () => {
 	const tool = await registerTool();
 	assert.equal(tool.exposure ?? "direct", "direct");
-	assert.equal(tool.namespace?.name, "antigravity");
+	assert.equal(tool.namespace?.name, "agy");
 	assert.match(tool.namespace?.description ?? "", /delegat.*web/i);
-	assert.match(tool.namespace?.instructions ?? "", /AskAntigravity/);
+	assert.match(tool.namespace?.instructions ?? "", /agy__ask/);
 });
 
 /** Fake agy that records its argv (NUL-delimited) and exits 0 with a stub answer. */

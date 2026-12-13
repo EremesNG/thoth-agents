@@ -26,7 +26,7 @@ function faultInjectedTree() { return fixture = fakeJobHelper(930001); }
 async function launchBlockedWatch(host: ReturnType<typeof lifecycleHost>, timeoutSeconds = 0, params: Record<string, unknown> = {}) {
   const controller = new AbortController();
   controller.abort(); // End only the tool's wait, not the watch poll.
-  const text = await host.execute("bg_task_watch", {
+  const text = await host.execute("bg_tasks__watch", {
     shell: "none" as const, argv: [process.execPath, "-e", "setInterval(() => {}, 10000)"],
     success_when: { type: "exit_code", equals: 0 }, timeout_seconds: timeoutSeconds, ...params,
   }, controller.signal);
@@ -42,7 +42,7 @@ describe("watch cleanup ownership after termination failure", () => {
     faultInjectedTree();
     const host=lifecycleHost("watch-helper-crash");
     await host.emit("session_start"); const id=await launchBlockedWatch(host);
-    await host.execute("bg_task_stop",{id});
+    await host.execute("bg_tasks__stop",{id});
     fixture.helper.kill(); // Actual transport failure; the client cannot query native emptiness.
     for(let retry=0;retry<2;retry++) {
       await expect(host.emit("session_shutdown","quit")).rejects.toThrow("cleanup failed");
@@ -197,12 +197,12 @@ describe("watch cleanup ownership after termination failure", () => {
     await host.emit("session_start");
     const id = await launchBlockedWatch(host);
 
-    await host.execute("bg_task_stop", { id });
+    await host.execute("bg_tasks__stop", { id });
     expect(await host.status(id)).toMatchObject({ status: "running", stopError: "TerminateJobObject: Access is denied" });
     expect([...live]).toEqual([930002]);
     expect(host.messages).toEqual([]);
 
-    await host.execute("bg_task_stop", { id });
+    await host.execute("bg_tasks__stop", { id });
     expect([...live]).toEqual([]);
     expect(await host.status(id)).toMatchObject({ status: "cancelled" });
     expect((await host.status(id)).stopError).toBeUndefined();

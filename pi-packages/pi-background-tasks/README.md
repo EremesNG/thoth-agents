@@ -1,6 +1,6 @@
 # @thoth-agents/pi-background-tasks
 
-Local shell/process jobs for Pi: spawn commands, poll watches, inspect logs and status, stop work, and receive completion callbacks without blocking the foreground turn. The standalone tools are: `bg_task_spawn`, `bg_task_watch`, `bg_task_list`, `bg_task_status`, `bg_task_log`, `bg_task_stop`, and `bg_task_clear`. The Work panel remains available in interactive sessions. Requires Node `>=22.19.0` and Pi SDK/TUI `>=1.5.0`.
+Local shell/process jobs for Pi: spawn commands, poll watches, inspect logs and status, stop work, and receive completion callbacks without blocking the foreground turn. The standalone tools are: `bg_tasks__spawn`, `bg_tasks__watch`, `bg_tasks__list`, `bg_tasks__status`, `bg_tasks__log`, `bg_tasks__stop`, and `bg_tasks__clear`. In codemode, call `tools.bg_tasks.<verb>(...)`, for example `tools.bg_tasks.list({})`. The Work panel remains available in interactive sessions. Requires Node `>=22.19.0` and Pi SDK/TUI `>=1.5.0`.
 
 ## Provenance
 
@@ -36,7 +36,7 @@ entry; workspace development builds it with `pnpm run build:pi-extensions`.
 }
 ```
 
-Pass this to `bg_task_spawn`. Prefer `shell:"none"` and `argv` for literal arguments: the executable runs directly, without shell parsing or MSYS argument rewriting. Commands should be long-running work, not short foreground checks.
+Pass this to `bg_tasks__spawn`. Prefer `shell:"none"` and `argv` for literal arguments: the executable runs directly, without shell parsing or MSYS argument rewriting. Commands should be long-running work, not short foreground checks.
 
 ### Declare the command shell
 
@@ -74,7 +74,7 @@ recovers earlier failures of that operation in the same session.
 actionable incidents; signals and timeouts are never expected. Both fields may
 be omitted or `null`.
 
-`bg_task_clear` dismisses all owned terminal tasks, optionally filtered by `status` (e.g. `["failed"]`), or one task with `id` (which overrides `status`); `all:true` permits another session's task only by ID. Omitted or empty `status` clears every owned terminal status. Running tasks must be stopped first; dismissal preserves history. `max_bytes` bounds missing-task and ownership diagnostics; `bg_task_stop` also accepts `history:true` for failure history in its result. Output controls use `max_bytes` and `lines` (not `maxBytes` or `tail_lines`). The former `bg_task`/`bg_status` action wrappers are no longer registered.
+`bg_tasks__clear` dismisses all owned terminal tasks, optionally filtered by `status` (e.g. `["failed"]`), or one task with `id` (which overrides `status`); `all:true` permits another session's task only by ID. Omitted or empty `status` clears every owned terminal status. Running tasks must be stopped first; dismissal preserves history. `max_bytes` bounds missing-task and ownership diagnostics; `bg_tasks__stop` also accepts `history:true` for failure history in its result. Output controls use `max_bytes` and `lines` (not `maxBytes` or `tail_lines`). The former `bg_task`/`bg_status` action wrappers are no longer registered.
 
 Output is paged with caller-owned, session-scoped `cursor` values: replay the
 same page/change notice or pass `nextCursor` to continue; callers are independent.

@@ -23,7 +23,7 @@ function register() {
 describe('registration hints', () => {
   it('discloses unverified paths once per command tool without version probes', () => {
     const tools = register();
-    for (const name of ['bg_task_spawn', 'bg_task_watch']) {
+    for (const name of ['bg_tasks__spawn', 'bg_tasks__watch']) {
       const tool = tools.get(name);
       expect(JSON.stringify(tool).match(/Shell candidates at registration/g)).toHaveLength(1);
       expect(tool.description).toContain('Shell candidates at registration (unverified; validated at launch): bash (/bin/bash); PowerShell candidate (/tools/pwsh); none (direct argv).');
@@ -35,11 +35,11 @@ describe('registration hints', () => {
   });
   it('reports missing paths as unavailable and refreshes hints on later registrations', () => {
     vi.mocked(existsSync).mockReturnValue(false);
-    expect(register().get('bg_task_spawn').description).toContain('powershell unavailable');
+    expect(register().get('bg_tasks__spawn').description).toContain('powershell unavailable');
     vi.mocked(existsSync).mockReturnValue(true);
-    expect(register().get('bg_task_spawn').description).toContain('PowerShell candidate (/tools/pwsh)');
+    expect(register().get('bg_tasks__spawn').description).toContain('PowerShell candidate (/tools/pwsh)');
     vi.mocked(getShellConfig).mockReturnValue({ shell: '/custom/bash', args: ['-c'] });
-    expect(register().get('bg_task_spawn').description).toContain('bash (/custom/bash)');
+    expect(register().get('bg_tasks__spawn').description).toContain('bash (/custom/bash)');
   });
   it('still probes each launch and rejects unsupported versions despite a registration hint', () => {
     register();
@@ -51,12 +51,12 @@ describe('registration hints', () => {
     vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: '{"edition":"Core","major":6}' } as ReturnType<typeof spawnSync>);
     expect(() => resolveShell('powershell')).toThrow(/Requested shell "powershell" is unavailable/);
     expect(spawnSync).toHaveBeenCalledTimes(4);
-    expect(register().get('bg_task_spawn').description).toContain('PowerShell candidate (/tools/pwsh)');
+    expect(register().get('bg_tasks__spawn').description).toContain('PowerShell candidate (/tools/pwsh)');
     expect(spawnSync).toHaveBeenCalledTimes(4);
   });
 });
 it('retains watch conditions, first-check reporting, and error-safe structured checks', () => {
-  const description = register().get('bg_task_watch').description;
+  const description = register().get('bg_tasks__watch').description;
   for (const guidance of ['success_when', 'failure_when', 'timeout', '15s', 'exit/tails', 'reports running', 'Never mask check errors', '`exit 0`', '`|| true`', 'non-zero exits escalate', 'Unknown/unparseable states must fail', 'Prefer structured output'])
     expect(description).toContain(guidance);
 });
@@ -64,6 +64,6 @@ describe.each(['win32', 'linux'] as const)('registration on %s', platform => {
   it('reports unsupported bash as unavailable without advertising sh/WSL', () => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue(platform);
     vi.mocked(getShellConfig).mockReturnValue({ shell: 'sh', args: ['-c'] });
-    expect(register().get('bg_task_spawn').description).toContain('bash unavailable');
+    expect(register().get('bg_tasks__spawn').description).toContain('bash unavailable');
   });
 });

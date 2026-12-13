@@ -233,7 +233,7 @@ describe("#359 blind watch checks", () => {
     // stdout is cut before stderr, newest lines kept first.
     expect(launch).not.toContain("STDOUT-OLD");
     expect(launch.indexOf("stderr tail")).toBeLessThan(launch.indexOf("stdout tail") === -1 ? Infinity : launch.indexOf("stdout tail"));
-    expect(launch).toMatch(/output lines? omitted; see bg_task_log/);
+    expect(launch).toMatch(/output lines? omitted; see bg_tasks__log/);
     const logLine = launch.split("\n").find((line) => line.startsWith("Log: "));
     if (logLine) expect(logLine).toBe(`Log: ${meta.logPath}`);
     else expect(launch).not.toContain("Log:");

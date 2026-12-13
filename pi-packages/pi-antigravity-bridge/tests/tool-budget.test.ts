@@ -42,7 +42,7 @@ async function withRegisteredTools(check: (tools: ToolDefinition<TObject>[]) => 
 
 test("opt-in tool definitions stay within their serialized size budget", async () => {
 	await withRegisteredTools((tools) => {
-		assert.deepEqual(tools.map(tool => tool.name), ["AskAntigravity", "antigravity"]);
+		assert.deepEqual(tools.map(tool => tool.name), ["agy__ask", "antigravity"]);
 		const lengths = tools.map(({ name, description, parameters, promptSnippet, promptGuidelines }) => ({
 			name,
 			chars: JSON.stringify({ name, description, parameters, promptSnippet, promptGuidelines }).length,
@@ -53,7 +53,7 @@ test("opt-in tool definitions stay within their serialized size budget", async (
 		assert.equal(tools[0].parameters.properties.effort, undefined, "thinking is the only effort-level parameter");
 		assert.equal(tools[0].exposure, "direct", "delegation must be reachable before session startup");
 		assert.equal(tools[0].defaultActive, true);
-		assert.equal(tools[0].namespace?.name, "antigravity");
+		assert.equal(tools[0].namespace?.name, "agy");
 	});
 });
 

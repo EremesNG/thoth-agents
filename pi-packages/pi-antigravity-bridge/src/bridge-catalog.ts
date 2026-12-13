@@ -19,10 +19,10 @@ const MAX_INFO_TOOLS_PER_CALL = 20;
 const PI_DEFAULT_TOOLS = new Set(["read", "bash", "edit", "write", "grep", "find", "ls"]);
 
 const BRIDGE_INTERNAL_TOOLS = new Set([
-	"AskAntigravity",
+	"agy__ask",
 	"antigravity",
-	"agy_web_search",
-	"agy_read_url",
+	"agy__web_search",
+	"agy__read_url",
 	POLL_TOOL_NAME,
 	NATIVE_APPROVAL_TOOL,
 	ACTIVATE_SKILL_TOOL_NAME,

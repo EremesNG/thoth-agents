@@ -55,7 +55,7 @@ const packages = {
     ],
   },
   'pi-askcodex': {
-    tool: 'AskCodex',
+    tool: 'codex__ask',
     assets: ['dist/launcher.cs', 'dist/launcher.ps1'],
   },
   'pi-contained-shell': {

@@ -231,10 +231,10 @@ it('restores tools when the override changes to direct on another session', () =
 
 it('removes all occasional tools after allowlist-driven registry refreshes', () => {
   const names = [
-    'bg_task_list',
-    'bg_task_log',
-    'bg_task_stop',
-    'bg_task_clear',
+    'bg_tasks__list',
+    'bg_tasks__log',
+    'bg_tasks__stop',
+    'bg_tasks__clear',
   ];
   const allowlist = new Set(['tool_search', 'read', ...names]);
   const h = host([...allowlist]);

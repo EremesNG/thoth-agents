@@ -71,7 +71,7 @@ export interface AskCodexDetails {
   errors: string[];
 }
 const DESCRIPTION =
-  "Delegate to the local OpenAI Codex harness: sandbox, web search, the user's MCP/skills/plugins, own tool loop. Computer Use on the user's real browser/native Windows apps requires Codex Desktop running.";
+  "codex__ask delegates to the local OpenAI Codex harness: sandbox, web search, the user's MCP/skills/plugins, own tool loop. Computer Use on the user's real browser/native Windows apps requires Codex Desktop running.";
 const preview = (text: string) =>
   text.slice(0, 1000).split('\n').slice(0, 6).join('\n');
 
@@ -86,13 +86,13 @@ export function registerAskCodexTool(
 ): void {
   if (!config.enabled) return;
   pi.registerTool({
-    name: 'AskCodex',
+    name: 'codex__ask',
     executionMode: 'sequential',
     namespace: {
-      name: 'askcodex',
+      name: 'codex',
       description: 'Local OpenAI Codex harness delegation and Computer Use.',
       instructions:
-        'Use AskCodex to delegate a self-contained task to the local Codex harness. Reuse the returned conversationId to continue. Plan: read-only shell sandbox, not MCP or Computer Use actions. Native-app Computer Use requires Codex Desktop running.',
+        'Use codex__ask (tools.codex.ask in codemode) to delegate a self-contained task to the local Codex harness. Reuse the returned conversationId to continue. Plan: read-only shell sandbox, not MCP or Computer Use actions. Native-app Computer Use requires Codex Desktop running.',
     },
     label: 'Ask Codex',
     renderShell: 'self',
@@ -476,7 +476,7 @@ export function registerAskCodexTool(
           ? answer
           : `${failure}${answer ? `\n\n${answer}` : ''}`) +
         (details.conversationId
-          ? `\n\nconversationId: ${details.conversationId} (pass this to AskCodex to continue)`
+          ? `\n\nconversationId: ${details.conversationId} (pass this to codex__ask to continue)`
           : '') +
         (details.warnings.length
           ? `\n\nNotes: ${details.warnings.join('\n')}`

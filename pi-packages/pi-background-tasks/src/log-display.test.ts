@@ -88,18 +88,18 @@ describe("background task log folded display", () => {
     } as any);
 
     const ctx = { cwd: "/tmp", sessionManager: { getSessionId: () => "s" } };
-    const result = await tools.bg_task_log.execute("tc", { id, lines: 18 }, undefined, undefined, ctx);
+    const result = await tools.bg_tasks__log.execute("tc", { id, lines: 18 }, undefined, undefined, ctx);
     const full = textOf(result);
     expect(full).toContain("log-line-18");
     expect(result.details?.kind).toBe("background-task-log-display");
 
-    const compact = plain(tools.bg_task_log.renderResult(result, { expanded: false }, theme, { keyText: () => 'ctrl+o' }).render(80));
+    const compact = plain(tools.bg_tasks__log.renderResult(result, { expanded: false }, theme, { keyText: () => 'ctrl+o' }).render(80));
     expect(compact).toContain("19 lines");
     expect(compact).toContain("to expand");
     expect(compact).toContain("Folded");
     expect(compact).not.toContain("log-line-18");
 
-    const expanded = plain(tools.bg_task_log.renderResult(result, { expanded: true }, theme).render(80));
+    const expanded = plain(tools.bg_tasks__log.renderResult(result, { expanded: true }, theme).render(80));
     expect(expanded).toContain("log-line-18");
   });
 
@@ -113,11 +113,11 @@ describe("background task log folded display", () => {
     } as any);
 
     const ctx = { cwd: "/tmp", sessionManager: { getSessionId: () => "s" } };
-    const result = await tools.bg_task_log.execute("tc", { id }, undefined, undefined, ctx);
+    const result = await tools.bg_tasks__log.execute("tc", { id }, undefined, undefined, ctx);
     expect(textOf(result)).toContain("log-line-09");
     expect(textOf(result)).toContain("log-line-18");
     expect(textOf(result)).not.toContain("log-line-08");
-    const compact = plain(tools.bg_task_log.renderResult(result, { expanded: false }, theme, { keyText: () => 'ctrl+o' }).render(80));
+    const compact = plain(tools.bg_tasks__log.renderResult(result, { expanded: false }, theme, { keyText: () => 'ctrl+o' }).render(80));
     expect(compact).toContain("log-line-09");
   });
 
@@ -131,13 +131,13 @@ describe("background task log folded display", () => {
     } as any);
 
     const ctx = { cwd: "/tmp", sessionManager: { getSessionId: () => "s" } };
-    const defaultText = textOf(await tools.bg_task_log.execute("tc", { id }, undefined, undefined, ctx));
+    const defaultText = textOf(await tools.bg_tasks__log.execute("tc", { id }, undefined, undefined, ctx));
     expect(defaultText).not.toContain("tail-line-01");
     expect(defaultText).not.toContain("tail-line-15");
     expect(defaultText).toContain("tail-line-16");
     expect(defaultText).toContain("tail-line-25");
 
-    const fullText = textOf(await tools.bg_task_log.execute("tc", { id, lines: 0 }, undefined, undefined, ctx));
+    const fullText = textOf(await tools.bg_tasks__log.execute("tc", { id, lines: 0 }, undefined, undefined, ctx));
     expect(fullText).toContain("tail-line-01");
     expect(fullText).toContain("tail-line-25");
   });

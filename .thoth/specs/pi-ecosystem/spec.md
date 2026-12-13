@@ -318,13 +318,13 @@ A Thoth Pi subagent child whose tool selection includes `codemode` registers Pi'
 
 ### Requirement: Codemode delegation boundary
 
-Thoth delegation controls, the child `ask_orchestrator` and `notify_orchestrator` tools and `ask_user_question` are `model-only` direct calls that codemode scripts cannot invoke, and root guidance directs batching only of script-callable work. Occasional first-party tools (`bg_task_list`, `bg_task_log`, `bg_task_stop`, `bg_task_clear`, `AskCodex`, `AskAntigravity`, `agy_web_search`, `agy_read_url`) MUST register in a package namespace with `deferred` exposure when the session has `codemode` or `tool_search` active and the `THOTH_AGENTS_PI_EXPOSURE` override is not `direct`, and MUST otherwise register as active `direct` tools; the installer MUST enable `tool_search` next to `codemode` unless the operator explicitly disabled it.
+Thoth delegation controls, the child `ask_orchestrator` and `notify_orchestrator` tools and `ask_user_question` are `model-only` direct calls that codemode scripts cannot invoke, and root guidance directs batching only of script-callable work. Every first-party tool registered in a package namespace MUST be named `<namespace>__<verb>` so codemode resolves `tools.<namespace>.<verb>`. Occasional first-party tools (`bg_tasks__list`, `bg_tasks__log`, `bg_tasks__stop`, `bg_tasks__clear`, `codex__ask`, `agy__ask`, `agy__web_search`, `agy__read_url`) MUST register in their package namespace with `deferred` exposure when the session has `codemode` or `tool_search` active and the `THOTH_AGENTS_PI_EXPOSURE` override is not `direct`, and MUST otherwise register as active `direct` tools; the installer MUST enable `tool_search` next to `codemode` unless the operator explicitly disabled it.
 
 #### Scenario: Codemode delegation boundary
 
-- **GIVEN** a Pi session where neither `codemode` nor `tool_search` is active
-- **WHEN** the session starts
-- **THEN** the occasional tools are declared directly to the model, and with either one active they are deferred
+- **GIVEN** a Pi session
+- **WHEN** it starts without `codemode` or `tool_search`, or with either active, and a codemode script calls `tools.bg_tasks.list({})`
+- **THEN** the occasional tools are declared directly in the first case and deferred in the second, and the script call reaches `bg_tasks__list`
 
 ### Requirement: Named Pi subagent model profiles
 
@@ -348,12 +348,12 @@ For ordinary inactivity, the pi-subagents inactivity watchdog MUST apply `stall_
 
 ### Requirement: AskCodex app-server delegation
 
-`@thoth-agents/pi-askcodex` MUST register an `AskCodex` tool, unless disabled by configuration, that delegates a task to the local Codex harness through `codex app-server` over stdio, resolving the binary from explicit configuration, then the Codex Desktop-bundled executable, then PATH with a warning; it MUST map `plan` to a read-only sandbox and `accept-edits` to workspace-write, return the final agent message, a continuation id that resumes the same Codex thread, token usage and every approval decision; it MUST answer Computer Use app elicitations by accepting allowlisted apps with session scope only, asking the user through Pi UI for other approvals when UI is available and declining them otherwise, never granting persistent approval; and it MUST interrupt the turn and terminate its own process tree on abort or timeout, except that on Windows without an available job launcher it terminates only the app-server leader as defined by AskCodex Windows job containment.
+`@thoth-agents/pi-askcodex` MUST register a `codex__ask` tool in namespace `codex`, unless disabled by configuration, that delegates a task to the local Codex harness through `codex app-server` over stdio, resolving the binary from explicit configuration, then the Codex Desktop-bundled executable, then PATH with a warning; it MUST map `plan` to a read-only sandbox and `accept-edits` to workspace-write, return the final agent message, a continuation id that resumes the same Codex thread, token usage and every approval decision; it MUST answer Computer Use app elicitations by accepting allowlisted apps with session scope only, asking the user through Pi UI for other approvals when UI is available and declining them otherwise, never granting persistent approval; and it MUST interrupt the turn and terminate its own process tree on abort or timeout, except that on Windows without an available job launcher it terminates only the app-server leader as defined by AskCodex Windows job containment.
 
 #### Scenario: AskCodex app-server delegation
 
 - **GIVEN** Codex Desktop running, `notepad.exe` allowlisted and no Pi UI
-- **WHEN** `AskCodex` asks Codex to type text into Notepad and Codex requests Computer Use approval for Notepad and later a command approval outside the sandbox
+- **WHEN** `codex__ask` asks Codex to type text into Notepad and Codex requests Computer Use approval for Notepad and later a command approval outside the sandbox
 - **THEN** the Notepad request is accepted with session persistence, the command approval is declined, both decisions appear in the result, and the result includes the final message and a continuation id
 
 ### Requirement: Shared Pi question service
@@ -418,7 +418,7 @@ On Windows `@thoth-agents/pi-antigravity-bridge` MUST launch every agy process t
 
 ### Requirement: Compact model-facing Pi tool definitions
 
-The in-repo Pi packages pi-background-tasks, pi-questions-user, pi-todo, pi-antigravity-bridge, pi-askcodex and pi-subagents MUST keep each package's serialized tool definitions (name, description, parameter schema, prompt snippet and guidelines) within a size budget enforced by a package test, state shared guidance once per tool, and declare no deprecated parameter aliases; pi-background-tasks MUST expose the standalone tools `bg_task_spawn`, `bg_task_watch`, `bg_task_list`, `bg_task_status`, `bg_task_log`, `bg_task_stop` and `bg_task_clear` and no action-wrapper tools, and MUST declare `bg_task_watch` conditions with one flat condition schema whose per-type fields are validated before launch; pi-antigravity-bridge MUST keep its `antigravity` replay wrapper active and executable while omitting its declaration from provider requests.
+The in-repo Pi packages pi-background-tasks, pi-questions-user, pi-todo, pi-antigravity-bridge, pi-askcodex and pi-subagents MUST keep each package's serialized tool definitions (name, description, parameter schema, prompt snippet and guidelines) within a size budget enforced by a package test, state shared guidance once per tool, and declare no deprecated parameter aliases; pi-background-tasks MUST expose the standalone tools `bg_tasks__spawn`, `bg_tasks__watch`, `bg_tasks__list`, `bg_tasks__status`, `bg_tasks__log`, `bg_tasks__stop` and `bg_tasks__clear` and no action-wrapper tools, and MUST declare `bg_tasks__watch` conditions with one flat condition schema whose per-type fields are validated before launch; pi-antigravity-bridge MUST keep its `antigravity` replay wrapper active and executable while omitting its declaration from provider requests.
 
 #### Scenario: Compact model-facing Pi tool definitions
 
@@ -964,4 +964,4 @@ The `@thoth-agents/pi-image-gen` package, an attributed Apache-2.0 fork of upstr
 
 - **GIVEN** the fork installed with a Gemini API key and a newly released Gemini image model absent from the catalog
 - **WHEN** the user runs `/image-gen setup` and selects that model, then asks for an image
-- **THEN** the picker lists the model as discovered next to catalog models, generation succeeds through the Gemini adapter, and when discovery fails the picker still lists the catalog with a diagnostic 
+- **THEN** the picker lists the model as discovered next to catalog models, generation succeeds through the Gemini adapter, and when discovery fails the picker still lists the catalog with a diagnostic

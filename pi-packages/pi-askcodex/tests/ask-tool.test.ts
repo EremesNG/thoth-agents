@@ -34,7 +34,7 @@ import type { ServerRequest } from '../src/protocol.js';
 it.each([
   'call',
   'result',
-])('AskCodex %s releases previous components', async (slot) => {
+])('codex__ask %s releases previous components', async (slot) => {
   const { renderCall, renderResult } = setup().tool;
   if (!renderCall || !renderResult) throw new Error('missing renderers');
   const state = {};
@@ -129,7 +129,7 @@ function setup(
     ctx,
   };
 }
-describe('AskCodex', () => {
+describe('codex__ask', () => {
   let provider: QuestionServiceHandle | undefined;
   afterEach(() => {
     provider?.withdraw();
@@ -456,16 +456,16 @@ describe('AskCodex', () => {
     });
   });
   it('registers by default but not when disabled', () => {
-    expect(setup().tool.name).toBe('AskCodex');
+    expect(setup().tool.name).toBe('codex__ask');
     expect(setup('normal', { enabled: false }).tool).toBeUndefined();
   });
   it('registers delegation in a discoverable Codex namespace', () => {
     expect(setup().tool).toMatchObject({
-      name: 'AskCodex',
+      name: 'codex__ask',
       namespace: {
-        name: 'askcodex',
+        name: 'codex',
         description: expect.stringMatching(/Codex.*delegat/i),
-        instructions: expect.stringContaining('AskCodex'),
+        instructions: expect.stringContaining('codex__ask'),
       },
     });
   });
@@ -543,15 +543,15 @@ describe('AskCodex', () => {
       on: (name: string, handler: (...args: any[]) => unknown) =>
         handlers.set(name, handler),
     } as unknown as ExtensionAPI);
-    expect(getPublishedToolDefinition('AskCodex')).toBeUndefined();
+    expect(getPublishedToolDefinition('codex__ask')).toBeUndefined();
     await handlers.get('session_start')?.({}, { hasUI: false });
-    expect(getPublishedToolDefinition('AskCodex')).toBeUndefined();
+    expect(getPublishedToolDefinition('codex__ask')).toBeUndefined();
     await handlers.get('session_start')?.({}, { hasUI: true });
-    expect(getPublishedToolDefinition('AskCodex')).toMatchObject({
-      name: 'AskCodex',
+    expect(getPublishedToolDefinition('codex__ask')).toMatchObject({
+      name: 'codex__ask',
     });
     await handlers.get('session_shutdown')?.({}, {});
-    expect(getPublishedToolDefinition('AskCodex')).toBeUndefined();
+    expect(getPublishedToolDefinition('codex__ask')).toBeUndefined();
   });
   it('does not spawn for an already aborted signal', async () => {
     const controller = new AbortController();

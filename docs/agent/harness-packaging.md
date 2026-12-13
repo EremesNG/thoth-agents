@@ -151,9 +151,9 @@
   reinstalling; older copies remain untouched and block completion with manual
   upgrade guidance, and ambiguous identity fails closed.
   Background jobs survive `/reload` of their session and stop on any other shutdown, including subagent teardown.
-  It registers only the standalone tools `bg_task_spawn`, `bg_task_watch`,
-  `bg_task_list`, `bg_task_status`, `bg_task_log`, `bg_task_stop` and
-  `bg_task_clear`; there are no action wrappers and no `maxBytes`/`tail_lines`
+  It registers only the standalone tools `bg_tasks__spawn`, `bg_tasks__watch`,
+  `bg_tasks__list`, `bg_tasks__status`, `bg_tasks__log`, `bg_tasks__stop` and
+  `bg_tasks__clear`; there are no action wrappers and no `maxBytes`/`tail_lines`
   aliases.
   `@thoth-agents/pi-contained-shell@>=0.1.0` is the tenth selected package
   (including the root). On Windows it replaces `bash` and `powershell` execution
@@ -260,11 +260,12 @@
   `enable_notify_orchestrator` flags and `disallowed_tools`; they are not checkboxes. The panel does not read runtime
   flags or edit denials.
   Generated defaults are explicit:
-  `read, bash, grep, find, ls, mem_recall, mem_get` for Oracle; Explorer adds
+  `read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get`
+  for Oracle; Explorer adds
   `codemode` and research tools (`mcp__context7`, `mcp`, `web_search`,
   `fetch_content`, `get_search_content`, `source_check`); Designer and Worker
-  add `edit, write` before the search tools. The only default memory
-  tools are `mem_recall` and `mem_get`. All omit `ask_user_question`, `todo` and
+  add `edit, write` before the search tools. All four roles grant only the
+  namespaced thoth-mem tools. All omit `ask_user_question`, `todo` and
   third-party delegation tools. Every enabled child receives `ask_orchestrator`
   regardless of selection form unless denied. Only Oracle's generated definition
   declares `disallowed_tools`, denying `ask_orchestrator` for independent judgment
@@ -395,8 +396,17 @@
   Pi agent sync replaces the retired `mcp__context7__query_docs` and
   `mcp__context7__resolve_library_id` grants in managed definitions with that
   proxy, once at the first Context7 entry, and backs up changed files. It leaves
-  user-owned definitions and explicit denials alone and skips migration if the
-  substitution would override an explicit denial.
+  user-owned definitions alone and skips the Context7 substitution if it would
+  override an explicit denial.
+- Managed Pi sync also updates `tools` and `disallowed_tools`: `bg_task_*`
+  becomes `bg_tasks__*`, `AskAntigravity` becomes `agy__ask`, the web tools
+  with the single-underscore `agy_` prefix become `agy__web_search` and
+  `agy__read_url`, and `AskCodex` becomes `codex__ask`. Sync replaces legacy
+  memory names in both lists with `thoth_mem__mem_recall` and
+  `thoth_mem__mem_get`. Denials migrate even when
+  a denial conflict blocks the Context7 substitution. Sync omits denied new or
+  replacement grants; if this would empty an explicit `tools` list, it leaves
+  the definition unchanged and reports a diagnostic.
 - Pi safely merges `session_resources: "lean"` and `enable_continue: false`
   into global `subagents.json` without replacing unrelated keys, including an
   operator's `lean_skills` choice; Thoth does not write that default. Detected
@@ -699,7 +709,7 @@ for the four `pi install` commands and authentication requirements.
 ## Pi AskCodex delegation
 
 `@thoth-agents/pi-askcodex` (`pi-packages/pi-askcodex`) is a manually installed
-`AskCodex` tool, not a model provider or installer-managed package. It delegates
+`codex__ask` tool, not a model provider or installer-managed package. It delegates
 to the user's local `codex app-server --stdio` harness. Start with the
 [package README](../../pi-packages/pi-askcodex/README.md) for installation,
 parameters, configuration, and troubleshooting; implementation and offline

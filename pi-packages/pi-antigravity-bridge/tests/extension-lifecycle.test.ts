@@ -934,7 +934,7 @@ test("/agy readonly toggles and reports the kill switch without starting agy", a
 	try {
 		await s.command("readonly on");
 		assert.equal(loadConfig().readOnly, true);
-		assert.match(s.notices.at(-1)!, /provider turns and AskAntigravity are REFUSED/);
+		assert.match(s.notices.at(-1)!, /provider turns and agy__ask are REFUSED/);
 		await s.command("readonly");
 		assert.match(s.notices.at(-1)!, /readOnly is on/);
 		await s.command("readonly off");

@@ -8,7 +8,7 @@ The provider ships two turn engines behind one contract (`TurnDriver`,
 `src/driver-types.ts`): the default **ACP engine** (bottom of this doc) and the
 **stream-json engine** (below). On stream-json, turns are fed over stdin; agy emits NDJSON events on stdout; the driver parses them and streams text into pi token by token. Conversation binding comes from the `init` event, tool steps arrive as typed events (no protobuf decoding), and token usage is live.
 
-Shared infrastructure: session binding (`sessions.json`), runtime config, the `AskAntigravity` tool, the MCP tool bridge surface, and the G1 context digest (off by default - see below). Discovery defaults to private per-instance names for root and children. Loading uses a fresh cached model catalog or awaits bounded discovery before registering both catalogs (stale cache/static fallback on failure); bridge startup is lazy and model-gated, and shutdown removes only acquired, unique descriptor-cache keys. See [BRIDGE-LIFECYCLE.md](./BRIDGE-LIFECYCLE.md).
+Shared infrastructure: session binding (`sessions.json`), runtime config, the `agy__ask` tool, the MCP tool bridge surface, and the G1 context digest (off by default - see below). Discovery defaults to private per-instance names for root and children. Loading uses a fresh cached model catalog or awaits bounded discovery before registering both catalogs (stale cache/static fallback on failure); bridge startup is lazy and model-gated, and shutdown removes only acquired, unique descriptor-cache keys. See [BRIDGE-LIFECYCLE.md](./BRIDGE-LIFECYCLE.md).
 
 ## Module map
 
@@ -19,15 +19,15 @@ src/driver.ts         stream-json driver: persistent agy process, turn serializa
 src/stream-events.ts  agy NDJSON event parser (init / step_update / result) + usage mapping onto pi's Usage
 src/native-tools.ts   maps agy read-only tool steps to real pi builtins (read/ls/grep/find) for native re-execution
 src/skills.ts         activate_skill bridge: exposes the pi Agent Skills catalog to agy, answered by the bridge directly
-src/discovery.ts      conversation-id binding for the AskAntigravity one-shot tool (agy -p never prints its conversation id)
+src/discovery.ts      conversation-id binding for the agy__ask one-shot tool (agy -p never prints its conversation id)
 src/models.ts         agy models -> pi Model projection (full catalog, per-model effort)
 src/sessions.ts       atomic JSON store: pi session -> agy conversation + watermark
 src/config.ts         persisted runtime config (engine + acp block, bridgeTools, digest, mode, model/thinking defaults)
 src/daily-log.ts      daily NDJSON support log (one file per day, 14-day retention, secret redaction, AGY_DEBUG verbose gate); fed by both drivers, the bridge, round-trips, /agy, and ask-tool
 src/redact.ts         redactText(): pattern-based secret scrubbing for free text, word-boundary anchored, applied where stderr tails and error strings leave their holders
-src/ask-tool.ts       the AskAntigravity one-shot delegation tool (model/thinking defaults)
+src/ask-tool.ts       the agy__ask one-shot delegation tool (model/thinking defaults)
 src/mcp-server.ts     MCP tool bridge server: ferries tools/list + tools/call; calls park in the provider round-trip. Also the approval park: POST /approval (ticket early-ack) + GET /approval/<id>, fail-closed on timeout/unwired/close
-src/mcp-registration.ts legacy-global compatibility: registers/unregisters unique stream-json entries in ~/.gemini/config/mcp_config.json and refcounts AskAntigravity suppression/healing; private mode only sweeps dead entries, never registers/suppresses/heals global bridges
+src/mcp-registration.ts legacy-global compatibility: registers/unregisters unique stream-json entries in ~/.gemini/config/mcp_config.json and refcounts agy__ask suppression/healing; private mode only sweeps dead entries, never registers/suppresses/heals global bridges
 src/approval-gate.ts  shadow tool factory (bash/write/edit): marker calls are ticket-verified approval round-trips, non-marker calls delegate; maps agy native tools onto the shadow surface
 src/approval-detect.ts third-party pi permission-extension detection; resolves approvals.gateMode auto (off until a gate extension exists)
 src/approval-hook.ts  merge-safe .agents/hooks.json staging (PreToolUse) + generated 0600 early-ack/poll hook script; staged timeout exceeds the park budget (hook timeouts soft-pass)

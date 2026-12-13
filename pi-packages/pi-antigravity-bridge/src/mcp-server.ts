@@ -2,7 +2,7 @@
 //
 // agy reads .agents/mcp_config.json from its --add-dir directories (verified),
 // NOT from cwd. So we write our config into a bridge-controlled dir and the
-// provider passes that dir as an EXTRA --add-dir. AskAntigravity omits it, so
+// provider passes that dir as an EXTRA --add-dir. agy__ask omits it, so
 // its agy starts plain. The user's global agy config is never touched.
 //
 // Hardening:
@@ -37,7 +37,7 @@ import { emitLifecycle } from "./lifecycle.js";
 
 /** Tools we do NOT expose to agy: it would just error (the provider is already
  *  antigravity, so the tool's own guard refuses; advertising it is noise). */
-const SKIP_CIRCULAR = new Set(["AskAntigravity"]);
+const SKIP_CIRCULAR = new Set(["agy__ask"]);
 
 const BRIDGE_MCP_KEY = "pi-antigravity-bridge";
 /** Shared-secret header every bridge request must carry. Exported: the ACP

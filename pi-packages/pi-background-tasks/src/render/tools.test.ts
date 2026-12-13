@@ -33,7 +33,7 @@ it('mounted background summaries resolve UI punctuation while the shared formatt
   expect(native).toBe(`run · ${'c'.repeat(60)}…`);
   const wideArgs = { command: '界'.repeat(61) };
   expect(summarizeArgs(wideArgs, { ui: true })).toBe(summarizeArgs(wideArgs));
-  const call = backgroundToolRenderers('bg_task_spawn').renderCall(args, {});
+  const call = backgroundToolRenderers('bg_tasks__spawn').renderCall(args, {});
   expect(strip(call.render(100))).toContain('run ·');
   token = registerRenderKit(
     createTestRenderKit({
@@ -51,7 +51,7 @@ it('mounted background summaries resolve UI punctuation while the shared formatt
 });
 
 it.each(['call', 'result'])('background %s releases previous components', async (slot) => {
-  const tool = backgroundToolRenderers('bg_task_log');
+  const tool = backgroundToolRenderers('bg_tasks__log');
   const state = {};
   const { latest, previous } = renderChain((lastComponent) => {
     const context = { state, lastComponent, isPartial: false };
@@ -64,22 +64,22 @@ it.each(['call', 'result'])('background %s releases previous components', async 
 });
 
 const TOOL_NAMES = [
-  'bg_task_spawn',
-  'bg_task_watch',
-  'bg_task_list',
-  'bg_task_status',
-  'bg_task_log',
-  'bg_task_stop',
-  'bg_task_clear',
+  'bg_tasks__spawn',
+  'bg_tasks__watch',
+  'bg_tasks__list',
+  'bg_tasks__status',
+  'bg_tasks__log',
+  'bg_tasks__stop',
+  'bg_tasks__clear',
 ];
 const ARGS: Record<string, Record<string, unknown>> = {
-  bg_task_spawn: { name: 'build', command: 'pnpm build' },
-  bg_task_watch: { command: 'gh pr checks' },
-  bg_task_list: { all: true },
-  bg_task_status: { id: 'bg_abc' },
-  bg_task_log: { id: 'bg_abc' },
-  bg_task_stop: { id: 'bg_abc' },
-  bg_task_clear: { id: 'bg_abc' },
+  bg_tasks__spawn: { name: 'build', command: 'pnpm build' },
+  bg_tasks__watch: { command: 'gh pr checks' },
+  bg_tasks__list: { all: true },
+  bg_tasks__status: { id: 'bg_abc' },
+  bg_tasks__log: { id: 'bg_abc' },
+  bg_tasks__stop: { id: 'bg_abc' },
+  bg_tasks__clear: { id: 'bg_abc' },
 };
 
 const tools: Record<string, any> = {};
@@ -214,7 +214,7 @@ it.each([
   };
   const create = () =>
     slot === 'call'
-      ? backgroundToolRenderers('bg_task_log').renderCall(
+      ? backgroundToolRenderers('bg_tasks__log').renderCall(
           { id: 'bg_abc' },
           theme,
           context,
@@ -242,7 +242,7 @@ it.each([
       : ['full log'];
   expect(lines).toEqual(
     slot === 'call'
-      ? ['╭─ bg_task_log bg_abc', '╰─ running']
+      ? ['╭─ bg_tasks__log bg_abc', '╰─ running']
       : [...body, '╰─ ✓'],
   );
   expect(component.render(100)).toBe(lines);
@@ -324,7 +324,7 @@ it.each([
   const card = vi.spyOn(kit, 'card');
   token = registerRenderKit(kit, {});
   const context = { state: {}, isPartial, executionStarted, isError };
-  const renderers = backgroundToolRenderers('bg_task_log');
+  const renderers = backgroundToolRenderers('bg_tasks__log');
   const call = renderers.renderCall({ id: 'bg_abc' }, {}, context);
   const result = renderers.renderResult(
     { content: [{ type: 'text', text: 'log' }] },
@@ -360,7 +360,7 @@ it('uses the plain footer and live render context when a legacy kit lacks toolFo
   token = registerRenderKit(kit, {});
   const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
   const context = { state: {}, executionStarted: true, isPartial: true };
-  const renderers = backgroundToolRenderers('bg_task_log');
+  const renderers = backgroundToolRenderers('bg_tasks__log');
   const call = renderers.renderCall({}, {}, context);
   expect(call.render(80).at(-1)).toBe('╰─ running · 0s');
   now.mockReturnValue(6500);
@@ -383,7 +383,7 @@ it('does not infer background-tool success before a result exists', () => {
   const kit = createTestRenderKit();
   const card = vi.spyOn(kit, 'card');
   token = registerRenderKit(kit, {});
-  const renderers = backgroundToolRenderers('bg_task_log');
+  const renderers = backgroundToolRenderers('bg_tasks__log');
   renderers.renderCall({}, {}, { state: {}, isPartial: false }).render(80);
   renderers.renderCall({}, {}).render(80);
   for (const [, options] of card.mock.calls) {
@@ -399,11 +399,11 @@ describe('KIT tool renderers', () => {
 
   it('shows a working indicator before a result exists', () => {
     const component = new ToolExecutionComponent(
-      'bg_task_spawn',
+      'bg_tasks__spawn',
       'tc',
-      ARGS.bg_task_spawn,
+      ARGS.bg_tasks__spawn,
       {},
-      tools.bg_task_spawn,
+      tools.bg_tasks__spawn,
       { requestRender() {} } as any,
       '/tmp',
     );
@@ -482,10 +482,10 @@ describe('KIT tool renderers', () => {
   }
 
   it('summarizes call arguments on one line', () => {
-    const text = strip(compose('bg_task_clear', 'ok').render(80));
-    expect(text).toMatch(/bg_task_clear.*bg_abc/);
-    expect(strip(compose('bg_task_spawn', 'ok').render(80))).toMatch(
-      /bg_task_spawn.*build.*pnpm build/,
+    const text = strip(compose('bg_tasks__clear', 'ok').render(80));
+    expect(text).toMatch(/bg_tasks__clear.*bg_abc/);
+    expect(strip(compose('bg_tasks__spawn', 'ok').render(80))).toMatch(
+      /bg_tasks__spawn.*build.*pnpm build/,
     );
   });
 
@@ -499,7 +499,7 @@ describe('KIT tool renderers', () => {
     };
     const collapsed = strip(
       compose(
-        'bg_task_log',
+        'bg_tasks__log',
         Array.from({ length: 20 }, (_, i) => `full-${i}`).join('\n'),
         { details },
       ).render(80),
@@ -509,7 +509,7 @@ describe('KIT tool renderers', () => {
     expect(collapsed).not.toContain('full-19');
     const expanded = strip(
       compose(
-        'bg_task_log',
+        'bg_tasks__log',
         Array.from({ length: 20 }, (_, i) => `full-${i}`).join('\n'),
         { details, expanded: true },
       ).render(80),

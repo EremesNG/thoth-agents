@@ -200,13 +200,13 @@ describe("registerWebTools", () => {
 	test("registers web tools in the discoverable Antigravity namespace with quota disclosures", () => {
 		const { api, registered } = fakePi();
 		registerWebTools(api, { bin: FIXTURE, cwd: tmp });
-		expect(registered.map((t) => t.name)).toEqual(["agy_web_search", "agy_read_url"]);
+		expect(registered.map((t) => t.name)).toEqual(["agy__web_search", "agy__read_url"]);
 		expect(registered[0].description).toContain("quota");
 		expect(registered[1].description).toContain("quota");
 		for (const tool of registered) {
 			expect(tool).toMatchObject({
 				namespace: {
-					name: "antigravity",
+					name: "agy",
 					description: expect.stringMatching(/web search.*URL/i),
 					instructions: expect.stringContaining(tool.name),
 				},

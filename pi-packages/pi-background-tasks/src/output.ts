@@ -71,7 +71,7 @@ export const DEFAULT_LOG_TAIL_ROWS = OUTPUT_PAGE_DEFAULTS.logLines;
 export const DEFAULT_LIST_ENTRIES = OUTPUT_PAGE_DEFAULTS.listEntries;
 const MAX_LIST_ENTRIES = 100;
 const STATUS_EXCERPT_ROWS = 3;
-/** Longest incident preview a list lead-in may show; the rest is on bg_task_status. */
+/** Longest incident preview a list lead-in may show; the rest is on bg_tasks__status. */
 const LIST_LEAD_PREVIEW_BYTES = 200;
 
 export type BackgroundOutputSurface = keyof typeof BACKGROUND_OUTPUT_BUDGET_BYTES;
@@ -154,7 +154,7 @@ function incidentSection(id: string, options: OutputOptions, state = failureStat
   return (budget) => formatIncidentSummary(state, {
     maxBytes: budget,
     resource,
-    retrieval: `pass as cursor to bg_task_status id=${id}`,
+    retrieval: `pass as cursor to bg_tasks__status id=${id}`,
     detail,
   }).text || undefined;
 }
@@ -467,11 +467,11 @@ function tailLines(text: string): string[] {
 function pendingFirstCheckText(check: FirstCheckPending): string {
   switch (check.pending) {
     case "aborted":
-      return "First check still running; stopped waiting because the tool call was cancelled. The watch continues in the background; check it later with bg_task_status.";
+      return "First check still running; stopped waiting because the tool call was cancelled. The watch continues in the background; check it later with bg_tasks__status.";
     case "suspended":
-      return "First check still running when the session shut down. The watch continues when its session resumes; check it later with bg_task_status.";
+      return "First check still running when the session shut down. The watch continues when its session resumes; check it later with bg_tasks__status.";
     default:
-      return `First check still running after ${formatDuration(Math.round(check.waitedMs / 1000) * 1000)}; the watch continues in the background. Check it later with bg_task_status.`;
+      return `First check still running after ${formatDuration(Math.round(check.waitedMs / 1000) * 1000)}; the watch continues in the background. Check it later with bg_tasks__status.`;
   }
 }
 
@@ -517,7 +517,7 @@ export function formatFirstWatchCheck(meta: BackgroundTaskMeta, check: FirstWatc
   }
   const omitted = (stderr.length - keptErr.length) + (stdout.length - keptOut.length);
   if (omitted > 0) {
-    const note = `(${omitted} output line${omitted === 1 ? "" : "s"} omitted; see bg_task_log)`;
+    const note = `(${omitted} output line${omitted === 1 ? "" : "s"} omitted; see bg_tasks__log)`;
     const text = `${render()}\n${note}`;
     if (utf8ByteLength(text) <= maxBytes) return text;
   }
@@ -571,7 +571,7 @@ function rawLogPage(meta: BackgroundTaskMeta, options: OutputOptions, cursor: st
 /**
  * A compact newest-rows excerpt. When earlier rows, older bytes, or a long
  * line's prefix are not shown, the page says so and its cursor starts a raw
- * page at the oldest retained byte (bg_task_log), so nothing is hidden.
+ * page at the oldest retained byte (bg_tasks__log), so nothing is hidden.
  */
 function excerptPage(meta: BackgroundTaskMeta, options: OutputOptions, log: LogRead, budget: number): VerbatimPage {
   const text = log.text || "(log is empty)";
@@ -595,7 +595,7 @@ function excerptPage(meta: BackgroundTaskMeta, options: OutputOptions, log: LogR
     hasMore: true,
     omittedBytes: Math.max(0, (log.totalBytes ?? 0) - shownBytes),
     nextCursor: start.nextCursor,
-    via: `pass to bg_task_log id=${meta.id}: raw pages from the oldest retained byte${rows}`,
+    via: `pass to bg_tasks__log id=${meta.id}: raw pages from the oldest retained byte${rows}`,
   };
 }
 
@@ -618,7 +618,7 @@ export function formatStatus(
   if (pageKind === "f") return formatLog(meta.id, { ...options, raw: true });
   if (pageKind === "t") return formatVerbose(meta, options);
   if (options.verbose) return formatVerbose(meta, options);
-  // A bg_task_list page cursor pages the list, not this task: say so rather than report it as a
+  // A bg_tasks__list page cursor pages the list, not this task: say so rather than report it as a
   // stale status cursor (#332).
   const listCursor = pageKind === "l";
   const state = failureStateFor(meta.id);
@@ -647,7 +647,7 @@ export function formatStatus(
   // Change/reset and read-gap facts are short and decision-relevant: they are
   // budgeted with the decision section, ahead of long incident rows.
   const changeFacts = [
-    ...(listCursor ? ["cursor ignored: it is a bg_task_list page cursor; pass it to bg_task_list, or pass this status's statusCursor here."] : []),
+    ...(listCursor ? ["cursor ignored: it is a bg_tasks__list page cursor; pass it to bg_tasks__list, or pass this status's statusCursor here."] : []),
     ...(revision.change === "failure" ? ["change=failure"] : []),
     ...(revision.reset ? [formatPageReset(revision.reset)] : []),
     ...(log.error ? [`log unreadable: ${oneLine(log.error, 200)}; cannot treat this as an empty healthy log.`] : []),
@@ -803,7 +803,7 @@ export function formatList(options: OutputOptions = {}): string {
   const listFailure = (budget: number): string | undefined => {
     const newest = failing[0];
     if (!newest) return undefined;
-    const count = `${withIncidents} task${withIncidents === 1 ? "" : "s"} with unresolved incidents; newest ${newest.id} has ${incidentsOf(newest.id)}. Full incidents: bg_task_status id=${newest.id}.`;
+    const count = `${withIncidents} task${withIncidents === 1 ? "" : "s"} with unresolved incidents; newest ${newest.id} has ${incidentsOf(newest.id)}. Full incidents: bg_tasks__status id=${newest.id}.`;
     const top = formatFailureLines(states.get(newest.id)!)[0] ?? "";
     // The lead-in is a pointer, not the incident page: at most a short preview.
     const room = Math.min(LIST_LEAD_PREVIEW_BYTES, budget - utf8ByteLength(count) - 1);

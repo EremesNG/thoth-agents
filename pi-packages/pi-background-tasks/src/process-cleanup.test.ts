@@ -36,7 +36,7 @@ describe("ordinary process cleanup ownership after termination failure", () => {
     const {live} = faultInjectedTree();
     const before = lifecycleHost("helper-unavailable-process"); hosts.push(before);
     await before.emit("session_start"); const id = await launchProcess(before);
-    await before.execute("bg_task_stop", {id});
+    await before.execute("bg_tasks__stop", {id});
     fixture.failHelper();
     await expect(before.emit("session_shutdown", "quit")).rejects.toThrow("cleanup failed");
     expect(await before.status(id)).toMatchObject({status:"running",stopError:expect.stringContaining("helper unavailable")});
@@ -128,12 +128,12 @@ describe("ordinary process cleanup ownership after termination failure", () => {
     await host.emit("session_start");
     const id = await launchProcess(host);
 
-    await host.execute("bg_task_stop", { id });
+    await host.execute("bg_tasks__stop", { id });
     expect(await host.status(id)).toMatchObject({ status: "running", stopError: expect.stringContaining("Access is denied") });
     expect([...live]).toEqual([940002]);
     expect((await host.status(id)).endedAt).toBeUndefined();
 
-    await host.execute("bg_task_stop", { id });
+    await host.execute("bg_tasks__stop", { id });
     expect([...live]).toEqual([]);
     expect(await host.status(id)).toMatchObject({ status: "cancelled" });
     expect((await host.status(id)).stopError).toBeUndefined();
@@ -146,7 +146,7 @@ describe("ordinary process cleanup ownership after termination failure", () => {
     await host.emit("session_start");
     const id = await launchProcess(host);
 
-    await host.execute("bg_task_stop", { id });
+    await host.execute("bg_tasks__stop", { id });
     child.emit("close", 1, null);
     await expect.poll(async () => (await host.status(id)).lastExitCode).toBe(1);
     expect(await host.status(id)).toMatchObject({ status: "running", lastExitCode: 1, lastSignal: null });
@@ -194,7 +194,7 @@ describe("ordinary process cleanup ownership after termination failure", () => {
     const before = lifecycleHost("failed-process-module-reload"); hosts.push(before);
     await before.emit("session_start");
     const id = await launchProcess(before);
-    await before.execute("bg_task_stop", { id });
+    await before.execute("bg_tasks__stop", { id });
     await before.emit("session_shutdown", "reload");
     vi.resetModules();
     const fresh = await import("./test-support/lifecycle-harness.js");

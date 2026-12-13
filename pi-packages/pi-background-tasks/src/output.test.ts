@@ -250,9 +250,9 @@ describe("background output budgets", () => {
     });
     recordFailure(meta, "failure_when", "failure condition matched", "poll", { category: "condition" });
     const tools = register();
-    const status = textOf(await tools.bg_task_status.execute("tc", { id: meta.id }, undefined, undefined, ctx));
-    const log = textOf(await tools.bg_task_log.execute("tc", { id: meta.id }, undefined, undefined, ctx));
-    const list = textOf(await tools.bg_task_list.execute("tc", {}, undefined, undefined, ctx));
+    const status = textOf(await tools.bg_tasks__status.execute("tc", { id: meta.id }, undefined, undefined, ctx));
+    const log = textOf(await tools.bg_tasks__log.execute("tc", { id: meta.id }, undefined, undefined, ctx));
+    const list = textOf(await tools.bg_tasks__list.execute("tc", {}, undefined, undefined, ctx));
     expect(utf8ByteLength(status)).toBeLessThanOrEqual(1024);
     expect(utf8ByteLength(log)).toBeLessThanOrEqual(1024);
     expect(utf8ByteLength(list)).toBeLessThanOrEqual(1024);
@@ -378,26 +378,26 @@ describe("session scope", () => {
     const foreign = fixture({ name: "foreign", callbackOrigin: otherOrigin, startedAt: now });
     const unknown = fixture({ name: "unknown", callbackOrigin: undefined, startedAt: now });
     const tools = register();
-    const list = textOf(await tools.bg_task_list.execute("tc", {}, undefined, undefined, ctx));
+    const list = textOf(await tools.bg_tasks__list.execute("tc", {}, undefined, undefined, ctx));
     expect(list).toContain(ours.id);
     expect(list).not.toContain(foreign.id);
     expect(list).toMatch(/unavailable ownership/);
     expect(list).not.toMatch(new RegExp(`^${unknown.id} `));
 
-    const foreignStatus = textOf(await tools.bg_task_status.execute("tc", { id: foreign.id }, undefined, undefined, ctx));
+    const foreignStatus = textOf(await tools.bg_tasks__status.execute("tc", { id: foreign.id }, undefined, undefined, ctx));
     expect(foreignStatus).toContain("outside the current session scope");
     expect(foreignStatus).not.toContain("is succeeded");
     expect(foreignStatus).not.toMatch(/No background task found/);
 
-    const unknownStatus = textOf(await tools.bg_task_status.execute("tc", { id: unknown.id }, undefined, undefined, ctx));
+    const unknownStatus = textOf(await tools.bg_tasks__status.execute("tc", { id: unknown.id }, undefined, undefined, ctx));
     expect(unknownStatus).toContain("ownership is unavailable");
     expect(unknownStatus).not.toMatch(/No background task found/);
 
-    const allList = textOf(await tools.bg_task_list.execute("tc", { all: true, limit: 20 }, undefined, undefined, ctx));
+    const allList = textOf(await tools.bg_tasks__list.execute("tc", { all: true, limit: 20 }, undefined, undefined, ctx));
     expect(allList).toContain(ours.id);
     expect(allList).toContain(foreign.id);
 
-    const allStatus = textOf(await tools.bg_task_status.execute("tc", { id: foreign.id, all: true }, undefined, undefined, ctx));
+    const allStatus = textOf(await tools.bg_tasks__status.execute("tc", { id: foreign.id, all: true }, undefined, undefined, ctx));
     expect(allStatus).toContain(`Background task ${foreign.id} is succeeded`);
   });
 
@@ -438,9 +438,9 @@ describe("failure-only revisions and tool output assembly", () => {
       logLines: ["assembler-same"],
     });
     const tools = register();
-    const status = textOf(await tools.bg_task_status.execute("tc", { id: meta.id }, undefined, undefined, ctx));
+    const status = textOf(await tools.bg_tasks__status.execute("tc", { id: meta.id }, undefined, undefined, ctx));
     expect(status).toBe(formatStatus(inspectMeta(meta.id), { origin }));
-    const log = textOf(await tools.bg_task_log.execute("tc", { id: meta.id }, undefined, undefined, ctx));
+    const log = textOf(await tools.bg_tasks__log.execute("tc", { id: meta.id }, undefined, undefined, ctx));
     expect(log).toBe(formatLog(meta.id, { origin }));
   });
 
@@ -613,7 +613,7 @@ describe("quiet failure history", () => {
     expect(facts.failureRows).toBeUndefined();
     expect(facts.decision).toContain("No failures need action · 1 expected (history)");
     const tools = register();
-    const history = textOf(await tools.bg_task_status.execute("x", { id: meta.id, history: true }, undefined, undefined, { cwd: origin.cwd, sessionManager: { getSessionId: () => origin.sessionId } }));
+    const history = textOf(await tools.bg_tasks__status.execute("x", { id: meta.id, history: true }, undefined, undefined, { cwd: origin.cwd, sessionManager: { getSessionId: () => origin.sessionId } }));
     expect(history).toMatch(/History page of 1 failure observation/);
     expect(history).toMatch(/^Expected failure · .*declared expected\) · evidence: output\.log#exit$/m);
   });
@@ -623,7 +623,7 @@ describe("quiet failure history", () => {
       result: { reason: `process exited with code 1: ${"a long reason ".repeat(20)}` } });
     recordFailure(meta, "exit", "process exited with code 1 (declared expected)", "exit", { category: "exit", expected: true });
     const facts = formatCallbackFacts(meta);
-    const event = { source: "background-task" as const, id: meta.id, label: meta.id, status: "failed", detailTool: "bg_task_status" as const,
+    const event = { source: "background-task" as const, id: meta.id, label: meta.id, status: "failed", detailTool: "bg_tasks__status" as const,
       outcome: facts.outcome, decision: facts.decision, callback: true };
     let clipped = 0;
     for (let maxBytes = 200; maxBytes <= 1200; maxBytes += 10) {
@@ -681,14 +681,14 @@ describe("review regressions (#312)", () => {
     expect(second).toContain("poll failed again");
   });
 
-  it("pages lists past 100 tasks through bg_task_list", async () => {
+  it("pages lists past 100 tasks through bg_tasks__list", async () => {
     const base = Date.now() + 1_000_000;
     const ids = Array.from({ length: 105 }, (_, index) => fixture({ id: `bg_page_${String(index).padStart(3, "0")}_${base}`, startedAt: base + index }).id);
     const tools = register();
     const seen: string[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 30; page += 1) {
-      const tool = tools.bg_task_list;
+      const tool = tools.bg_tasks__list;
       const params = { cursor, limit: 25, max_bytes: 4096 };
       const text = textOf(await tool.execute("tc", params, undefined, undefined, ctx));
       expect(utf8ByteLength(text)).toBeLessThanOrEqual(4096);
@@ -704,14 +704,14 @@ describe("review regressions (#312)", () => {
     expect(seen.at(-1)).toBe(ids[0]);
   });
 
-  it("#332 a bg_task_list page cursor passed to status gets a clear note, not a stale status reset", () => {
+  it("#332 a bg_tasks__list page cursor passed to status gets a clear note, not a stale status reset", () => {
     for (let index = 0; index < 12; index += 1) fixture({ id: `bg_listcursor_${Date.now()}_${index}` });
     const listed = formatList({ origin, limit: 2 });
     const listCursor = listed.match(/nextCursor=(\S+)/)?.[1];
     expect(listCursor).toMatch(/^l1\./);
     const meta = fixture();
     const status = formatStatus(inspectMeta(meta.id), { origin, cursor: listCursor });
-    expect(status).toContain("cursor ignored: it is a bg_task_list page cursor");
+    expect(status).toContain("cursor ignored: it is a bg_tasks__list page cursor");
     expect(status).not.toContain("reset=stale-cursor");
   });
 
@@ -732,7 +732,7 @@ describe("review regressions (#312)", () => {
     const compact = formatLog(meta.id, { origin });
     expect(compact).toContain("line-49");
     expect(compact).not.toContain("line-39");
-    expect(compact).toMatch(/hasMore=true omittedBytes=\d+ nextCursor=\S+ \(pass to bg_task_log/);
+    expect(compact).toMatch(/hasMore=true omittedBytes=\d+ nextCursor=\S+ \(pass to bg_tasks__log/);
     expect(compact).toContain("40 earlier display row(s)");
     let cursor = compact.match(/nextCursor=(\S+)/)?.[1];
     let rebuilt = "";
@@ -750,7 +750,7 @@ describe("review regressions (#312)", () => {
   it("bounds verbose metadata to the requested page and pages the rest", async () => {
     const meta = fixture({ command: `echo ${"c".repeat(100_000)}`, env: { SECRET: "hidden" } });
     const tools = register();
-    const tool = tools.bg_task_status;
+    const tool = tools.bg_tasks__status;
     const pages: string[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 200; page += 1) {
@@ -793,17 +793,17 @@ describe("review regressions (#312)", () => {
     const meta = fixture({ logLines: ["LEGACY_EVIDENCE"], callbackOrigin: undefined, cwd: origin.cwd });
     const tools = register();
     const broken = { cwd: origin.cwd, sessionManager: { getSessionId: () => { throw new Error("session store offline"); } } };
-    const status = textOf(await tools.bg_task_status.execute("tc", { id: meta.id }, undefined, undefined, broken));
+    const status = textOf(await tools.bg_tasks__status.execute("tc", { id: meta.id }, undefined, undefined, broken));
     expect(status).toContain("current session identity is unavailable");
     expect(status).not.toContain("LEGACY_EVIDENCE");
-    const log = textOf(await tools.bg_task_log.execute("tc", { id: meta.id }, undefined, undefined, broken));
+    const log = textOf(await tools.bg_tasks__log.execute("tc", { id: meta.id }, undefined, undefined, broken));
     expect(log).not.toContain("LEGACY_EVIDENCE");
-    const list = textOf(await tools.bg_task_list.execute("tc", {}, undefined, undefined, broken));
+    const list = textOf(await tools.bg_tasks__list.execute("tc", {}, undefined, undefined, broken));
     expect(list).not.toContain(`${meta.id} `);
     expect(list).toMatch(/task\(s\) with unavailable ownership hidden/);
     expect(list).toContain("Current session identity is unavailable");
     expect(list).not.toContain("No background tasks found");
-    const override = textOf(await tools.bg_task_log.execute("tc", { id: meta.id, all: true }, undefined, undefined, broken));
+    const override = textOf(await tools.bg_tasks__log.execute("tc", { id: meta.id, all: true }, undefined, undefined, broken));
     expect(override).toContain("LEGACY_EVIDENCE");
   });
 
@@ -830,10 +830,10 @@ describe("review regressions (#312)", () => {
     const newest = inspectMeta(ids[20]!).meta!;
     recordFailure(newest, "deploy", `deploy failed ${"e".repeat(450)}`, "1", { category: "operation" });
     const tools = register();
-    const first = textOf(await tools.bg_task_list.execute("tc", {}, undefined, undefined, ctx));
+    const first = textOf(await tools.bg_tasks__list.execute("tc", {}, undefined, undefined, ctx));
     expect(utf8ByteLength(first)).toBeLessThanOrEqual(1024);
     expect(first).toMatch(new RegExp(`^${ids[20]} `, "m"));
-    expect(first).toContain(`Full incidents: bg_task_status id=${ids[20]}`);
+    expect(first).toContain(`Full incidents: bg_tasks__status id=${ids[20]}`);
     const seen = new Set<string>();
     let text = first;
     for (let page = 0; page < 30; page += 1) {
@@ -841,7 +841,7 @@ describe("review regressions (#312)", () => {
       if (!text.includes("hasMore=true")) break;
       const cursor = text.match(/nextCursor=(\S+)/)?.[1];
       expect(cursor, text).toBeTruthy();
-      const next = textOf(await tools.bg_task_list.execute("tc", { cursor }, undefined, undefined, ctx));
+      const next = textOf(await tools.bg_tasks__list.execute("tc", { cursor }, undefined, undefined, ctx));
       expect(next).not.toBe(text);
       text = next;
     }
@@ -869,12 +869,12 @@ describe("review regressions (#312)", () => {
     const ours = fixture({ logLines: ["OWN_SESSIONLESS"], callbackOrigin: { cwd: origin.cwd } });
     const tools = register();
     const sessionless = { cwd: origin.cwd, sessionManager: { getSessionId: () => undefined } };
-    const legacyLog = textOf(await tools.bg_task_log.execute("tc", { id: legacy.id }, undefined, undefined, sessionless));
+    const legacyLog = textOf(await tools.bg_tasks__log.execute("tc", { id: legacy.id }, undefined, undefined, sessionless));
     expect(legacyLog).not.toContain("LEGACY_NO_ORIGIN");
     expect(legacyLog).toContain("ownership is unavailable");
-    const ownLog = textOf(await tools.bg_task_log.execute("tc", { id: ours.id }, undefined, undefined, sessionless));
+    const ownLog = textOf(await tools.bg_tasks__log.execute("tc", { id: ours.id }, undefined, undefined, sessionless));
     expect(ownLog).toContain("OWN_SESSIONLESS");
-    const list = textOf(await tools.bg_task_list.execute("tc", { limit: 100, max_bytes: 4096 }, undefined, undefined, sessionless));
+    const list = textOf(await tools.bg_tasks__list.execute("tc", { limit: 100, max_bytes: 4096 }, undefined, undefined, sessionless));
     expect(list).not.toContain(`${legacy.id} `);
     expect(list).toContain(`${ours.id} `);
   });
@@ -885,7 +885,7 @@ describe("canonical output controls", () => {
     const lines = Array.from({ length: 30 }, (_, index) => `alias-line-${String(index + 1).padStart(2, "0")} ${"x".repeat(40)}`);
     const meta = fixture({ logLines: lines });
     const tools = register();
-    const tool = tools.bg_task_log;
+    const tool = tools.bg_tasks__log;
     const run = async (params: Record<string, unknown>) => textOf(await tool.execute("tc", { id: meta.id, ...params }, undefined, undefined, ctx));
     const canonical = await run({ lines: 3 });
     expect(canonical).toContain("newest 3 display rows");
@@ -902,18 +902,18 @@ describe("canonical output controls", () => {
     expect(await run({ maxBytes: 300 })).toBe(await run({}));
     const bothBytes = await run({ max_bytes: 300, maxBytes: 4096 });
     expect(bothBytes).toBe(small);
-    const list = textOf(await tools.bg_task_list.execute("tc", { max_bytes: 200 }, undefined, undefined, ctx));
+    const list = textOf(await tools.bg_tasks__list.execute("tc", { max_bytes: 200 }, undefined, undefined, ctx));
     expect(utf8ByteLength(list)).toBeLessThanOrEqual(200);
-    const status = textOf(await tools.bg_task_status.execute("tc", { id: meta.id, max_bytes: 400 }, undefined, undefined, ctx));
+    const status = textOf(await tools.bg_tasks__status.execute("tc", { id: meta.id, max_bytes: 400 }, undefined, undefined, ctx));
     expect(utf8ByteLength(status)).toBeLessThanOrEqual(400);
   });
 
   it("declares only canonical names in every read schema", () => {
     const tools = register();
-    for (const name of ["bg_task_list", "bg_task_status", "bg_task_log", "bg_task_stop"]) {
+    for (const name of ["bg_tasks__list", "bg_tasks__status", "bg_tasks__log", "bg_tasks__stop"]) {
       expect(tools[name].parameters.properties.max_bytes, name).toBeTruthy();
     }
-    expect(tools.bg_task_log.parameters.properties.lines).toBeTruthy();
+    expect(tools.bg_tasks__log.parameters.properties.lines).toBeTruthy();
     for (const tool of Object.values(tools) as any[]) {
       expect(tool.parameters.properties.maxBytes, tool.name).toBeUndefined();
       expect(tool.parameters.properties.tail_lines, tool.name).toBeUndefined();
@@ -926,11 +926,11 @@ describe("mutation ownership matches reads (#322)", () => {
   const foreignCtx = { cwd: origin.cwd, sessionManager: { getSessionId: () => otherOrigin.sessionId } };
   const unavailableCtx = { cwd: origin.cwd, sessionManager: { getSessionId: () => { throw new Error("session store offline"); } } };
 
-  it("refuses to stop a foreign-session or unverifiable task through bg_task_stop", async () => {
+  it("refuses to stop a foreign-session or unverifiable task through bg_tasks__stop", async () => {
     const foreign = fixture({ status: "running", endedAt: undefined, callbackOrigin: otherOrigin });
     const legacy = fixture({ status: "running", endedAt: undefined, callbackOrigin: undefined });
     const tools = register();
-    const tool = tools.bg_task_stop;
+    const tool = tools.bg_tasks__stop;
     const refused = textOf(await tool.execute("tc", { id: foreign.id }, undefined, undefined, ctx));
     expect(refused).toContain("outside the current session scope; not stopped");
     expect(refused).toContain("belongs to another session");
@@ -953,15 +953,15 @@ describe("mutation ownership matches reads (#322)", () => {
     const running = fixture({ status: "running", endedAt: undefined, callbackOrigin: scopedOrigin });
     const tools = register();
 
-    const filtered = textOf(await tools.bg_task_clear.execute("tc", { status: ["failed"] }, undefined, undefined, scopedCtx));
+    const filtered = textOf(await tools.bg_tasks__clear.execute("tc", { status: ["failed"] }, undefined, undefined, scopedCtx));
     expect(inspectMeta(failed.id).meta?.dismissedAt).toBeTypeOf("number");
     expect(inspectMeta(succeeded.id).meta?.dismissedAt).toBeUndefined();
     expect(inspectMeta(running.id).meta?.dismissedAt).toBeUndefined();
     expect(filtered).toBe("Dismissed 1 terminal background task matching failed.");
-    expect(tools.bg_task_clear.parameters.properties.status).toMatchObject({ type: "array", items: { type: "string" } });
-    expect(tools.bg_task_clear.parameters.required ?? []).not.toContain("status");
+    expect(tools.bg_tasks__clear.parameters.properties.status).toMatchObject({ type: "array", items: { type: "string" } });
+    expect(tools.bg_tasks__clear.parameters.required ?? []).not.toContain("status");
 
-    const unfiltered = textOf(await tools.bg_task_clear.execute("tc", unfilteredParams, undefined, undefined, scopedCtx));
+    const unfiltered = textOf(await tools.bg_tasks__clear.execute("tc", unfilteredParams, undefined, undefined, scopedCtx));
     expect(unfiltered).toBe("Dismissed 1 terminal background task.");
     expect(inspectMeta(succeeded.id).meta?.dismissedAt).toBeTypeOf("number");
     expect(inspectMeta(running.id).meta?.dismissedAt).toBeUndefined();
@@ -970,7 +970,7 @@ describe("mutation ownership matches reads (#322)", () => {
   it("publishes history inspection for stop results", async () => {
     const meta = fixture({ status: "failed", lastExitCode: 1 });
     recordFailure(meta, "exit", "declared expected exit for stop history", "exit", { category: "exit", expected: true });
-    const tool = register().bg_task_stop;
+    const tool = register().bg_tasks__stop;
     expect(tool.parameters.properties.history).toMatchObject({ type: "boolean" });
     expect(tool.parameters.required ?? []).not.toContain("history");
     const result = textOf(await tool.execute("tc", { id: meta.id, history: true }, undefined, undefined, ctx));
@@ -980,7 +980,7 @@ describe("mutation ownership matches reads (#322)", () => {
 
   it("publishes max_bytes for clear missing-task and ownership diagnostics", async () => {
     const foreign = fixture({ status: "failed", callbackOrigin: otherOrigin });
-    const tool = register().bg_task_clear;
+    const tool = register().bg_tasks__clear;
     expect(tool.parameters.properties.max_bytes).toMatchObject({ type: "number" });
     expect(tool.parameters.required ?? []).not.toContain("max_bytes");
     for (const id of [foreign.id, "bg_missing_clear_budget"]) {
@@ -995,20 +995,20 @@ describe("mutation ownership matches reads (#322)", () => {
     const foreign = fixture({ status: "failed", callbackOrigin: otherOrigin });
     const running = fixture({ status: "running", endedAt: undefined });
     const tools = register();
-    const refused = textOf(await tools.bg_task_clear.execute("tc", { id: foreign.id }, undefined, undefined, ctx));
+    const refused = textOf(await tools.bg_tasks__clear.execute("tc", { id: foreign.id }, undefined, undefined, ctx));
     expect(refused).toContain("not dismissed");
     expect(inspectMeta(foreign.id).meta?.dismissedAt).toBeUndefined();
-    const explicit = textOf(await tools.bg_task_clear.execute("tc", { id: foreign.id, all: true }, undefined, undefined, ctx));
+    const explicit = textOf(await tools.bg_tasks__clear.execute("tc", { id: foreign.id, all: true }, undefined, undefined, ctx));
     expect(explicit).toContain(`Dismissed terminal background task ${foreign.id}`);
     expect(inspectMeta(foreign.id).meta?.dismissedAt).toBeTypeOf("number");
-    const mine = textOf(await tools.bg_task_clear.execute("tc", { id: own.id, status: ["failed"] }, undefined, undefined, ctx));
+    const mine = textOf(await tools.bg_tasks__clear.execute("tc", { id: own.id, status: ["failed"] }, undefined, undefined, ctx));
     expect(mine).toContain(`Dismissed terminal background task ${own.id}`);
-    const live = textOf(await tools.bg_task_clear.execute("tc", { id: running.id }, undefined, undefined, ctx));
+    const live = textOf(await tools.bg_tasks__clear.execute("tc", { id: running.id }, undefined, undefined, ctx));
     expect(live).toContain("only terminal tasks can be dismissed");
     expect(inspectMeta(running.id).meta?.dismissedAt).toBeUndefined();
     // The owner's view: another session's task is still refused from that session too.
     const other = fixture({ status: "failed" });
-    const fromOther = textOf(await tools.bg_task_clear.execute("tc", { id: other.id }, undefined, undefined, foreignCtx));
+    const fromOther = textOf(await tools.bg_tasks__clear.execute("tc", { id: other.id }, undefined, undefined, foreignCtx));
     expect(fromOther).toContain("belongs to another session");
     expect(inspectMeta(other.id).meta?.dismissedAt).toBeUndefined();
   });
@@ -1020,31 +1020,31 @@ describe("mutation ownership matches reads (#322)", () => {
     const otherProcess = fixture({ status: "failed", cwd, callbackOrigin: { cwd }, spawnPid: process.pid + 100_000 });
     const tools = register();
     const caller = { cwd, sessionManager: { getSessionId: () => undefined } };
-    const cleared = textOf(await tools.bg_task_clear.execute("tc", {}, undefined, undefined, caller));
+    const cleared = textOf(await tools.bg_tasks__clear.execute("tc", {}, undefined, undefined, caller));
     expect(cleared).toContain("Dismissed 1 terminal background task.");
     expect(cleared).toContain("2 terminal tasks with unverifiable ownership were not dismissed");
     expect(inspectMeta(own.id).meta?.dismissedAt).toBeTypeOf("number");
     expect(inspectMeta(legacy.id).meta?.dismissedAt).toBeUndefined();
     expect(inspectMeta(otherProcess.id).meta?.dismissedAt).toBeUndefined();
     // Bulk clear never crosses scopes, even with all:true (stricter than reads).
-    const all = textOf(await tools.bg_task_clear.execute("tc", { all: true }, undefined, undefined, caller));
+    const all = textOf(await tools.bg_tasks__clear.execute("tc", { all: true }, undefined, undefined, caller));
     expect(all).toContain("Dismissed 0 terminal background tasks.");
     expect(inspectMeta(legacy.id).meta?.dismissedAt).toBeUndefined();
-    const unavailable = textOf(await tools.bg_task_clear.execute("tc", {}, undefined, undefined, unavailableCtx));
+    const unavailable = textOf(await tools.bg_tasks__clear.execute("tc", {}, undefined, undefined, unavailableCtx));
     expect(unavailable).toContain("Dismissed 0 terminal background tasks: the current session identity is unavailable");
   });
 });
 
 describe("status cursor delegation (#323)", () => {
-  it("continues a raw log page when bg_task_status receives a raw log cursor", async () => {
+  it("continues a raw log page when bg_tasks__status receives a raw log cursor", async () => {
     const lines = Array.from({ length: 200 }, (_, index) => `raw-line-${String(index).padStart(3, "0")}`);
     const meta = fixture({ logLines: lines });
     const tools = register();
-    const first = textOf(await tools.bg_task_log.execute("tc", { id: meta.id, lines: 0, max_bytes: 1024 }, undefined, undefined, ctx));
+    const first = textOf(await tools.bg_tasks__log.execute("tc", { id: meta.id, lines: 0, max_bytes: 1024 }, undefined, undefined, ctx));
     const cursor = first.match(/nextCursor=(p1\.\S+)/)?.[1];
     expect(cursor).toBeTruthy();
-    const viaLog = textOf(await tools.bg_task_log.execute("tc", { id: meta.id, cursor, max_bytes: 1024 }, undefined, undefined, ctx));
-    const tool = tools.bg_task_status;
+    const viaLog = textOf(await tools.bg_tasks__log.execute("tc", { id: meta.id, cursor, max_bytes: 1024 }, undefined, undefined, ctx));
+    const tool = tools.bg_tasks__status;
     const viaStatus = textOf(await tool.execute("tc", { id: meta.id, cursor, max_bytes: 1024 }, undefined, undefined, ctx));
     expect(viaStatus).not.toContain("reset=");
     expect(viaStatus).toBe(viaLog);
@@ -1056,11 +1056,11 @@ describe("status cursor delegation (#323)", () => {
   it("continues verbose metadata pages from a verbose cursor without verbose:true", async () => {
     const meta = fixture({ command: `echo ${"v".repeat(20_000)}` });
     const tools = register();
-    const first = textOf(await tools.bg_task_status.execute("tc", { id: meta.id, verbose: true, max_bytes: 2048 }, undefined, undefined, ctx));
+    const first = textOf(await tools.bg_tasks__status.execute("tc", { id: meta.id, verbose: true, max_bytes: 2048 }, undefined, undefined, ctx));
     const cursor = first.match(/nextCursor=(p1\.\S+)/)?.[1];
     expect(cursor).toBeTruthy();
-    const withFlag = textOf(await tools.bg_task_status.execute("tc", { id: meta.id, verbose: true, cursor, max_bytes: 2048 }, undefined, undefined, ctx));
-    const withoutFlag = textOf(await tools.bg_task_status.execute("tc", { id: meta.id, cursor, max_bytes: 2048 }, undefined, undefined, ctx));
+    const withFlag = textOf(await tools.bg_tasks__status.execute("tc", { id: meta.id, verbose: true, cursor, max_bytes: 2048 }, undefined, undefined, ctx));
+    const withoutFlag = textOf(await tools.bg_tasks__status.execute("tc", { id: meta.id, cursor, max_bytes: 2048 }, undefined, undefined, ctx));
     expect(withoutFlag).toBe(withFlag);
     expect(withoutFlag).not.toContain("reset=");
   });

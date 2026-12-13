@@ -32,8 +32,8 @@ export function getPiSpecialistDefaultTools(role: PiSpecialistRole): string[] {
     'grep',
     'find',
     'ls',
-    'mem_recall',
-    'mem_get',
+    'thoth_mem__mem_recall',
+    'thoth_mem__mem_get',
     ...(role === 'explorer' ? ['codemode', ...EXPLORER_RESEARCH_TOOLS] : []),
   ];
 }

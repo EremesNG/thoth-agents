@@ -14,7 +14,7 @@ Published user-scope installers MUST invoke `npx -y thoth-mem@>=0.7.0 setup <ope
 
 - **GIVEN** any supported harness using its published install source
 - **WHEN** its installation reaches provider setup
-- **THEN** user scope runs `npx -y thoth-mem@>=0.7.0 setup <harness> --json` and project scope runs the released thoth-mem project-scope setup for the same root, each with `--plan` only for dry-run, after thoth-agents-owned setup and required skills 
+- **THEN** user scope runs `npx -y thoth-mem@>=0.7.0 setup <harness> --json` and project scope runs the released thoth-mem project-scope setup for the same root, each with `--plan` only for dry-run, after thoth-agents-owned setup and required skills
 
 ### Requirement: Truthful provider outcome
 
@@ -68,7 +68,7 @@ Applying any valid OpenCode model configuration plan MUST materialize a complete
 
 - **GIVEN** the global active profile is `openai`
 - **WHEN** the user applies one edited role in user scope, or in project scope for `<root>`
-- **THEN** the profiles file of that scope activates `agents` and its `agents` profile contains the change plus every unchanged effective role, and a project-scope apply leaves the global profiles file byte-identical 
+- **THEN** the profiles file of that scope activates `agents` and its `agents` profile contains the change plus every unchanged effective role, and a project-scope apply leaves the global profiles file byte-identical
 
 ### Requirement: Materialize the complete effective roster
 
@@ -332,7 +332,7 @@ Complete Pi setup MUST install and verify pinned pi-web-access and pi-mcp-adapte
 
 - **GIVEN** a global MCP config with an unrelated server
 - **WHEN** complete Pi setup runs in user scope or in project scope
-- **THEN** context7 and grep entries are written to that scope's config, the unrelated server is unchanged, a project-scope run leaves the global MCP config byte-identical, and no Context7 extension package is requested 
+- **THEN** context7 and grep entries are written to that scope's config, the unrelated server is unchanged, a project-scope run leaves the global MCP config byte-identical, and no Context7 extension package is requested
 
 ### Requirement: Install selected Pi interaction and web extensions
 
@@ -432,7 +432,7 @@ Pi managed agent sync MUST replace the retired Context7 grants `mcp__context7__q
 
 - **GIVEN** isolated user config roots and a project directory
 - **WHEN** `thoth-agents install --agent=<claude-code|opencode|pi> --scope=project` is applied
-- **THEN** Thoth-owned state appears only under the project root and no Thoth-owned file under the user roots is created or modified 
+- **THEN** Thoth-owned state appears only under the project root and no Thoth-owned file under the user roots is created or modified
 
 ### Requirement: Codex is global-only
 
@@ -442,4 +442,14 @@ Codex operations MUST reject `--scope=project` before any plan or mutation with 
 
 - **GIVEN** any Codex operation
 - **WHEN** `--scope=project` is supplied
-- **THEN** the CLI exits non-zero with the global-only message and performs no mutation 
+- **THEN** the CLI exits non-zero with the global-only message and performs no mutation
+
+### Requirement: Migrate renamed Pi tool names in managed agents
+
+Pi managed agent sync MUST rewrite installed `tools` and `disallowed_tools` entries `bg_task_<verb>`, `AskAntigravity`, `agy_web_search`, `agy_read_url`, `AskCodex`, `mem_recall` and `mem_get` to `bg_tasks__<verb>`, `agy__ask`, `agy__web_search`, `agy__read_url`, `codex__ask`, `thoth_mem__mem_recall` and `thoth_mem__mem_get`. It MUST NOT duplicate entries or alter entries it does not migrate, and MUST omit a grant it replaces when an installed exact-name denial (after migration) names it. It MUST apply this denial migration even when the Context7 grant migration is skipped for a denial conflict, without introducing the Context7 proxy. It MUST write nothing for a definition whose explicit tool list would become empty, reporting a diagnostic instead. It MUST keep a backup of the previous file per the existing sync convention.
+
+#### Scenario: Migrate renamed Pi tool names in managed agents
+
+- **GIVEN** an installed managed worker with tools `read, mem_recall, mem_get, bg_task_list, custom_tool` and disallowed_tools `AskAntigravity, thoth_mem__mem_recall`
+- **WHEN** Pi install sync runs
+- **THEN** the tools become `read, thoth_mem__mem_get, bg_tasks__list, custom_tool`, the disallowed_tools become `agy__ask, thoth_mem__mem_recall`, and a backup of the previous file exists

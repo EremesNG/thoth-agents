@@ -159,7 +159,7 @@ describe("Background interaction through the pi-core host", () => {
         for (const line of host.panel.render(width)) expect(visibleWidth(line)).toBeLessThanOrEqual(width);
       }
     } finally {
-      await host.execute("bg_task_stop", { id });
+      await host.execute("bg_tasks__stop", { id });
       await host.emit("session_shutdown", "reload");
       rmSync(taskDir(id), { recursive: true, force: true });
     }

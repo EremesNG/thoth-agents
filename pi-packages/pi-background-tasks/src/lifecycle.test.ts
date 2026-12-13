@@ -42,7 +42,7 @@ describe("session-owned background work lifecycle", () => {
     `, marker, release];
     const controller = new AbortController(); controller.abort();
     const id = kind === "process" ? await host.spawn({ shell: "none" as const, argv }) :
-      (await host.execute("bg_task_watch", { shell: "none" as const, argv, timeout_seconds: 0,
+      (await host.execute("bg_tasks__watch", { shell: "none" as const, argv, timeout_seconds: 0,
         success_when: { type: "exit_code", equals: 0 } }, controller.signal)).match(/bg_[a-z0-9_]+/)![0];
     let pids: number[] = [];
     const live = (pid: number) => {
@@ -73,7 +73,7 @@ describe("session-owned background work lifecycle", () => {
       expect((await host.status(id)).status).toBe("cancelled");
       expect(pids.map(processExists)).toEqual([false, false]);
       expect(host.messages).toEqual([]);
-    } finally { await host.execute("bg_task_stop", { id }); }
+    } finally { await host.execute("bg_tasks__stop", { id }); }
   }, 20000);
 
   it("two concurrent origins keep independent scheduling and callbacks when one quits", async () => {
@@ -117,7 +117,7 @@ describe("session-owned background work lifecycle", () => {
     const directory = mkdtempSync(join(tmpdir(), "bg-blocked-reload-"));
     const marker = join(directory, "polls.jsonl");
     const controller = new AbortController();
-    const launch = before.execute("bg_task_watch", { shell: "none" as const, argv: [process.execPath, "-e", `
+    const launch = before.execute("bg_tasks__watch", { shell: "none" as const, argv: [process.execPath, "-e", `
       const child = require('node:child_process').spawn(process.execPath,
         ['-e', 'setInterval(() => {}, 10000)'], {stdio: 'inherit', windowsHide: true});
       require('node:fs').appendFileSync(process.argv[1], JSON.stringify([process.pid, child.pid]) + '\\n');
@@ -150,7 +150,7 @@ describe("session-owned background work lifecycle", () => {
     const marker = join(directory, "polls");
     const release = join(directory, "release");
     const pidFile = join(directory, "pid");
-    const launch = before.execute("bg_task_watch", { shell: "none" as const, argv: [process.execPath, "-e", `
+    const launch = before.execute("bg_tasks__watch", { shell: "none" as const, argv: [process.execPath, "-e", `
       const fs = require('node:fs'); fs.writeFileSync(process.argv[3], String(process.pid)); fs.appendFileSync(process.argv[1], 'poll\\n');
       const timer = setInterval(() => {
         if (fs.existsSync(process.argv[2])) { clearInterval(timer); console.log('ready'); }
@@ -185,7 +185,7 @@ describe("session-owned background work lifecycle", () => {
   it("ending a child does not suspend the root's running failure-attention state", async () => {
     const root = lifecycleHost("attention-root");
     await root.emit("session_start");
-    const launch = await root.execute("bg_task_watch", {shell: "none" as const,
+    const launch = await root.execute("bg_tasks__watch", {shell: "none" as const,
       argv: [process.execPath, "-e", "console.error('broken check'); process.exitCode = 7"],
       success_when: {type: "stdout_contains", value: "ready"}, interval_seconds: 60, timeout_seconds: 0});
     const id = launch.match(/bg_[a-z0-9_]+/)![0];
@@ -206,7 +206,7 @@ describe("session-owned background work lifecycle", () => {
     const before = lifecycleHost("overdue-poll-reload");
     await before.emit("session_start");
     const marker = join(mkdtempSync(join(tmpdir(), "bg-overdue-poll-")), "pid");
-    const launch = before.execute("bg_task_watch", {shell: "none" as const, argv: [process.execPath, "-e",
+    const launch = before.execute("bg_tasks__watch", {shell: "none" as const, argv: [process.execPath, "-e",
       "require('node:fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 10000)", marker],
       success_when: {type: "exit_code", equals: 0}, timeout_seconds: 120});
     let pid = 0;
@@ -284,7 +284,7 @@ describe("session-owned background work lifecycle", () => {
     await host.emit("session_start");
     const marker = join(mkdtempSync(join(tmpdir(), "bg-watch-abort-")), "pids.json");
     const controller = new AbortController();
-    const launch = host.execute("bg_task_watch", { shell: "none" as const, argv: [process.execPath, "-e", `
+    const launch = host.execute("bg_tasks__watch", { shell: "none" as const, argv: [process.execPath, "-e", `
       const child = require('node:child_process').spawn(process.execPath,
         ['-e', 'setInterval(() => {}, 10000)'], {stdio: 'inherit', windowsHide: true});
       require('node:fs').writeFileSync(process.argv[1], JSON.stringify([process.pid, child.pid]));
@@ -295,7 +295,7 @@ describe("session-owned background work lifecycle", () => {
     controller.abort();
     const id = (await launch).match(/bg_[a-z0-9_]+/)![0];
     try {
-      await host.execute("bg_task_stop", { id });
+      await host.execute("bg_tasks__stop", { id });
       expect(pids.map(processExists)).toEqual([false, false]);
       expect((await host.status(id)).status).toBe("cancelled");
     } finally {

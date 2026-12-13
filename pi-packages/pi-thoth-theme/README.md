@@ -300,7 +300,7 @@ content row plus that spacer.
 This covers theme built-ins (`bash`, PowerShell, `read`, `edit`, `write`, `ls`,
 `grep`, `find`, `codemode` and generic/MCP tools) and render-kit tool cards that
 opt in, including pi-todo and pi-subagents tools. It does not cover thoth-mem
-tools, AskCodex/AskAntigravity, `ask_user_question`, `bg_task_*`, or
+tools, `codex__ask`/`agy__ask`, `ask_user_question`, `bg_tasks__*`, or
 notification/message cards.
 
 For producers, pi-core's `RenderCardOptions` opts in with

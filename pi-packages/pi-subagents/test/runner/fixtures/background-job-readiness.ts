@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 
-// bg_task_spawn acknowledges queued work, not executing processes. Windows must
+// bg_tasks__spawn acknowledges queued work, not executing processes. Windows must
 // cold-start the PowerShell/Job Object helper, launch Node, then start a second
 // Node process. The previous 35s budget still expired on hosted Windows runners.
 export const FIXTURE_JOB_STARTUP_TIMEOUT_MS = 60_000;

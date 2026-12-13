@@ -4,6 +4,10 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- Renamed the seven background tools to `bg_tasks__spawn`, `bg_tasks__watch`, `bg_tasks__list`, `bg_tasks__status`, `bg_tasks__log`, `bg_tasks__stop` and `bg_tasks__clear`. In codemode use `tools.bg_tasks.<verb>(...)`.
+
 ## [0.8.6] - 2026-12-10
 
 ### Changed

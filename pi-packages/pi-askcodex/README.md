@@ -1,6 +1,6 @@
 # @thoth-agents/pi-askcodex
 
-The `AskCodex` delegation tool for [pi](https://github.com/earendil-works/pi), backed by the user's local Codex harness through `codex app-server --stdio`. **This is a tool, not a model provider**: it adds no models to `/model` and works alongside your current Pi provider.
+The `codex__ask` delegation tool for [pi](https://github.com/earendil-works/pi), backed by the user's local Codex harness through `codex app-server --stdio`. **This is a tool, not a model provider**: it adds no models to `/model` and works alongside your current Pi provider.
 
 Codex runs its own tool loop with its sandbox, configured MCP servers, skills, plugins, and optional web search. It can use the user's real browser and native Windows apps through Codex Computer Use. This package does not modify `~/.codex/config.toml` or Codex Desktop settings and has no `codex exec`/SDK fallback.
 
@@ -10,7 +10,7 @@ Codex runs its own tool loop with its sandbox, configured MCP servers, skills, p
 pi install npm:@thoth-agents/pi-askcodex
 ```
 
-Requires Pi `>=1.5.0`, Node `>=22.19.0`, and Codex Desktop installed with a working Codex login. Install this package manually; the Thoth installer does not manage it. `AskCodex` is enabled by default; set `enabled: false` to disable registration.
+Requires Pi `>=1.5.0`, Node `>=22.19.0`, and Codex Desktop installed with a working Codex login. Install this package manually; the Thoth installer does not manage it. `codex__ask` is enabled by default; set `enabled: false` to disable registration.
 
 - Prefer the **Desktop-bundled `codex.exe`**, not a standalone CLI install.
 - **Native-app Computer Use requires Codex Desktop running**.
@@ -52,7 +52,7 @@ All supported keys and defaults, cross-checked against `src/config.ts`:
 
 | Key | Default | Meaning / environment override |
 | --- | --- | --- |
-| `enabled` | `true` | Register `AskCodex`. `ASKCODEX_ENABLED` accepts `true`, `1`, `yes`, `on` or `false`, `0`, `no`, `off` (case-insensitive); unrecognized values use the file/default. |
+| `enabled` | `true` | Register `codex__ask`. `ASKCODEX_ENABLED` accepts `true`, `1`, `yes`, `on` or `false`, `0`, `no`, `off` (case-insensitive); unrecognized values use the file/default. |
 | `bin` | Unset | Native Codex executable path; `ASKCODEX_BIN` overrides it. See binary resolution above. |
 | `defaultModel` | Unset (Codex default) | Model id; overridden by `ASKCODEX_DEFAULT_MODEL`. |
 | `defaultEffort` | Unset (Codex default) | Reasoning effort; overridden by `ASKCODEX_DEFAULT_EFFORT`. Calls validate `minimal`, `low`, `medium`, `high`, or `xhigh`. |
@@ -64,9 +64,9 @@ All supported keys and defaults, cross-checked against `src/config.ts`:
 
 Only the four environment overrides listed above are supported. Per-call parameters override the corresponding configured defaults. Allowlisting is separate from the Codex shell sandbox; it does not grant command, file, or general permission approvals.
 
-## AskCodex tool
+## codex__ask tool
 
-`AskCodex` is registered with `deferred` exposure in the `askcodex` namespace. Discover and activate it with Pi's `tool_search`. In codemode, use `return await api("askcodex")` when available and pass any other lookups to the same call; otherwise use `searchTools()` and `describeTool()`. Invoke it in the script with `await tools.AskCodex(args)`. Namespace instructions include plan-mode safety guidance. UI sessions also publish its tool definition through pi-core.
+`codex__ask` is registered in the `codex` namespace. It is direct by default and deferred when `codemode` or `tool_search` is active unless `THOTH_AGENTS_PI_EXPOSURE=direct`. Discover deferred tools with `tool_search`. In codemode, use `return await api("codex")` when available and pass any other lookups to the same call; otherwise use `searchTools()` and `describeTool()`. Invoke it in the script with `await tools.codex.ask(args)`. Namespace instructions include plan-mode safety guidance. UI sessions also publish its tool definition through pi-core.
 
 Give Codex a self-contained task, including relevant paths and constraints. For example:
 
@@ -136,7 +136,7 @@ Continue the same Codex thread with a self-contained follow-up:
 {
   "prompt": "Recheck the validation gap you found; report only new evidence and do not edit.",
   "mode": "plan",
-  "conversationId": "<id returned by AskCodex>"
+  "conversationId": "<id returned by codex__ask>"
 }
 ```
 
@@ -156,7 +156,7 @@ Pi cancellation or timeout sends `turn/interrupt` when thread/turn ids are known
 
 | Symptom | Check / remedy |
 | --- | --- |
-| `AskCodex` is missing | Confirm package installation and that `enabled` / `ASKCODEX_ENABLED` has not disabled registration; reload Pi. This package does not add a provider/model. |
+| `codex__ask` is missing | Confirm package installation and that `enabled` / `ASKCODEX_ENABLED` has not disabled registration; reload Pi. This package does not add a provider/model. |
 | Executable not found, invalid path, or shim rejected | Install Codex Desktop; remove a stale override or set `ASKCODEX_BIN` to the real native executable, not `codex.cmd`/`codex.bat`. |
 | Native Computer Use unavailable | Start Codex Desktop and confirm Codex's Computer Use integration is configured. The best-effort probe checks the Codex app process (Store: `ChatGPT.exe` under `WindowsApps/OpenAI.Codex_*`), not CLI/helper processes. Inaccessible paths produce unknown, not a stopped-app warning; detection is not a capability guarantee. |
 | Blank screenshots, no typing, or read-only shell setup errors | Inspect `details.binary`; switch from a standalone PATH CLI to the Desktop-bundled executable. |

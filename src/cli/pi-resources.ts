@@ -7,7 +7,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { isSeq, parseDocument } from 'yaml';
+import { isNode, isSeq, parseDocument } from 'yaml';
 import { previousOpenAIPresets } from '../config/constants';
 import {
   formatRetiredResearchMigration,
@@ -35,6 +35,7 @@ import {
   type PiSpecialistToolOverrides,
   readPiSpecialistToolOverrides,
   replaceToolsField,
+  UnsafePiToolSequenceError,
 } from './pi-tool-config';
 
 export { RETIRED_PI_RESEARCH_NAME } from './pi-retired-tools';
@@ -319,6 +320,129 @@ function preserveOverrides(
   return { content: `${frontmatter}${next.slice(end)}`, blockedAdvancement };
 }
 
+const RENAMED_TOOLS = new Map([
+  ['bg_task_spawn', 'bg_tasks__spawn'],
+  ['bg_task_watch', 'bg_tasks__watch'],
+  ['bg_task_list', 'bg_tasks__list'],
+  ['bg_task_status', 'bg_tasks__status'],
+  ['bg_task_log', 'bg_tasks__log'],
+  ['bg_task_stop', 'bg_tasks__stop'],
+  ['bg_task_clear', 'bg_tasks__clear'],
+  ['AskAntigravity', 'agy__ask'],
+  ['agy_web_search', 'agy__web_search'],
+  ['agy_read_url', 'agy__read_url'],
+  ['AskCodex', 'codex__ask'],
+  ['mem_recall', 'thoth_mem__mem_recall'],
+  ['mem_get', 'thoth_mem__mem_get'],
+]);
+const MIGRATION_TARGETS = new Set(RENAMED_TOOLS.values());
+
+// Match Pi's parseInlineTools without changing unrelated operator spellings.
+function inlineToolName(token: string): string {
+  return token.trim().replace(/^['"]|['"]$/g, '');
+}
+
+function migrateToolNames(
+  names: readonly string[],
+  denied: readonly string[] = [],
+  installed: readonly string[] = [],
+  inline = false,
+): string[] {
+  const result = new Map<string, string>();
+  for (const token of names) {
+    const name = inline ? inlineToolName(token) : token;
+    const target = RENAMED_TOOLS.get(name) ?? name;
+    if (!MIGRATION_TARGETS.has(target)) {
+      result.set(token, token);
+      continue;
+    }
+    // A target already installed remains operator-owned, even if also denied.
+    if (name === target && installed.includes(token)) result.set(target, token);
+    else if (!denied.includes(target) && !result.has(target))
+      result.set(target, target);
+  }
+  return [...result.values()];
+}
+
+function replaceDenials(content: string, denials: string[]): string {
+  // A Context7 conflict retains the installed YAML (including block lists),
+  // rather than the canonical one-line fields produced by preserveOverrides.
+  const header = /^---\r?\n/.exec(content)?.[0] ?? '';
+  const source = content
+    .slice(header.length)
+    .split(/\r?\n---(?:\r?\n|$)/, 1)[0];
+  const node = parseDocument(source).get('disallowed_tools', true);
+  if (!isNode(node) || !node.range)
+    throw new Error('Missing disallowed_tools source range.');
+  const range = node.range;
+  const start = header.length + range[0];
+  const end = header.length + range[1];
+  const newline = content.slice(start, end).match(/\r?\n$/)?.[0] ?? '';
+  // Unlike a block sequence, a scalar on the following line must be
+  // indented beyond its key. The range begins at the first dash.
+  const indent = isSeq(node) && !node.flow ? '  ' : '';
+  const next =
+    content.slice(0, start) +
+    indent +
+    JSON.stringify(denials.join(', ')) +
+    newline +
+    content.slice(end);
+  if (
+    readPiSpecialistToolOverrides(next).disallowedTools?.join(', ') !==
+    denials.join(', ')
+  )
+    throw new Error('Cannot safely migrate disallowed_tools.');
+  return next;
+}
+
+// Mirror native parseInlineTools and sanitizeTools before an empty list
+// triggers defaults. Sequence entries are already literal tool names.
+function migrateGrants(
+  tools: readonly string[],
+  inline: boolean | undefined,
+  denied: readonly string[],
+  installed: readonly string[] | undefined,
+): string[] | undefined {
+  const grants = migrateToolNames(tools, denied, installed, inline);
+  const effective = grants.some((grant) => {
+    const name = inline ? inlineToolName(grant) : grant;
+    return name.length > 0 && !name.startsWith('subagent_');
+  });
+  return effective ? grants : undefined;
+}
+
+function migrateManagedTools(
+  content: string,
+  installed: PiSpecialistToolOverrides,
+): string | undefined {
+  const {
+    tools,
+    inlineTools,
+    disallowedTools = [],
+  } = readPiSpecialistToolOverrides(content, { managedSync: true });
+  const denied = migrateToolNames(disallowedTools);
+  // A Librarian merge must not mask the loss of every installed grant.
+  if (
+    installed.tools &&
+    !migrateGrants(
+      installed.tools,
+      installed.inlineTools,
+      denied,
+      installed.tools,
+    )
+  )
+    return undefined;
+  if (tools) {
+    const grants = migrateGrants(tools, inlineTools, denied, installed.tools);
+    if (!grants) return undefined;
+    if (grants.join(', ') !== tools.join(', '))
+      content = replaceToolsField(content, grants);
+  }
+  return denied.join(', ') === disallowedTools.join(', ')
+    ? content
+    : replaceDenials(content, denied);
+}
+
 function migrateContext7Grants(content: string): string {
   const { tools } = readPiSpecialistToolOverrides(content);
   if (!tools?.some((tool) => RETIRED_CONTEXT7_GRANTS.has(tool))) return content;
@@ -351,6 +475,27 @@ function findIntroducedContext7Denial(
   );
 }
 
+// Report the final names without changing the historical merge inputs.
+function migratedGrantNotice(
+  tools: readonly string[],
+  added: readonly string[],
+  blocked: readonly string[],
+  denied: readonly string[],
+) {
+  const present = new Set(migrateToolNames(tools));
+  const candidates = migrateToolNames(added).filter(
+    (tool) => !present.has(tool),
+  );
+  const granted = migrateToolNames(candidates, migrateToolNames(denied));
+  return {
+    added: granted,
+    blocked: migrateToolNames([
+      ...blocked,
+      ...candidates.filter((tool) => !granted.includes(tool)),
+    ]).filter((tool) => !present.has(tool)),
+  };
+}
+
 function planExplorerMigration(
   content: string,
   sources: readonly PiLibrarianSource[],
@@ -367,7 +512,9 @@ function planExplorerMigration(
       parseDocument(source).get(LIBRARIAN_MIGRATIONS_FIELD),
     ),
   );
-  const overrides = readPiSpecialistToolOverrides(content);
+  const overrides = readPiSpecialistToolOverrides(content, {
+    managedSync: true,
+  });
   const tools = [
     ...(overrides.tools ?? getPiSpecialistDefaultTools('explorer')),
   ];
@@ -380,17 +527,21 @@ function planExplorerMigration(
       item.grants,
       denied,
     );
-    tools.push(...added);
     ids.add(item.digest);
     notices.set(
       item.path,
       formatRetiredResearchMigration({
         path: item.path,
-        added,
-        blocked,
+        ...migratedGrantNotice(
+          overrides.inlineTools ? tools.map(inlineToolName) : tools,
+          added,
+          blocked,
+          denied,
+        ),
         restrictions: item.restrictions,
       }) + scopeNote,
     );
+    tools.push(...added);
   }
   if (notices.size === 0) return { content, notices };
   if (tools.length > originalLength && overrides.tools)
@@ -508,6 +659,7 @@ export function syncPiSpecialists(
           current === undefined
             ? {}
             : readPiSpecialistToolOverrides(current, {
+                managedSync: true,
                 expectedName: role === 'explorer' ? name : undefined,
               });
         let blockedAdvancement: string[] = [];
@@ -540,15 +692,24 @@ export function syncPiSpecialists(
         );
         if (context7Conflict) {
           diagnostics.push(
-            `Skipped Context7 tool grant migration (${target}): ${context7Conflict} is explicitly denied; introducing ${CONTEXT7_PROXY} would bypass the restriction. Definition preserved unchanged.`,
+            `Skipped Context7 tool grant migration (${target}): ${context7Conflict} is explicitly denied; introducing ${CONTEXT7_PROXY} would bypass the restriction.`,
+          );
+          if (current === undefined) continue;
+          content = current;
+        }
+        const migrated = migrateManagedTools(content, installed);
+        if (migrated === undefined) {
+          diagnostics.push(
+            `Preserved ${target} unchanged: omitting denied tool replacements would leave the explicit tools list empty.`,
           );
           continue;
         }
-        if (shadow)
+        content = migrated;
+        if (!context7Conflict && shadow)
           diagnostics.push(
             `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${shadow} shadows the managed global Explorer; retired definitions were preserved for retry.`,
           );
-        if (migration) {
+        if (!context7Conflict && migration) {
           notices = migration.notices;
           for (const item of librarianSources)
             if (item.live)
@@ -558,11 +719,15 @@ export function syncPiSpecialists(
                 edited: item.digest !== RETIRED_PI_RESEARCH_DIGEST,
               });
         }
-        if (blockedAdvancement.length > 0)
+        if (!context7Conflict && blockedAdvancement.length > 0)
           diagnostics.push(
             `${PI_EXPLORER_ADVANCEMENT_BLOCKED} (${target}): blocked grants: ${blockedAdvancement.join(', ')}.`,
           );
       } catch (error) {
+        if (error instanceof UnsafePiToolSequenceError) {
+          diagnostics.push(`Preserved ${target} unchanged: ${error.message}`);
+          continue;
+        }
         diagnostics.push(
           `Preserved ${name} unchanged because its tool, disallowed_tools, or skills override is malformed: ${error instanceof Error ? error.message : String(error)}. Fix the frontmatter explicitly before synchronizing this role.`,
         );

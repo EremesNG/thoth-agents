@@ -2,7 +2,7 @@ import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { expect, it } from 'vitest';
 import { registerAskCodexTool } from '../src/ask-tool.js';
 
-it('keeps the AskCodex definition within its activation size budget', () => {
+it('keeps the codex__ask definition within its activation size budget', () => {
   const tools: Pick<
     ToolDefinition,
     | 'name'
@@ -23,9 +23,9 @@ it('keeps the AskCodex definition within its activation size budget', () => {
       webSearch: 'disabled',
     },
   );
-  expect(tools.map(({ name }) => name)).toEqual(['AskCodex']);
+  expect(tools.map(({ name }) => name)).toEqual(['codex__ask']);
   expect(tools[0]).toMatchObject({
-    namespace: { name: 'askcodex' },
+    namespace: { name: 'codex' },
   });
 
   const size = tools.reduce(

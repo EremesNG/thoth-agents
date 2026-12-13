@@ -11,7 +11,7 @@ describe.skipIf(process.platform!=='win32')('PowerShell command jobs and watches
     // Registration saw normal pwsh; force the actual launch to Windows PowerShell.
     vi.stubEnv('PI_BACKGROUND_TASKS_PWSH', 'Z:/missing/pwsh.exe');
     for (const shell of ['bash', 'powershell', 'none'] as const) {
-      for (const name of ['bg_task_spawn', 'bg_task_watch'] as const) {
+      for (const name of ['bg_tasks__spawn', 'bg_tasks__watch'] as const) {
         const result = await host.tools.get(name).execute('shell-result', {
           shell, callback: false,
           ...(shell === 'none' ? { argv: [process.execPath, '-e', "console.log('ready')"] } : { command: shell === 'bash' ? "printf 'ready\\n'" : "[Console]::WriteLine('ready')" }),
@@ -39,7 +39,7 @@ describe.skipIf(process.platform!=='win32')('PowerShell command jobs and watches
   });
   it('runs watch conditions against PowerShell output',async()=>{
     const host=lifecycleHost('pwsh-watch');hosts.push(host);await host.emit('session_start');
-    const text=await host.execute('bg_task_watch',{shell:"powershell",command:"$v = 'ready π'; [Console]::WriteLine($v)",success_when:{type:'stdout_contains',value:'ready π'}});
+    const text=await host.execute('bg_tasks__watch',{shell:"powershell",command:"$v = 'ready π'; [Console]::WriteLine($v)",success_when:{type:'stdout_contains',value:'ready π'}});
     const id=text.match(/bg_[a-z0-9_]+/)![0];await expect.poll(()=>host.status(id).then(m=>m.status)).toBe('succeeded');
   });
   it('sets UTF-8 before parsing invalid Unicode commands on Windows PowerShell 5.1', async () => {

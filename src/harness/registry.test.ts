@@ -21,7 +21,11 @@ describe('harness registry', () => {
         .map((artifact) => `${artifact.path}\n${String(artifact.content)}`)
         .join('\n');
 
-      expect(serialized).not.toContain('thoth_mem');
+      // Pi grants provider-owned memory tools by their registered names
+      // (`thoth_mem__mem_*`); no other thoth_mem asset may be bundled.
+      expect(serialized.replace(/\bthoth_mem__mem_\w+/g, '')).not.toContain(
+        'thoth_mem',
+      );
       expect(serialized).not.toMatch(/skills[\\/]thoth-mem-agents/i);
       expect(serialized).not.toContain('bundled MCP server');
     }

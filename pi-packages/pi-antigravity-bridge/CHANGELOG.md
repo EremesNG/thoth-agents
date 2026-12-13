@@ -5,6 +5,10 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+### Changed
+
+- Moved delegation and web tools to namespace `agy`: `agy__ask`, `agy__web_search` and `agy__read_url`. In codemode use `tools.agy.ask(...)`, `tools.agy.web_search(...)` and `tools.agy.read_url(...)`.
+
 ## [0.11.1] - 2026-12-10
 
 ### Fixed

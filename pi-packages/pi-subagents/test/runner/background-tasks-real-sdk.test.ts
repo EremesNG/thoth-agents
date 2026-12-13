@@ -35,7 +35,7 @@ const config: SubagentsConfig = {
   timeout_ms: 90_000,
   stall_timeout_ms: 90_000,
   max_concurrency: 3,
-  default_tools: ['bg_task_spawn'],
+  default_tools: ['bg_tasks__spawn'],
   session_resources: 'lean',
 };
 afterEach(() => {
@@ -113,7 +113,7 @@ function checkSpawnResults(results: { isError?: boolean }[]): void {
   for (const result of results) {
     if (result.isError)
       throw new Error(
-        `bg_task_spawn failed: ${JSON.stringify(result).slice(0, 4096)}`,
+        `bg_tasks__spawn failed: ${JSON.stringify(result).slice(0, 4096)}`,
       );
   }
 }
@@ -181,7 +181,7 @@ function backgroundProvider(
         message.content = files.map((file, index) => ({
           type: 'toolCall',
           id: `spawn-${index}`,
-          name: 'bg_task_spawn',
+          name: 'bg_tasks__spawn',
           arguments: {
             argv: [process.execPath, processTree, file],
             shell: 'none',
@@ -195,7 +195,7 @@ function backgroundProvider(
         void (async () => {
           const results = context.messages
             .filter((entry) => entry.role === 'toolResult')
-            .filter((entry) => entry.toolName === 'bg_task_spawn');
+            .filter((entry) => entry.toolName === 'bg_tasks__spawn');
           checkSpawnResults(results);
           await waitForFixtureJobs(
             files,
@@ -313,7 +313,7 @@ async function fixture(hanging = false) {
     settingsManager,
     modelRuntime,
     resourceLoader: loader,
-    tools: ['bg_task_spawn'],
+    tools: ['bg_tasks__spawn'],
     model: modelRuntime.getModel('background-root', 'fixture')!,
     sessionManager: SessionManager.inMemory(cwd),
   });
@@ -366,7 +366,7 @@ async function fixture(hanging = false) {
           description: 'Background lifecycle fixture',
           filePath: forkExtension,
           instructions: 'Spawn the deterministic fixture jobs.',
-          tools: ['bg_task_spawn'],
+          tools: ['bg_tasks__spawn'],
           model: { provider: id, id: 'fixture' },
         },
         task: 'Spawn the fixtures.',
@@ -408,7 +408,7 @@ async function fixture(hanging = false) {
       fs.mkdirSync(directory, { recursive: true });
       fs.writeFileSync(
         path.join(directory, 'managed.md'),
-        '---\nname: managed\ndescription: Parent-driven teardown\ntools:\n  - bg_task_spawn\nmodel: background-managed/fixture\n---\nSpawn the fixture.\n',
+        '---\nname: managed\ndescription: Parent-driven teardown\ntools:\n  - bg_tasks__spawn\nmodel: background-managed/fixture\n---\nSpawn the fixture.\n',
       );
       fs.writeFileSync(
         path.join(cwd, '.pi', 'subagents.json'),
@@ -457,7 +457,7 @@ async function fixture(hanging = false) {
 
 it('fails immediately with a rejected spawn tool result', () => {
   expect(() => checkSpawnResults([{ isError: true }])).toThrow(
-    'bg_task_spawn failed: {"isError":true}',
+    'bg_tasks__spawn failed: {"isError":true}',
   );
 });
 

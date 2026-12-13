@@ -35,7 +35,7 @@ describe.skipIf(process.platform!=='win32')('lost launch acknowledgment real lif
       await expect.poll(()=>readMeta(rootId)?.pid,{timeout:10000}).toBeTruthy();
       const abort=new AbortController();abort.abort();
       const params={shell: "none" as const,argv:[process.execPath,script],env:{BG_TEST_ACK:'1'},callback:false};
-      const text=kind==='job'?await child.spawn(params):await child.execute('bg_task_watch',{...params,success_when:{type:'exit_code',equals:0},timeout_seconds:0},abort.signal);
+      const text=kind==='job'?await child.spawn(params):await child.execute('bg_tasks__watch',{...params,success_when:{type:'exit_code',equals:0},timeout_seconds:0},abort.signal);
       const id=text.match(/bg_[a-z0-9_]+/)![0];
       await expect.poll(()=>readMeta(id)?.error,{timeout:10000}).toMatch(/invalid protocol/);
       expect(readMeta(id)?.status).toBe('running');expect(readMeta(id)?.pid).toBeUndefined();
@@ -43,7 +43,7 @@ describe.skipIf(process.platform!=='win32')('lost launch acknowledgment real lif
       expect((await job.query()).activeProcesses).toBeGreaterThanOrEqual(2);
       expect(existsSync(pidFile)).toBe(true);
       const descendant=Number(readFileSync(pidFile,'utf8'));expect(processExists(descendant)).toBe(true);
-      if(action==='stop')await child.execute('bg_task_stop',{id});
+      if(action==='stop')await child.execute('bg_tasks__stop',{id});
       else if(action==='quit')await child.emit('session_shutdown','quit');
       else {
         await child.emit('session_shutdown','reload');
@@ -74,7 +74,7 @@ describe.skipIf(process.platform!=='win32')('lost launch acknowledgment real lif
     try {
       const params={shell: "none" as const,argv:[process.execPath,'-e','setInterval(()=>{},1000)'],callback:false};
       const abort=new AbortController();abort.abort();
-      const text=kind==='job'?await host.spawn(params):await host.execute('bg_task_watch',{...params,success_when:{type:'exit_code',equals:0},timeout_seconds:0},abort.signal);
+      const text=kind==='job'?await host.spawn(params):await host.execute('bg_tasks__watch',{...params,success_when:{type:'exit_code',equals:0},timeout_seconds:0},abort.signal);
       const id=text.match(/bg_[a-z0-9_]+/)![0];
       await expect.poll(()=>client.helperPid).toBeTruthy();
       await host.emit('session_shutdown','quit');
@@ -88,7 +88,7 @@ describe.skipIf(process.platform!=='win32')('lost launch acknowledgment real lif
     try {
       const params={shell: "none" as const,argv:[join(dir,'does-not-exist.exe')],callback:false};
       const abort=new AbortController();abort.abort();
-      const text=kind==='job'?await host.spawn(params):await host.execute('bg_task_watch',{...params,success_when:{type:'exit_code',equals:0},timeout_seconds:0},abort.signal);
+      const text=kind==='job'?await host.spawn(params):await host.execute('bg_tasks__watch',{...params,success_when:{type:'exit_code',equals:0},timeout_seconds:0},abort.signal);
       const id=text.match(/bg_[a-z0-9_]+/)![0];
       await expect.poll(()=>readMeta(id)?.status,{timeout:10000}).toBe('failed');
       expect(readMeta(id)?.pid).toBeUndefined();

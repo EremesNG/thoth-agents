@@ -30,7 +30,7 @@ model), sessions re-keyed per engine (`@acp` suffix) after the engine-field
 design was shown to erase streaming bindings on rollback, parked-timer pause
 changed to remaining-budget semantics, acp-permission plumbing specified
 through a TurnDriver interface, session/cancel + session/close pulled into
-phase 1, AskAntigravity migration moved from phase 3 to phase 4.
+phase 1, agy__ask migration moved from phase 3 to phase 4.
 Peer reviews 3-4 (plan-stage second rounds, Claude and agy): findings folded
 into the two entries above and the section 8/9 design; no separate deltas.
 Peer review 5 (implementation): Antigravity (agy), 2026-09-03. Verdict
@@ -185,7 +185,7 @@ is an unmaintained contract. ACP is the maintained one.
 | `src/native-tools.ts` | agy read-only steps to pi builtins | KEEP through phase 2. Phase 3 re-evaluates against `tool_call` content (gate C) |
 | `WrapperReplay` (provider.ts) | display-only `antigravity` wrapper tool | Same: re-evaluate in phase 3 (gate C) |
 | `src/diff-render.ts` | git-sourced diffs for agy edits | KEEP while agy self-executes edits (our fs capabilities off) |
-| `src/ask-tool.ts` | AskAntigravity one-shot via `agy -p` | MIGRATE to ACP one-shot in phase 3 |
+| `src/ask-tool.ts` | agy__ask one-shot via `agy -p` | MIGRATE to ACP one-shot in phase 3 |
 | `src/discovery.ts` | snapshot-diff + `/proc` fd-scan conversation binding | DELETE in phase 3 (ACP returns real session ids) |
 | `extensions/index.ts` | registration, `/agy` command, notices | EXTEND: engine switch, acp auth command, doctor rebuild |
 
@@ -215,7 +215,7 @@ in git history.
 | G1 digest, G10 system prompt | Provider-side prompt assembly | Same (we compose the prompt either way) | PARITY. `embeddedContext` is a later enhancement |
 | Diagnostics | `/agy doctor`: snapshot, lifecycle, recycle stats | Nothing equivalent | PARITY work: rebuild on ACP events (section 10) |
 | Auth | Piggybacks `agy` CLI login state | First-class: 4 methods, `authenticate`, `logout`, settings.json | IMPROVEMENT. One-time re-login cost |
-| One-shot delegation (AskAntigravity) | `agy -p` + snapshot-diff + `/proc` fd-scan | `session/new` + `prompt`, real ids | IMPROVEMENT. Deletes discovery.ts |
+| One-shot delegation (agy__ask) | `agy -p` + snapshot-diff + `/proc` fd-scan | `session/new` + `prompt`, real ids | IMPROVEMENT. Deletes discovery.ts |
 | ToS exposure | Undocumented CLI driving | Sanctioned Google client channel | IMPROVEMENT |
 
 ## 5. Improvements in detail
@@ -789,8 +789,8 @@ decision at the top and Phase 4).
 
 All items below are deferred until a full soak cycle of both engines has completed and upstream conditions are met:
 
-1. AskAntigravity migration to ACP one-shot (migrating while `stream-json` is default breaks streaming-only users who haven't onboarded ACP auth; streaming conversation ids cannot resume under ACP). `mode: "plan"` delegations keep the `agy -p --mode plan` path (committed exception).
-2. Delete `src/discovery.ts` (`/proc` fd-scan) once AskAntigravity migration completes.
+1. agy__ask migration to ACP one-shot (migrating while `stream-json` is default breaks streaming-only users who haven't onboarded ACP auth; streaming conversation ids cannot resume under ACP). `mode: "plan"` delegations keep the `agy -p --mode plan` path (committed exception).
+2. Delete `src/discovery.ts` (`/proc` fd-scan) once agy__ask migration completes.
 3. Default flip: `config.engine` default becomes `"acp"` after one full release soak cycle with both engines shipping. Gate A PASS is verified. Gate B is NOT a precondition (lifted as a blocker 2026-09-07); the soft items in section 17 ship in the same release.
 4. Upstream Gate B resolution (optional, informational): Google ships usage counters in ACP payloads. The `/agy doctor` watch reports it when it happens. Mapping it in is a small additive job; the streaming engine stays regardless.
 
@@ -935,7 +935,7 @@ Soft items to ship alongside the flip (not blockers):
    has no `session/cancel`). Document in README and `/agy status`.
 3. Pull soak evidence from the daily logs (warn rates per engine, 1.4.9+)
    and attach to this section.
-4. Note that `AskAntigravity` stays on `agy -p` regardless (phase 4+).
+4. Note that `agy__ask` stays on `agy -p` regardless (phase 4+).
 
 Mechanics of the flip (minutes): default in `src/config.ts` + the
 `acp-config` test default + README engine table + AGENTS.md + beta wording.

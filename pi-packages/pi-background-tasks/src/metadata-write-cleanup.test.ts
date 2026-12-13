@@ -73,7 +73,7 @@ describe('metadata write failure preserves launch cleanup ownership', () => {
     const host = hostFor(`${kind}-initial-metadata-write`);
     await host.emit('session_start');
     const fault = await failMetadataWrite(() => true);
-    await expect(host.execute(`bg_task_${kind}`, {
+    await expect(host.execute(`bg_tasks__${kind}`, {
       shell: 'none', argv: [process.execPath, '-e', 'setInterval(() => {}, 10000)'], callback: false,
       ...(kind === 'watch' ? { success_when: { type: 'exit_code', equals: 0 } } : {}),
     })).rejects.toThrow('metadata write unavailable');
@@ -95,10 +95,10 @@ describe('metadata write failure preserves launch cleanup ownership', () => {
       vi.mocked(mkdirSync).mockImplementationOnce(() => { throw new Error('launch directory unavailable'); });
     });
     try {
-      await expect(host.execute('bg_task_spawn', {
+      await expect(host.execute('bg_tasks__spawn', {
         shell: 'none', argv: [process.execPath, '-e', 'setInterval(() => {}, 10000)'], callback: false,
       })).rejects.toThrow('launch directory unavailable');
-      const text = await host.execute('bg_task_list', { status: ['failed'] });
+      const text = await host.execute('bg_tasks__list', { status: ['failed'] });
       const id = text.match(/bg_[a-z0-9_]+/)![0];
       expect(await host.status(id)).toMatchObject({ status: 'failed', result: { reason: 'launch directory unavailable' } });
       await host.emit('session_shutdown', 'quit');
@@ -112,7 +112,7 @@ describe('metadata write failure preserves launch cleanup ownership', () => {
     const before = hostFor('spawn-never-launched');
     await before.emit('session_start');
     const fault = await failMetadataWrite(meta => meta.kind === 'process');
-    await expect(before.execute('bg_task_spawn', {
+    await expect(before.execute('bg_tasks__spawn', {
       shell: 'none', argv: [process.execPath, '-e', 'setInterval(() => {}, 10000)'], callback: false,
     })).rejects.toThrow('metadata write unavailable');
     const id = fault.failed!.id;
@@ -143,11 +143,11 @@ describe('metadata write failure preserves launch cleanup ownership', () => {
       shell: 'none', argv: [process.execPath, '-e', 'setInterval(() => {}, 10000)'], callback: false,
       ...(kind === 'watch' ? { success_when: { type: 'exit_code', equals: 0 }, timeout_seconds: 0 } : {}),
     };
-    if (kind === 'spawn') await expect(host.execute('bg_task_spawn', params)).rejects.toThrow('metadata write unavailable');
+    if (kind === 'spawn') await expect(host.execute('bg_tasks__spawn', params)).rejects.toThrow('metadata write unavailable');
     else {
       const abort = new AbortController();
       abort.abort();
-      await host.execute('bg_task_watch', params, abort.signal);
+      await host.execute('bg_tasks__watch', params, abort.signal);
     }
     await expect.poll(() => fault.failed?.id).toBeTruthy();
     const id = fault.failed!.id;
@@ -184,7 +184,7 @@ describe('metadata write failure preserves launch cleanup ownership', () => {
     const host = hostFor('spawn-post-launch-metadata-write');
     await host.emit('session_start');
     const fault = await failMetadataWrite(meta => meta.kind === 'process' && !!meta.shellUsed);
-    await expect(host.execute('bg_task_spawn', {
+    await expect(host.execute('bg_tasks__spawn', {
       shell: 'none', argv: [process.execPath, '-e', 'setInterval(() => {}, 10000)'], callback: false,
     })).rejects.toThrow('metadata write unavailable');
     const id = fault.failed!.id;
@@ -217,11 +217,11 @@ describe('metadata write failure preserves launch cleanup ownership', () => {
       shell: 'none', argv: [process.execPath, '-e', 'setInterval(() => {}, 10000)'], callback: false,
       ...(kind === 'watch' ? { success_when: { type: 'exit_code', equals: 0 }, timeout_seconds: 0 } : {}),
     };
-    if (kind === 'spawn') await expect(host.execute('bg_task_spawn', params)).rejects.toThrow('metadata write unavailable');
+    if (kind === 'spawn') await expect(host.execute('bg_tasks__spawn', params)).rejects.toThrow('metadata write unavailable');
     else {
       const abort = new AbortController();
       abort.abort();
-      await host.execute('bg_task_watch', params, abort.signal);
+      await host.execute('bg_tasks__watch', params, abort.signal);
     }
     await expect.poll(() => fault.failed?.id).toBeTruthy();
     const id = fault.failed!.id;
@@ -254,7 +254,7 @@ describe('metadata write failure preserves launch cleanup ownership', () => {
     };
     const abort = new AbortController();
     abort.abort();
-    const text = await host.execute(`bg_task_${kind}`, params, abort.signal);
+    const text = await host.execute(`bg_tasks__${kind}`, params, abort.signal);
     const id = text.match(/bg_[a-z0-9_]+/)![0];
     await expect.poll(() => fixture.launchCount).toBe(1);
     await expect.poll(() => readMeta(id)?.shellUsed).toBeTruthy();
@@ -291,7 +291,7 @@ describe('metadata write failure preserves launch cleanup ownership', () => {
     await host.emit('session_start');
     const abort = new AbortController();
     abort.abort();
-    const text = await host.execute(`bg_task_${kind}`, {
+    const text = await host.execute(`bg_tasks__${kind}`, {
       shell: 'none', argv: [process.execPath, '-e', 'setInterval(() => {}, 10000)'], callback: false,
       ...(kind === 'watch' ? { success_when: { type: 'exit_code', equals: 0 }, timeout_seconds: 0 } : {}),
     }, abort.signal);
@@ -319,7 +319,7 @@ describe('metadata write failure preserves launch cleanup ownership', () => {
     const fault = await failMetadataWrite(meta => !!meta.shellUsed || fixture.launchCount > 0, 2);
     const abort = new AbortController();
     abort.abort();
-    const text = await host.execute('bg_task_watch', {
+    const text = await host.execute('bg_tasks__watch', {
       shell: 'none', argv: [process.execPath, '-e', 'setInterval(() => {}, 10000)'],
       success_when: { type: 'exit_code', equals: 0 }, timeout_seconds: 0, callback: false,
     }, abort.signal);
@@ -347,7 +347,7 @@ describe('metadata write failure preserves launch cleanup ownership', () => {
     const fault = await failMetadataWrite(meta => meta.kind === 'command_watch' && !!meta.shellUsed);
     const abort = new AbortController();
     abort.abort();
-    const text = await host.execute('bg_task_watch', {
+    const text = await host.execute('bg_tasks__watch', {
       shell: 'none', argv: [process.execPath, '-e', 'setInterval(() => {}, 10000)'],
       success_when: { type: 'exit_code', equals: 0 }, timeout_seconds: 0, callback: false,
     }, abort.signal);

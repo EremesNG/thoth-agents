@@ -1,7 +1,7 @@
 ---
 name: thoth-worker
 description: "Own bounded engineering when logic or correctness is decisive (business logic, backend, systems, mechanic scripts, calculations, AI). Use full local context for exact low-risk edits through correctness-critical work (multi-file, edge-case-heavy, migration, concurrency, shared-contract, or high-risk). Use when: Known bounded engineering of any size when the decisive difficulty is logic or correctness, even in UI code: authoritative domain/game rules, validation, allowed ranges, data/state, persistence, network/build; correctness-critical too. Do not use when: The decisive difficulty is producing or judging visual quality. Not for reviewed commits or user-retained root work. Escalate when: Return work whose decisive difficulty is visual quality to root for Designer; return product or architecture choices to root. Mutation: only the assigned bounded engineering for logic or correctness: implementation and verification surface. Verification: reports focused checks and relevant edge-case evidence Return: compact markdown fields: conclusion, changedFiles?, verification?, evidence?, risks?, openQuestions?, nextAction?."
-tools: "read, bash, edit, write, grep, find, ls, mem_recall, mem_get"
+tools: "read, bash, edit, write, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get"
 model: "openai-codex/gpt-6-luna"
 effort: "max"
 managed-by: thoth-agents

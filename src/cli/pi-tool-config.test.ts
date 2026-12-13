@@ -15,6 +15,7 @@ import {
   createPiToolsPanelAdapter,
   readPiSpecialistToolOverrides,
   readPiToolConfig,
+  replaceToolsField,
   savePiToolConfig,
   validatePiSpecialistTools,
 } from './pi-tool-config';
@@ -77,8 +78,8 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
         'grep',
         'find',
         'ls',
-        'mem_recall',
-        'mem_get',
+        'thoth_mem__mem_recall',
+        'thoth_mem__mem_get',
         'codemode',
         'mcp__context7',
         'mcp',
@@ -88,7 +89,18 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
         'source_check',
       ],
     ],
-    ['oracle', ['read', 'bash', 'grep', 'find', 'ls', 'mem_recall', 'mem_get']],
+    [
+      'oracle',
+      [
+        'read',
+        'bash',
+        'grep',
+        'find',
+        'ls',
+        'thoth_mem__mem_recall',
+        'thoth_mem__mem_get',
+      ],
+    ],
     [
       'designer',
       [
@@ -99,8 +111,8 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
         'grep',
         'find',
         'ls',
-        'mem_recall',
-        'mem_get',
+        'thoth_mem__mem_recall',
+        'thoth_mem__mem_get',
       ],
     ],
     [
@@ -113,8 +125,8 @@ test('reads explicit inline, multiline, and scalar lists and retains unavailable
         'grep',
         'find',
         'ls',
-        'mem_recall',
-        'mem_get',
+        'thoth_mem__mem_recall',
+        'thoth_mem__mem_get',
       ],
     ],
   ]);
@@ -246,6 +258,28 @@ test('surgically updates escaped and explicit keys while preserving CRLF and unr
   expect(readPiToolConfig(piRoot, ['worker']).roles[0]?.tools).toEqual([
     'lookup_docs',
   ]);
+});
+
+test.each([
+  '\n',
+  '\r\n',
+])('replaces block tools for either key and indentation style with %j', (newline) => {
+  for (const key of ['tools:', '? tools\n:']) {
+    for (const indent of ['', '  ']) {
+      const original =
+        `---\n${key}\n${indent}- read\nother: keep\n---\nBody.\n`.replaceAll(
+          '\n',
+          newline,
+        );
+      const next = replaceToolsField(original, ['lookup_docs']);
+      expect(readPiSpecialistToolOverrides(next).tools).toEqual([
+        'lookup_docs',
+      ]);
+      expect(
+        next.endsWith(`other: keep${newline}---${newline}Body.${newline}`),
+      ).toBe(true);
+    }
+  }
 });
 
 test('saves explicit mapping keys using their AST value ranges', () => {
@@ -718,8 +752,8 @@ test('Thoth tools adapter scopes defaults and validation to owned global canonic
     'grep',
     'find',
     'ls',
-    'mem_recall',
-    'mem_get',
+    'thoth_mem__mem_recall',
+    'thoth_mem__mem_get',
   ]);
   expect(() => adapter.validate(target, content)).not.toThrow();
   expect(adapter.appliesTo({ ...target, scope: 'project' }, content)).toBe(

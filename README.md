@@ -173,7 +173,7 @@ pi install npm:@thoth-agents/pi-openai-fast
 pi install npm:@thoth-agents/pi-askcodex
 ```
 
-`pi-askcodex` adds the `AskCodex` delegation tool, not a model provider, and
+`pi-askcodex` adds the `codex__ask` delegation tool, not a model provider, and
 requires Codex Desktop with a working Codex login. See its
 [package guide](pi-packages/pi-askcodex/README.md) for requirements and approvals.
 

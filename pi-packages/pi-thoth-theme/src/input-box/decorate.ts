@@ -51,7 +51,7 @@ export interface InputBoxDeps {
   getStatusSnapshot?: StatusSnapshotProvider;
   /**
    * Reports whether the last rendered bottom border carried the cache
-   * countdown, so the owner only runs its timer while it is visible.
+   * counter, so the owner only runs its timer while it is visible.
    */
   onCacheSegmentRender?: (visible: boolean) => void;
 }
@@ -255,7 +255,7 @@ export function decorateEditor(
             visibleWidth(scrollLabel('down', hidden, deps.iconMode)) >
               outerWidth - 6)
         ) {
-          // Native geometry renders no themed border, so no countdown segment.
+          // Native geometry renders no themed border, so no counter segment.
           deps.onCacheSegmentRender?.(false);
           return originals.renderBottomBorder.call(this, width, hidden);
         }
@@ -313,7 +313,7 @@ export function decorateEditor(
     dispose() {
       if (!active) return;
       active = false;
-      // Unmounting the decoration removes the only renderer of the countdown.
+      // Unmounting the decoration removes the only renderer of the counter.
       deps.onCacheSegmentRender?.(false);
       for (const name of names) {
         const current = Reflect.getOwnPropertyDescriptor(editor, name);

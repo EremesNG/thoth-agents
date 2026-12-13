@@ -11,7 +11,7 @@ const defaults = {
   cacheExpiry: {
     enabled: true,
     ttlMinutes: 60,
-    providerTtlMinutes: { openai: 30, 'openai-codex': 30 },
+    providerTtlMinutes: {},
   },
   icons: 'nerd',
   statusLine: {

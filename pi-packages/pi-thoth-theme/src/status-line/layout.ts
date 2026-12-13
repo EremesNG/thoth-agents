@@ -6,6 +6,7 @@ import {
 } from '@thoth-agents/pi-core';
 import type { IconMode } from '../shared/config.ts';
 import { icon } from '../shared/icons.ts';
+import type { CacheAge } from './cache-expiry.ts';
 import type { SessionTokenTotals } from './tokens.ts';
 
 export interface ContextUsageInfo {
@@ -24,8 +25,7 @@ export interface StatusData {
   contextTokens?: number | null;
   contextWindow?: number;
   contextPercent?: number | null;
-  /** Rounded milliseconds until the prompt cache is expected to expire. */
-  cacheExpiryRemainingMs?: number;
+  cacheAge?: CacheAge;
   /** Native session cost, including usage entries appended by subagents. */
   cost?: number;
   subagentUsage?: SubagentsUsageSnapshot | SubagentsUsageSnapshotV2;
@@ -71,9 +71,6 @@ export interface SegmentOptions {
   mode?: IconMode;
   theme?: ActiveThemeLike;
 }
-
-/** Warning once the estimated cache lifetime is down to five minutes. */
-const CACHE_EXPIRY_WARNING_MS = 5 * 60_000;
 
 /** Git branch piece for the input-box border; empty when no branch. */
 export function formatBranchSegment(
@@ -206,29 +203,25 @@ export function formatContextSegments(
   ];
 }
 
-/**
- * Estimated prompt-cache countdown, rendered immediately left of the context
- * segment: `42m` above a minute, `42s` below it, `cache cold` once expired.
- * Empty when the snapshot hides the indicator.
- */
+/** Elapsed since the last assistant request, even beyond its estimated TTL. */
 export function formatCacheExpirySegment(
   data: StatusData,
   { mode = 'nerd', theme }: SegmentOptions = {},
 ): string {
-  const remaining = data.cacheExpiryRemainingMs;
-  if (remaining === undefined || !Number.isFinite(remaining)) return '';
-  const glyph = icon('cacheExpiry', mode);
-  if (remaining <= 0) return themeFg(theme, 'error', `${glyph} cache cold`);
-  const countdown =
-    remaining >= 60_000
-      ? `${Math.ceil(remaining / 60_000)}m`
-      : `${Math.ceil(remaining / 1000)}s`;
-  const token = remaining <= CACHE_EXPIRY_WARNING_MS ? 'warning' : 'muted';
-  return themeFg(theme, token, `${glyph} ${countdown}`);
+  const age = data.cacheAge;
+  if (!age) return '';
+  const seconds = Math.floor(age.elapsedMs / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const label =
+    minutes < 60
+      ? `${pad(minutes)}:${pad(seconds % 60)}`
+      : `${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m`;
+  return themeFg(theme, age.color, `${icon('cacheExpiry', mode)} ${label}`);
 }
 
 /**
- * Right-hand bottom-border variants for the countdown and the context segment.
+ * Right-hand bottom-border variants for the counter and the context segment.
  */
 export function formatBottomRightSegments(
   data: StatusData,
@@ -238,7 +231,7 @@ export function formatBottomRightSegments(
 }
 
 /**
- * The same variants plus the index that carries the countdown, so a renderer
+ * The same variants plus the index that carries the counter, so a renderer
  * can report what it drew without inspecting the row text (the ASCII and
  * Unicode glyphs are words that ordinary segment text can contain too).
  */

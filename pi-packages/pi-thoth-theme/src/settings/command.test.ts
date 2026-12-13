@@ -167,7 +167,7 @@ describe('/thoth-theme command', () => {
     });
     expect(session.config.cacheExpiry?.enabled).toBe(true);
     const panel = await session.open();
-    // Cache expiry off, then the TTL one step up (60 → 120).
+    // Cache age off, then the TTL one step up (60 → 120).
     panel.press(DOWN, DOWN, DOWN, ' ', DOWN, RIGHT, ENTER);
     await panel.done;
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
@@ -183,7 +183,7 @@ describe('/thoth-theme command', () => {
     expect(session.config.cacheExpiry).toEqual({
       enabled: false,
       ttlMinutes: 120,
-      providerTtlMinutes: { custom: 15, openai: 30, 'openai-codex': 30 },
+      providerTtlMinutes: { custom: 15 },
     });
     expect(overlay.requestRender).toHaveBeenCalled();
     expect(session.ui.notify).not.toHaveBeenCalled();

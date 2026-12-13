@@ -249,7 +249,7 @@ describe('cache expiry configuration', () => {
   const defaults = {
     enabled: true,
     ttlMinutes: 60,
-    providerTtlMinutes: { openai: 30, 'openai-codex': 30 },
+    providerTtlMinutes: {},
   };
 
   it('defaults to an enabled 60 minute lifetime with OpenAI/Codex overrides', () => {
@@ -291,7 +291,7 @@ describe('cache expiry configuration', () => {
     expect(loadConfig(path).cacheExpiry?.ttlMinutes).toBe(5);
   });
 
-  it('merges user provider overrides over the defaults', () => {
+  it('keeps only valid explicit provider overrides', () => {
     writeFileSync(
       path,
       JSON.stringify({
@@ -307,8 +307,14 @@ describe('cache expiry configuration', () => {
     );
     expect(loadConfig(path).cacheExpiry?.providerTtlMinutes).toEqual({
       openai: 90,
-      'openai-codex': 30,
       custom: 15,
+    });
+  });
+
+  it('saves fallback changes without pinning implicit provider thresholds', () => {
+    saveThemeConfig({ cacheExpiry: { ttlMinutes: 15 } }, path);
+    expect(JSON.parse(readFileSync(path, 'utf8')).cacheExpiry).toEqual({
+      ttlMinutes: 15,
     });
   });
 

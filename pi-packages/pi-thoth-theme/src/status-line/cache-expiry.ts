@@ -2,47 +2,21 @@ import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import {
   type CacheExpiryConfig,
   DEFAULT_CACHE_TTL_MINUTES,
-  DEFAULT_PROVIDER_CACHE_TTL_MINUTES,
   usableTtlMinutes,
 } from '../shared/config.ts';
-
-const MINUTE_MS = 60_000;
 
 /** Request start of the assistant message that last wrote the prompt cache. */
 export interface CacheAnchor {
   /** Unix milliseconds when that request started. */
   readonly timestamp: number;
   readonly provider?: string;
-}
-
-export interface ResolvedCacheExpiry {
-  enabled: boolean;
-  ttlMinutes: number;
-  providerTtlMinutes: Record<string, number>;
-}
-
-/**
- * Applies the package defaults to a config section, so programmatic configs
- * that omit `cacheExpiry` behave like the loaded ones.
- */
-export function resolveCacheExpiry(
-  settings: CacheExpiryConfig | undefined,
-): ResolvedCacheExpiry {
-  return {
-    enabled: settings?.enabled ?? true,
-    ttlMinutes:
-      usableTtlMinutes(settings?.ttlMinutes) ?? DEFAULT_CACHE_TTL_MINUTES,
-    providerTtlMinutes: {
-      ...DEFAULT_PROVIDER_CACHE_TTL_MINUTES,
-      ...settings?.providerTtlMinutes,
-    },
-  };
+  readonly model?: string;
 }
 
 /**
  * Branch id chain from the leaf to the root. A `null` leaf means the current
  * branch is empty (`resetLeaf`), and an unresolvable id cannot be trusted: both
- * hide the countdown instead of borrowing another branch's request.
+ * hide the counter instead of borrowing another branch's request.
  */
 function branchIds(
   entries: readonly SessionEntry[],
@@ -81,30 +55,58 @@ export function findCacheAnchor(
     if (!branch.has(entry.id)) continue;
     if (entry.type !== 'message' || entry.message?.role !== 'assistant')
       continue;
-    const message: { timestamp?: unknown; provider?: unknown } = entry.message;
+    const message = entry.message;
     const timestamp = message.timestamp;
     if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) continue;
-    return typeof message.provider === 'string'
-      ? { timestamp, provider: message.provider }
-      : { timestamp };
+    return {
+      timestamp,
+      provider:
+        typeof message.provider === 'string' ? message.provider : undefined,
+      model: typeof message.model === 'string' ? message.model : undefined,
+    };
   }
   return undefined;
 }
 
-/**
- * Milliseconds until the estimated prompt-cache expiry, rounded up to whole
- * seconds so repeated reads inside one second share a render key. Negative
- * values mean the cache already expired. `undefined` hides the indicator.
- */
-export function cacheExpiryRemainingMs(
+export interface CacheAge {
+  elapsedMs: number;
+  color: 'success' | 'warning' | 'error';
+}
+
+function thresholdMinutes(
+  provider: string | undefined,
+  settings: CacheExpiryConfig | undefined,
+  subscription: boolean,
+): number {
+  const override =
+    provider && usableTtlMinutes(settings?.providerTtlMinutes?.[provider]);
+  if (override) return override;
+  if (subscription || provider === 'openai-codex')
+    return DEFAULT_CACHE_TTL_MINUTES;
+  if (provider === 'anthropic') return 5;
+  if (provider === 'openai') return 30;
+  return usableTtlMinutes(settings?.ttlMinutes) ?? DEFAULT_CACHE_TTL_MINUTES;
+}
+
+/** Keep the snapshot stable within each second, even after the threshold. */
+export function cacheAge(
   anchor: CacheAnchor | undefined,
   settings: CacheExpiryConfig | undefined,
   now: number,
-): number | undefined {
-  const resolved = resolveCacheExpiry(settings);
-  if (!resolved.enabled || anchor === undefined) return undefined;
-  const minutes =
-    resolved.providerTtlMinutes[anchor.provider ?? ''] ?? resolved.ttlMinutes;
-  const remaining = anchor.timestamp + minutes * MINUTE_MS - now;
-  return Math.ceil(remaining / 1000) * 1000;
+  subscription = false,
+): CacheAge | undefined {
+  if (!anchor || settings?.enabled === false) return undefined;
+  const threshold =
+    thresholdMinutes(anchor.provider, settings, subscription) * 60_000;
+  const elapsedMs = Math.max(
+    0,
+    Math.floor((now - anchor.timestamp) / 1000) * 1000,
+  );
+  const color =
+    elapsedMs >= threshold
+      ? 'error'
+      : elapsedMs >= threshold * 0.75
+        ? 'warning'
+        : 'success';
+  return { elapsedMs, color };
 }

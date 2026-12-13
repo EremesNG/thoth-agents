@@ -480,14 +480,14 @@ describe('input-box editor composition', () => {
     expect(sawEffortWithoutContext).toBe(true);
   });
 
-  it('puts the cache countdown immediately left of the context segment and drops it first', () => {
+  it('puts the cache counter immediately left of the context segment and drops it first', () => {
     const { editor, deps, decorate } = setup();
     deps.getStatusSnapshot = () => ({
       modelName: 'Opus',
       contextTokens: 60_000,
       contextPercent: 30,
       contextWindow: 200_000,
-      cacheExpiryRemainingMs: 42 * 60_000,
+      cacheAge: { elapsedMs: 42 * 60_000, color: 'success' },
       tokenTotals: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       tokensPerSecond: null,
     });
@@ -495,28 +495,28 @@ describe('input-box editor composition', () => {
     const bottom = plainLines(editor.render(80)).find((line) =>
       line.startsWith('╰'),
     ) as string;
-    expect(bottom).toContain('\u{f051f} 42m \uf2db ━━╾───── 30% 60K/200K');
+    expect(bottom).toContain('\u{f051f} 42:00 \uf2db ━━╾───── 30% 60K/200K');
 
-    // The countdown is the first thing dropped, before context degrades.
-    let sawCountdown = false;
-    let sawCountdownWithoutBar = false;
-    let sawContextWithoutCountdown = false;
+    // The counter is the first thing dropped, before context degrades.
+    let sawCounter = false;
+    let sawCounterWithoutBar = false;
+    let sawContextWithoutCounter = false;
     for (let width = 20; width <= 120; width++) {
       const line = plainLines(editor.render(width)).find((candidate) =>
         candidate.startsWith('╰'),
       ) as string;
       expect(visibleWidth(line)).toBe(width);
-      const countdown = line.includes('\u{f051f} 42m');
-      sawCountdown ||= countdown;
-      sawCountdownWithoutBar ||= countdown && !line.includes('━');
-      sawContextWithoutCountdown ||= line.includes('30%') && !countdown;
+      const counter = line.includes('\u{f051f} 42:00');
+      sawCounter ||= counter;
+      sawCounterWithoutBar ||= counter && !line.includes('━');
+      sawContextWithoutCounter ||= line.includes('30%') && !counter;
     }
-    expect(sawCountdown).toBe(true);
-    expect(sawCountdownWithoutBar).toBe(false);
-    expect(sawContextWithoutCountdown).toBe(true);
+    expect(sawCounter).toBe(true);
+    expect(sawCounterWithoutBar).toBe(false);
+    expect(sawContextWithoutCounter).toBe(true);
   });
 
-  it('reports whether each rendered bottom border carried the cache countdown', () => {
+  it('reports whether each rendered bottom border carried the cache counter', () => {
     const { editor, deps, decorate } = setup();
     const report = vi.fn<(visible: boolean) => void>();
     deps.onCacheSegmentRender = report;
@@ -525,7 +525,7 @@ describe('input-box editor composition', () => {
       contextTokens: 60_000,
       contextPercent: 30,
       contextWindow: 200_000,
-      cacheExpiryRemainingMs: 42 * 60_000,
+      cacheAge: { elapsedMs: 42 * 60_000, color: 'success' },
       tokenTotals: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       tokensPerSecond: null,
     });
@@ -546,7 +546,7 @@ describe('input-box editor composition', () => {
   it.each([
     'unicode',
     'ascii',
-  ] as const)('derives countdown visibility from the chosen variant, not the model name (%s)', (mode) => {
+  ] as const)('derives counter visibility from the chosen variant, not the model name (%s)', (mode) => {
     const report = vi.fn<(visible: boolean) => void>();
     const { editor, deps, decorate } = setup({
       iconMode: mode,
@@ -557,7 +557,7 @@ describe('input-box editor composition', () => {
       contextTokens: 60_000,
       contextPercent: 30,
       contextWindow: 200_000,
-      cacheExpiryRemainingMs: 42 * 60_000,
+      cacheAge: { elapsedMs: 42 * 60_000, color: 'success' },
       tokenTotals: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       tokensPerSecond: null,
     });
@@ -568,18 +568,18 @@ describe('input-box editor composition', () => {
       ) as string;
 
     // The word-based glyphs make the model name "cache-model" look like the
-    // countdown, so visibility must follow the chosen layout variant only.
+    // counter, so visibility must follow the chosen layout variant only.
     let droppedAt = 0;
     for (let width = 40; width <= 120; width++) {
       const row = bottom(width);
-      const drawn = row.includes('cache 42m');
+      const drawn = row.includes('cache 42:00');
       expect(report).toHaveBeenLastCalledWith(drawn);
       if (row.includes('cache-model') && !drawn && droppedAt === 0)
         droppedAt = width;
     }
     expect(droppedAt).toBeGreaterThan(0);
-    expect(bottom(droppedAt)).not.toContain('cache 42m');
-    expect(bottom(120)).toContain('cache 42m');
+    expect(bottom(droppedAt)).not.toContain('cache 42:00');
+    expect(bottom(120)).toContain('cache 42:00');
     expect(report).toHaveBeenLastCalledWith(true);
   });
 

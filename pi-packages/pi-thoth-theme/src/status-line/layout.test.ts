@@ -541,71 +541,23 @@ describe('border segments', () => {
   });
 });
 
-describe('cache expiry segment', () => {
-  const glyph = '\u{f051f}';
-  const minutes = (value: number) => value * 60_000;
-
-  it('is hidden when the snapshot carries no remaining time', () => {
-    expect(formatCacheExpirySegment({})).toBe('');
-    expect(formatCacheExpirySegment({}, { theme: mockTheme })).toBe('');
-  });
-
-  it('counts whole minutes down and switches to seconds under a minute', () => {
-    expect(
-      formatCacheExpirySegment({ cacheExpiryRemainingMs: minutes(42) }),
-    ).toBe(`${glyph} 42m`);
-    expect(
-      formatCacheExpirySegment({ cacheExpiryRemainingMs: minutes(42) - 1000 }),
-    ).toBe(`${glyph} 42m`);
-    expect(formatCacheExpirySegment({ cacheExpiryRemainingMs: 60_000 })).toBe(
-      `${glyph} 1m`,
-    );
-    expect(formatCacheExpirySegment({ cacheExpiryRemainingMs: 59_000 })).toBe(
-      `${glyph} 59s`,
-    );
-    expect(formatCacheExpirySegment({ cacheExpiryRemainingMs: 1000 })).toBe(
-      `${glyph} 1s`,
-    );
-  });
-
+describe('cache age segment', () => {
+  it('hides absent ages', () => expect(formatCacheExpirySegment({})).toBe(''));
   it.each([
-    [minutes(6), '[muted]󰔟 6m[/muted]'],
-    [minutes(5) + 1000, '[muted]󰔟 6m[/muted]'],
-    [minutes(5), '[warning]󰔟 5m[/warning]'],
-    [30_000, '[warning]󰔟 30s[/warning]'],
-    [0, '[error]󰔟 cache cold[/error]'],
-    [-minutes(3), '[error]󰔟 cache cold[/error]'],
-  ])('renders %i ms remaining as %s', (remaining, expected) => {
-    expect(
-      formatCacheExpirySegment(
-        { cacheExpiryRemainingMs: remaining },
-        { theme: mockTheme },
-      ),
-    ).toBe(expected);
-  });
-
-  it('names the expired state in error color', () => {
-    expect(
-      formatCacheExpirySegment(
-        { cacheExpiryRemainingMs: -1 },
-        { theme: mockTheme },
-      ),
-    ).toBe('[error]󰔟 cache cold[/error]');
-  });
-
-  it('falls back to the unicode and ascii icon variants', () => {
-    expect(
-      formatCacheExpirySegment(
-        { cacheExpiryRemainingMs: minutes(42) },
-        { mode: 'ascii' },
-      ),
-    ).toBe('cache 42m');
-    expect(
-      formatCacheExpirySegment(
-        { cacheExpiryRemainingMs: -1 },
-        { mode: 'unicode' },
-      ),
-    ).toBe('cache cache cold');
+    [0, '00:00', 'success'],
+    [59000, '00:59', 'success'],
+    [60000, '01:00', 'success'],
+    [3599000, '59:59', 'warning'],
+    [3600000, '1h 00m', 'error'],
+    [3660000, '1h 01m', 'error'],
+    [90000000, '25h 00m', 'error'],
+  ] as const)('formats %i ms', (elapsedMs, label, color) => {
+    const data = { cacheAge: { elapsedMs, color } };
+    expect(formatCacheExpirySegment(data, { theme: mockTheme })).toBe(
+      `[${color}]󰔟 ${label}[/${color}]`,
+    );
+    for (const mode of ['unicode', 'ascii'] as const)
+      expect(formatCacheExpirySegment(data, { mode })).toBe(`cache ${label}`);
   });
 });
 
@@ -614,43 +566,41 @@ describe('bottom right composition', () => {
     contextPercent: 43,
     contextTokens: 425900,
     contextWindow: 1000000,
-    cacheExpiryRemainingMs: 42 * 60_000,
+    cacheAge: { elapsedMs: 42 * 60_000, color: 'success' },
   };
 
-  it('puts the countdown immediately left of the richest context variant', () => {
+  it('puts the counter immediately left of the richest context variant', () => {
     const segments = formatBottomRightSegments(data);
     expect(segments).toEqual([
-      '󰔟 42m \uf2db ━━━╾──── 43% 425.9K/1M',
+      '󰔟 42:00 \uf2db ━━━╾──── 43% 425.9K/1M',
       '\uf2db ━━━╾──── 43% 425.9K/1M',
       '\uf2db 43% 425.9K/1M',
       '\uf2db 425.9K/1M',
     ]);
   });
 
-  it('reports the variant index that carries the countdown', () => {
+  it('reports the variant index that carries the counter', () => {
     expect(formatBottomRightRegions(data)).toEqual({
       variants: formatBottomRightSegments(data),
       cacheIndex: 0,
     });
-    expect(
-      formatBottomRightRegions({ ...data, cacheExpiryRemainingMs: undefined }),
-    ).toEqual({
+    expect(formatBottomRightRegions({ ...data, cacheAge: undefined })).toEqual({
       variants: formatContextSegments(data),
       cacheIndex: undefined,
     });
   });
 
-  it('leaves the context variants untouched when the countdown is hidden', () => {
-    expect(
-      formatBottomRightSegments({ ...data, cacheExpiryRemainingMs: undefined }),
-    ).toEqual(formatContextSegments(data));
+  it('leaves the context variants untouched when the counter is hidden', () => {
+    expect(formatBottomRightSegments({ ...data, cacheAge: undefined })).toEqual(
+      formatContextSegments(data),
+    );
   });
 
-  it('drops the countdown before it degrades the context variant', () => {
+  it('drops the counter before it degrades the context variant', () => {
     const segments = formatBottomRightSegments(data);
-    // Each variant is a superset of the next: the countdown only ever leads.
+    // Each variant is a superset of the next: the counter only ever leads.
     expect(segments[1]).toBe(formatContextSegments(data)[0]);
-    expect(segments.slice(1).some((segment) => segment.includes('42m'))).toBe(
+    expect(segments.slice(1).some((segment) => segment.includes('42:00'))).toBe(
       false,
     );
   });

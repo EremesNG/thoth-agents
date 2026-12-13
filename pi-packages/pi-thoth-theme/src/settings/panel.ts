@@ -148,15 +148,15 @@ export function createThemeSettingsPanel(
       label: `${label.padEnd(LABEL_WIDTH)}  ‹ ${draft[id]} ›`,
       dirty: draft[id] !== initial[id],
     })),
-    // Cache expiry applies live, so it sits with the other live rows.
+    // Cache age applies live, so it sits with the other live rows.
     {
       id: 'cache:enabled',
-      label: `${draft.cacheExpiry.enabled ? '[x]' : '[ ]'} Cache expiry`,
+      label: `${draft.cacheExpiry.enabled ? '[x]' : '[ ]'} Cache age`,
       dirty: draft.cacheExpiry.enabled !== initial.cacheExpiry.enabled,
     },
     {
       id: 'cache:ttl',
-      label: `${'Cache TTL'.padEnd(LABEL_WIDTH)}  ‹ ${draft.cacheExpiry.ttlMinutes}m ›`,
+      label: `${'Fallback TTL'.padEnd(LABEL_WIDTH)}  ‹ ${draft.cacheExpiry.ttlMinutes}m ›`,
       dirty: draft.cacheExpiry.ttlMinutes !== initial.cacheExpiry.ttlMinutes,
     },
     {

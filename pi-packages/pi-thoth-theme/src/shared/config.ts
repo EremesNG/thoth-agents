@@ -27,19 +27,10 @@ export const DEFAULT_CACHE_TTL_MINUTES = 60;
 /** Panel choices for the default prompt-cache lifetime, in minutes. */
 export const CACHE_TTL_CHOICES = [5, 15, 30, 60, 120] as const;
 
-/**
- * Providers whose prompt cache dies sooner than the generic default. The Pi
- * provider ids come from `@earendil-works/pi-ai` (`openai` for the OpenAI API,
- * `openai-codex` for the ChatGPT/Codex subscription).
- */
-export const DEFAULT_PROVIDER_CACHE_TTL_MINUTES: Readonly<
-  Record<string, number>
-> = { openai: 30, 'openai-codex': 30 };
-
 export interface CacheExpiryConfig {
   enabled: boolean;
   ttlMinutes: number;
-  /** Resolved provider TTLs: user overrides merged over the package defaults. */
+  /** Explicit overrides only; built-in thresholds depend on authentication. */
   providerTtlMinutes?: Record<string, number>;
 }
 
@@ -51,7 +42,7 @@ export interface ThemeConfig {
     enabled: boolean;
     subscriptionProviders?: string[];
   };
-  /** Omission enables the prompt-cache countdown with the package defaults. */
+  /** Omission enables the prompt-cache age counter with the package defaults. */
   cacheExpiry?: CacheExpiryConfig;
   /** Omission enables the input box, preserving the legacy config shape. */
   inputBox?: { enabled: boolean };
@@ -111,11 +102,9 @@ export function usableTtlMinutes(value: unknown): number | undefined {
     : undefined;
 }
 
-/** User entries merge over the provider defaults; invalid entries are ignored. */
+/** Ignore invalid entries without materializing provider defaults. */
 function parseProviderTtlMinutes(value: unknown): Record<string, number> {
-  const overrides: Record<string, number> = {
-    ...DEFAULT_PROVIDER_CACHE_TTL_MINUTES,
-  };
+  const overrides: Record<string, number> = {};
   for (const [provider, minutes] of Object.entries(asObject(value))) {
     const ttl = usableTtlMinutes(minutes);
     if (ttl !== undefined && provider.trim()) overrides[provider] = ttl;

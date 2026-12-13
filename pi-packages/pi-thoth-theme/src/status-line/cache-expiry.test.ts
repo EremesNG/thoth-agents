@@ -1,10 +1,6 @@
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import { describe, expect, it } from 'vitest';
-import {
-  cacheExpiryRemainingMs,
-  findCacheAnchor,
-  resolveCacheExpiry,
-} from './cache-expiry.ts';
+import { cacheAge, findCacheAnchor } from './cache-expiry.ts';
 
 const NOW = 1_800_000_000_000;
 
@@ -37,36 +33,6 @@ function user(id: string, parentId: string | null): SessionEntry {
     message: { role: 'user', content: [] },
   } as unknown as SessionEntry;
 }
-
-describe('resolveCacheExpiry', () => {
-  it('applies the package defaults when the section is omitted', () => {
-    expect(resolveCacheExpiry(undefined)).toEqual({
-      enabled: true,
-      ttlMinutes: 60,
-      providerTtlMinutes: { openai: 30, 'openai-codex': 30 },
-    });
-  });
-
-  it('keeps explicit values and user provider overrides', () => {
-    expect(
-      resolveCacheExpiry({
-        enabled: false,
-        ttlMinutes: 15,
-        providerTtlMinutes: { openai: 45, custom: 5 },
-      }),
-    ).toEqual({
-      enabled: false,
-      ttlMinutes: 15,
-      providerTtlMinutes: { openai: 45, 'openai-codex': 30, custom: 5 },
-    });
-  });
-
-  it('rejects a non-positive lifetime', () => {
-    expect(
-      resolveCacheExpiry({ enabled: true, ttlMinutes: 0 }).ttlMinutes,
-    ).toBe(60);
-  });
-});
 
 describe('findCacheAnchor', () => {
   it('uses the latest assistant request start and its provider', () => {
@@ -125,7 +91,7 @@ describe('findCacheAnchor', () => {
       timestamp: NOW - 1000,
       provider: 'openai',
     });
-    // An unresolvable leaf hides the countdown rather than borrowing another
+    // An unresolvable leaf hides the counter rather than borrowing another
     // branch's request.
     expect(findCacheAnchor(entries, 'missing')).toBeUndefined();
   });
@@ -136,50 +102,54 @@ describe('findCacheAnchor', () => {
   });
 });
 
-describe('cacheExpiryRemainingMs', () => {
-  it('counts down from the anchor and rounds up to whole seconds', () => {
-    expect(cacheExpiryRemainingMs({ timestamp: NOW }, undefined, NOW)).toBe(
-      3_600_000,
-    );
-    expect(
-      cacheExpiryRemainingMs({ timestamp: NOW }, undefined, NOW + 42_400),
-    ).toBe(3_558_000);
+describe('cacheAge', () => {
+  it.each([
+    ['openai-codex', false, 60],
+    ['claude-bridge', true, 60],
+    ['anthropic', true, 60],
+    ['anthropic', false, 5],
+    ['openai', false, 30],
+    ['custom', false, 15],
+    ['custom', true, 60],
+    [undefined, false, 15],
+  ] as const)('uses the threshold for %s (subscription %s)', (provider, subscription, minutes) => {
+    const anchor = { timestamp: NOW, provider };
+    const config = { enabled: true, ttlMinutes: 15 };
+    const at = (ratio: number) =>
+      cacheAge(anchor, config, NOW + minutes * 60000 * ratio, subscription)
+        ?.color;
+    expect(at(0)).toBe('success');
+    expect(at(0.74)).toBe('success');
+    expect(at(0.75)).toBe('warning');
+    expect(at(0.99)).toBe('warning');
+    expect(at(1)).toBe('error');
+    expect(at(2)).toBe('error');
   });
-
-  it('uses the provider override for the anchor provider', () => {
+  it.each([
+    'openai-codex',
+    'anthropic',
+    'custom',
+  ])('prioritizes explicit %s minutes even on subscription', (provider) => {
     expect(
-      cacheExpiryRemainingMs(
-        { timestamp: NOW, provider: 'openai-codex' },
-        undefined,
-        NOW,
-      ),
-    ).toBe(1_800_000);
-    expect(
-      cacheExpiryRemainingMs(
-        { timestamp: NOW, provider: 'openai' },
-        { enabled: true, ttlMinutes: 60, providerTtlMinutes: { openai: 5 } },
-        NOW,
-      ),
-    ).toBe(300_000);
+      cacheAge(
+        { timestamp: NOW, provider },
+        {
+          enabled: true,
+          ttlMinutes: 60,
+          providerTtlMinutes: { [provider]: 2 },
+        },
+        NOW + 120000,
+        true,
+      )?.color,
+    ).toBe('error');
   });
-
-  it('reports a remaining time of zero or less once expired', () => {
+  it('clamps future timestamps, floors seconds and hides missing or disabled anchors', () => {
+    const anchor = { timestamp: NOW };
+    expect(cacheAge(anchor, undefined, NOW - 3000)?.elapsedMs).toBe(0);
+    expect(cacheAge(anchor, undefined, NOW + 1999)?.elapsedMs).toBe(1000);
+    expect(cacheAge(undefined, undefined, NOW)).toBeUndefined();
     expect(
-      cacheExpiryRemainingMs({ timestamp: NOW }, undefined, NOW + 3_600_000),
-    ).toBe(0);
-    expect(
-      cacheExpiryRemainingMs({ timestamp: NOW }, undefined, NOW + 3_601_500),
-    ).toBe(-1000);
-  });
-
-  it('hides the indicator when disabled or when there is no anchor', () => {
-    expect(
-      cacheExpiryRemainingMs(
-        { timestamp: NOW },
-        { enabled: false, ttlMinutes: 60 },
-        NOW,
-      ),
+      cacheAge(anchor, { enabled: false, ttlMinutes: 5 }, NOW),
     ).toBeUndefined();
-    expect(cacheExpiryRemainingMs(undefined, undefined, NOW)).toBeUndefined();
   });
 });

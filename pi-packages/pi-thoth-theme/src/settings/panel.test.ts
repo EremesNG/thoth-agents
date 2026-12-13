@@ -45,8 +45,8 @@ describe('theme settings panel', () => {
     expect(out).toContain('Icons         ‹ nerd ›');
     expect(out).toContain('Animation     ‹ full ›');
     expect(out).toContain('Tool density  ‹ frame ›');
-    expect(out).toContain('[x] Cache expiry');
-    expect(out).toContain('Cache TTL     ‹ 60m ›');
+    expect(out).toContain('[x] Cache age');
+    expect(out).toContain('Fallback TTL  ‹ 60m ›');
     for (const label of ['Status line', 'Input box', 'Tool cards', 'Welcome'])
       expect(out).toContain(`[x] ${label}  (requires /reload)`);
     expect(out).toContain('Space toggle');
@@ -89,13 +89,13 @@ describe('theme settings panel', () => {
   it('toggles cache expiry and cycles the TTL without leaving the live group', () => {
     const { text, press } = open();
     press(DOWN, DOWN, DOWN, ' ');
-    expect(text()).toContain('[ ] Cache expiry');
+    expect(text()).toContain('[ ] Cache age');
     expect(text()).toContain('pending: 1 change');
     press(DOWN, RIGHT);
-    expect(text()).toContain('Cache TTL     ‹ 120m ›');
+    expect(text()).toContain('Fallback TTL  ‹ 120m ›');
     expect(text()).toContain('pending: 2 changes');
     press(LEFT, LEFT);
-    expect(text()).toContain('Cache TTL     ‹ 30m ›');
+    expect(text()).toContain('Fallback TTL  ‹ 30m ›');
     expect(text()).toContain('[x] Status line');
   });
 
@@ -112,12 +112,12 @@ describe('theme settings panel', () => {
       maxHeight: () => 30,
     });
     const text = () => component.render(80).map(strip).join('\n');
-    expect(text()).toContain('Cache TTL     ‹ 45m ›');
+    expect(text()).toContain('Fallback TTL  ‹ 45m ›');
     for (const key of [DOWN, DOWN, DOWN, DOWN, RIGHT])
       component.handleInput?.(key);
-    expect(text()).toContain('Cache TTL     ‹ 60m ›');
+    expect(text()).toContain('Fallback TTL  ‹ 60m ›');
     component.handleInput?.(LEFT);
-    expect(text()).toContain('Cache TTL     ‹ 30m ›');
+    expect(text()).toContain('Fallback TTL  ‹ 30m ›');
   });
 
   it('marks changed rows dirty', () => {

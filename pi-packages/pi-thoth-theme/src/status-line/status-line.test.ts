@@ -2267,7 +2267,7 @@ describe('registerStatusLine', () => {
     expect(mocks.ctx.getContextUsage).not.toHaveBeenCalled();
   });
 
-  describe('prompt-cache countdown', () => {
+  describe('prompt-cache counter', () => {
     const NOW = 1_800_000_000_000;
     const MINUTE = 60_000;
 
@@ -2289,6 +2289,7 @@ describe('registerStatusLine', () => {
             role: 'assistant',
             content: [{ type: 'text', text: 'hello' }],
             provider,
+            model: 'previous',
             timestamp,
           },
         },
@@ -2311,21 +2312,49 @@ describe('registerStatusLine', () => {
       for (const handler of mocks.eventHandlers.get(event) ?? []) handler();
     }
 
-    /** Focuses a real editor so the bordered countdown can actually render. */
+    /** Focuses a real editor so the bordered counter can actually render. */
     function mountEditor(mocks: ReturnType<typeof createMocks>) {
       const editor = createEditor(mocks);
       mocks.tui.getFocusedComponent.mockReturnValue(editor);
       return editor;
     }
 
-    /** True when the idle countdown re-rendered the footer within `ms`. */
+    /** True when the idle counter re-rendered the footer within `ms`. */
     function ticks(mocks: ReturnType<typeof createMocks>, ms: number): boolean {
       mocks.tui.requestRender.mockClear();
       vi.advanceTimersByTime(ms);
       return mocks.tui.requestRender.mock.calls.length > 0;
     }
 
-    it('counts the estimated lifetime down from the latest assistant request', () => {
+    it.each([
+      true,
+      false,
+    ])('uses the anchored Anthropic model for OAuth (%s), not the selected subscription', (oauth) => {
+      const mocks = createMocks('claude-bridge');
+      const previous = { provider: 'anthropic', id: 'previous' };
+      const find = vi.fn(() => previous);
+      Object.assign(mocks.ctx, {
+        modelRegistry: {
+          find,
+          isUsingOAuth: (model: unknown) => model === previous && oauth,
+        },
+      });
+      mocks.sessionManager.getLeafId.mockReturnValue('2');
+      mocks.sessionManager.getEntries.mockReturnValue(
+        cacheEntries(Date.now() - 600000) as never,
+      );
+      const component = createFooter(mocks);
+      try {
+        expect(component.getStatusSnapshot().cacheAge?.color).toBe(
+          oauth ? 'success' : 'error',
+        );
+        expect(find).toHaveBeenCalledWith('anthropic', 'previous');
+      } finally {
+        component.dispose();
+      }
+    });
+
+    it('counts up from the latest assistant request', () => {
       vi.useFakeTimers();
       vi.setSystemTime(NOW);
       const mocks = createMocks();
@@ -2334,22 +2363,22 @@ describe('registerStatusLine', () => {
       try {
         const editor = mountEditor(mocks);
         const first = component.getStatusSnapshot();
-        expect(first.cacheExpiryRemainingMs).toBe(50 * MINUTE);
+        expect(first.cacheAge?.elapsedMs).toBe(10 * MINUTE);
         component.render(100);
-        expect(borders(editor, 100).bottom).toContain('\u{f051f} 50m');
+        expect(borders(editor, 100).bottom).toContain('\u{f051f} 10:00');
 
         expect(ticks(mocks, 1000)).toBe(true);
         const next = component.getStatusSnapshot();
         // A new snapshot object drives the footer and border render keys.
         expect(next).not.toBe(first);
-        expect(next.cacheExpiryRemainingMs).toBe(50 * MINUTE - 1000);
+        expect(next.cacheAge?.elapsedMs).toBe(10 * MINUTE + 1000);
       } finally {
         component.dispose();
         vi.useRealTimers();
       }
     });
 
-    it('hides the countdown and stops ticking while a request is in flight', () => {
+    it('hides the counter and stops ticking while a request is in flight', () => {
       vi.useFakeTimers();
       vi.setSystemTime(NOW);
       const mocks = createMocks();
@@ -2358,22 +2387,22 @@ describe('registerStatusLine', () => {
       try {
         const editor = mountEditor(mocks);
         component.render(100);
-        expect(borders(editor, 100).bottom).toContain('\u{f051f} 50m');
-        expect(component.getStatusSnapshot().cacheExpiryRemainingMs).toBe(
-          50 * MINUTE,
+        expect(borders(editor, 100).bottom).toContain('\u{f051f} 10:00');
+        expect(component.getStatusSnapshot().cacheAge?.elapsedMs).toBe(
+          10 * MINUTE,
         );
         fire(mocks, 'agent_start');
         expect(
-          component.getStatusSnapshot().cacheExpiryRemainingMs,
+          component.getStatusSnapshot().cacheAge?.elapsedMs,
         ).toBeUndefined();
         vi.advanceTimersByTime(1000);
         expect(
-          component.getStatusSnapshot().cacheExpiryRemainingMs,
+          component.getStatusSnapshot().cacheAge?.elapsedMs,
         ).toBeUndefined();
 
         fire(mocks, 'agent_end');
-        expect(component.getStatusSnapshot().cacheExpiryRemainingMs).toBe(
-          50 * MINUTE - 1000,
+        expect(component.getStatusSnapshot().cacheAge?.elapsedMs).toBe(
+          10 * MINUTE + 1000,
         );
         expect(ticks(mocks, 1000)).toBe(true);
       } finally {
@@ -2382,25 +2411,26 @@ describe('registerStatusLine', () => {
       }
     });
 
-    it('uses the provider override and marks an expired cache', () => {
+    it('keeps counting beyond the API threshold after switching providers', () => {
       vi.useFakeTimers();
       vi.setSystemTime(NOW);
       const mocks = createMocks();
       anchorAt(mocks, 10 * MINUTE, 'openai-codex');
       const component = createFooter(mocks);
       try {
-        expect(component.getStatusSnapshot().cacheExpiryRemainingMs).toBe(
-          20 * MINUTE,
+        expect(component.getStatusSnapshot().cacheAge?.elapsedMs).toBe(
+          10 * MINUTE,
         );
         anchorAt(mocks, 45 * MINUTE, 'openai');
         fire(mocks, 'message_end');
-        expect(
-          component.getStatusSnapshot().cacheExpiryRemainingMs,
-        ).toBeLessThan(0);
+        expect(component.getStatusSnapshot().cacheAge?.elapsedMs).toBe(
+          45 * MINUTE,
+        );
+        expect(component.getStatusSnapshot().cacheAge?.color).toBe('error');
         const editor = createEditor(mocks);
         mocks.tui.getFocusedComponent.mockReturnValue(editor);
         component.render(100);
-        expect(borders(editor, 100).bottom).toContain('cache cold');
+        expect(borders(editor, 100).bottom).toContain('45:00');
       } finally {
         component.dispose();
         vi.useRealTimers();
@@ -2426,7 +2456,7 @@ describe('registerStatusLine', () => {
         const editor = mountEditor(mocks);
         component.render(100);
         expect(
-          component.getStatusSnapshot().cacheExpiryRemainingMs,
+          component.getStatusSnapshot().cacheAge?.elapsedMs,
         ).toBeUndefined();
         expect(ticks(mocks, 2000)).toBe(false);
 
@@ -2434,8 +2464,8 @@ describe('registerStatusLine', () => {
         fire(mocks, 'message_end');
         component.render(100);
         borders(editor, 100);
-        expect(component.getStatusSnapshot().cacheExpiryRemainingMs).toBe(
-          55 * MINUTE - 2000,
+        expect(component.getStatusSnapshot().cacheAge?.elapsedMs).toBe(
+          5 * MINUTE + 2000,
         );
         expect(ticks(mocks, 1000)).toBe(true);
 
@@ -2446,7 +2476,7 @@ describe('registerStatusLine', () => {
         );
         component.render(100);
         expect(
-          component.getStatusSnapshot().cacheExpiryRemainingMs,
+          component.getStatusSnapshot().cacheAge?.elapsedMs,
         ).toBeUndefined();
         vi.advanceTimersByTime(1000);
         expect(ticks(mocks, 2000)).toBe(false);
@@ -2457,8 +2487,8 @@ describe('registerStatusLine', () => {
           { requestRender: mocks.tui.requestRender },
         );
         component.render(100);
-        expect(component.getStatusSnapshot().cacheExpiryRemainingMs).toBe(
-          55 * MINUTE - 6000,
+        expect(component.getStatusSnapshot().cacheAge?.elapsedMs).toBe(
+          5 * MINUTE + 6000,
         );
         expect(ticks(mocks, 1000)).toBe(true);
       } finally {
@@ -2467,7 +2497,7 @@ describe('registerStatusLine', () => {
       }
     });
 
-    it('clears the countdown timer on session shutdown', () => {
+    it('clears the counter timer on session shutdown', () => {
       vi.useFakeTimers();
       vi.setSystemTime(NOW);
       const mocks = createMocks();
@@ -2483,7 +2513,7 @@ describe('registerStatusLine', () => {
       vi.useRealTimers();
     });
 
-    it('runs no countdown timer while the input box module is disabled', () => {
+    it('runs no counter timer while the input box module is disabled', () => {
       vi.useFakeTimers();
       vi.setSystemTime(NOW);
       const mocks = createMocks();
@@ -2497,8 +2527,8 @@ describe('registerStatusLine', () => {
         component.render(100);
         // No border segment exists, so no one-second timer may run.
         editor.render(100);
-        expect(component.getStatusSnapshot().cacheExpiryRemainingMs).toBe(
-          50 * MINUTE,
+        expect(component.getStatusSnapshot().cacheAge?.elapsedMs).toBe(
+          10 * MINUTE,
         );
         expect(ticks(mocks, 3000)).toBe(false);
       } finally {
@@ -2507,7 +2537,7 @@ describe('registerStatusLine', () => {
       }
     });
 
-    it('stops ticking when a narrow border drops the countdown and rearms on resize', () => {
+    it('stops ticking when a narrow border drops the counter and rearms on resize', () => {
       vi.useFakeTimers();
       vi.setSystemTime(NOW);
       const mocks = createMocks();
@@ -2517,12 +2547,12 @@ describe('registerStatusLine', () => {
         const editor = mountEditor(mocks);
         component.render(40);
         const narrow = borders(editor, 40).bottom;
-        expect(narrow).not.toContain('50m');
+        expect(narrow).not.toContain('10:00');
         expect(ticks(mocks, 1000)).toBe(false);
 
         // The border re-render alone re-arms the timer once the segment fits.
         const wide = borders(editor, 120).bottom;
-        expect(wide).toContain('\u{f051f} 50m');
+        expect(wide).toContain('\u{f051f} 10:01');
         expect(ticks(mocks, 1000)).toBe(true);
       } finally {
         component.dispose();
@@ -2530,7 +2560,7 @@ describe('registerStatusLine', () => {
       }
     });
 
-    it('runs no interval when an ASCII cache-named model hides the countdown', () => {
+    it('runs no interval when an ASCII cache-named model hides the counter', () => {
       vi.useFakeTimers();
       vi.setSystemTime(NOW);
       const mocks = createMocks();
@@ -2550,21 +2580,21 @@ describe('registerStatusLine', () => {
         component.render(60);
         // The word glyph "cache" also appears in the model name, so only the
         // chosen layout variant may arm the timer.
-        let firstWithCountdown = 0;
+        let firstWithCounter = 0;
         for (let width = 40; width <= 140; width++) {
-          if (borders(editor, width).bottom.includes('cache 50m')) {
-            firstWithCountdown = width;
+          if (borders(editor, width).bottom.includes('cache 10:00')) {
+            firstWithCounter = width;
             break;
           }
         }
-        expect(firstWithCountdown).toBeGreaterThan(41);
-        const narrow = borders(editor, firstWithCountdown - 1).bottom;
+        expect(firstWithCounter).toBeGreaterThan(41);
+        const narrow = borders(editor, firstWithCounter - 1).bottom;
         expect(narrow).toContain('cache-model');
-        expect(narrow).not.toContain('cache 50m');
+        expect(narrow).not.toContain('cache 10:00');
         vi.advanceTimersByTime(0);
         expect(ticks(mocks, 3000)).toBe(false);
 
-        expect(borders(editor, 140).bottom).toContain('cache 50m');
+        expect(borders(editor, 140).bottom).toContain('cache 10:03');
         expect(ticks(mocks, 1000)).toBe(true);
       } finally {
         component.dispose();
@@ -2581,7 +2611,7 @@ describe('registerStatusLine', () => {
       try {
         const editor = mountEditor(mocks);
         component.render(100);
-        expect(borders(editor, 100).bottom).toContain('\u{f051f} 50m');
+        expect(borders(editor, 100).bottom).toContain('\u{f051f} 10:00');
         // Settle the one-shot session reconcile timeout: only the interval stays.
         vi.advanceTimersByTime(0);
         const timers = vi.getTimerCount();
@@ -2599,7 +2629,7 @@ describe('registerStatusLine', () => {
         expect(mocks.tui.requestRender).not.toHaveBeenCalled();
         expect(vi.getTimerCount()).toBe(timers);
 
-        // The single interval still ticks the countdown once per second.
+        // The single interval still ticks the counter once per second.
         expect(vi.getTimerCount()).toBe(timers);
         expect(ticks(mocks, 1000)).toBe(true);
         expect(vi.getTimerCount()).toBe(timers);

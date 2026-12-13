@@ -153,7 +153,7 @@ Edit `~/.pi/agent/pi-thoth-theme.json` (or
   "cacheExpiry": {
     "enabled": true,
     "ttlMinutes": 60,
-    "providerTtlMinutes": { "openai": 30, "openai-codex": 30 }
+    "providerTtlMinutes": {}
   },
   "statusLine": {
     "enabled": true,
@@ -215,7 +215,7 @@ working directory appear on the top border, using pi-core's root-exported
 Context usage draws an eight-cell hairline bar (`━` full, `╾` half, dim `─` empty; ASCII
 keeps `[#=-]`) that stays in the success color up to 70%, turns warning above 70% and
 error above 90%, the same rule as the sidebar Session meter.
-The estimated prompt-cache countdown (`󰔟 42m`, `cache` in Unicode and ASCII modes)
+The prompt-cache age counter (`󰔟 42:00`, `cache` in Unicode and ASCII modes)
 sits immediately left of that context segment; see `cacheExpiry` below.
 Native scroll indicators are preserved. The status line always stays in its
 separate footer row below the box. Narrow widths use the native editor geometry.
@@ -232,26 +232,28 @@ the full default list. Package names come from the nearest `package.json`
 walking upward from the tool's source directory. Built-ins always use the
 themed frames; tools absent from Pi's registry keep their own renderers.
 
-`cacheExpiry` controls the estimated prompt-cache countdown on the editor's
-bottom border. It anchors on the `timestamp` (request start) of the latest
-assistant message in the current session branch, takes the lifetime for that
-message's provider and counts the remainder down.
+`cacheExpiry` shows elapsed time since the latest assistant request started
+on the current branch. The counter runs from `00:00` to `59:59`, then shows
+`1h 00m`, `1h 01m`, and so on. It starts green, turns yellow at 75% of the
+estimated lifetime and stays red from 100% onward. It never stops at the
+threshold. These colors are estimates, not a report of actual cache hits.
 
-- `enabled` defaults to `true`; `false` hides the segment and stops its timer.
-- `ttlMinutes` is the default lifetime (default `60`).
-- `providerTtlMinutes` merges over the package defaults
-  `{ "openai": 30, "openai-codex": 30 }`; keys are Pi provider ids and every
-  value must be a positive number of minutes.
+The first matching rule sets the threshold for **that request's provider**:
 
-The segment shows `<icon> 42m` above a minute and `<icon> 42s` below it, in the
-normal `muted` color; it turns `warning` at five minutes or less and shows
-`cache cold` in the `error` color once the estimate expired. It stays hidden
-before the first assistant message and while a request is in flight (that
-request rewrites the cache). While it is visible and the session is idle, a
-one-second timer refreshes just the countdown; nothing runs while it is hidden.
-The countdown is the first piece dropped when the border is too narrow, before
-the context segment degrades. `enabled` and `ttlMinutes` are editable live in
-`/thoth-theme`; provider overrides are JSON-only.
+1. `providerTtlMinutes` overrides all other rules, including subscriptions.
+   Use Pi provider IDs and positive minutes, e.g. `{"openai-codex": 90}`.
+   Remove an existing entry to restore automatic selection.
+2. Codex (`openai-codex`), models Pi identifies as OAuth, and providers in
+   `statusLine.subscriptionProviders` (including `claude-bridge` by default)
+   use 60 minutes.
+3. Anthropic API (`anthropic`) uses 5 minutes; OpenAI API (`openai`) uses 30.
+4. Other providers use `ttlMinutes` (default 60).
+
+The counter is hidden before the first assistant message, during requests and
+when `enabled` is `false` (default `true`). It refreshes once per second only
+while visible and idle. Narrow borders drop it before shortening the context
+segment. Change **Cache age** and **Fallback TTL** live in `/thoth-theme`;
+provider overrides are JSON-only.
 
 Configuration is read at extension load; use `/reload` after manual file edits
 (or change the live settings from `/thoth-theme`). Missing,
@@ -270,8 +272,8 @@ overlay:
 │ › * Icons         ‹ unicode ›                       │
 │     Animation     ‹ full ›                          │
 │     Tool density  ‹ frame ›                         │
-│     [x] Cache expiry                                │
-│     Cache TTL     ‹ 60m ›                           │
+│     [x] Cache age                                   │
+│     Fallback TTL  ‹ 60m ›                           │
 │     [x] Timestamps                                 │
 │     [x] Status line  (requires /reload)             │
 │     [x] Input box  (requires /reload)               │
@@ -282,8 +284,8 @@ overlay:
 
 - `↑`/`↓` move; `←`/`→` cycle the enum rows (icons `nerd|unicode|ascii`,
   animation `full|reduced|minimal|off`, tool density `frame|compact|line`,
-  cache TTL `5|15|30|60|120` minutes); `Space` toggles a module, timestamps or
-  the cache countdown; `*` marks changed rows.
+  fallback TTL `5|15|30|60|120` minutes); `Space` toggles a module, timestamps or
+  the cache age counter; `*` marks changed rows.
 - `Enter` or `s` saves, `Esc` or `q` cancels without changes. A failed save
   (for example a malformed config file) shows the error in the panel and leaves
   the file and the running settings untouched.

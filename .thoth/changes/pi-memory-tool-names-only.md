@@ -22,6 +22,7 @@ Exploration:
 - thoth-mem `0.9.2` (`a8c7972`, "register memory tools as thoth_mem__<tool> for codemode namespaces") is released. In this session only `thoth_mem__mem_*` exist, and `tools.thoth_mem.mem_recall` works.
 - The installed `~/.pi/agent/agents/thoth-*.md` still grant `mem_recall, mem_get`; every child today reported "Dropped tools unavailable … mem_recall, mem_get".
 - Final verification round 1 (Oracle, FAIL; D-2 and Explorer advancement passed). Two R-1/S-2 repairs: (1) on the Context7-conflict branch, rewriting an explicit-key (`? tools`) indentless `tools` sequence produces invalid YAML, so a `*` grant exposes `thoth_mem__mem_recall` (`replaceToolsField`, src/cli/pi-tool-config.ts). (2) Quoted inline grants (`'mem_recall'`) are matched raw while the native loader unquotes them, so the old denial is renamed but the legacy grant survives, and a sole denied quoted grant skips fail-closed preservation. The worker's write scope adds src/cli/pi-tool-config.ts and its test.
+- Final verification round 2 (Oracle, FAIL; both round-1 blockers passed). Repair regression: `inlineToolName` also unquotes YAML sequence items (`tools: [read, "'mem_recall'"]`), which native Pi keeps literal, so the sync newly grants `thoth_mem__mem_recall`. Only scalar inline tokens may be unquoted; sequence items must be matched literally, or the sync must fail closed.
 - Current code: `getPiSpecialistDefaultTools` grants both names; `src/cli/pi-resources.ts` `MEMORY_ALIASES` adds `thoth_mem__mem_*` next to installed `mem_*` entries.
 
 ## Specs
@@ -95,7 +96,7 @@ PENDING
 ```
 
 - S-1: PASS | `pnpm vitest run src/harness/writers/pi-agent.test.ts src/cli/pi-tool-config.test.ts src/cli/pi-resources.test.ts` (196 passed, root rerun) | commit bc16e73d; S-1 red 4 failures; regenerated pi/agents assets grant only thoth_mem__mem_*
-- S-2: PASS | same focused run (207 passed after the repair, root rerun) | the repair commit adds explicit-key indentless sequences with native permission checks, quoted inline grants ('mem_recall', 'AskCodex') and quoted YAML denials (red 4 + 6 failures); the MODIFIED scenario, denial rename, no duplicates, sole-denied fail-closed, Context7-conflict and Librarian notice tests (red: 12 + 3 failures)
+- S-2: PASS | same focused run (217 passed after repair round 2, root rerun) | the round-2 repair keeps YAML sequence items literal and fails closed on sequence items with boundary quotes: no write, plus a diagnostic (red: 9 + 1 failures). Earlier: the repair commit adds explicit-key indentless sequences with native permission checks, quoted inline grants ('mem_recall', 'AskCodex') and quoted YAML denials (red 4 + 6 failures); the MODIFIED scenario, denial rename, no duplicates, sole-denied fail-closed, Context7-conflict and Librarian notice tests (red: 12 + 3 failures)
 - S-3: PASS | `git grep -nE "\bmem_(recall|get)\b" -- src pi docs README.md` | only src/cli/pi-resources.ts (fingerprint + map), src/cli/pi-resources.test.ts (fixtures and migration inputs), src/cli/fixtures/pi-v0.18-retired-librarian.md
 - S-1, S-2, S-3: PASS | `pnpm run check:ci` 0 (warnings only), `pnpm run typecheck` 0, `pnpm run build` 0 | root closeout
 - Source: .thoth/specs/cli-installation/spec.md | sha256:4e37c6f029f9fd0c8088cca93865826e2249295d84c318270d094c370ea23446

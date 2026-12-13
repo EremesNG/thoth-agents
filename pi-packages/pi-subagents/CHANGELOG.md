@@ -11,6 +11,10 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 - On `subagent_extend`, send a best-effort notice with the new deadline and ceiling to live background children. `child_notice: sent` means steering was accepted, not that the model received it; otherwise the result says `skipped`.
 - Report task or environment problems without waiting for a reply using `notify_orchestrator({ message, kind: "problem" })`. Problem reports are recorded like progress and can wake the root with at most one pending follow-up per session/task. Default `"progress"` remains passive.
 
+### Fixed
+
+- Lean children now load the image-generation route set with `/image-gen use` or `/image-gen setup`. `@thoth-agents/pi-image-gen` joins the default `lifecycle_passthrough`, so its settings load on child startup instead of leaving `image_generate` without a configured model. A custom `lifecycle_passthrough` array must list it explicitly.
+
 ## [0.19.0] - 2026-12-09
 
 ### Added

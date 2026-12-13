@@ -37,6 +37,7 @@ export const DEFAULT_LIFECYCLE_PASSTHROUGH = [
   '@thoth-agents/pi-junie-bridge',
   '@thoth-agents/pi-background-tasks',
   OPENAI_FAST_PACKAGE,
+  '@thoth-agents/pi-image-gen',
 ];
 const DEFAULT_MAX_CONCURRENCY = 5;
 export const DEFAULT_ISOLATION: SubagentIsolation = 'process';

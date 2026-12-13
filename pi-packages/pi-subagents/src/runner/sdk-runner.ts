@@ -15,6 +15,7 @@ import {
 import { SubagentStructuredError } from '../error-metadata.js';
 import { resolveSubagentsHistoryHome } from '../history.js';
 import { resolveEffectiveSubagentProfile } from '../profile-resolver.js';
+import { budgetPrompt } from '../time-budget.js';
 import {
   hasToolGlob,
   matchesToolPattern,
@@ -959,7 +960,16 @@ export const sdkSubagentRunner: SubagentRunner = (input) =>
   runSdkSubagent(input);
 
 export async function runSdkSubagent(
-  {
+  input: Parameters<SubagentRunner>[0],
+  host?: {
+    virtualModel?: boolean;
+    refreshTimeBudget?: () => Promise<
+      Parameters<SubagentRunner>[0]['timeBudget']
+    >;
+    waitForEventCapacity?: () => Promise<void> | undefined;
+  },
+): ReturnType<SubagentRunner> {
+  const {
     definition,
     task,
     taskId,
@@ -976,13 +986,8 @@ export async function runSdkSubagent(
     clearLiveBridge,
     onQueuedMessageStart,
     orchestratorChannel,
-    onActivity,
-  }: Parameters<SubagentRunner>[0],
-  host?: {
-    virtualModel?: boolean;
-    waitForEventCapacity?: () => Promise<void> | undefined;
-  },
-): ReturnType<SubagentRunner> {
+  } = input;
+  let { onActivity } = input;
   // Event processing emits cumulative transcript snapshots. Keep diagnostics in
   // each snapshot so later execution updates cannot overwrite their evidence.
   if (config.session_resources === 'lean') {
@@ -1065,16 +1070,16 @@ export async function runSdkSubagent(
     ? { tools: mcpTools, exclusions }
     : undefined;
   const systemPrompt = definition.instructions;
-  const prompt =
+  const basePrompt =
     continuation?.prompt ?? buildPrompt(definition, task, context, tools);
   onActivity?.({
     persist: true,
     message: continuation
       ? 'continuation prompt prepared'
       : 'orchestrator prompt prepared',
-    prompt,
+    prompt: basePrompt,
     system_prompt: systemPrompt,
-    transcript: `# system prompt\n\n${systemPrompt}\n\n# ${continuation ? 'continuation prompt' : 'delegated prompt'}\n\n${prompt}\n`,
+    transcript: `# system prompt\n\n${systemPrompt}\n\n# ${continuation ? 'continuation prompt' : 'delegated prompt'}\n\n${basePrompt}\n`,
     effort,
   });
 
@@ -1083,7 +1088,7 @@ export async function runSdkSubagent(
       persist: true,
       notify_orchestrator_available: false,
       message: `starting ${definition.name} with model ${modelLabel(model) ?? modelRefLabel(deferredModel?.ref) ?? 'unknown'}${effort ? ` effort ${effort}` : ''}`,
-      prompt,
+      prompt: basePrompt,
       system_prompt: systemPrompt,
       effort,
     });
@@ -1135,6 +1140,13 @@ export async function runSdkSubagent(
         typeof session.systemPrompt === 'string'
           ? session.systemPrompt
           : systemPrompt;
+      // Read at the point of use, after child session startup. Inline uses a
+      // live getter; process hosts refresh their initial snapshot over IPC.
+      const refreshed =
+        host?.refreshTimeBudget && (await host.refreshTimeBudget());
+      if (signal.aborted) throw new Error('Subagent was aborted');
+      const budget = budgetPrompt(refreshed ?? input.timeBudget);
+      const prompt = budget ? `${basePrompt}\n\n${budget}` : basePrompt;
       const {
         result,
         usage,

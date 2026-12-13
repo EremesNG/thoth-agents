@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { renderClaudeCodeRootInstructions } from '../src/harness/adapters/claude-code';
-import { renderCodexRootInstructions } from '../src/harness/adapters/codex';
+import {
+  codexAdapter,
+  renderCodexRootInstructions,
+} from '../src/harness/adapters/codex';
 import { renderOpenCodeAgentConfigs } from '../src/harness/adapters/opencode';
 import { renderPiRootInstructions } from '../src/harness/adapters/pi';
 import {
@@ -26,10 +29,15 @@ const raw: unknown = JSON.parse(
 );
 const fixture = contractCaseFileSchema.parse(raw);
 
-// Same root rendering seams as agent-routing.test.ts, with Pi added here only.
 const roots = {
   opencode: String(renderOpenCodeAgentConfigs().orchestrator?.prompt ?? ''),
   codex: renderCodexRootInstructions(),
+  codexHook:
+    codexAdapter
+      .render({ projectRoot: process.cwd() })
+      .artifacts.find(
+        ({ path }) => path === '.codex-plugin/codex-hooks/payloads/root.md',
+      )?.content ?? '',
   claude: renderClaudeCodeRootInstructions(),
   pi: renderPiRootInstructions(),
 };
@@ -41,6 +49,43 @@ const productText = {
 };
 
 describe('versioned behavioral contracts', () => {
+  test('does not limit direct work to a single literal-edit exception', () => {
+    for (const [name, guidance] of Object.entries({
+      ...roots,
+      workflow: productText.workflow,
+      phases: productText.phases,
+      orchestration: productText.orchestration,
+    })) {
+      expect(guidance, name).not.toMatch(
+        /literal edit: user-supplied|one literal old-text search|consultation budget/i,
+      );
+    }
+  });
+
+  test('shipping guidance does not force a split based on role categories alone', () => {
+    const skill = readFileSync(
+      new URL('../skills/thoth-sdd/SKILL.md', import.meta.url),
+      'utf8',
+    );
+    const implement = readFileSync(
+      new URL(
+        '../skills/thoth-sdd/references/phases/implement.md',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    for (const [name, guidance] of Object.entries({
+      ...roots,
+      ...productText,
+      skill,
+      implement,
+    })) {
+      expect
+        .soft(guidance, name)
+        .not.toMatch(/split mixed presentation\/engineering/i);
+    }
+  });
+
   test('the phase enum matches the workflow without legacy aliases', () => {
     expect(sddPhaseSchema.options).toEqual(
       getSddWorkflowContract().phases.map(({ id }) => id),
@@ -146,10 +191,7 @@ describe('versioned behavioral contracts', () => {
             ...fixture.cases[0],
             live: {
               prompt: 'Implement this bounded change.',
-              expectations: [
-                'positive-progress',
-                'separate-implementation-authorization',
-              ],
+              expectations: ['positive-progress', 'single-ready-decision'],
             },
           },
         ],

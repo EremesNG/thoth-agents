@@ -1990,6 +1990,7 @@ describe('tool render helpers', () => {
         deadline_at: 1700000000000,
         extensions_used: 1,
         extensions_remaining: 0,
+        child_notice: 'sent',
       },
     };
     for (const expanded of [false, true]) {
@@ -2002,6 +2003,7 @@ describe('tool render helpers', () => {
       expect(text).toContain('subtask_extended');
       expect(text).toContain('1000ms');
       expect(text).toContain('extensions remaining: 0');
+      expect(text).toContain('child_notice: sent');
       if (expanded) {
         expect(text).toContain('extensions used: 1');
         expect(text).toContain('deadline_at: 1700000000000');

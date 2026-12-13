@@ -43,7 +43,7 @@ describe('proportional SDD phase protocols', () => {
     const explore = instructions('explore');
     expect(explore).toMatch(/repository evidence in proportion/i);
     expect(explore).toMatch(
-      /specific discovery ownership determines who gathers evidence/i,
+      /root owns completing understanding and acceptance.*gather evidence directly or delegate when worthwhile/i,
     );
     expect(explore).toMatch(/independent.*questions.*parallel/i);
     expect(explore).toMatch(/dependent.*wait.*accepted/i);
@@ -76,10 +76,7 @@ describe('proportional SDD phase protocols', () => {
     const plan = instructions('plan');
     expect(plan).toMatch(/Root alone creates, edits, validates and corrects/i);
     expect(plan).toMatch(
-      /no source discovery or substantive implementation permission/i,
-    );
-    expect(instructions('explore')).toMatch(
-      /never assign them to create, modify or correct SDD files/i,
+      /specialists supply only context within their role scope; never assign them to create, modify or correct SDD files/i,
     );
     expect(plan).toMatch(
       /only substantial work creates the `\.thoth\/changes\/<id>\.md` record/i,
@@ -100,37 +97,40 @@ describe('proportional SDD phase protocols', () => {
     );
   });
 
-  test('keeps optional plan review separate from authorization and final verification', () => {
+  test('uses a single ready decision without inferring authorization', () => {
     const plan = instructions('plan');
-    expect(plan).toMatch(
+    for (const rule of [
       /optional plan review is a gate inside plan, not a phase/i,
-    );
-    expect(plan).toMatch(
-      /at ready, first show the user a concise plan summary.*then always offer.*Review plan with Oracle \(Recommended\).*Proceed without review/i,
-    );
-    expect(plan).toMatch(
-      /first and second confirmed empty native returns repeat the same question and do no dependent work/i,
-    );
-    expect(plan).toMatch(
-      /third confirmed empty native return choose the recommendation/i,
-    );
-    expect(plan).toMatch(
-      /unavailable, failed, interrupted or host-prohibited questions do not count/i,
-    );
-    expect(plan).toMatch(/host or tool rules prevent.*report the limitation/i);
-    expect(plan).toMatch(
-      /EXPLICIT_REVIEW, EXPLICIT_SKIP, or DEFAULT_REVIEW_AFTER_3 separately from implementation authorization/i,
-    );
-    expect(plan).toMatch(/silence never means EXPLICIT_SKIP/i);
-    expect(plan).toMatch(
-      /plan review never substitutes for final verification or implementation authorization/i,
-    );
-    expect(plan).toMatch(
-      /after OKAY, separately offer Implement \(Recommended\) \/ Stop.*prior explicit authorization/i,
-    );
-    expect(plan).toMatch(
+      /unless the request or goal already authorizes implementation, ask one ready question: Implement \/ Review plan, then implement if OKAY \/ Stop/i,
+      /recommend review when named high risks exist, otherwise Implement/i,
+      /explicitly selecting review is conditional consent.*OKAY.*without another question/i,
+      /unanswered ready question.*read-only review.*OKAY leaves implementation authorization pending/i,
+      /cancellation, denial, and Stop prevail/i,
+      /Plan review never replaces final verification/i,
       /OKAY\/REJECT judges the record; root repairs REJECT in the same record/i,
+    ])
+      expect.soft(plan).toMatch(rule);
+    expect(plan).not.toMatch(
+      /always offer|Proceed without review|answerless|EXPLICIT_SKIP|separately offer/i,
     );
+  });
+
+  test('applies unanswered-question autonomy before classification and at ready', () => {
+    for (const phase of ['resolve', 'plan'] as const) {
+      const guidance = instructions(phase);
+      expect(guidance).toMatch(
+        /unanswered.*empty, unavailable, or timed out.*do not repeat mechanically/i,
+      );
+      expect(guidance).toMatch(
+        /technical, reversible, in-scope.*recommendation.*record the assumption/i,
+      );
+      expect(guidance).toMatch(
+        /human-owned.*stay pending and reported while independent work continues/i,
+      );
+      expect(guidance).toMatch(
+        /never claim an explicit user choice that did not occur/i,
+      );
+    }
   });
 
   test.each([
@@ -150,15 +150,30 @@ describe('proportional SDD phase protocols', () => {
   test('implements only authorized bounded units and commits verified substantial work locally', () => {
     const implement = instructions('implement');
     expect(implement).toMatch(
-      /brief in-session plan \(scope, owner, focused verification\) before delegation or implementation; no record/i,
+      /for small work, keep the brief plan in session; no record or separate plan phase/i,
     );
     expect(implement).toMatch(
       /writers start only after authorization; never write .thoth\/changes\/ records/i,
     );
     expect(implement).toMatch(/one writer per mutable surface/i);
+    expect(implement).toMatch(
+      /root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a separate writer for a distinct surface/i,
+    );
+    expect(implement).toMatch(
+      /decisive difficulty: Designer for producing or judging visual quality; Worker for logic or correctness, even in UI code/i,
+    );
+    expect(implement).toMatch(
+      /locate unknown causes before choosing a writer/i,
+    );
+    expect(implement).toMatch(
+      /mixed work has one owner.*split at an agreed interface only if both parts are sizeable and independent/i,
+    );
+    expect(implement).toMatch(/user\/root spec owns system rules and balance/i);
+    expect(implement).toMatch(/user-directed direct work\/no delegation wins/i);
+    expect(implement).toMatch(/preserve operator-selected model and effort/i);
     expect(implement).toMatch(/test-first.*red before green/i);
     expect(implement).toMatch(
-      /one local commit per verified task unit and records its SHA/i,
+      /one local commit per verified task unit; no commit SHA in the record/i,
     );
     expect(implement).toMatch(
       /push, PR creation, and merge require separate explicit authorization/i,
@@ -171,13 +186,48 @@ describe('proportional SDD phase protocols', () => {
     );
   });
 
+  test('places ownership decisions before broad discovery and before implementation', () => {
+    const explore = instructions('explore');
+    for (const rule of [
+      /web or external research.*dependency\/vendor code discovery.*to Explorer at any size/i,
+      /only if Explorer is unavailable: report it and proceed directly/i,
+      /quick local repo lookups.*user attachments.*stay direct/i,
+      /user-directed direct work\/no delegation wins/i,
+      /prefer Explorer for unfamiliar in-repo code beyond a handful of reads/i,
+    ])
+      expect.soft(explore).toMatch(rule);
+    const implement = instructions('implement');
+    for (const rule of [
+      /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner with decisive-difficulty reason, focused verification/i,
+      /read-only answers and quick lookups need no checkpoint/i,
+      /default owner: decisive-difficulty specialist unless a handful of tool calls suffice/i,
+      /user-directed direct work\/no delegation wins/i,
+      /explain keeping larger work/i,
+      /substantial work[^.]*record and ready decision/i,
+    ])
+      expect.soft(implement).toMatch(rule);
+  });
+
+  test('calibrates SDD delegation without skipping Oracle gates', () => {
+    for (const phase of ['explore', 'implement'] as const) {
+      const guidance = instructions(phase);
+      for (const rule of [
+        /delegation multiplies cost and time/i,
+        /directly[^.]*handful of tool calls[^.]*except Explorer research/i,
+        /prefer one subagent over several/i,
+        /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
+      ])
+        expect.soft(guidance, phase).toMatch(rule);
+    }
+  });
+
   test('focuses independent verification on named risks while keeping recordless checks available', () => {
     const verify = instructions('verify');
     expect(verify).toMatch(
       /focused root verification .* optional recordless Oracle verification; recordless findings do not require citations/i,
     );
     expect(verify).toMatch(
-      /first final judgment requires a fresh independent Oracle/i,
+      /first final judgment requires a fresh independent Oracle, even if root wrote the change/i,
     );
     expect(verify).toMatch(
       /only the named R-n risks and regressions in what they touch; prove other S-n outcomes with focused checks/i,
@@ -188,12 +238,25 @@ describe('proportional SDD phase protocols', () => {
     expect(verify).toMatch(
       /no implementation writer may approve its own work/i,
     );
-    expect(verify).toMatch(
-      /owning Worker or Designer repairs each affected surface/i,
-    );
-    expect(verify).toMatch(
-      /root does not implement the repair unless explicitly directed by the user/i,
-    );
+  });
+
+  test('defaults to owner repairs and preserves ledger-scoped independent re-verification', () => {
+    const workflow = getSddWorkflowContract().verificationRules.join('\n');
+    for (const guidance of [instructions('verify'), workflow]) {
+      expect
+        .soft(guidance)
+        .toMatch(
+          /the unit's owner repairs unless a handful of tool calls suffice/i,
+        );
+      expect
+        .soft(guidance)
+        .toMatch(/if root repairs larger work itself, explain why/i);
+      expect.soft(guidance).toMatch(/the writer cannot approve the repair/i);
+      expect(guidance).toMatch(/retry independent verification/i);
+      expect(guidance).toMatch(
+        /report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available/i,
+      );
+    }
   });
 
   test('archives only validated, hash-bound PASS and never asks Oracle to judge root bookkeeping', () => {
@@ -202,6 +265,10 @@ describe('proportional SDD phase protocols', () => {
       /Verification bookkeeping after Authorization and out of the Oracle judgment/i,
     );
     expect(verify).toMatch(/exact bytes before the ## Authorization heading/i);
+    expect(verify).toMatch(
+      /unchanged PASS envelope.*sole authority for verdict and digest/i,
+    );
+    expect(verify).toMatch(/evidence for every S-n.*may group/i);
     const archive = getSddPhaseProtocol('archive');
     expect(archive.requiredInputs).toContain(
       'Current, validated record-bound Oracle PASS',

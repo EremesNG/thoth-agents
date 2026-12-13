@@ -288,6 +288,7 @@ it('pauses the real SDK producer on a stalled pipe and resumes ordered tool resu
   });
   const read = createSnapshotDecoder();
   const completed = new Set<number>();
+  let preparedPrompt: string | undefined;
   const outcome = new Promise<RunResult>((resolve, reject) => {
     child.once('error', reject);
     child.once('exit', (code) =>
@@ -305,6 +306,8 @@ it('pauses the real SDK producer on a stalled pipe and resumes ordered tool resu
             input,
           } satisfies Command);
         } else if (frame?.type === 'activity' && frame.activity.persist) {
+          if (frame.activity.message === 'orchestrator prompt prepared')
+            preparedPrompt = frame.activity.prompt;
           for (const item of frame.activity.thread_snapshot?.items ?? []) {
             if (item.type === 'tool' && item.status === 'completed')
               completed.add((item.result?.details as { index: number }).index);
@@ -327,6 +330,9 @@ it('pauses the real SDK producer on a stalled pipe and resumes ordered tool resu
     child.stdout.resume();
     const result = await outcome;
     expect(result.result).toBe('All tools complete');
+    // The start frame above predates timeBudget; it still prepares a prompt.
+    expect(preparedPrompt).toContain('Call the tools in order');
+    expect(preparedPrompt).not.toContain('Time budget:');
     const expected = Array.from({ length: count }, (_, index) => index);
     expect([...completed]).toEqual(expected);
     const tools = result.thread_snapshot?.items.filter(

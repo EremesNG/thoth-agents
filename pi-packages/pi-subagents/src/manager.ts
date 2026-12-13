@@ -54,6 +54,7 @@ import {
   resolveEffectiveSubagentProfile,
 } from './profile-resolver.js';
 import { sdkSubagentRunner } from './runner.js';
+import { budgetMinutes, budgetTimestamp } from './time-budget.js';
 import type {
   EffectiveSubagentProfile,
   LiveSteeringBridge,
@@ -75,6 +76,15 @@ import type {
 import { boundCleanupDiagnostics, isTerminalStatus } from './types.js';
 
 type IsolationRunners = Record<SubagentIsolation, SubagentRunner>;
+
+type OrchestratorProblem = Readonly<{
+  sessionId: string;
+  taskId: string;
+  message: string;
+  // Per runner invocation, even when interaction retries share a task attempt number.
+  runnerSignal: AbortSignal;
+  isCurrent: () => boolean;
+}>;
 
 const defaultRunners: IsolationRunners = {
   inline: sdkSubagentRunner,
@@ -627,6 +637,10 @@ export class SubagentManager {
       generation: number,
     ) => void,
     private onTimeoutBackgroundHandoff?: (taskId: string) => Promise<unknown>,
+    private onOrchestratorProblem?: (
+      problem: OrchestratorProblem,
+      recordProgress: () => void,
+    ) => void,
   ) {
     this.runner =
       typeof runner === 'function'
@@ -1003,9 +1017,18 @@ export class SubagentManager {
       throw new Error(
         'notify_orchestrator progress unavailable: task is not running.',
       );
+    this.recordProgress(task, this.progressText(message));
+  }
+
+  private progressText(message: string): string {
     const text = sanitizeInteractionTransportText(message ?? '');
     if (!text.trim())
       throw new Error('notify_orchestrator message must not be empty.');
+    return text;
+  }
+
+  private recordProgress(task: SubagentTask, text: string): void {
+    const taskId = task.id;
     const created_at = nowIso();
     task.progress_updates = [
       ...(task.progress_updates ?? []),
@@ -1351,6 +1374,16 @@ export class SubagentManager {
     };
   }
 
+  private deadlineCeiling(startedAt: number, config: SubagentsConfig): number {
+    return (
+      startedAt +
+      Math.max(
+        config.timeout_ms,
+        config.max_total_timeout_ms ?? DEFAULT_MAX_TOTAL_TIMEOUT_MS,
+      )
+    );
+  }
+
   extendDeadline(
     taskId: string,
     extraMs: number | undefined,
@@ -1381,14 +1414,8 @@ export class SubagentManager {
     const previous = task.timeout_deadline_at!;
     if (Date.now() >= previous)
       throw new Error('The execution deadline has already elapsed.');
-    const deadline = Math.min(
-      previous + extra,
-      task.timeout_started_at! +
-        Math.max(
-          config.timeout_ms,
-          config.max_total_timeout_ms ?? DEFAULT_MAX_TOTAL_TIMEOUT_MS,
-        ),
-    );
+    const ceiling = this.deadlineCeiling(task.timeout_started_at!, config);
+    const deadline = Math.min(previous + extra, ceiling);
     if (deadline <= previous)
       throw new Error('Maximum total timeout ceiling already reached.');
     task.timeout_deadline_at = deadline;
@@ -1408,7 +1435,40 @@ export class SubagentManager {
       extensions_remaining:
         (config.max_timeout_extensions ?? DEFAULT_MAX_TIMEOUT_EXTENSIONS) -
         task.timeout_extensions_used,
+      childNotice: this.sendDeadlineNotice(
+        task,
+        ownerSession,
+        deadline,
+        ceiling,
+      ),
     };
+  }
+
+  private async sendDeadlineNotice(
+    task: SubagentTask,
+    ownerSession: string,
+    deadline: number,
+    ceiling: number,
+  ): Promise<'sent' | 'skipped'> {
+    if (
+      (task.effective_mode ?? task.mode) !== 'background' ||
+      !this.liveStates.get(task.id)?.bridge?.supported
+    )
+      return 'skipped';
+    const deadlineAt = budgetTimestamp(deadline);
+    const ceilingAt = budgetTimestamp(ceiling);
+    if (!deadlineAt || !ceilingAt) return 'skipped';
+    try {
+      const result = await this.sendMessage({
+        task_id: task.id,
+        session_id: ownerSession,
+        message: `Time budget updated: deadline extended to ${deadlineAt}; hard ceiling ${ceilingAt}.`,
+      });
+      // This is steering acceptance, not acknowledgement by the model.
+      return result.status === 'rejected' ? 'skipped' : 'sent';
+    } catch {
+      return 'skipped';
+    }
   }
 
   private armDeadline(
@@ -1461,13 +1521,17 @@ export class SubagentManager {
               if (!this.isAttentionCurrent(task.id, attempt, generation))
                 return;
               if (task.notify_orchestrator_available === true) {
+                const now = Date.now();
+                const elapsed = budgetMinutes(now - task.timeout_started_at!);
+                const remaining = budgetMinutes(
+                  task.timeout_deadline_at! - now,
+                );
                 try {
                   // Steering is best-effort: transport must not hold attention.
                   void this.sendMessage({
                     task_id: task.id,
                     session_id: task.session_id,
-                    message:
-                      'Please report a concise checkpoint (done, pending, touched files) through notify_orchestrator({ message: "..." }), then continue working. This is a checkpoint request, not a stop instruction.',
+                    message: `Time budget: ${elapsed} elapsed; ${remaining} remaining. Please report a concise checkpoint (done, pending, touched files) through notify_orchestrator({ message: "..." }), then continue working. This is a checkpoint request, not a stop instruction.`,
                   }).catch(() => {});
                 } catch {}
               }
@@ -2077,6 +2141,7 @@ export class SubagentManager {
       let timedOut = false;
       let acquired = false;
       let activeRunnerSettlement: Promise<void> | undefined;
+      let notifyAttempt: AbortController | undefined;
       try {
         await limiter.acquire();
         acquired = true;
@@ -2085,8 +2150,10 @@ export class SubagentManager {
         task.started_at = nowIso();
         // Publish deadline metadata with the first running snapshot, not later
         // during a heartbeat that has no lifecycle update.
-        task.timeout_started_at = Date.parse(task.started_at);
-        task.timeout_deadline_at = task.timeout_started_at + config.timeout_ms;
+        const timeoutStartedAt = Date.parse(task.started_at);
+        const timeoutCeilingAt = this.deadlineCeiling(timeoutStartedAt, config);
+        task.timeout_started_at = timeoutStartedAt;
+        task.timeout_deadline_at = timeoutStartedAt + config.timeout_ms;
         task.timeout_extensions_used = 0;
         task.timeout_deadline_generation = 1;
         task.timeout_max_extensions =
@@ -2240,6 +2307,19 @@ export class SubagentManager {
             task.last_activity_at = nowIso();
           }
           const runnerAttempt = task.attempt;
+          const attemptLifetime = new AbortController();
+          notifyAttempt = attemptLifetime;
+          const runnerSignal = AbortSignal.any([
+            attemptLifetime.signal,
+            controller.signal,
+          ]);
+          const isCurrent = () =>
+            !runnerSignal.aborted &&
+            !this.closing &&
+            this.tasks.get(id) === task &&
+            task.session_id === parentSessionId &&
+            task.attempt === runnerAttempt &&
+            task.status === 'running';
           const runnerPromise = this.runner({
             definition,
             task: taskText,
@@ -2251,6 +2331,15 @@ export class SubagentManager {
             config,
             signal: controller.signal,
             effectiveProfile: activeProfile,
+            get timeBudget() {
+              // Read when the runner is ready to prompt: the root can extend
+              // while the child session starts.
+              return {
+                startedAt: timeoutStartedAt,
+                deadlineAt: task.timeout_deadline_at!,
+                ceilingAt: timeoutCeilingAt,
+              };
+            },
             nested_session_path: activeNestedSessionPath,
             continuation: activeContinuationPrompt
               ? {
@@ -2259,14 +2348,16 @@ export class SubagentManager {
                   previous_snapshot: activePreviousSnapshot,
                 }
               : undefined,
-            registerLiveBridge: (bridge) =>
+            registerLiveBridge: (bridge) => {
+              if (!isCurrent()) return;
               this.registerLiveBridge(
                 id,
                 bridge,
                 parentSessionId,
-                task.attempt ?? 1,
-              ),
-            clearLiveBridge: () => this.clearLiveBridge(id, task.attempt ?? 1),
+                runnerAttempt ?? 1,
+              );
+            },
+            clearLiveBridge: () => this.clearLiveBridge(id, runnerAttempt ?? 1),
             onQueuedMessageStart: () => this.consumeQueuedMessage(id),
             orchestratorChannel:
               config.enable_ask_orchestrator !== false ||
@@ -2274,8 +2365,26 @@ export class SubagentManager {
                 ? {
                     askQuestion: (message, signal) =>
                       this.askOrchestrator(id, message, signal),
-                    reportProgress: (message) =>
-                      this.reportProgress(id, message),
+                    reportProgress: (message, kind) => {
+                      if (kind !== 'problem')
+                        return this.reportProgress(id, message);
+                      if (!parentSessionId || !isCurrent()) return;
+                      const text = this.progressText(message);
+                      const recordProgress = () =>
+                        this.recordProgress(task, text);
+                      if (this.onOrchestratorProblem) {
+                        this.onOrchestratorProblem(
+                          {
+                            sessionId: parentSessionId,
+                            taskId: id,
+                            message: text,
+                            runnerSignal,
+                            isCurrent,
+                          },
+                          recordProgress,
+                        );
+                      } else recordProgress();
+                    },
                     onPendingChange: (listener) =>
                       this.onQuestionPendingChange(id, listener),
                     close: (reason) => this.rejectPendingQuestions(id, reason),
@@ -2398,7 +2507,11 @@ export class SubagentManager {
               this.notifyTaskUpdate(id, onTaskUpdate, importantActivity);
             },
           });
-          runnerPromise.catch(() => {});
+          const closeNotifyAttempt = () => attemptLifetime.abort();
+          activeRunnerSettlement = runnerPromise.then(
+            closeNotifyAttempt,
+            closeNotifyAttempt,
+          );
           if (switchedFallback) {
             if (atelierRun)
               atelierStepIndex = atelierRun.beginStep({
@@ -2411,10 +2524,6 @@ export class SubagentManager {
           } else if (fallbackIndex > 0) {
             this.notifyTaskUpdate(id, onTaskUpdate, true);
           }
-          activeRunnerSettlement = runnerPromise.then(
-            () => undefined,
-            () => undefined,
-          );
           const timeoutPromise = new Promise<never>((_resolve, reject) => {
             this.armDeadline(task, config, cwd, () => {
               reject(expireDeadline());
@@ -2758,6 +2867,7 @@ export class SubagentManager {
         if (task.mode === 'background')
           this.onTerminalBackgroundTask?.(task, cwd);
       } finally {
+        notifyAttempt?.abort();
         this.clearDeadline(id);
         this.rejectPendingQuestions(
           id,

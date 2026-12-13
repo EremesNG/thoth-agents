@@ -25,9 +25,8 @@ and lifecycle to thoth-mem. `.thoth/` project governance is distinct from provid
 memory; unrelated implementation can continue when provider memory degrades.
 
 Root proactively recalls prior project memory with task key terms before
-exploring, planning, or dispatching non-trivial work, unprompted; trivial and
-conversational turns are skipped. Memory recall is not source discovery and
-precedes dispatch, exempt from the delegate-before-first-read/search/shell rule.
+exploring, planning, or dispatching non-trivial work; trivial and conversational
+turns are skipped.
 
 Root saves durable knowledge as soon as verified, unprompted: decisions,
 discoveries and findings, bugs with root cause and fix, what worked and failed,

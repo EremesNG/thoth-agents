@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url';
 import { renderConfiguredRolePrompt } from '../../agents/configured-role-prompt';
 import {
   CLAUDE_CODE_PROMPT_DIALECT,
-  CLAUDE_CODE_SUBAGENT_NAMESPACE,
   claudeCodeSubagentType,
 } from '../../agents/prompt-dialects';
 import {
@@ -146,20 +145,10 @@ export function renderClaudeCodeRootInstructions(
     config,
     model: rootOverride?.model ?? DEFAULT_MODELS.orchestrator,
   });
-  const specialists = getAgentPackContract()
-    .roles.filter((role) => role.name !== 'orchestrator')
-    .map((role) => claudeCodeSubagentType(role.name))
-    .join(', ');
-
   return [
     rootPrompt,
     '<claude-code-runtime>',
-    '- You are the Claude Code adaptive root activated by plugin settings.json.',
-    `- When delegation is selected, use Agent with \`subagent_type\`: ${specialists}. Honor shared ownership and explicit direct-work instructions. Keep the ${CLAUDE_CODE_SUBAGENT_NAMESPACE}: prefix.`,
-    '- Subagents cannot delegate further. Parallelize only independent work and maintain one writer per mutable surface.',
-    '- Read-only roles deny Write and Edit while retaining other inherited tools, including MCP tools. Coordination-agent path scope remains instruction-level.',
-    '- Use AskUserQuestion only for blocking material choices and TodoWrite only for genuine multi-step progress.',
-    '- Installed provider guidance owns memory, persistence, hooks, MCP lifecycle, and recovery mechanics.',
+    '- Use `Agent` with `subagent_type` set to the namespaced role above. Read-only roles deny Write/Edit, not inherited MCP tools; path scope is instruction-level.',
     '</claude-code-runtime>',
   ].join('\n');
 }

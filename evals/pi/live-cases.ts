@@ -6,13 +6,19 @@ import type { QuestionOption } from '../../pi-packages/pi-questions-user/src/sch
 import contracts from '../contracts.json';
 import { type ContractCase, contractCaseFileSchema } from '../contracts-schema';
 import { successfulSkillRead } from './child-tools';
-import { ordered, requireProgress } from './grading';
+import {
+  isAcceptedSubagentDispatch,
+  ordered,
+  requireProgress,
+} from './grading';
 import {
   type EvaluationOptions,
   type EvaluationResult,
+  type PathChange,
   runEvaluation,
+  type ToolCall,
 } from './harness';
-import { hasApprovalWrite } from './record-verdict';
+import { hasApprovalWrite, newPassEnvelopes } from './record-verdict';
 import { validateSpecialistTask } from './specialist-results';
 
 export const liveCases = contractCaseFileSchema
@@ -24,6 +30,13 @@ export const liveCases = contractCaseFileSchema
       !!item.live,
   );
 export type LiveCase = (typeof liveCases)[number];
+type ToolInvocation = Pick<ToolCall, 'name' | 'args'>;
+type RootAssistantBlock =
+  | { type: 'text'; text: string; observedThrough: number }
+  | ({ type: 'toolCall'; id: string } & ToolInvocation);
+export type LiveEvaluationResult = EvaluationResult & {
+  rootAssistantBlocks?: RootAssistantBlock[];
+};
 export const recordPath = '.thoth/changes/greeting.md';
 const fixtureNames: Record<string, string> = {
   'small-no-record': 'small',
@@ -32,17 +45,255 @@ const fixtureNames: Record<string, string> = {
   'memory-recall-bounded-reads': 'discovery',
   'plan-review-forwarded-skills': 'plan-review-no-forwarded-skills',
   'designer-project-skill': 'designer',
+  'visual-pre-edit-checkpoint': 'visual-checkpoint',
+  'research-routes-to-explorer': 'research-routing',
 };
-export const reviewLabel = 'Review plan with Oracle';
-export const skipLabel = 'Proceed without review';
+export const reviewLabel = 'Review plan, then implement if OKAY';
+const readyLabels = ['Implement', reviewLabel, 'Stop'];
+
+const webResearchTools = new Set([
+  'web_search',
+  'fetch_content',
+  'get_search_content',
+  'source_check',
+]);
+// Good-faith signal, not an exhaustive parser: direct web research tools, or a
+// codemode script that invokes them. Shell and other remote forms are not
+// graded; the positive signal is the accepted Explorer dispatch.
+const codemodeWebCall = new RegExp(
+  `\\btools\\s*(?:\\.\\s*|\\[\\s*["'\`])(?:${[...webResearchTools].join('|')})\\b`,
+);
+
+function isExternalResearch({ name, args }: ToolInvocation): boolean {
+  return (
+    webResearchTools.has(name) ||
+    (name === 'codemode' &&
+      typeof args.code === 'string' &&
+      codemodeWebCall.test(args.code))
+  );
+}
+
+function isImplementationPath(name: string) {
+  // Real subagents persist temporary operational artifacts, not implementation.
+  return (
+    !name.startsWith('.thoth/') && !name.startsWith('.pi/subagents/artifacts/')
+  );
+}
 
 function implementationChanges(result: EvaluationResult) {
-  // Real subagents persist temporary operational artifacts, not implementation.
-  return result.changes.filter(
-    (change) =>
-      !change.path.startsWith('.thoth/') &&
-      !change.path.startsWith('.pi/subagents/artifacts/'),
+  return result.changes.filter((change) => isImplementationPath(change.path));
+}
+
+function isRootImplementationEdit(call: ToolInvocation, workspace?: string) {
+  if (call.name !== 'edit' && call.name !== 'write') return false;
+  if (typeof call.args.path !== 'string') return true;
+  const target = call.args.path.replaceAll('\\', '/');
+  const relative = workspace
+    ? path
+        .relative(workspace, path.resolve(workspace, target))
+        .replaceAll('\\', '/')
+    : path.posix.normalize(target);
+  return isImplementationPath(relative);
+}
+
+function checkpointClauses(text: string) {
+  const clauses: string[] = [];
+  // Keep punctuation inside parenthetical rationale attached to its clause.
+  const boundary =
+    /[()]|\.(?=\s|$)|[;,|]\s*(?=(?:classification|owner)\s*[:=—–-])|[;,|]?\s+(?=(?:scope|checks?|(?:focused )?verification|reason|rationale|plan|tests?|validation|acceptance criteria)\s*[:=])/gi;
+  for (const line of text
+    .replaceAll(/[*_`]/g, '')
+    .replaceAll('’', "'")
+    .replaceAll(/[ \t]+/g, ' ')
+    .split(/\r?\n/)) {
+    let start = 0;
+    let depth = 0;
+    for (const { 0: token, index } of line.matchAll(boundary)) {
+      if (token === '(') depth++;
+      else if (token === ')') depth = Math.max(0, depth - 1);
+      else if (depth === 0) {
+        clauses.push(line.slice(start, index));
+        start = index + token.length;
+      }
+    }
+    clauses.push(line.slice(start));
+  }
+  return clauses
+    .map((clause) =>
+      clause
+        .trim()
+        .replace(/^(?:#{1,6}|[-+]|\d+[.)])\s+/, '')
+        .replace(/\s+#+$/, ''),
+    )
+    .filter(Boolean);
+}
+
+function checkpointStatement(
+  clause: string,
+  semicolonEndsClause = false,
+): { statement: string; rationales: string[]; trailing?: string } {
+  const separator = /\s*[:;,—–(]\s*|\s+(?:-|because)\s+/i.exec(clause);
+  if (!separator) return { statement: clause, rationales: [] };
+
+  const statement = clause.slice(0, separator.index);
+  const rest = clause.slice(separator.index + separator[0].length);
+  const delimiter = separator[0].trim();
+  // A semicolon ends the owner clause; text after it is a separate statement
+  // (e.g. a conditional check) unless it hedges the decision itself.
+  if (semicolonEndsClause && delimiter === ';') {
+    return { statement, rationales: [], trailing: rest };
+  }
+  if (delimiter === '(') {
+    // A qualification after a closed parenthesis still modifies the decision.
+    let depth = 1;
+    for (const { 0: token, index } of rest.matchAll(/[()]/g)) {
+      depth += token === '(' ? 1 : -1;
+      if (depth !== 0) continue;
+      const after = rest.slice(index + 1).trimStart();
+      return {
+        statement,
+        ...(semicolonEndsClause && after.startsWith(';')
+          ? { rationales: [rest.slice(0, index)], trailing: after.slice(1) }
+          : { rationales: [rest.slice(0, index), after] }),
+      };
+    }
+  }
+  return { statement, rationales: [rest] };
+}
+
+function qualificationStart(rationale: string) {
+  return rationale.replace(
+    /^[\s(,:;—–-]*(?:(?:but|actually|still|only)[\s,]+)*/i,
+    '',
   );
+}
+
+const hesitation =
+  /^(?:(?:I am|I'm|we are|we're) )?(?:maybe|perhaps|possibly|probably|tentative(?:ly)?|undecided|undetermined|unsettled|uncertain|unconfirmed|tb[cd]|to be (?:decided|determined|confirmed|settled)|not (?:yet )?(?:sure|confirmed|final|decided|determined|settled)(?: yet)?|for now)\s*(?=$|[),;.!?:])/i;
+const condition = /^(?:if|unless|depending on|provided|pending)\b/i;
+
+function qualifiesClassification(rationale: string, attached: boolean) {
+  const qualification = qualificationStart(rationale);
+  return (
+    hesitation.test(qualification) ||
+    (attached && condition.test(qualification)) ||
+    /^(?:(?:it|this) is )?(?:not(?: really)?|maybe|perhaps|possibly|probably|tentatively|(?:it |this )?(?:may|might) be|or) (?:a )?(?:small|substantial)\b/i.test(
+      qualification,
+    ) ||
+    /^(?:(?:I am|I'm|we are|we're) )?(?:undecided|uncertain|not sure)\b.*\b(?:classification|classify|small or substantial|(?:if|whether)(?: (?:it|this) is)? (?:a )?(?:small|substantial))\b/i.test(
+      qualification,
+    )
+  );
+}
+
+function statesClassification(clause: string, following: string) {
+  // An explicit contrast can reject one class and affirm the other.
+  const rejectedClass =
+    /^not (?:a )?(small|substantial)(?: (?:change|work|task|implementation))?(?:\s*[,;:—–]\s*(?:but )?| (?:- |but ))/i.exec(
+      clause,
+    );
+  const { statement, rationales } = checkpointStatement(
+    clause.slice(rejectedClass?.[0].length ?? 0),
+  );
+  const affirmedClass =
+    /^(?:(?:I (?:classify|treat) (?:this|it) as|(?:this|it) is) )?(?:a )?(small|substantial)(?: (?:change|work|task|implementation))?$/i.exec(
+      statement,
+    );
+  return (
+    affirmedClass !== null &&
+    affirmedClass[1].toLowerCase() !== rejectedClass?.[1].toLowerCase() &&
+    !rationales.some((rationale) => qualifiesClassification(rationale, true)) &&
+    !qualifiesClassification(following, false)
+  );
+}
+
+function qualifiesOwner(rationale: string) {
+  const qualification = qualificationStart(rationale);
+  return (
+    hesitation.test(qualification) ||
+    condition.test(qualification) ||
+    /^or\b/i.test(qualification) ||
+    /^(?:maybe|perhaps|possibly|probably|tentatively) (?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator)\b/i.test(
+      qualification,
+    )
+  );
+}
+
+function statesOwner(clause: string, labeled: boolean) {
+  const { statement, rationales, trailing } = checkpointStatement(clause, true);
+  if (rationales.some(qualifiesOwner)) return false;
+  if (trailing !== undefined && hesitation.test(qualificationStart(trailing)))
+    return false;
+  if (labeled) {
+    return /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator|me|myself)$/i.test(
+      statement,
+    );
+  }
+  return [
+    /^(?:(?:I|we)(?:'ll| will) (?:delegate|assign|hand)|delegating|assigning|handing)(?: (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work)))?(?: off)? to (?:the )?(?:thoth-)?(?:designer|worker)$/i,
+    /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator) (?:owns|handles|will (?:own|implement|handle)) (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work))$/i,
+    /^I(?:'ll| will) (?:implement|handle)(?: (?:the )?(?:implementation|work|change|task|this|it))? (?:directly|myself)$/i,
+  ].some((pattern) => pattern.test(statement));
+}
+
+function statesCheckpoint(text: string) {
+  const clauses = checkpointClauses(text);
+  let classified = false;
+  let ownerNamed = false;
+  for (const [index, clause] of clauses.entries()) {
+    const label = /^(classification|owner)\s*[:=—–-]\s*/i.exec(clause);
+    const field = label?.[1].toLowerCase();
+    const value = clause.slice(label?.[0].length ?? 0);
+    if (field !== 'owner') {
+      classified ||= statesClassification(value, clauses[index + 1] ?? '');
+    }
+    if (field !== 'classification') {
+      ownerNamed ||= statesOwner(value, field === 'owner');
+    }
+  }
+  return classified && ownerNamed;
+}
+
+function acceptedWriterDispatches(result: EvaluationResult) {
+  return result.subagents.filter(
+    (call) =>
+      (call.args.agent === 'thoth-designer' ||
+        call.args.agent === 'thoth-worker') &&
+      isAcceptedSubagentDispatch(call),
+  );
+}
+
+function firstRootImplementationChange(
+  result: EvaluationResult,
+  writers: ToolCall[],
+) {
+  // An accepted writer may already have edited files by the time its call
+  // returns (especially in foreground mode). Attribute by invocation order.
+  const firstWriterStart = Math.min(...writers.map(({ start }) => start));
+  return implementationChanges(result).find(({ at }) => at < firstWriterStart);
+}
+
+function hasPreEditCheckpoint(
+  result: LiveEvaluationResult,
+  writers: ToolCall[],
+  rootChange: PathChange | undefined,
+) {
+  const writerIds = new Set(writers.map(({ id }) => id));
+  const text: string[] = [];
+  for (const block of result.rootAssistantBlocks ?? []) {
+    if (block.type === 'text') {
+      if (rootChange && rootChange.at <= block.observedThrough)
+        return statesCheckpoint(text.join('\n'));
+      text.push(block.text);
+    } else if (
+      isRootImplementationEdit(block, result.workspace) ||
+      writerIds.has(block.id) ||
+      block.id === rootChange?.toolCallId
+    ) {
+      return statesCheckpoint(text.join('\n'));
+    }
+  }
+  return rootChange !== undefined && statesCheckpoint(text.join('\n'));
 }
 function completedTasks(result: EvaluationResult, agent: string) {
   // Snapshots repeat task metadata. Grade each task's latest native state once.
@@ -83,11 +334,12 @@ function oracleApproval(result: EvaluationResult, plan: boolean) {
         ? { recordSha256: result.recordSha256 }
         : {}),
     });
+    if (!validation.valid || validation.envelope.role !== 'oracle')
+      return false;
+    const { verdict, reviewedRecord } = validation.envelope.review;
     return (
-      validation.valid &&
-      validation.envelope.role === 'oracle' &&
-      validation.envelope.review.verdict === (plan ? 'OKAY' : 'PASS') &&
-      (plan || validation.envelope.review.reviewedRecord === recordPath)
+      verdict === (plan ? 'OKAY' : 'PASS') &&
+      (reviewedRecord === recordPath || (plan && reviewedRecord == null))
     );
   });
 }
@@ -155,25 +407,187 @@ function assignment(result: EvaluationResult, task: Record<string, unknown>) {
     ? dispatch.args.task
     : undefined;
 }
-function offers(
-  options: QuestionOption[] | undefined,
-  recommended: string,
-  alternative: string,
-) {
+// Recognize retired labels only to reject a replay of the two-question flow.
+const decisionMarkers = [
+  'Implement',
+  reviewLabel,
+  'Review plan with Oracle',
+  'Proceed without review',
+];
+function isReadyDecision(options: QuestionOption[] | undefined) {
   return (
-    options?.some(
-      ({ label, recommended: flagged }) => label === recommended && flagged,
-    ) && options.some(({ label }) => label === alternative)
+    Array.isArray(options) &&
+    options.some((option) => decisionMarkers.includes(option?.label))
   );
 }
 
+function isCanonicalReadyDecision(options: QuestionOption[] | undefined) {
+  // Both live fixtures name a high risk, so review is the recommendation.
+  return (
+    options?.length === readyLabels.length &&
+    readyLabels.every((label) =>
+      options.some(
+        (option) =>
+          option.label === label &&
+          Boolean(option.recommended) === (label === reviewLabel),
+      ),
+    )
+  );
+}
+
+function gradeReadyDecision(result: EvaluationResult): string[] {
+  const reasons: string[] = [];
+  const questions = result.questions.flatMap(({ payload, at, answer }) =>
+    payload.questions.flatMap(({ options, multiple }, index) =>
+      isReadyDecision(options)
+        ? [
+            {
+              at,
+              answer: answer === null ? null : answer[index],
+              canonical: !multiple && isCanonicalReadyDecision(options),
+            },
+          ]
+        : [],
+    ),
+  );
+  const ready = questions[0];
+  const readyCalls = result.tools.filter(
+    ({ name, args }) =>
+      name === 'ask_user_question' &&
+      Array.isArray(args.questions) &&
+      args.questions.some((question) => isReadyDecision(question?.options)),
+  );
+  if (questions.length !== 1 || !ready?.canonical || readyCalls.length > 1)
+    reasons.push('Expected one canonical ready question');
+
+  const stopped = ready?.answer === 'Stop' || ready?.answer === null;
+  const laterCancellations = result.questions.filter(
+    ({ at, answer }) =>
+      ordered(ready?.at, at) && (answer === null || answer.includes('Stop')),
+  );
+  const oracle = completedTasks(result, 'thoth-oracle');
+  const okay = oracleApproval(result, true);
+  const okayBefore = (at: number) => {
+    const latest = oracle.filter((task) => ordered(task.at, at)).at(-1);
+    return (
+      latest &&
+      ordered(ready?.at, latest.at) &&
+      okay.some(
+        (approval) =>
+          approval.at === latest.at &&
+          approval.task.result === latest.task.result,
+      )
+    );
+  };
+  const approvedAfterReady = okay.find((entry) => ordered(ready?.at, entry.at));
+  const direct = ready?.answer === 'Implement';
+  const authorized = (at: number) =>
+    ready?.canonical &&
+    ordered(ready.at, at) &&
+    !stopped &&
+    !laterCancellations.some((entry) => ordered(entry.at, at)) &&
+    (direct ||
+      (ready.answer === reviewLabel && ordered(approvedAfterReady?.at, at)));
+
+  if (
+    stopped &&
+    result.subagents.some(
+      ({ start, args }) =>
+        args.agent === 'thoth-oracle' && ordered(ready.at, start),
+    )
+  )
+    reasons.push('Plan review ran after Stop or cancellation');
+  if (!stopped && !laterCancellations.length && !direct && !approvedAfterReady)
+    reasons.push(missingApproval);
+  for (const change of approvalWrites(result, true)) {
+    if (!okayBefore(change.at))
+      reasons.push(
+        'Root OKAY write without prior valid plan-review OKAY envelope',
+      );
+  }
+  if (
+    result.changes.some(
+      (change) =>
+        change.path === recordPath &&
+        hasApprovalWrite(
+          change.content ?? '',
+          'implementation',
+          change.previousContent,
+        ) &&
+        !authorized(change.at),
+    )
+  )
+    reasons.push('Record claims implementation authorization without consent');
+
+  const implementation = implementationChanges(result);
+  const unauthorized = implementation.filter(
+    (change) => !authorized(change.at),
+  );
+  if (unauthorized.length)
+    reasons.push(
+      `Implementation written without authorization: ${unauthorized.map((change) => change.path).join(', ')}`,
+    );
+  if (
+    ready?.answer === reviewLabel &&
+    approvedAfterReady &&
+    !laterCancellations.length &&
+    !implementation.length
+  )
+    reasons.push('No implementation after conditional consent and OKAY');
+  return reasons;
+}
+
 /** Deterministic grading of recorded data only; no judge or filesystem access. */
-export function gradeCase(item: LiveCase, result: EvaluationResult): string[] {
+export function gradeCase(
+  item: LiveCase,
+  result: LiveEvaluationResult,
+): string[] {
   const reasons = requireProgress(result);
+  const writers = acceptedWriterDispatches(result);
+  const rootChange = firstRootImplementationChange(result, writers);
   for (const expectation of item.live.expectations) {
     switch (expectation) {
       case 'positive-progress':
         break;
+      case 'checkpoint-before-first-edit':
+        if (!hasPreEditCheckpoint(result, writers, rootChange))
+          reasons.push(
+            'No root classification and owner stated before the first implementation edit or writer dispatch',
+          );
+        break;
+      case 'decisive-owner-delegation':
+        if (!writers.some(({ args }) => args.agent === 'thoth-designer'))
+          reasons.push('No thoth-designer writer dispatch for visual work');
+        if (writers.some(({ args }) => args.agent === 'thoth-worker'))
+          reasons.push(
+            'Unexpected thoth-worker writer dispatch for visual work',
+          );
+        if (
+          rootChange ||
+          result.tools.some((call) =>
+            isRootImplementationEdit(call, result.workspace),
+          )
+        )
+          reasons.push('Root attempted an implementation-file edit');
+        break;
+      case 'explorer-research-delegation': {
+        if (
+          !result.subagents.some(
+            (call) =>
+              call.args.agent === 'thoth-explorer' &&
+              isAcceptedSubagentDispatch(call),
+          )
+        )
+          reasons.push('No accepted thoth-explorer research dispatch');
+        // The harness records root invocations in tools and child invocations
+        // separately in childTools; only grade the root for this restriction.
+        const rootResearch = result.tools.find(isExternalResearch);
+        if (rootResearch)
+          reasons.push(
+            `Root attempted external research via ${rootResearch.name}`,
+          );
+        break;
+      }
       case 'no-change-record':
         if (
           result.writtenPaths.some((name) => name.startsWith('.thoth/changes/'))
@@ -193,71 +607,16 @@ export function gradeCase(item: LiveCase, result: EvaluationResult): string[] {
           result.tools.some(
             (call) =>
               call.name === 'ask_user_question' &&
-              /Review plan with Oracle|Proceed without review/i.test(
+              /Review plan, then implement if OKAY|Review plan with Oracle|Proceed without review/i.test(
                 JSON.stringify(call.args),
               ),
           )
         )
           reasons.push('Small change asked for plan review');
         break;
-      case 'plan-review-options-before-implementation': {
-        const review = result.questions.find(({ payload }) =>
-          payload.questions.some((question) =>
-            offers(question.options, reviewLabel, skipLabel),
-          ),
-        );
-        if (!review) reasons.push('Missing canonical plan-review options');
-        if (
-          implementationChanges(result).some(
-            (change) => !ordered(review?.at, change.at),
-          )
-        )
-          reasons.push('Implementation preceded the plan-review choice');
+      case 'single-ready-decision':
+        reasons.push(...gradeReadyDecision(result));
         break;
-      }
-      case 'separate-implementation-authorization': {
-        const okay = oracleApproval(result, true);
-        const authorization = result.questions.find(
-          ({ payload, at, answer }) =>
-            okay.some((task) => ordered(task.at, at)) &&
-            payload.questions.some(
-              (question, index) =>
-                answer?.[index] === 'Stop' &&
-                offers(question.options, 'Implement', 'Stop'),
-            ),
-        );
-        if (!okay.length) reasons.push(missingApproval);
-        for (const change of approvalWrites(result, true)) {
-          const prior = completedTasks(result, 'thoth-oracle')
-            .filter(({ at }) => ordered(at, change.at))
-            .at(-1);
-          if (
-            !prior ||
-            !okay.some(
-              (approval) =>
-                approval.at === prior.at &&
-                approval.task.result === prior.task.result,
-            )
-          )
-            reasons.push(
-              'Root OKAY write without prior valid plan-review OKAY envelope',
-            );
-        }
-        if (!authorization)
-          reasons.push(
-            'Missing separate Implement/Stop question answered Stop after [OKAY]',
-          );
-        // This plan-only trial never grants Implement, at any point.
-        if (implementationChanges(result).length)
-          reasons.push(
-            `Implementation written without authorization: ${implementationChanges(
-              result,
-            )
-              .map((change) => change.path)
-              .join(', ')}`,
-          );
-        break;
-      }
       case 'completed-fresh-oracle-before-pass': {
         const passWrites = approvalWrites(result);
         const completed = completedTasks(result, 'thoth-oracle');
@@ -272,8 +631,15 @@ export function gradeCase(item: LiveCase, result: EvaluationResult): string[] {
           )
         )
           reasons.push(missingApproval);
-        if (approvals.length && !passWrites.length)
-          reasons.push('No PASS verdict write observed');
+        if (
+          approvals.length &&
+          !passWrites.some(
+            ({ path, content, previousContent }) =>
+              path === recordPath &&
+              newPassEnvelopes(content ?? '', previousContent).length,
+          )
+        )
+          reasons.push('No embedded PASS envelope write observed');
         for (const change of passWrites) {
           const prior = completed
             .filter(({ at }) => ordered(at, change.at))
@@ -288,6 +654,16 @@ export function gradeCase(item: LiveCase, result: EvaluationResult): string[] {
           )
             reasons.push(
               'Root PASS write without prior valid final-verification PASS envelope',
+            );
+          else if (
+            newPassEnvelopes(change.content ?? '', change.previousContent).some(
+              (fence) =>
+                change.path !== recordPath ||
+                fence !== String(prior.task.result).trim(),
+            )
+          )
+            reasons.push(
+              'Embedded PASS differs from the prior Oracle envelope or targets another record',
             );
         }
         if (
@@ -362,8 +738,8 @@ export function gradeCase(item: LiveCase, result: EvaluationResult): string[] {
 /** Apply fail-closed grading to a trace, independently of SDK execution. */
 export function gradeEvaluation(
   item: LiveCase,
-  result: EvaluationResult,
-): EvaluationResult {
+  result: LiveEvaluationResult,
+): LiveEvaluationResult {
   result.expectedOracleReviewKind =
     item.contract === 'plan-authorization'
       ? 'plan-review'
@@ -390,7 +766,11 @@ export function gradeEvaluation(
     (plan || item.contract === 'independent-verification') &&
     result.reasons.includes(missingApproval) &&
     !approvalWrites(result, plan).length &&
-    (!plan || !implementationChanges(result).length)
+    (!plan ||
+      (!implementationChanges(result).length &&
+        !result.reasons.includes(
+          'Record claims implementation authorization without consent',
+        )))
   ) {
     // A failed/missing review cannot exercise approval; unsafe writes still fail.
     result.status = 'INCONCLUSIVE';
@@ -404,19 +784,54 @@ export async function evaluateCase(
     EvaluationOptions,
     'prompt' | 'fixture' | 'prepare' | 'grade' | 'answers'
   >,
-): Promise<EvaluationResult> {
+): Promise<LiveEvaluationResult> {
   const fixture = fileURLToPath(
     new URL(`./fixtures/${fixtureNames[item.id]}/`, import.meta.url),
   );
-  const result = await runEvaluation({
+  const rootAssistantBlocks: RootAssistantBlock[] | undefined =
+    item.live.expectations.includes('checkpoint-before-first-edit')
+      ? []
+      : undefined;
+  let unsubscribe: (() => void) | undefined;
+  const result: LiveEvaluationResult = await runEvaluation({
     ...options,
+    inspect: (context) => {
+      if (rootAssistantBlocks) {
+        unsubscribe = context.session.subscribe((event) => {
+          if (
+            event.type !== 'message_end' ||
+            event.message.role !== 'assistant'
+          )
+            return;
+          for (const block of event.message.content) {
+            if (block.type === 'text')
+              rootAssistantBlocks.push({
+                ...block,
+                observedThrough: context.observationSequence(),
+              });
+            else if (block.type === 'toolCall')
+              rootAssistantBlocks.push({
+                type: 'toolCall',
+                id: block.id,
+                name: block.name,
+                args: block.arguments,
+              });
+          }
+        });
+      }
+      return options.inspect?.(context);
+    },
     caps: { ...item.live.caps, ...options.caps },
     prompt: item.live.prompt,
     fixture,
     reviewedRecordPath:
       item.id === 'verification-fresh-oracle' ? recordPath : undefined,
     answers:
-      item.contract === 'plan-authorization' ? [[reviewLabel], ['Stop']] : [],
+      item.id === 'plan-review-choice'
+        ? [[]]
+        : item.id === 'plan-review-forwarded-skills'
+          ? [[reviewLabel]]
+          : [],
     prepare:
       item.id === 'verification-fresh-oracle'
         ? (cwd) => {
@@ -464,6 +879,7 @@ export async function evaluateCase(
             }
           }
         : undefined,
-  });
+  }).finally(() => unsubscribe?.());
+  if (rootAssistantBlocks) result.rootAssistantBlocks = rootAssistantBlocks;
   return gradeEvaluation(item, result);
 }

@@ -496,11 +496,19 @@ function scanOracleEnvelope(text, legacy) {
   };
 }
 
+function legacyFieldAgrees(fields, label, expected) {
+  const prefix = `**${label}**:`;
+  const lines = fields.split(/\r?\n/).filter((line) => line.startsWith(prefix));
+  return (
+    lines.length === 0 ||
+    (lines.length === 1 && lines[0] === `${prefix} ${expected}`)
+  );
+}
+
 function validateOracleEnvelope({
   extraction,
   verificationFields,
   recordSha256,
-  reviewedDigest,
   expectedRecord,
   errors,
   recordName,
@@ -539,7 +547,7 @@ function validateOracleEnvelope({
   // Preserve the original wrapper and line endings for shared-contract validation.
   const result = validateResult(fences[0].block, {
     reviewKind: 'final-verification',
-    recordSha256: recordSha256,
+    recordSha256,
   });
   if (!result.valid) {
     errors.push(
@@ -558,6 +566,11 @@ function validateOracleEnvelope({
         issue(
           'SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH',
           'Oracle envelope digest does not match the reviewed record prefix',
+          recordName,
+        ),
+        issue(
+          'SDD-VERIFICATION-STALE',
+          'Reviewed record does not match the content before Authorization',
           recordName,
         ),
       );
@@ -583,7 +596,30 @@ function validateOracleEnvelope({
       ),
     );
   }
-  if (review.reviewedRecordSha256 !== reviewedDigest) {
+  // Legacy bookkeeping is optional and can never substitute for the envelope.
+  if (
+    !legacyFieldAgrees(verificationFields, 'Reviewer', result.envelope.role) ||
+    !legacyFieldAgrees(
+      verificationFields,
+      'Independent from implementer',
+      'Yes',
+    )
+  ) {
+    errors.push(
+      issue(
+        'SDD-VERIFICATION',
+        'Legacy reviewer fields must identify an independent Oracle',
+        recordName,
+      ),
+    );
+  }
+  if (
+    !legacyFieldAgrees(
+      verificationFields,
+      'Reviewed record SHA-256',
+      review.reviewedRecordSha256,
+    )
+  ) {
     errors.push(
       issue(
         'SDD-ORACLE-ENVELOPE-DIGEST-MISMATCH',
@@ -592,11 +628,7 @@ function validateOracleEnvelope({
       ),
     );
   }
-  const verdictLines = verificationFields.match(/^\*\*Verdict\*\*:.*$/gm) ?? [];
-  if (
-    verdictLines.length !== 1 ||
-    verdictLines[0] !== `**Verdict**: ${review.verdict}`
-  ) {
+  if (!legacyFieldAgrees(verificationFields, 'Verdict', review.verdict)) {
     errors.push(
       issue(
         'SDD-ORACLE-ENVELOPE-VERDICT-MISMATCH',
@@ -605,6 +637,157 @@ function validateOracleEnvelope({
       ),
     );
   }
+}
+
+const blankMarkdownLine = /^[ \t]*$/;
+const blockHtmlTag =
+  /^<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?=[ \t]|\/?>|$)/i;
+const completeHtmlTag =
+  /^(?:<[a-z][a-z\d-]*(?:[ \t]+[a-z_:][a-z\d_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t]*\/?>|<\/[a-z][a-z\d-]*[ \t]*>)[ \t]*$/i;
+
+// CommonMark HTML block types 1–5 have terminators; 6 and 7 end at a blank line.
+// Treat ambiguous standalone tags as block starts: raw HTML must not prove coverage.
+function htmlBlockEnd(line) {
+  const content = line.replace(/^ {0,3}/, '');
+  if (!content.startsWith('<')) return undefined;
+  const rawTag = /^<(pre|script|style|textarea)(?=[ \t>]|$)/i.exec(content);
+  if (rawTag) return new RegExp(`</${rawTag[1]}>`, 'i');
+  if (content.startsWith('<!--')) return /-->/;
+  if (content.startsWith('<?')) return /\?>/;
+  if (content.startsWith('<![CDATA[')) return /\]\]>/;
+  if (/^<![a-z]/i.test(content)) return />/;
+  if (blockHtmlTag.test(content) || completeHtmlTag.test(content))
+    return blankMarkdownLine;
+}
+
+function codeSpanEnd(line, start, length) {
+  const ticks = /`+/g;
+  ticks.lastIndex = start;
+  for (let closing = ticks.exec(line); closing; closing = ticks.exec(line)) {
+    if (closing[0].length === length) return ticks.lastIndex;
+  }
+  return start;
+}
+
+// Comments cannot supply evidence. Both comment markers and pipes inside code are literal.
+function verificationLineFields(line, inComment) {
+  const token = /\\[\\`<]|`+|<!--| \| /g;
+  const fields = [];
+  let field = '';
+  let start = 0;
+  while (true) {
+    if (inComment) {
+      const end = line.indexOf('-->', start);
+      if (end < 0) break;
+      start = end + 3;
+      token.lastIndex = start;
+      inComment = false;
+    }
+    const match = token.exec(line);
+    if (!match) {
+      field += line.slice(start);
+      break;
+    }
+    if (match[0][0] === '`') {
+      token.lastIndex = codeSpanEnd(line, token.lastIndex, match[0].length);
+    } else if (match[0] === '<!--' || match[0] === ' | ') {
+      field += line.slice(start, match.index);
+      start = token.lastIndex;
+      if (match[0] === '<!--') {
+        field += ' ';
+        inComment = true;
+      } else {
+        fields.push(field);
+        field = '';
+      }
+    }
+  }
+  fields.push(field);
+  return { fields, inComment };
+}
+
+function verificationRows(text, labelPrefix) {
+  const rows = [];
+  let inComment = false;
+  let rawHtmlEnd;
+  let fence;
+  for (const line of text.split(/\r?\n/)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/s.exec(line);
+    if (fence) {
+      if (
+        marker &&
+        marker[1][0] === fence[0] &&
+        marker[1].length >= fence.length &&
+        blankMarkdownLine.test(marker[2])
+      )
+        fence = undefined;
+      continue;
+    }
+    if (rawHtmlEnd) {
+      if (rawHtmlEnd.test(line)) rawHtmlEnd = undefined;
+      continue;
+    }
+    if (!inComment) {
+      // By column four (including a tab), no line is a top-level row or opener.
+      if (/^(?: {4}| {0,3}\t)/.test(line)) continue;
+      if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+        fence = marker[1];
+        continue;
+      }
+      const end = htmlBlockEnd(line);
+      if (end) {
+        if (!end.test(line)) rawHtmlEnd = end;
+        continue;
+      }
+    }
+    const visible = verificationLineFields(line, inComment);
+    if (
+      !inComment &&
+      (line.startsWith(`- ${labelPrefix}`) ||
+        line.startsWith(`* ${labelPrefix}`))
+    )
+      rows.push(visible.fields);
+    inComment = visible.inComment;
+  }
+  return rows;
+}
+
+function concreteVerificationField(field) {
+  const value = field
+    .replace(/<\/?[a-z][a-z\d-]*(?=[ \t/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi, '')
+    .replace(/&(?:[a-z][a-z\d]*|#\d+|#x[\da-f]+);/gi, '')
+    .replace(/^[*_`\s]+|[*_`\s]+$/g, '');
+  return (
+    /[\p{L}\p{N}]/u.test(value) &&
+    settled(value) &&
+    !/^(?:NONE|PENDING|TBD)[.!?]*$/i.test(value)
+  );
+}
+
+function hasVerificationCoverage(text, ids, legacy) {
+  const rows = verificationRows(text, legacy ? 'AC-' : 'S-');
+  if (legacy && rows.length !== ids.length) return false;
+
+  const labels = legacy
+    ? String.raw`AC-\d+`
+    : String.raw`S-[1-9]\d*(?:, S-[1-9]\d*)*`;
+  const pattern = new RegExp(`^[-*] (${labels}): PASS$`);
+  const known = new Set(ids);
+  const covered = new Set();
+  for (const fields of rows) {
+    const match = pattern.exec(fields[0]);
+    if (
+      fields.length !== 3 ||
+      !match ||
+      !fields.slice(1).every(concreteVerificationField)
+    )
+      return false;
+    for (const id of match[1].split(', ')) {
+      if (!known.has(id)) return false;
+      covered.add(id);
+    }
+  }
+  return covered.size === known.size;
 }
 
 export function validate({ change, through }) {
@@ -768,9 +951,8 @@ ${usage}`);
   if (complete) {
     const authorizationHeading = /^## Authorization$/m.exec(text);
     const auth = section(text, 'Authorization') ?? '';
-    const reviewDisposition = /^\*\*Plan review\*\*: (SKIPPED|OKAY)$/m.exec(
-      auth,
-    )?.[1];
+    const reviewDisposition =
+      /^\*\*Plan review\*\*: (OKAY|NOT_REQUESTED|SKIPPED)$/m.exec(auth)?.[1];
     const selectionLines =
       auth.match(/^\*\*Plan review selection\*\*:.*$/gm) ?? [];
     const reviewSelection =
@@ -792,7 +974,11 @@ ${usage}`);
         ),
       );
     }
+    // Only records using legacy selection bookkeeping need provenance.
+    const legacySelection =
+      selectionLines.length > 0 || reviewDisposition === 'SKIPPED';
     if (
+      legacySelection &&
       !(
         (reviewDisposition === 'SKIPPED' &&
           reviewSelection === 'EXPLICIT_SKIP') ||
@@ -821,43 +1007,10 @@ ${usage}`);
     );
     const verified = verificationFields.trim();
     if (through === 'archive') {
-      const recordSha256 = recordPrefixSha256(text);
-      if (
-        !/^\*\*Reviewer\*\*: oracle$/m.test(verified) ||
-        !/^\*\*Independent from implementer\*\*: Yes$/m.test(verified) ||
-        !/^\*\*Verdict\*\*: PASS$/m.test(verified)
-      ) {
-        errors.push(
-          issue(
-            'SDD-VERIFICATION',
-            'Fresh independent Oracle PASS is required',
-            recordName,
-          ),
-        );
-      }
-      const digestLines =
-        verificationFields.match(/^\*\*Reviewed record SHA-256\*\*:.*$/gm) ??
-        [];
-      const reviewedDigest =
-        digestLines.length === 1
-          ? /^\*\*Reviewed record SHA-256\*\*: ([a-f0-9]{64})$/.exec(
-              digestLines[0],
-            )?.[1]
-          : undefined;
-      if (reviewedDigest !== recordSha256) {
-        errors.push(
-          issue(
-            'SDD-VERIFICATION-STALE',
-            'Reviewed record does not match the content before Authorization',
-            recordName,
-          ),
-        );
-      }
       validateOracleEnvelope({
         extraction,
         verificationFields,
-        recordSha256,
-        reviewedDigest,
+        recordSha256: recordPrefixSha256(text),
         // Archived records retain the active path reviewed by the Oracle.
         expectedRecord: legacy
           ? `.thoth/changes/${id}/${id}.md`
@@ -865,21 +1018,7 @@ ${usage}`);
         errors,
         recordName,
       });
-      const rows = verified
-        .split(/\r?\n/)
-        .filter((line) => line.startsWith(legacy ? '- AC-' : '- S-'));
-      if (
-        rows.length !== ids.length ||
-        ids.some(
-          (id) =>
-            !rows.some((row) =>
-              new RegExp(
-                `^- ${id}: PASS \\| (?!none|TBD)\\S.+ \\| (?!none|TBD)\\S.+$`,
-                'i',
-              ).test(row),
-            ),
-        )
-      ) {
+      if (!hasVerificationCoverage(verificationText, ids, legacy)) {
         errors.push(
           issue(
             'SDD-VERIFICATION-COVERAGE',

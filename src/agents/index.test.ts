@@ -170,30 +170,23 @@ describe('OpenCode v0.3 defaults', () => {
 });
 
 describe('OpenCode v0.3 prompt boundaries', () => {
-  const rootCap = 14_385; // Includes the request-wide literal-edit policy.
+  const rootCap = 14_385;
 
-  test('keeps the root compact and coordinator-first', () => {
+  test('keeps the adaptive root compact', () => {
     const prompt = getAgent('orchestrator')?.config.prompt ?? '';
 
     expect(prompt.length).toBeLessThanOrEqual(rootCap);
     expect(prompt).toContain('Root:');
-    expect(prompt).toContain(
-      'Direct-work exceptions: known low-risk mechanical work (reviewed commits included)',
-    );
-    expect(prompt).toContain('specialists execute by default');
-    expect(prompt).not.toContain('delegation creates net gain');
     expect(prompt).toContain('<implementation-ownership>');
-    expect(prompt).toMatch(
-      /specialists execute by default.*you direct\/decide\/accept/is,
-    );
-    expect(prompt).not.toMatch(/another search or dependency ends it/i);
+    expect(prompt).toContain('Delegate when worthwhile:');
+    expect(prompt).toMatch(/read, search, implement or repair directly/i);
     expect(prompt).not.toMatch(/Direct micro-action/i);
     expect(prompt).not.toMatch(/Artifact-backed implement follows/i);
     expect(prompt).toContain('.thoth/changes/<id>.md');
     expect(prompt).toContain('thoth-sdd');
     expect(prompt).toContain('oracle');
     expect(prompt).toContain('Mandatory final verification:');
-    expect(prompt).toContain('small uses focused root verification');
+    expect(prompt).toContain('small: focused root checks');
     expect(prompt).not.toContain('delegate-first');
     expect(prompt).not.toContain('requirements-interview');
     expect(prompt).not.toContain('<phase-protocols>');

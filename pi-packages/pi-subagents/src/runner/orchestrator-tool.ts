@@ -30,25 +30,40 @@ export function createAskOrchestratorTool(
   };
 }
 
+const notifyParameters = Type.Object(
+  {
+    ...parameters.properties,
+    kind: Type.Optional(Type.Enum(['progress', 'problem'])),
+  },
+  { additionalProperties: false },
+);
+
 export function createNotifyOrchestratorTool(
   channel: SubagentOrchestratorChannel | undefined,
-): ToolDefinition<typeof parameters> {
+): ToolDefinition<typeof notifyParameters> {
   return {
     name: 'notify_orchestrator',
     executionMode: 'sequential',
     exposure: 'model-only',
     label: 'Notify Orchestrator',
     description:
-      'Report progress to the owning orchestrator without waiting for a reply or triggering a root turn.',
-    parameters,
+      'Nonblocking. Progress (default) is passive; problem wakes root (missing file, broken credential, silent tool failure, task/env blocker).',
+    parameters: notifyParameters,
     async execute(_id, params, signal) {
       if (!channel)
         throw new Error('notify_orchestrator has no owning task channel.');
       if (signal?.aborted)
         throw new Error('notify_orchestrator call cancelled.');
-      channel.reportProgress(params.message);
+      const problem = params.kind === 'problem';
+      if (problem) channel.reportProgress(params.message, 'problem');
+      else channel.reportProgress(params.message);
       return {
-        content: [{ type: 'text', text: 'Progress recorded.' }],
+        content: [
+          {
+            type: 'text',
+            text: problem ? 'Problem report submitted.' : 'Progress recorded.',
+          },
+        ],
         details: {},
       };
     },

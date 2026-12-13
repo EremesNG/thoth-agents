@@ -13,31 +13,40 @@ metadata:
 The seven phases are **explore → resolve uncertainty → classify → plan → implement task by task → verify → archive**. Plan and archive apply only to substantial work; authorization and final verification apply to every change.
 
 1. **Explore** proportionally to understand current behavior, constraints, and uncertainty.
+   Route web or external research (web search, fetch pages/docs, query remote
+   repos/issue trackers) and dependency/vendor code discovery (`node_modules`,
+   package stores) to Explorer at any size. Explicit direct-work or no-delegation
+   instructions win. Only if Explorer is unavailable: report it and proceed
+   directly. Quick local repo lookups (incl. user attachments) stay direct.
+   Prefer Explorer for unfamiliar in-repo code beyond a handful of reads.
 2. **Resolve uncertainty**: settle the intended outcome, non-goals, and observable
    acceptance. Use evidence or safe bounded assumptions that preserve intent. Ask
    only for material human-owned decisions that cannot safely be inferred.
 3. **Classify** using the resume test. **Small** only if a new session could
    resume from the original request and `git diff` alone and risk is contained.
    Otherwise the work is **substantial**. Any named high risk forces substantial;
-   file count never classifies. For small work state a brief in-session plan
-   (scope, owner, focused verification) before delegation or implementation;
-   no persistent record or separate plan or archive phase.
+   file count never classifies. Before the first implementation edit or writer
+   dispatch, root states classification with its resume-test reason and the plan
+   (scope, owner with decisive-difficulty reason, focused verification). Small
+   work keeps a brief in-session plan, with no persistent record or separate plan
+   or archive phase. Substantial work continues through its record and ready
+   decision. Read-only answers and quick lookups need no checkpoint.
 4. **Plan** substantial work in one record. Validate the full plan at its
-   `ready` checkpoint, offer optional Oracle plan review, and keep
-   `Implement (Recommended)` / `Stop` separate from review.
+   single `ready` checkpoint and follow the ready decision below.
 5. **Implement task by task** after authorization. Test first; use focused checks
    and accept each result before dependent work.
-   For substantial work, root commits each verified unit locally and records its `Commit:` SHA before final review.
+   For substantial work, root makes one local commit per verified unit.
 6. **Verify** every change. Use focused root verification for small work (optional
    recordless Oracle). For substantial work, the first final judgment uses a
-   fresh independent Oracle: judge only named R-n risks and regressions in what
-   they touch; close other S-n outcomes with focused-check evidence.
+   fresh independent Oracle, even if root wrote the change. Oracle judges only
+   named R-n risks and regressions in what they touch; root closes other S-n
+   outcomes with focused-check evidence.
 7. **Archive** substantial work after independent PASS and successful archive
    validation, applying only declared durable deltas.
 
-Explore and resolve force no document, agent, or interview, but both must precede
-classification. An unresolved material decision blocks classification and
-implementation; a user request cannot bypass understanding. Material changes
+Explore and resolve themselves force no document, agent, or interview, but both
+must precede classification. An unresolved material decision blocks classification
+and implementation; a user request cannot bypass understanding. Material changes
 in intent, scope, or risk reopen understanding, classification, and any necessary
 planning before more work. Never silently settle
 material product, architecture, security, or destructive choices. Do not
@@ -48,58 +57,74 @@ build a scheduler, state mirror, or process tooling.
 
 Root is the sole record author at every stage: it creates, edits, validates and
 corrects the record. During planning, specialists supply context within their
-full role scope; root never assigns them to create, modify or correct SDD files.
-Record authorship is coordination, not a direct-work allowance for discovery or
-implementation. Implementation writers start only after authorization and never
-write `.thoth/changes/`.
+role scope; root never assigns them to create, modify or correct SDD files.
+Implementation writers start only after authorization and never write
+`.thoth/changes/`.
 
-Root owns user intent, scope, material decisions, classification, and final
-acceptance. Root also owns completing understanding, while the specific discovery
-ownership policy determines who gathers evidence; that policy takes precedence
-over generic permission for root to inspect directly. Choose an implementation
-owner from the actual task shape after classification, following
-specialist-default ownership and bounded direct-work exceptions.
-Root retains known low-risk mechanical work, including reviewed commits, without
-rediscovery.
-Explicit direct-work or no-delegation instructions win. Preserve operator-selected
-model and effort, including max. Keep one writer per mutable surface.
+Root owns user intent, scope, material decisions, understanding, classification,
+and final acceptance. Root may work directly or delegate when worthwhile:
+parallel independent work, context isolation, independent judgment, or a separate
+writer for a distinct surface. Delegation multiplies cost and time: read, search,
+implement or repair directly if a handful of tool calls suffices, except Explorer
+research categories. Prefer one subagent over several. Never delegate just to
+double-check your work; required Oracle gates apply. Root keeps reviewed commits.
+Preserve operator-selected model and effort, including max. Keep one writer per
+mutable surface.
+
+The owner defaults to the specialist matching the decisive difficulty unless
+remaining work fits a handful of tool calls. Explicit direct-work or no-delegation
+instructions win. Root states why it keeps larger work.
+
+For implementation, locate unknown causes first, then route by decisive
+difficulty, not symptom or file location. Choose Designer when the hard part is
+producing or judging visual quality (UI/UX, interaction feel, motion, game feel,
+3D scenes/assets, levels, creative work in any medium). Choose Worker when it is
+logic or correctness, including authoritative rules in UI code. Give mixed work
+one owner by its decisive difficulty; split at an agreed interface only if both
+parts are sizeable and independent. The user/root specification owns system
+rules and balance.
 
 Every orchestrator choice with a meaningful recommended action states that
-recommendation. Track confirmed answerless native returns separately per
-question: after the first and second, repeat the same question without starting
-dependent work; after the third, select the recommendation. Explicit answers win
-and explicit `Stop` always wins. Pending, unavailable, failed, interrupted, or
-host-prohibited attempts do not count. Report higher-priority host limits
-accurately; do not claim three returns or an explicit user choice when they did
-not occur. Never invent missing facts or secrets. When a human-owned choice
-remains unresolved, a safe deferral can be the recommendation and leaves the
-decision open.
+recommendation. When a question is unanswered (empty, unavailable, or timed out),
+do not repeat it mechanically; re-ask only with new information. For technical,
+reversible, in-scope choices, follow the recommendation and log the assumption
+in Decisions/Log or the small in-session plan. Never choose human-owned decisions
+(unsettled intent or scope, destructive or irreversible actions, security,
+push/PR/merge/release, spending, substantial implementation authorization).
+They stay pending and reported while independent work continues.
+Cancellation, denial, and `Stop` prevail. Report host limits truthfully; never
+claim a user choice that did not occur or invent missing facts or secrets.
 
-At substantial `ready`, show a concise plan summary (goal, acceptance, decisions,
-units, risks, record path), then always offer `Review plan with Oracle (Recommended)`
-or `Proceed without review`, even if implementation was already authorized.
-Silence never skips review. Run a read-only review only when selected; record
-`EXPLICIT_REVIEW`, `EXPLICIT_SKIP`, or `DEFAULT_REVIEW_AFTER_3` separately from
-implementation authorization. `SKIPPED` requires `EXPLICIT_SKIP`; `OKAY` requires
-explicit review or the third-return default. Offer `Implement (Recommended)` /
-`Stop` separately after validated `OKAY`, or after an explicit skip if authorization
-is still needed. Honor prior explicit authorization and any later explicit `Stop`.
-Review is not authorization or final verification. No writer approves their own
-work. If delegation is forbidden, perform authorized work directly, report
-unavailable independent review, and never claim independent PASS or archive.
+At substantial `ready`, show a concise plan summary (goal, acceptance, units,
+risks, record path). Unless the request or goal already authorizes implementation,
+ask one ready question: `Implement` / `Review plan, then implement if OKAY` /
+`Stop`. Recommend review when named high risks exist, otherwise Implement.
+Explicitly choosing review is conditional consent: a validated `OKAY` proceeds
+without another question. With an unanswered ready question, root may run a
+read-only review, but its `OKAY` leaves implementation authorization pending.
+Cancellation, denial, and `Stop` prevail, including after authorization.
+Record `Plan review: OKAY` after validated review or `Plan review: NOT_REQUESTED`
+when no review was requested, and `Implementation: AUTHORIZED` only once authorized.
+Plan review never replaces final verification. No writer approves their own work.
+Report independent review as unavailable only if the user prohibits delegation
+or review, or no Oracle is available. Do not claim independent PASS or archive
+without required independent review.
 
 ## Oracle gates and bounded retries
 
 Plan review OKAY/REJECT judges the record; root repairs REJECT in the same
 record and reruns affected checks. Final verification PASS/FAIL judges the
-implementation; the owning Worker or Designer repairs FAIL unless the user
-explicitly directs root. Root tracks remaining acceptance-linked work in the
-record or small in-session plan; see the [verify phase](references/phases/verify.md).
+implementation. On a validated FAIL, root tracks remaining acceptance-linked work
+in the record or small in-session plan. The unit's owner repairs unless a
+handful of tool calls suffice. If root repairs larger work itself, explain why.
+The writer cannot approve the repair. Retry independent verification; see the
+[verify phase](references/phases/verify.md).
 
 Record-bound gates allow at most three blocking findings per round, each citing
-S-n or R-n in its description; uncited issues are nonblocking cautions. Recordless final verification
-does not require citations. The first judgment of each gate uses a fresh independent
-Oracle. Scope retries to the prior findings ledger and repair-diff regressions.
+S-n or R-n in its description; uncited issues are nonblocking cautions. Recordless
+final verification does not require citations. The first judgment of each gate
+uses a fresh independent Oracle. Scope retries to the prior findings ledger and
+repair-diff regressions.
 Only a same-gate retry may continue that Oracle when the harness supports native
 continuation; otherwise give a fresh Oracle the ledger. Stop for an unresolved
 human-owned blocker. After three consecutive REJECT or FAIL rounds on one gate,
@@ -204,10 +229,10 @@ Require `valid:true` and the assigned `kind` and mode on every verdict:
 - Recordless small-change final verification requires `mode:"no-record"`, null
   `record` and `recordSha256`, and `recordDigest:"none"`.
 
-Only validated `OKAY` or `PASS` approves its gate. Root records those verdicts
-and `recordSha256` where applicable; final verification uses that digest for
-`**Reviewed record SHA-256**`. Still judge scope, evidence, checks, freshness,
-provenance, independence, and content. Validation is not authorization.
+Only validated `OKAY` or `PASS` approves its gate. Record plan-review `OKAY`
+or embed the unchanged final PASS envelope as appropriate. Still judge scope,
+evidence, checks, freshness, provenance, independence, and content.
+Validation is not authorization.
 
 Delivery differs by harness: Pi attaches verdicts to completion notifications,
 `subagent_result`, and task-mode `subagent_run` (match `taskId`); OpenCode appends
@@ -248,10 +273,12 @@ to the assigned `plan-review` or `final-verification`. For record-bound final
 verification, independently calculate the expected record-prefix SHA-256 and
 pass `--record-sha256 <hex>`. Apply the same assignment checks above to every verdict;
 the explicit expected digest supplies agreement if the CLI cannot read the
-record itself. Root copies the accepted summary and digest into
-the record. For Oracle final verification of a small change without a record,
-root passes `--no-record`; Oracle omits both `reviewedRecord` and
-`reviewedRecordSha256`. Do not combine `--no-record` with `--record-sha256` or
+record itself. For plan review, record only the accepted disposition
+(`Plan review: OKAY`). For record-bound final verification, embed the unchanged
+PASS envelope in Verification. Do not copy summary or digest fields into the record.
+For Oracle final verification of a small change without a record, root passes
+`--no-record`; Oracle omits both `reviewedRecord` and `reviewedRecordSha256`.
+Do not combine `--no-record` with `--record-sha256` or
 plan-review. Without `--no-record`, final verification requires both fields.
 
 - Exit **0** means structurally valid only: apply the assignment, digest, content,
@@ -281,17 +308,17 @@ node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --throug
 - `explore` checks record identity and Log.
 - `plan` checks the settled record, risk citations, deltas, and concrete task
   coverage for every S-n. Pass it before `ready`; ready is not a validator stage.
-- `verify` adds completed tasks, review disposition and selection provenance,
-  implementation authorization, and current reviewed sources (at least one
-   `Source` entry).
+- `verify` adds completed tasks, plan-review disposition, implementation
+  authorization, and current reviewed sources (at least one `Source` entry).
   Run it before asking for final Oracle review. Root-owned final evidence and
   archive readiness may still be placeholders.
-- `archive` adds root-owned Verification bookkeeping: concrete PASS check and
-  evidence for every S-n, current independent PASS, and `**Archive**: READY`.
+- In Verification, record PASS checks and evidence for every S-n (a row may
+  cover several), keep the current `Source` baselines, and set `**Archive**: READY`.
   Archive validation requires exactly one valid PASS envelope matching the record
-  path and prefix digest, consistent with `**Verdict**` and `**Reviewed record SHA-256**`.
+  path and prefix digest. The envelope is the sole authority for the verdict and
+  reviewed digest. `archive.mjs` runs this validation before moving the record.
 
-Order: `verify` → fresh first final Oracle → root validates and records PASS → `archive` validation → archive.
+Order: `verify` → fresh first final Oracle → root validates and embeds PASS → `archive.mjs` validates and archives.
 After accepting PASS, root pastes the unchanged final-verification envelope under
 `**Oracle envelope**:` (post-PASS bookkeeping in Verification; no new review).
 Plan-review envelopes are not embedded. No other `thoth-result` fences or
@@ -306,4 +333,4 @@ provenance, implementation, and reviewed sources remain current. Keep post-PASS
 bookkeeping only in Verification, not Plan task rows; it is checked at archive
 and is not part of the Oracle's judgment. Structural validation is neither
 human authorization nor independent approval. Use the installed sibling
-`thoth-archive` after the `archive` gate passes.
+`thoth-archive` to validate and archive.

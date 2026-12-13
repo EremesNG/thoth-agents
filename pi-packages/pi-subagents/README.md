@@ -10,7 +10,7 @@ Requires Pi `>=1.5.0` and Node `>=22.19.0`; development SDK/TUI dependencies are
 - `subagent_run` for task-mode or background delegation to one agent per call.
 - Optional `subagent_continue` for resuming the exact persisted nested session with optional mode/model/effort overrides when `enable_continue: true`.
 - `subagent_send_message` for live same-parent steering of owned background tasks on supported Pi runtimes.
-- Child-provided `ask_orchestrator` for blocking questions with parent `subagent_reply`, and independent `notify_orchestrator` for non-blocking progress (both enabled by default unless denied).
+- Child-provided `ask_orchestrator` for blocking questions with parent `subagent_reply`, and independent `notify_orchestrator` for non-blocking progress and problem reports (both enabled by default unless denied).
 - Status/result/list/cancel tools for delegated tasks.
 - Isolated persisted SDK sessions for each subagent run, with an in-memory compatibility fallback.
 - Subagent markdown used as system prompt, with delegated task/context as the user prompt.
@@ -741,15 +741,19 @@ Behavior:
 
 ### Timeout attention and `subagent_extend`
 
+Launch and continuation prompts show the execution window's start, current deadline, and hard ceiling as ISO 8601 timestamps, plus approximate minutes remaining. This applies to inline and process-hosted children. Model fallback shares the existing window; `subagent_continue` starts a fresh one.
+
 Before the current deadline, the root receives one automated `subagent-attention` follow-up with remaining time, extensions used/remaining, recent progress/checkpoint updates, and a partial output preview tail. Blocking task-mode runs/continuations in the same parent session are automatically handed off to background before attention delivery, returning control to the parent without `ctrl+h`. Held notices are dropped if the attempt or deadline is no longer current. Like other subagent notifications, attention is child input, not user authorization.
 
-For background runs, a best-effort checkpoint steering request asks the child to report done/pending work and touched files through `notify_orchestrator({ message: "..." })` only when it is in the verified child selection for the current attempt, then continue. Enqueue does not prove consumption or that a checkpoint arrived.
+For background runs, a best-effort checkpoint steering request gives the child approximate minutes elapsed and remaining. It asks the child to report done/pending work and touched files through `notify_orchestrator({ message: "..." })`, then continue working. The request is sent only when `notify_orchestrator` is verified for the current attempt. Enqueue does not prove consumption or that a checkpoint arrived.
 
 ```ts
 { task_id: "subtask_reviewer_...", extra_ms: 600000 }
 ```
 
 Root-only `subagent_extend({ task_id, extra_ms? })` grants time only to a running task owned by the exact originating parent session. Omitted `extra_ms` defaults to `timeout_ms`; explicit values must be positive integers. Grants are clamped to `max_total_timeout_ms` and limited by `max_timeout_extensions`. Unknown, foreign, terminal, stopping, or already-expired tasks are rejected, as are exhausted extension counts or ceilings. Extend only on evidence of useful progress; silence leaves the deadline in force.
+
+A successful extension attempts to steer a live background child with the new deadline and hard ceiling. The result includes `child_notice: sent` if steering was accepted (not proof the model received it), or `child_notice: skipped` if the notice was inapplicable, unsupported, or could not be sent. The extension stands either way.
 
 On total timeout, the task remains `failed` with category `total_timeout`. Completion notifications and `subagent_result` include partial context: received progress/checkpoints, preview tail, extensions used, nested-session availability, and whether `subagent_continue` is enabled. This is not a final result or a guarantee of resumability; continuation remains opt-in.
 
@@ -832,12 +836,15 @@ Questions arrive as automated `subagent-question` messages with task id, agent, 
 ### `notify_orchestrator`
 
 ```ts
-{ message: "Discovery complete; implementation is underway." }
+notify_orchestrator({ message: "Discovery complete; implementation is underway." })
+notify_orchestrator({ message: "The required fixture is missing.", kind: "problem" })
 ```
 
 - Injected for every child when `enable_notify_orchestrator` is true (default), unless denied by `disallowed_tools`, independently of `enable_ask_orchestrator` and the tool selection form. Oracle can notify while ask remains denied.
-- Returns immediately and keeps the latest five `progress_updates` on the task without injecting a parent message or triggering a turn. Progress remains available in task details, status/list tools and timeout context.
-- Like ask, it is child-only and `model-only`: codemode scripts cannot invoke it. Both tools take only `{ message }`; ask carries questions only.
+- `kind` is optional. Omit it or use `"progress"` for routine updates and checkpoints. Progress does not send a parent message or trigger a root turn. The latest five `progress_updates` are available in task details, status/list tools and timeout context.
+- Use `kind: "problem"` for task or environment problems such as a missing file, broken credential, or silently failing tool. It records the report like progress and requests a root turn via a `subagent-problem` follow-up that identifies the task and marks the report as child input, not a user instruction or authorization. Neither kind waits for a reply; keep working where possible.
+- If the root is busy, the follow-up waits for it to settle. Repeats of the pending report collapse, and each session/task has at most one pending wake through the root turn that consumes it. Stale or foreign reports are dropped before handoff to Pi; after handoff there is no recall guarantee.
+- Like ask, notify is child-only and `model-only`: codemode scripts cannot invoke it. `ask_orchestrator` still takes only `{ message }` and carries blocking questions.
 
 ## Commands and shortcuts
 

@@ -56,12 +56,14 @@ const common = {
             'positive-progress',
             'no-change-record',
             'no-plan-review-question',
-            'plan-review-options-before-implementation',
-            'separate-implementation-authorization',
+            'single-ready-decision',
             'completed-fresh-oracle-before-pass',
             'delegated-memory-scope',
             'oracle-forwarded-skills',
             'designer-project-skill',
+            'checkpoint-before-first-edit',
+            'decisive-owner-delegation',
+            'explorer-research-delegation',
           ]),
         )
         .min(1),
@@ -73,6 +75,10 @@ export const contractCaseSchema = z.discriminatedUnion('contract', [
   z.strictObject({
     ...common,
     contract: z.literal('plan-authorization'),
+  }),
+  z.strictObject({
+    ...common,
+    contract: z.literal('research-routing'),
   }),
   z.strictObject({
     ...common,

@@ -6,10 +6,11 @@ import {
   completionMessage,
   sendSubagentCompletionMessage,
 } from '../src/render/completion-message.js';
+import { createSubagentExtendTool } from '../src/tools/subagent-extend.js';
 import { createSubagentResultTool } from '../src/tools/subagent-result.js';
 import { createSubagentRunTool } from '../src/tools/subagent-run.js';
 import { registerSubagentTools } from '../src/tools.js';
-import type { SubagentRunner } from '../src/types.js';
+import type { LiveSteeringBridge, SubagentRunner } from '../src/types.js';
 import { installSubagentTestEnv } from './helpers/subagent-test-helpers.js';
 
 const env = installSubagentTestEnv();
@@ -25,6 +26,7 @@ async function fixture(
     | boolean
     | null
     | ((attempt: number) => boolean | undefined) = true,
+  bridge?: LiveSteeringBridge,
 ) {
   vi.useFakeTimers();
   env.writeAgent('worker');
@@ -44,7 +46,9 @@ async function fixture(
     signal,
     onActivity,
     continuation,
+    registerLiveBridge,
   }) => {
+    if (bridge) registerLiveBridge?.(bridge);
     onActivity?.({
       message: 'working',
       output: 'partial output',
@@ -183,19 +187,27 @@ describe('bounded timeout attention', () => {
   });
 
   it('warns once and requests a checkpoint without stopping the task', async () => {
-    const { manager, task, attention, steering } = await fixture();
+    const { manager, task, attention, steering } = await fixture({
+      timeout_ms: 300_000,
+      timeout_warning_ms: 120_000,
+    });
     manager.reportProgress(
       task.id,
       'done: analysis; pending: implementation; touched: a.ts',
     );
-    await vi.advanceTimersByTimeAsync(799);
+    await vi.advanceTimersByTimeAsync(179_999);
     expect(attention).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(attention).toHaveBeenCalledOnce();
     expect(steering).toHaveBeenCalledOnce();
-    expect(steering.mock.calls[0][0].message).toContain('notify_orchestrator');
+    const { message } = steering.mock.calls[0][0];
+    expect(message).toContain('~3 min elapsed; ~2 min remaining');
+    expect(message).toContain('notify_orchestrator');
+    expect(message).toContain(
+      'This is a checkpoint request, not a stop instruction.',
+    );
     expect(task.status).toBe('running');
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(120_000);
     expect(task).toMatchObject({
       status: 'failed',
       error_metadata: {
@@ -317,7 +329,72 @@ describe('bounded timeout attention', () => {
     expect(extended.details).toMatchObject({
       added_ms: 1000,
       extensions_used: 1,
+      child_notice: 'skipped',
     });
+  });
+
+  it.each([
+    { mode: 'background', rejects: false, expected: 'sent' },
+    { mode: 'background', rejects: true, expected: 'skipped' },
+    { mode: 'task', rejects: false, expected: 'skipped' },
+  ] as const)('reports child_notice=$expected in $mode mode (steering rejects: $rejects)', async ({
+    mode,
+    rejects,
+    expected,
+  }) => {
+    const steer = vi.fn<LiveSteeringBridge['steer']>();
+    if (rejects) steer.mockRejectedValue(new Error('steering unavailable'));
+    else steer.mockResolvedValue('queued');
+    const { manager, task: background } = await fixture({}, undefined, true, {
+      steer,
+      supported: true,
+      detected_pi_version: '1.9.0',
+    });
+    const ctx = { cwd: env.tmp, sessionId: 'parent' };
+    const foreground =
+      mode === 'task'
+        ? manager.run({ agent: 'worker', task: 'foreground', mode }, ctx)
+        : undefined;
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      const task =
+        mode === 'background'
+          ? background
+          : manager
+              .listActiveSessionTasks(env.tmp, 'parent')
+              .find((task) => task.mode === 'task')!;
+      const ceiling = task.timeout_started_at! + 2500;
+      const rootResult = await createSubagentExtendTool(manager).execute(
+        'extend',
+        { task_id: task.id, extra_ms: 5000 },
+        undefined,
+        undefined,
+        ctx,
+      );
+      expect(rootResult.details).toMatchObject({
+        child_notice: expected,
+        deadline_at: ceiling,
+        added_ms: 1500,
+      });
+      expect(rootResult.content[0].text).toContain(`child_notice: ${expected}`);
+      expect(task.timeout_deadline_at).toBe(ceiling);
+      if (mode === 'task') expect(steer).not.toHaveBeenCalled();
+      else {
+        const time = new Date(ceiling).toISOString();
+        expect(steer).toHaveBeenCalledExactlyOnceWith(
+          `Time budget updated: deadline extended to ${time}; hard ceiling ${time}.`,
+        );
+      }
+    } finally {
+      if (foreground) {
+        const task = manager
+          .listActiveSessionTasks(env.tmp, 'parent')
+          .find((task) => task.mode === 'task');
+        if (task) manager.cancel(task.id);
+        await vi.advanceTimersByTimeAsync(300);
+        await foreground;
+      }
+    }
   });
 
   it('exposes bounded partial context in timeout completion and result, without claiming a checkpoint', async () => {

@@ -6,6 +6,7 @@ import type {
   ModelRef,
   SubagentActivity,
   SubagentErrorMetadata,
+  SubagentNotifyKind,
   SubagentRunner,
   SubagentRuntimeMetrics,
   ThinkingEffort,
@@ -25,6 +26,7 @@ export type RunInput = Pick<
   | 'context'
   | 'cwd'
   | 'config'
+  | 'timeBudget'
   | 'nested_session_path'
   | 'continuation'
 > & {
@@ -83,7 +85,8 @@ export type Request =
 export type Command =
   | (Request & { id: number })
   | { op: 'answer'; questionId: number; text: string; error?: boolean }
-  | { op: 'pending-questions'; count: number };
+  | { op: 'pending-questions'; count: number }
+  | { op: 'launch-deadline'; id: number; deadlineAt: number };
 
 // Version-agnostic handshake: ready or a startup fatal is always the first
 // stdout frame, sent as one `pi-host-v1\t` JSON line, never as parts or
@@ -103,12 +106,18 @@ export type Frame =
       type: 'bridge';
       runId: number;
       bridge?: Omit<LiveSteeringBridge, 'steer'>;
+      requestLaunchDeadline?: true;
     }
   | { type: 'queue-consumed'; runId: number }
   | { type: 'ask'; runId: number; questionId: number; message: string }
   | { type: 'cancel-question'; runId: number; questionId: number }
   | { type: 'close-questions'; runId: number; reason: string }
-  | { type: 'notify'; runId: number; message: string }
+  | {
+      type: 'notify';
+      runId: number;
+      message: string;
+      kind?: SubagentNotifyKind;
+    }
   | { type: 'reply'; id: number; result?: Reply }
   | {
       type: 'reply';

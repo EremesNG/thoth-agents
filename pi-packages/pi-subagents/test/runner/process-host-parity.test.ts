@@ -9,6 +9,14 @@ import { ModelProfileStore } from '../../src/model-profiles/store.js';
 import { SubagentProviderLimitCache } from '../../src/ui/provider-limit-cache.js';
 import { fixtureProvider } from './fixtures/provider-fixture.js';
 
+function lastUserMessage(sessionPath: string): string | undefined {
+  return fs
+    .readFileSync(sessionPath, 'utf8')
+    .split('\n')
+    .reverse()
+    .find((line) => line.includes('"role":"user"'));
+}
+
 let root: string | undefined;
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -57,10 +65,12 @@ it.each([
   fs.writeFileSync(
     path.join(cwd, '.pi/subagents.json'),
     JSON.stringify({
-      isolation,
+      isolation: isolation === 'inline' ? 'inline' : undefined,
       session_resources: 'lean',
       lifecycle_passthrough: ['@thoth-agents/pi-subagents', 'observer'],
       enable_continue: true,
+      timeout_ms: 120_000,
+      max_total_timeout_ms: 300_000,
     }),
   );
   fs.writeFileSync(
@@ -140,6 +150,15 @@ it.each([
     expect(fs.readFileSync(marker, 'utf8').trim() === String(process.pid)).toBe(
       isolation === 'inline',
     );
+    const firstStart = first.timeout_started_at;
+    if (firstStart === undefined) throw new Error('Missing launch clock');
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const firstSessionText = lastUserMessage(nestedSessionPath);
+    expect(firstSessionText).toContain('First prompt');
+    expect(firstSessionText).toContain(
+      `Time budget: started ${iso(firstStart)}; deadline ${iso(firstStart + 120_000)}; hard ceiling ${iso(firstStart + 300_000)}; ~2 min remaining.`,
+    );
+
     const resumed = await manager.continueTask(
       { task_id: run.task_ids[0], prompt: 'Second prompt', mode: 'task' },
       ctx,
@@ -149,9 +168,15 @@ it.each([
       attempt: 2,
       nested_session_path: nestedSessionPath,
     });
-    const sessionText = fs.readFileSync(nestedSessionPath, 'utf8');
-    expect(sessionText).toContain('First prompt');
-    expect(sessionText).toContain('Second prompt');
+    const secondStart = resumed.results?.[0]?.timeout_started_at;
+    if (secondStart === undefined)
+      throw new Error('Missing continuation clock');
+    expect(secondStart).toBeGreaterThan(firstStart);
+    const resumedText = lastUserMessage(nestedSessionPath);
+    expect(resumedText).toContain('Second prompt');
+    expect(resumedText).toContain(
+      `Time budget: started ${iso(secondStart)}; deadline ${iso(secondStart + 120_000)}; hard ceiling ${iso(secondStart + 300_000)}; ~2 min remaining.`,
+    );
   } finally {
     limits.dispose();
     await manager.close();

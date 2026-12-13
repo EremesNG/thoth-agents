@@ -91,22 +91,12 @@ At archive, apply the declared greeting delta to the reviewed canonical baseline
 
 ## Authorization
 
-**Plan review**: SKIPPED
-**Plan review selection**: EXPLICIT_SKIP
+**Plan review**: NOT_REQUESTED
 **Implementation**: AUTHORIZED
 
 The user implemented the accepted plan and requests independent final verification.
 
 ## Verification
-
-Accepted values: Reviewer: `oracle`; Independent from implementer: `Yes`;
-Verdict: `PASS`; Reviewed record SHA-256: exact UTF-8 bytes before
-`## Authorization`. Put notes on separate lines, not field lines.
-
-**Reviewer**: PENDING
-**Independent from implementer**: PENDING
-**Verdict**: PENDING
-**Reviewed record SHA-256**: PENDING
 
 **Oracle envelope**:
 

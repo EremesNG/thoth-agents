@@ -28,20 +28,21 @@
 
 ## Why thoth-agents
 
-Describe what you want to build or fix. Thoth keeps the conversation together,
-directs specialists to discover and implement by default, and retains your goals,
-constraints, decisions, acceptance, and final synthesis in one root thread.
+Describe what you want to build or fix. Thoth keeps your goals, constraints,
+decisions, acceptance, and final synthesis in one root thread. The Orchestrator
+works directly or delegates when it helps.
 
 Small changes stay small. Larger changes get a specification, a plan, and
 verification you can follow—without manually coordinating every agent.
 
-- **One conversation, four specialists.** An adaptive Orchestrator coordinates
-  their work and brings the results back to you.
+- **One conversation, four specialists.** The Orchestrator coordinates any
+  specialists it calls and brings the results back to you.
 - **Proportional process.** Small, clear, low-risk work stays artifact-free;
   substantial work uses one ID-named record and proportionate verification.
-- **Specialists execute by default.** Explorer handles repository and external
-  research, Designer handles presentation and creative work, Worker handles
-  engineering, and Oracle reviews independently.
+- **Delegation when it helps.** Run independent work in parallel, isolate
+  noisy discovery or research, get independent judgment, or give a distinct
+  surface to a specialist. Substantial work always needs independent Oracle
+  verification, even when the Orchestrator wrote it.
 - **Models you can tune.** Configure models per role to suit your workflow and
   the providers available in your harness.
 - **Continuity between sessions.** Published installs include setup of
@@ -127,7 +128,7 @@ root tools; unmatched globs contribute nothing when a tool/server is not registe
 globs; only Oracle denies `ask_orchestrator` by default, while all four specialists keep
 `notify_orchestrator`. Child `ask_orchestrator({ message })` carries blocking
 questions only; `notify_orchestrator({ message })` records one-way progress or
-checkpoints and returns immediately without a root turn. Both are `model-only`
+checkpoints and returns immediately without a root turn; `kind: "problem"` reports a task or environment problem and wakes the root once per task without blocking the child. Both are `model-only`
 direct calls, independently controlled by `enable_ask_orchestrator` and
 `enable_notify_orchestrator` (default true, global/project cascade) and denials. See
 [tool selection controls](docs/installation.md#configure-specialist-tools-inside-pi).
@@ -279,8 +280,8 @@ Plan a migration from our current authentication system. Explore the risks, defi
 ```
 
 Describe the desired outcome, constraints, and acceptance. The Orchestrator
-first builds proportional understanding, then uses the resume test to classify
-the change and select the fitting specialist.
+builds proportional understanding, classifies the change using the resume test,
+then chooses whether to work directly or delegate.
 
 ## Meet the team
 
@@ -289,35 +290,36 @@ the change and select the fitting specialist.
 <table>
   <tr>
     <td width="25%" align="center"><img src="img/agents/orchestrator.webp" width="160" alt="Thoth as the Orchestrator"></td>
-    <td><b>Orchestrator · Keeps the work moving</b><br><br>Your main point of contact. Retains goals, constraints, decisions and acceptance while directing specialists. Direct consultation is limited to known sources and bounded questions.</td>
+    <td><b>Orchestrator · Keeps the work moving</b><br><br>Your main point of contact. Owns intent, decisions, acceptance, and synthesis. Can investigate, implement, and repair directly or delegate when worthwhile.</td>
   </tr>
 </table>
 
-The Orchestrator can handle a minimal authorized edit directly when the source,
-scope, and verification are known and no discovery or independent judgment is
-needed. For an unlocated edit, there is one exception per request: if you supply
-exact old and new text, it may run one literal search. Exactly one occurrence
-allows one replacement without changing logic or behavior, followed by focused
-verification without further discovery. Otherwise it delegates.
+Each Oracle gate starts with a fresh independent reviewer. Plan review is
+optional; substantial final verification is mandatory. After a gate repair,
+an independent Oracle rechecks the prior findings and regressions in the repair
+diff. Writers never approve their own work.
 
 ### Research and review
 
 | Explorer | Oracle |
 | :---: | :---: |
 | <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
-| **Finds the relevant evidence.** Uses the repository for project-owned facts and external sources for third-party or current API facts, distinguishing official guidance from community examples. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it. |
+| **Finds the relevant evidence.** Uses the repository for project-owned facts and external sources for third-party or current API facts, distinguishing official guidance from community examples. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it, rerunning or inspecting the decisive checks instead of trusting reported results. |
 
 ### Design and implementation
 
 | Designer | Worker |
 | :---: | :---: |
 | <img src="img/agents/designer.webp" width="150" alt="Hathor as the Designer"> | <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> |
-| **Owns presentation and creative work in any medium.** Implements UI/UX, TUI/CLI presentation, interaction and game feel, 3D, audio, and interface copy. | **Owns engineering of any size.** Implements authoritative rules even in UI code, including validation, allowed ranges, data and state, persistence, networking, and builds. |
+| **Takes work whose difficulty is visual quality.** Produces or judges UI/UX, TUI/CLI presentation, interaction and game feel, 3D, assets, audio, and interface copy. | **Takes work whose difficulty is logic or correctness.** Implements authoritative rules even in UI code, including validation, allowed ranges, data and state, persistence, networking, and builds. |
 
-Route by what owns the behavior, not by the symptom or file: on-screen drag
-clamping goes to Designer; the authoritative allowed range goes to Worker. Split
-mixed work at an agreed interface. If the cause or owner is unknown, Explorer
-locates it first, then the Orchestrator routes the work.
+When delegating, route by where the difficulty lies, not by the symptom or
+file: polishing on-screen drag feel goes to Designer; enforcing the
+authoritative allowed range goes to Worker. A mixed unit gets one owner chosen
+by its decisive difficulty; split it at an agreed interface only when both parts
+are sizeable and independent. Find the cause before assigning a writer.
+Delegation multiplies cost and time, so the Orchestrator does work it can finish
+in a handful of tool calls itself.
 
 Explorer and Oracle are read-only. Implementation work has one writer per area;
 independent areas can proceed in parallel when the harness supports it.
@@ -338,18 +340,26 @@ request and `git diff` alone and risk is contained. A named high risk forces
 substantial; file count never classifies. Small work uses a brief in-session
 plan and focused verification, without a persistent record or archive.
 
-Root plans substantial work in one `.thoth/changes/<id>.md` record. At ready,
-offer optional Oracle plan review and keep Implement (Recommended) / Stop
-separate from it. After authorization, test first and verify each task unit;
-root commits each accepted unit locally and records its SHA in the task row.
-Push, PR, and merge require separate explicit authorization.
+Root plans substantial work in one `.thoth/changes/<id>.md` record with compact
+task rows. At ready, unless the request or goal already authorizes implementation,
+ask once: **Implement / Review plan, then implement if OKAY / Stop**. Recommend
+review for named high risks, otherwise Implement. Explicitly choosing review
+lets implementation proceed on Oracle OKAY; a review run while awaiting an
+answer never grants authorization. Other unanswered human-owned decisions stay
+pending while independent work continues. For reversible, in-scope technical
+choices, follow the recommendation and log the assumption.
+
+After authorization, test first for behavior changes and verify each task unit.
+Root commits each accepted unit locally without recording its commit SHA in the
+record. Push, PR, and merge require separate explicit authorization.
 
 Final verification uses a fresh independent Oracle first to judge only named
 risks and regressions in what they touch; root checks other accepted outcomes.
-After current PASS and archive validation, move the record to
-`.thoth/changes/archive/YYYY-MM-DD-<id>.md` and apply only declared durable
-updates to `.thoth/specs/`. See the [SDD guide](docs/sdd-pipeline.md) for record
-sections, validator stages, and bounded review retries.
+Root embeds the unchanged PASS envelope and records evidence for every outcome,
+grouping rows where one check covers several. `archive.mjs` validates the closeout,
+applies only declared durable updates to `.thoth/specs/`, and moves the record to
+`.thoth/changes/archive/YYYY-MM-DD-<id>.md`. See the [SDD guide](docs/sdd-pipeline.md)
+for record sections, validator stages, and bounded review retries.
 
 Shipped skills: `thoth-init`, `thoth-sdd`, `thoth-constitution`,
 `thoth-archive`, and `plan-reviewer`. The CLI also installs the mandatory external
@@ -381,6 +391,11 @@ session → project pin → global active → read-only `default`. Profiles live
 `<project>/.opencode/thoth/profiles.json`; the CLI manages global profiles only.
 Other harnesses use their own model configuration and capability rules. In
 Claude Code, Explorer defaults to `sonnet` with `medium` effort.
+
+When choosing role models, give the Oracle a model from a different family than
+the Orchestrator so independent review does not share the writer's blind spots;
+give Designer a vision-capable model that is strong at visual output (frontend,
+3D, assets); and give Worker a cost-effective model, which does not need vision.
 
 In OpenCode, `/subagents-tools` edits global/project allow/ask/deny overrides for
 the four specialists, independently of model profiles. Project rules layer on

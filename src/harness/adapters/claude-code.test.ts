@@ -27,7 +27,7 @@ function artifact(
 }
 
 describe('Claude Code adapter v0.3', () => {
-  test('renders canonical default-first ownership with discovery navigation and a pre-tool check', () => {
+  test('renders canonical offered-delegation guidance', () => {
     const root = renderClaudeCodeRootInstructions();
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
@@ -41,36 +41,10 @@ describe('Claude Code adapter v0.3', () => {
         .join('\n'),
     );
     expect(root).toMatch(
-      /Root: specialists execute by default; you direct\/decide\/accept\/synthesize/i,
+      /Root: own intent, decisions, acceptance and synthesis/i,
     );
-    expect(block.indexOf('Unlocated local source')).toBeLessThan(
-      block.indexOf(
-        'Direct-work exceptions: known low-risk mechanical work (reviewed commits included)',
-      ),
-    );
-    expect
-      .soft(block)
-      .toContain(
-        'Unlocated local source/flow/responsibility: Explorer before root read/search/shell/git/CodeGraph',
-      );
-    expect.soft(block).toContain('assign unknown location, no pre-read');
-    expect
-      .soft(block)
-      .toContain('Navigation/fallbacks govern investigators, not root.');
-    expect
-      .soft(block)
-      .toContain(
-        'Before first read/search/shell each turn: bounded known-source direct-work exception or dispatch',
-      );
-    expect.soft(block).toContain('Prompt guidance, not runtime enforcement.');
-    for (const phrase of [
-      'If delegating',
-      'Boundaries alone do not require delegation',
-      'net gain',
-      'Otherwise specialists',
-    ]) {
-      expect.soft(root).not.toContain(phrase);
-    }
+    expect(block).toContain('Delegate when worthwhile:');
+    expect(block).toMatch(/directly[^.]*handful of tool calls/i);
   });
   test('reports enforcement gaps truthfully', () => {
     expect(claudeCodeAdapter.id).toBe('claude');
@@ -157,17 +131,10 @@ describe('Claude Code adapter v0.3', () => {
   test('renders native root coordinator instructions with namespaced roles', () => {
     const instructions = renderClaudeCodeRootInstructions();
 
-    expect(instructions.length).toBeLessThanOrEqual(15_011);
+    expect(instructions.length).toBeLessThanOrEqual(9_000);
     expect(instructions).toContain('Root:');
     expect(instructions).toContain('<implementation-ownership>');
-    expect(instructions).toMatch(
-      /specialists execute by default.*you direct\/decide\/accept/is,
-    );
-    expect(instructions).toContain(
-      'Direct-work exceptions: known low-risk mechanical work (reviewed commits included)',
-    );
-    expect(instructions).toContain('specialists execute by default');
-    expect(instructions).not.toContain('delegation creates net gain');
+    expect(instructions).toContain('Delegate when worthwhile:');
     expect(instructions).not.toMatch(/Direct micro-action/i);
     expect(instructions).not.toMatch(/Artifact-backed implement follows/i);
     expect(instructions).toContain('.thoth/changes/<id>.md');
@@ -177,7 +144,7 @@ describe('Claude Code adapter v0.3', () => {
     expect(instructions).toContain('thoth-sdd');
     expect(instructions).toContain('thoth-agents:oracle');
     expect(instructions).toContain('Mandatory final verification:');
-    expect(instructions).toContain('small uses focused root verification');
+    expect(instructions).toContain('small: focused root checks');
     expect(instructions).not.toContain('delegate-first');
     expect(instructions).not.toContain('requirements-interview');
     expect(instructions).not.toContain('<phase-protocols>');

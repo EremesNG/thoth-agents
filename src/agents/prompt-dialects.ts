@@ -150,15 +150,13 @@ export const OPENCODE_PROMPT_DIALECT: HarnessPromptDialect = {
   tools: {
     delegationTool: 'subagent',
     backgroundDelegationTool: 'subagent(background:true)',
-    backgroundWaitInstruction:
-      'Root wakes on `<subagent sessionID=... state="completed">` on 2.3.0 or `<background-result kind="subagent" ...>` on 2.4.3. No status tool; never poll/sleep.',
     userQuestionTool: 'question',
     progressTool: 'todowrite',
     hostStatusSurface: 'native subagent completion messages',
     lifecycle: {
       rootInstructions: [
-        '- New objectives, phases, work units, mutable surfaces or independent judgments require fresh specialist sessions via `subagent` (agent, description, prompt; omit sessionID). These are fresh-session boundaries, not permission for root execution; never pool completed agents.',
-        '- Use sessionID only to continue/clarify the same assignment, including while running. Optional model; background:true for independent work. Default nesting depth is 1.',
+        '- New objectives, phases, work units, mutable surfaces or independent judgments require fresh `subagent` sessions (agent, description, prompt; omit sessionID). Use sessionID only for the same assignment or a same-gate retry.',
+        '- For parallel work use `background:true`. Terminal notices: `<subagent sessionID=... state="completed">` on 2.3.0 or `<background-result kind="subagent" ...>` on 2.4.3; no status tool.',
       ].join('\n'),
       freshDelegation:
         '`subagent` with agent, description and prompt, omitting sessionID',
@@ -193,7 +191,7 @@ export const OPENCODE_PROMPT_DIALECT: HarnessPromptDialect = {
 export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
   harness: 'codex',
   gateDeliveryInstruction:
-    'Verdicts: multi-agent v1 `wait_agent` + enabled/trusted plugin hooks only; `agent` = status-map key, not provenance. V2 `FINAL_ANSWER` inter-agent messages: no hook/verdict; use compact fallback.',
+    'Verdicts: v1 `wait_agent` with enabled/trusted hooks; `agent` is a status-map key, not provenance. V2 `FINAL_ANSWER` has no hook/verdict; use fallback.',
   tools: {
     delegationTool: 'collaboration.spawn_agent',
     backgroundDelegationTool: 'collaboration.spawn_agent',
@@ -202,7 +200,10 @@ export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
     progressTool: 'functions.update_plan',
     hostStatusSurface: 'collaboration.list_agents',
     lifecycle: {
-      rootInstructions: CODEX_DELEGATION_LIFECYCLE,
+      rootInstructions: [
+        '- The criteria under implementation ownership are the instruction to spawn subagents when they hold.',
+        CODEX_DELEGATION_LIFECYCLE,
+      ].join('\n'),
       freshDelegation: '`collaboration.spawn_agent` with `fork_turns: "none"`',
       sameAssignmentContinuation:
         '`collaboration.followup_task` for the existing agent',
@@ -299,18 +300,24 @@ export const CLAUDE_CODE_PROMPT_DIALECT: HarnessPromptDialect = {
 export const PI_PROMPT_DIALECT: HarnessPromptDialect = {
   harness: 'pi',
   gateDeliveryInstruction:
-    'Delivery verdicts arrive on completion notifications, `subagent_result`, and task-mode `subagent_run`; match `taskId` to the assignment.',
+    'Verdicts: completion notifications, `subagent_result`, task-mode `subagent_run`; match the assigned `taskId`.',
   tools: {
     delegationTool: 'subagent_run',
     backgroundDelegationTool: 'subagent_run({ agent, task })',
     backgroundStatusTool: 'subagent_status({ task_id })',
     backgroundWaitInstruction:
-      'Launch separate background runs before collecting results; native terminal notifications wake the parent. Do not poll status or sleep merely to wait.',
+      'Omit `mode` (background by default). End the turn while waiting; native terminal notifications wake the parent.',
     userQuestionTool: 'ask_user_question',
     progressTool: 'todo',
-    progressStatusInstruction: 'mark each active unit in_progress',
+    progressStatusInstruction:
+      'session-owned; may mark several items in_progress',
     hostStatusSurface: 'subagent_status({ task_id })',
     lifecycle: {
+      rootInstructions: [
+        '- One direct `subagent_run({ agent, task })` (canonical `agent`, bounded `task`) per fresh assignment; never batch. Fresh for new objective/phase/unit/surface or independent judgment.',
+        '- Omitted `mode`: background on `subagent_run`/`subagent_continue`, never inherited from definitions/config/prior attempts. End the turn until native terminal notice. Explicit `mode: "task"` only if asked to wait; returns directly.',
+        '- `subagent_continue`/`subagent_send_message` (if available): same assignment or gate retry only.',
+      ].join('\n'),
       freshDelegation:
         '`subagent_run` with one canonical `agent` and a fresh bounded `task`',
       sameAssignmentContinuation:
@@ -346,9 +353,7 @@ export const PI_PROMPT_DIALECT: HarnessPromptDialect = {
     }
   },
   renderRoleInvocation(role) {
-    return role === 'orchestrator'
-      ? 'ambient Pi root'
-      : `subagent_run({ agent: "${piSpecialistName(role)}", task: "…" })`;
+    return role === 'orchestrator' ? 'ambient Pi root' : piSpecialistName(role);
   },
 };
 

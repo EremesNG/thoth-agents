@@ -203,10 +203,8 @@ describe('canonical workflow bundle contracts', () => {
       'Final verification PASS/FAIL judges the implementation.',
       'A mode or binding mismatch is invalid: use the format-only repair path, never route it as findings or count it as a FAIL/REJECT round.',
       'On a validated FAIL, root records remaining acceptance-linked work in the substantial record when one exists, otherwise in the brief in-session small plan',
-      'owning Worker or Designer repairs each affected surface',
-      'root coordinates and does not repair implementation unless the user explicitly instructs direct work',
-      'never self-approve and report unavailable independent review',
-      'Retry independent verification at the required level',
+      'The writer cannot approve the repair.',
+      'Retry independent verification, scoped to the prior findings ledger and repair-diff regressions.',
       'Material changes in intent, scope or risk reopen understanding, classification and planning before further implementation',
     ])
       expect.soft(guidance).toContain(rule);
@@ -235,6 +233,57 @@ describe('canonical workflow bundle contracts', () => {
       'resolve.md',
       'verify.md',
     ]);
+  });
+
+  test('keeps authorization and unanswered decisions consistent across canonical skills', () => {
+    const readSkill = (path: string) =>
+      readFileSync(`skills/${path}`, 'utf8')
+        .replace(/[`]/g, '')
+        .replace(/\s+/g, ' ');
+    for (const path of [
+      'thoth-sdd/SKILL.md',
+      'thoth-sdd/references/phases/plan.md',
+      'plan-reviewer/SKILL.md',
+      'thoth-constitution/templates/constitution.md',
+    ]) {
+      const guidance = readSkill(path);
+      expect(guidance, path).toMatch(
+        /unless the request or goal already authorizes implementation/i,
+      );
+      expect(guidance, path).toMatch(
+        /Implement.*Review plan, then implement if OKAY.*Stop/i,
+      );
+      expect(guidance, path).toMatch(
+        /conditional (?:implementation )?consent/i,
+      );
+      expect(guidance, path).toMatch(
+        /(?:without an answer|unanswered).*?(?:never authorizes implementation|authorization pending)/i,
+      );
+      expect(guidance, path).not.toMatch(
+        /always offers?|answerless|EXPLICIT_(?:SKIP|REVIEW)|DEFAULT_REVIEW_AFTER_3/i,
+      );
+    }
+    for (const path of [
+      'thoth-sdd/SKILL.md',
+      'thoth-constitution/templates/constitution.md',
+    ]) {
+      const guidance = readSkill(path);
+      expect(guidance, path).toMatch(
+        /(?=.*technical, reversible, in-scope)(?=.*recommendation)(?=.*assumption)/i,
+      );
+      expect(guidance, path).toMatch(
+        /human-owned.*stay pending and reported while independent work continues/i,
+      );
+      expect(guidance, path).toMatch(
+        /cancellation, denial, and Stop.*prevail/i,
+      );
+    }
+    expect(readSkill('thoth-sdd/references/phases/implement.md')).not.toMatch(
+      /Commit:|record its SHA/i,
+    );
+    expect(readSkill('thoth-archive/SKILL.md')).not.toContain(
+      '--through archive',
+    );
   });
 
   test('guides root progress from SDD stages into implementation tasks', () => {
@@ -300,7 +349,7 @@ describe('canonical workflow bundle contracts', () => {
         ],
         'plan-reviewer': [
           'Use only',
-          'selected',
+          'optional',
           'substantial ready',
           'independent',
           'blocker-only',
@@ -345,7 +394,7 @@ describe('canonical workflow bundle contracts', () => {
       readFileSync(`skills/${path}`, 'utf8').replace(/\s+/g, ' ');
     for (const [phase, rule] of [
       ['plan', 'Root alone creates, edits, validates and corrects'],
-      ['verify', 'root records each outcome'],
+      ['verify', 'root records evidence for every S-n'],
       [
         'implement',
         'Root alone writes the record; implementation writers start only after authorization and never write `.thoth/changes/`.',
@@ -360,8 +409,116 @@ describe('canonical workflow bundle contracts', () => {
       'Owner names the role executing the task unit; root always writes the record.',
     );
     expect(readSkill('plan-reviewer/SKILL.md')).toContain(
-      'On selected plan-review `REJECT`, root repairs the same record and reruns affected checks.',
+      'On validated plan-review `REJECT`, root repairs the same record and reruns affected checks.',
     );
+  });
+
+  test('offers direct work and worthwhile delegation without weakening independent review', () => {
+    const readGuidance = (path: string) =>
+      readFileSync(`skills/thoth-sdd/${path}.md`, 'utf8').replace(/\s+/g, ' ');
+    const sdd = readGuidance('SKILL');
+    const explore = readGuidance('references/phases/explore');
+    const implement = readGuidance('references/phases/implement');
+    const verify = readGuidance('references/phases/verify');
+
+    expect(sdd).toContain('Root owns user intent');
+    expect(sdd).toMatch(/root may work directly or delegate when worthwhile/i);
+    expect(sdd).toMatch(
+      /delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices[^.]*except Explorer research/i,
+    );
+    expect(sdd).toMatch(
+      /prefer one subagent over several\. never delegate just to double-check your work; required Oracle gates apply/i,
+    );
+    expect(explore).toMatch(
+      /gather evidence directly or delegate when worthwhile/i,
+    );
+    for (const guidance of [sdd, explore]) {
+      for (const rule of [
+        /(?:send|route) web or external research[^.]*web search[^.]*pages\/docs[^.]*remote repos\/issue trackers[^.]*dependency\/vendor code discovery[^.]*node_modules[^.]*package stores[^.]*to Explorer at any size/i,
+        /only if Explorer is unavailable: report it and proceed directly/i,
+        /quick local repo lookups \(incl\. user attachments\) stay direct/i,
+        /explicit direct-work or no-delegation instructions win/i,
+        /prefer Explorer for unfamiliar in-repo code beyond a handful of reads/i,
+      ])
+        expect.soft(guidance).toMatch(rule);
+      expect(guidance).not.toMatch(
+        /specific discovery ownership|known-source question|unlocated discovery path/i,
+      );
+    }
+    expect(implement).toMatch(
+      /root may implement directly or delegate when worthwhile/i,
+    );
+    for (const guidance of [sdd, implement]) {
+      for (const rule of [
+        /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner with decisive-difficulty reason, focused verification/i,
+        /read-only answers and quick lookups need no checkpoint/i,
+        /owner defaults to[^.]*specialist[^.]*decisive difficulty[^.]*unless[^.]*remaining work[^.]*handful of tool calls/i,
+        /root states why[^.]*keeps larger work/i,
+        /substantial work[^.]*record and ready decision/i,
+      ])
+        expect.soft(guidance).toMatch(rule);
+      expect(guidance).toMatch(
+        /route by decisive difficulty, not symptom or file location/i,
+      );
+      expect(guidance).toMatch(
+        /Designer when the hard part is producing or judging visual quality.*Worker when it is logic or correctness, including authoritative rules in UI code/i,
+      );
+      expect(guidance).toMatch(
+        /give (?:mixed work|a mixed unit) one owner by its decisive difficulty[.;] split at an agreed interface only if both parts are sizeable and independent/i,
+      );
+      expect(guidance).toMatch(
+        /explicit direct-work or no-delegation instructions win/i,
+      );
+      expect(guidance).toMatch(/preserve operator-selected model and effort/i);
+    }
+    for (const guidance of [sdd, verify]) {
+      expect(guidance).toMatch(
+        /first final judgment uses a fresh.*independent.*Oracle.*even if root wrote the change/i,
+      );
+      expect
+        .soft(guidance)
+        .toMatch(
+          /the unit's owner repairs unless a handful of tool calls suffice/i,
+        );
+      expect
+        .soft(guidance)
+        .toMatch(/if root repairs larger work itself, explain why/i);
+      expect.soft(guidance).toMatch(/the writer cannot approve the repair/i);
+      expect(guidance).toMatch(/no writer approves their own work/i);
+      expect(guidance).toMatch(
+        /independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available/i,
+      );
+      expect(guidance).toMatch(
+        /prior findings ledger and repair-diff regressions/i,
+      );
+      expect(guidance).toMatch(
+        /same-gate retry.*native continuation.*fresh Oracle the ledger/i,
+      );
+      expect(guidance).toMatch(
+        /three consecutive REJECT or FAIL rounds on one gate/i,
+      );
+    }
+  });
+
+  test('requires Oracle to recheck reported evidence in final verification', () => {
+    const verify = readFileSync(
+      'skills/thoth-sdd/references/phases/verify.md',
+      'utf8',
+    ).replace(/\s+/g, ' ');
+    expect
+      .soft(verify)
+      .toMatch(/treats evidence reported by root or the writer as claims/i);
+    expect
+      .soft(verify)
+      .toMatch(/reruns or inspects the decisive checks itself/i);
+    expect
+      .soft(verify)
+      .toMatch(
+        /prefer focused checks over full suites unless a risk requires/i,
+      );
+    expect
+      .soft(verify)
+      .toMatch(/outside the scope of cited S-n\/R-n.*nonblocking cautions/i);
   });
 
   test('requires delivery verdicts with a compact fallback before acting on any Oracle gate', () => {
@@ -405,7 +562,7 @@ describe('canonical workflow bundle contracts', () => {
       'Plan review summaries always use `mode:"record"`, even without record binding. Accept `record` null or the assigned record; ignore `recordDigest`.',
       'Record-bound final verification requires the assigned `record`, `mode:"record"`',
       '`recordDigest:"match"`',
-      'Only validated `OKAY` or `PASS` approves its gate. Root records those verdicts and `recordSha256` where applicable',
+      'Only validated `OKAY` or `PASS` approves its gate.',
       'Never re-emit the envelope to validate it',
       'Only when no verdict was delivered',
       'unchanged native result',
@@ -443,9 +600,7 @@ describe('canonical workflow bundle contracts', () => {
     expect(plan).toContain('`record` null or the assigned record');
     expect(plan).toContain('ignore `mode` and `recordDigest`');
     expect(plan).not.toContain('assigned `record`, and `mode:"record"`');
-    expect(plan).toContain(
-      'Root copies the verdict and `recordSha256` into the record',
-    );
+    expect(plan).toContain('Root records plan-review `OKAY`');
     expect(plan).not.toContain('Return `[OKAY]`');
 
     expect(verify).toContain('`review.kind: "final-verification"`');
@@ -459,7 +614,7 @@ describe('canonical workflow bundle contracts', () => {
       'Check assigned mode and binding on every verdict before approving, routing repairs, or counting a retry round.',
     );
     expect(verify).toContain(
-      'Root copies the verdict and `recordSha256` into the record',
+      'sole authority for the verdict and reviewed digest',
     );
   });
 
@@ -553,7 +708,7 @@ describe('canonical workflow bundle contracts', () => {
     ]) {
       const guidance = readFileSync(path, 'utf8').replace(/\s+/g, ' ');
       expect(guidance, path).toContain(
-        '`verify` → fresh first final Oracle → root validates and records PASS → `archive` validation → archive',
+        '`verify` → fresh first final Oracle → root validates and embeds PASS → `archive.mjs` validates and archives',
       );
       expect(guidance, path).toContain(
         'unchanged final-verification envelope under `**Oracle envelope**:`',
@@ -568,7 +723,10 @@ describe('canonical workflow bundle contracts', () => {
         'Archive validation requires exactly one valid PASS envelope matching the record path and prefix digest',
       );
       expect(guidance, path).toContain(
-        'consistent with `**Verdict**` and `**Reviewed record SHA-256**`',
+        'sole authority for the verdict and reviewed digest',
+      );
+      expect(guidance, path).not.toMatch(
+        /`\*\*(?:Verdict|Reviewed record SHA-256|Reviewer|Independent from implementer)\*\*/i,
       );
     }
     expect(readFileSync('skills/thoth-archive/SKILL.md', 'utf8')).toContain(
@@ -636,10 +794,6 @@ describe('canonical workflow bundle contracts', () => {
       );
       expect(sddSkill).toContain('`.thoth/changes/<id>.md`');
       expect(sddSkill).toMatch(/file count never classifies/i);
-      expect(sddSkill).toContain('Root owns user intent');
-      expect(sddSkill).toContain('completing understanding');
-      expect(sddSkill).toContain('specific discovery');
-      expect(sddSkill).toContain('determines who gathers evidence');
       expect(sddSkill).toMatch(/apply these rules across all workflow stages/i);
       const withoutExemptPhrases = (wording: string) =>
         wording.replace(
@@ -663,7 +817,6 @@ describe('canonical workflow bundle contracts', () => {
           .toBe(rejected);
       }
       for (const currentWording of [
-        'Root coordinates and does not repair implementation unless the user explicitly instructs direct work.',
         'During planning, specialists supply context within their full role scope; root never assigns them to create, modify or correct SDD files.',
         'Explicit direct-work or no-delegation instructions win.',
         'DIRECT WORK, DIRECT-WORK, FULL ROLE SCOPE.',
@@ -676,17 +829,11 @@ describe('canonical workflow bundle contracts', () => {
         join(canonicalRoot, 'thoth-sdd', 'templates', 'change.md'),
         'utf8',
       );
-      expect(changeTemplate).toContain('- [ ] S-1:');
-      expect(changeTemplate).toContain('- Outcome:');
-      expect(changeTemplate).toContain('- Inputs:');
-      expect(changeTemplate).toContain('- Dependencies:');
-      expect(changeTemplate).toContain('- Output:');
-      expect(changeTemplate).toContain('- Owner:');
-      expect(changeTemplate).toContain('- Writes:');
-      expect(changeTemplate).toContain('- Interface boundaries:');
-      expect(changeTemplate).toContain('- Focused check and PASS evidence:');
-      expect(changeTemplate).toContain('- Return milestone:');
-      expect(changeTemplate).toContain('- Stop / reassessment:');
+      expect(changeTemplate).toContain('- [ ] S-n: <one outcome>');
+      expect(changeTemplate).toContain('- [ ] S-1: TBD');
+      expect(changeTemplate).toContain('  - Owner:');
+      expect(changeTemplate).toContain('  - Writes:');
+      expect(changeTemplate).toContain('  - Check:');
     } finally {
       rmSync(packageRoot, { recursive: true, force: true });
     }

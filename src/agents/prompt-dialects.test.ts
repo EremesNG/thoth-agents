@@ -23,7 +23,7 @@ describe('prompt dialects', () => {
     expect(dialect.dispatchLabel('task')).toBe('subagent');
     expect(dialect.renderRoleInvocation('oracle')).toContain('agent:"oracle"');
     expect(dialect.tools.lifecycle.rootInstructions).toContain(
-      'nesting depth is 1',
+      'background:true',
     );
     expect(dialect.tools.lifecycle.rootInstructions).toContain('sessionID');
     expect(dialect.gateDeliveryInstruction).toContain(
@@ -243,7 +243,7 @@ describe('prompt dialects', () => {
       'native terminal notifications wake the parent',
     );
     expect(backgroundWaitInstruction).toContain(
-      'Do not poll status or sleep merely to wait',
+      'Omit `mode` (background by default)',
     );
     // Child tool configuration belongs to the subagents-configuration skill.
     expect(backgroundWaitInstruction).not.toContain('disallowed_tools');

@@ -8,7 +8,7 @@ import {
 import { opencodeAdapter, renderOpenCodeAgentConfigs } from './opencode';
 
 describe('OpenCode harness adapter v0.3', () => {
-  test('renders canonical default-first ownership with discovery navigation and a pre-tool check', () => {
+  test('renders canonical offered-delegation guidance', () => {
     const root = String(
       renderOpenCodeAgentConfigs().orchestrator?.prompt ?? '',
     );
@@ -24,36 +24,10 @@ describe('OpenCode harness adapter v0.3', () => {
         .join('\n'),
     );
     expect(root).toMatch(
-      /Root: specialists execute by default; you direct\/decide\/accept\/synthesize/i,
+      /Root: own intent, decisions, acceptance and synthesis/i,
     );
-    expect(block.indexOf('Unlocated local source')).toBeLessThan(
-      block.indexOf(
-        'Direct-work exceptions: known low-risk mechanical work (reviewed commits included)',
-      ),
-    );
-    expect
-      .soft(block)
-      .toContain(
-        'Unlocated local source/flow/responsibility: Explorer before root read/search/shell/git/CodeGraph',
-      );
-    expect.soft(block).toContain('assign unknown location, no pre-read');
-    expect
-      .soft(block)
-      .toContain('Navigation/fallbacks govern investigators, not root.');
-    expect
-      .soft(block)
-      .toContain(
-        'Before first read/search/shell each turn: bounded known-source direct-work exception or dispatch',
-      );
-    expect.soft(block).toContain('Prompt guidance, not runtime enforcement.');
-    for (const phrase of [
-      'If delegating',
-      'Boundaries alone do not require delegation',
-      'net gain',
-      'Otherwise specialists',
-    ]) {
-      expect.soft(root).not.toContain(phrase);
-    }
+    expect(block).toContain('Delegate when worthwhile:');
+    expect(block).toMatch(/directly[^.]*handful of tool calls/i);
   });
   test('renders the canonical five-role roster without adaptation drift', () => {
     const rendered = renderOpenCodeAgentConfigs();
@@ -84,13 +58,9 @@ describe('OpenCode harness adapter v0.3', () => {
 
     expect(root).toContain('Root:');
     expect(root).toContain('.thoth/changes/<id>.md');
-    expect(root).toContain(
-      '`thoth-sdd`: phase/`templates/change.md`/validator',
-    );
-    expect(root).toContain(
-      'read-only subagent agent:"oracle" judges only R-n risks',
-    );
-    expect(root).toContain('small uses focused root verification');
+    expect(root).toContain('Use `thoth-sdd`');
+    expect(root).toContain('read-only Oracle for R-n risks');
+    expect(root).toContain('small: focused root checks');
     expect(root).not.toMatch(/@sdd-(?:specify|plan|tasks)/);
     expect(root).toContain('`subagent`');
     expect(root).not.toMatch(/task_status|task_id|subagent_type|@oracle/);
@@ -108,10 +78,11 @@ describe('OpenCode harness adapter v0.3', () => {
 
     expect(root).toContain('agent, description, prompt; omit sessionID');
     expect(root).toContain(
-      'Use sessionID only to continue/clarify the same assignment, including while running',
+      'Use sessionID only for the same assignment or a same-gate retry',
     );
     expect(root).toContain('background:true');
-    expect(root).toContain('No status tool; never poll/sleep.');
+    expect(root).toContain('no status tool');
+    expect(root).toContain('No polling');
     expect(root).not.toContain('collaboration.followup_task');
     expect(root).not.toContain('SendMessage');
     expect(root).not.toContain('fork_turns');

@@ -40,7 +40,7 @@ export function createOrchestratorAgent(
   const definition: AgentDefinition = {
     name: 'orchestrator',
     description:
-      'Director root that retains decisions and acceptance while specialists discover and implement by default.',
+      'Root owns intent, decisions, acceptance and synthesis; works directly or delegates when worthwhile.',
     config: {
       temperature: 0.1,
       prompt,

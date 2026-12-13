@@ -33,7 +33,7 @@ function agentContent(name: string): string {
 }
 
 describe('Codex adapter v0.3', () => {
-  test('renders canonical default-first ownership with discovery navigation and a pre-tool check', () => {
+  test('renders canonical offered-delegation guidance', () => {
     const root = renderCodexRootInstructions();
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
@@ -47,36 +47,10 @@ describe('Codex adapter v0.3', () => {
         .join('\n'),
     );
     expect(root).toMatch(
-      /Root: specialists execute by default; you direct\/decide\/accept\/synthesize/i,
+      /Root: own intent, decisions, acceptance and synthesis/i,
     );
-    expect(block.indexOf('Unlocated local source')).toBeLessThan(
-      block.indexOf(
-        'Direct-work exceptions: known low-risk mechanical work (reviewed commits included)',
-      ),
-    );
-    expect
-      .soft(block)
-      .toContain(
-        'Unlocated local source/flow/responsibility: Explorer before root read/search/shell/git/CodeGraph',
-      );
-    expect.soft(block).toContain('assign unknown location, no pre-read');
-    expect
-      .soft(block)
-      .toContain('Navigation/fallbacks govern investigators, not root.');
-    expect
-      .soft(block)
-      .toContain(
-        'Before first read/search/shell each turn: bounded known-source direct-work exception or dispatch',
-      );
-    expect.soft(block).toContain('Prompt guidance, not runtime enforcement.');
-    for (const phrase of [
-      'If delegating',
-      'Boundaries alone do not require delegation',
-      'net gain',
-      'Otherwise specialists',
-    ]) {
-      expect.soft(root).not.toContain(phrase);
-    }
+    expect(block).toContain('Delegate when worthwhile:');
+    expect(block).toMatch(/directly[^.]*handful of tool calls/i);
   });
   test('reports Codex capabilities and instruction-level boundaries', () => {
     expect(codexAdapter.id).toBe('codex');
@@ -106,18 +80,11 @@ describe('Codex adapter v0.3', () => {
   test('renders a compact Codex root coordinator', () => {
     const root = renderCodexRootInstructions();
 
-    expect(root.length).toBeLessThanOrEqual(15_617);
+    expect(root.length).toBeLessThanOrEqual(9_000);
     expect(root).toContain('Root:');
-    expect(root).toContain(
-      'Direct-work exceptions: known low-risk mechanical work (reviewed commits included)',
-    );
-    expect(root).toContain('specialists execute by default');
-    expect(root).not.toContain('delegation creates net gain');
+    expect(root).toContain('Delegate when worthwhile:');
     expect(root).toContain('<implementation-ownership>');
-    expect(root).toMatch(
-      /specialists execute by default.*you direct\/decide\/accept/is,
-    );
-    expect(root).not.toMatch(/another search or dependency ends it/i);
+    expect(root).toMatch(/criteria.*are the instruction to spawn subagents/i);
     expect(root).not.toMatch(/Direct micro-action/i);
     expect(root).not.toMatch(/Artifact-backed implement follows/i);
     expect(root).toContain('.thoth/changes/<id>.md');
@@ -125,7 +92,7 @@ describe('Codex adapter v0.3', () => {
     expect(root).toContain('request_user_input');
     expect(root).toContain('thoth-sdd');
     expect(root).toContain('Mandatory final verification:');
-    expect(root).toContain('small uses focused root verification');
+    expect(root).toContain('small: focused root checks');
     expect(root).toContain('oracle');
     expect(root).not.toContain('delegate-first');
     expect(root).not.toContain('requirements-interview');
@@ -151,10 +118,8 @@ describe('Codex adapter v0.3', () => {
 
   test('selects the native role with history-free spawning', () => {
     const root = renderCodexRootInstructions();
-    expect(root).toContain(
-      '`spawn_agent.agent_type` to the selected canonical role',
-    );
-    expect(root).toContain('always set `fork_turns: "none"`');
+    expect(root).toContain('`agent_type` to the selected role');
+    expect(root).toContain('with `fork_turns: "none"`');
     expect(root).not.toContain('role-prefixed `task_name`');
   });
 
@@ -246,12 +211,12 @@ describe('Codex adapter v0.3', () => {
         .replace(/^<!-- thoth-agents:codex-root:start -->\n/, '')
         .replace(/\n<!-- thoth-agents:codex-root:end -->\n$/, ''),
     );
-    expect(root.length).toBeLessThanOrEqual(15_540);
+    expect(root.length).toBeLessThanOrEqual(9_000);
     for (const rule of [
-      'multi-agent v1 `wait_agent` + enabled/trusted plugin hooks only',
-      '`agent` = status-map key, not provenance',
-      'V2 `FINAL_ANSWER` inter-agent messages: no hook/verdict; use compact fallback.',
-      'unchanged result; it prints the compact summary',
+      'v1 `wait_agent` with enabled/trusted hooks',
+      '`agent` is a status-map key, not provenance',
+      'V2 `FINAL_ANSWER` has no hook/verdict; use fallback.',
+      '`validate-result.mjs` on unchanged result',
     ])
       expect(root).toContain(rule);
     expect(root).not.toContain('<!-- thoth-agents:codex-root:');

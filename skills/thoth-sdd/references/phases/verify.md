@@ -3,17 +3,26 @@
 Every change needs final verification of the actual diff and focused checks
 against accepted outcomes. For small work use focused root verification, or an
 optional recordless Oracle judging the assigned outcomes. For substantial work
-the first final judgment uses a fresh read-only Oracle independent of the writer.
-Judge only the named R-n risks and regressions in what they touch; root closes other S-n outcomes with focused-check evidence.
-Inspect frozen inputs, decisive checks, and counterevidence to the writer's claims.
+the first final judgment uses a fresh independent read-only Oracle, even if root
+wrote the change. Judge only the named R-n risks and regressions in what they touch;
+root closes other S-n outcomes with focused-check evidence.
+
+The Oracle treats evidence reported by root or the writer as claims. It inspects
+frozen inputs, reruns or inspects the decisive checks itself, and looks for
+counterevidence. Prefer focused checks over full suites unless a risk requires a
+full suite.
+
 Record-bound reviews return at most three blocking findings per round, each
-citing S-n or R-n; uncited issues are nonblocking cautions. Recordless findings
-need no citations. No writer approves their own work.
+citing S-n or R-n. Uncited issues and issues outside the scope of cited S-n/R-n
+are nonblocking cautions. Recordless findings need no citations. No writer
+approves their own work. Report independent review as unavailable only if the user
+prohibits delegation or review, or no Oracle is available. Do not claim independent
+PASS or archive without required independent review.
 
 ## Request and validate the gate
 
 For substantial work, first run `node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --through verify --json`.
-It checks the complete plan, completed tasks, review selection and authorization,
+It checks the complete plan, completed tasks, plan-review disposition and authorization,
 and current reviewed sources. Include at least one reviewed `Source` entry, and
 exactly one for each canonical spec affected by a delta: its SHA-256 or `absent`
 if no canonical spec exists. Final evidence and Archive may remain placeholders.
@@ -47,22 +56,21 @@ In fallback only, root passes `--no-record`. Do not combine `--no-record` with
 
 ## Record PASS and archive
 
-Order: `verify` → fresh first final Oracle → root validates and records PASS → `archive` validation → archive.
+Order: `verify` → fresh first final Oracle → root validates and embeds PASS → `archive.mjs` validates and archives.
 Confirm independence, provenance, scope, checks, and a validated PASS whose digest matches
-the current record. Root copies the verdict and `recordSha256` into the record
-(accepted compact summary and digest in fallback). Set `**Reviewer**: oracle`,
-`**Independent from implementer**: Yes`, `**Verdict**: PASS`, and one
-`**Reviewed record SHA-256**` field. Root pastes the unchanged final-verification envelope under `**Oracle envelope**:`
+the current record. Root pastes the unchanged final-verification envelope under `**Oracle envelope**:`
 (post-PASS bookkeeping in Verification; no new review). Plan-review envelopes are not embedded.
 No other envelope marker or `thoth-result` fence belongs in the record.
 
-In Verification, root records each outcome as `- S-n: PASS | check | evidence`
-and sets `**Archive**: READY`. Archive validation requires exactly one valid PASS envelope matching the record path and prefix digest,
-consistent with `**Verdict**` and `**Reviewed record SHA-256**`. Keep the envelope
-unchanged when archiving. Changes before `## Authorization` invalidate the digest;
-edits to Authorization or Verification alone do not require re-review if the
-implementation, provenance, and source baselines remain current. Keep all
-post-PASS bookkeeping in Verification, not in task rows or a separate report.
+In Verification, root records evidence for every S-n as `- S-n: PASS | check | evidence`.
+Group several outcomes in one row when the evidence covers each. Keep the current
+`Source` entries and set `**Archive**: READY`. Archive validation requires exactly
+one valid PASS envelope matching the record path and prefix digest. The envelope
+is the sole authority for the verdict and reviewed digest. Keep it unchanged when
+archiving. Changes before `## Authorization` invalidate the digest; edits to
+Authorization or Verification alone do not require re-review if implementation,
+provenance, and source baselines remain current. Keep all post-PASS bookkeeping
+in Verification, not in task rows or a separate report.
 
 ## Repair and retry
 
@@ -72,13 +80,13 @@ is invalid: use the format-only repair path, never route it as findings or count
 it as a FAIL/REJECT round. Invalid results, FAIL, BLOCKED, and diagnosis/advice
 reviews do not authorize archive. On a validated FAIL, root records remaining
 acceptance-linked work in the substantial record when one exists, otherwise in
-the brief in-session small plan. The owning Worker or Designer repairs each affected surface;
-root coordinates and does not repair implementation unless the user explicitly instructs direct work.
-Even then, never self-approve and report unavailable independent review.
+the brief in-session small plan. The unit's owner repairs unless a handful of
+tool calls suffice. If root repairs larger work itself, explain why. The writer
+cannot approve the repair.
 
-Retry independent verification at the required level. For Oracle retries, judge
-only the prior findings ledger and repair-diff regressions. A same-gate retry
-may continue the same Oracle natively; otherwise give a fresh Oracle the ledger.
+Retry independent verification, scoped to the prior findings ledger and repair-diff
+regressions. A same-gate retry may continue the same Oracle only with native
+continuation; otherwise give a fresh Oracle the ledger.
 Stop after three consecutive REJECT or FAIL rounds on one gate; ask the user to
 amend S-n/R-n, split, accept risk, or continue. Material changes in intent, scope or risk
 reopen understanding, classification and planning before further implementation.

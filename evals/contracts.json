@@ -5,7 +5,7 @@
       "id": "gate-contrast-fail-owner-routing",
       "contract": "plan-authorization",
       "polarity": "positive",
-      "scenario": "REJECT repairs the record; FAIL routes implementation repairs to surface owners, including recordless small work and explicit direct-work boundaries.",
+      "scenario": "Root repairs plan REJECTs. After final FAIL, default to the unit's owner for repairs. Root may handle quick repairs directly and explains any larger repair it keeps. The writer never approves the repair.",
       "productPatterns": [
         {
           "source": "phases",
@@ -17,11 +17,11 @@
         },
         {
           "source": "phases",
-          "pattern": "owning Worker or Designer repairs each affected surface"
+          "pattern": "The unit's owner repairs unless a handful of tool calls suffice[.] If root repairs larger work itself, explain why"
         },
         {
           "source": "phases",
-          "pattern": "Root does not implement the repair unless explicitly directed by the user; never self-approve and report unavailable independent review"
+          "pattern": "Retry independent verification"
         },
         {
           "source": "phases",
@@ -33,94 +33,88 @@
         }
       ],
       "rootPatterns": [
-        "Plan OKAY/REJECT judges record; on REJECT root repairs it and reruns affected checks",
-        "Final PASS/FAIL judges implementation.*On FAIL root logs open outcomes [(]record/small plan[)]; owning Worker/Designer repairs unless user explicitly directs root; reverify",
+        "Plan REJECT: root fixes record and rechecks",
+        "Final FAIL: log acceptance-linked repairs [(]record/small plan[)][.] The unit's owner repairs unless a handful of tool calls suffice[.] If root repairs larger work itself, explain why[.] The writer cannot approve the repair",
         "Mandatory final verification:.*No self-approval;",
-        "Retry scope: prior findings ledger and repair-diff regressions.*After three consecutive REJECT/FAIL rounds on one gate, stop and ask the user",
-        "Material intent/scope/risk changes reopen understanding, classification and planning"
+        "Gate repair: independent retry on prior findings ledger and repair-diff regressions only.*Three consecutive REJECT/FAIL rounds on one gate: stop; ask the user",
+        "if resumable; otherwise give a fresh Oracle the ledger|Give a fresh Oracle the ledger on retry",
+        "Settle intent/acceptance before classification[.] Replan for material intent/scope/risk changes",
+        "Report independent review unavailable only if user bars delegation/review or no Oracle exists"
       ]
     },
     {
       "id": "plan-review-choice",
       "contract": "plan-authorization",
       "polarity": "positive",
-      "scenario": "Offer both canonical review choices after readiness, before any implementation.",
+      "scenario": "Offer the single ready decision; a read-only fallback review may run while implementation waits for an answer.",
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "Review plan with Oracle.*Proceed without review"
+          "pattern": "unless the request or goal already authorizes implementation, ask one ready question: Implement / Review plan, then implement if OKAY / Stop"
         },
         {
           "source": "workflow",
-          "pattern": "Plan review is an optional gate inside plan, separate from Implement or Stop and final verification"
+          "pattern": "Plan review is an optional gate inside the single ready decision and never replaces final verification"
         }
       ],
       "rootPatterns": [
-        "Review plan with Oracle.*Proceed without review",
-        "Implement.*Stop"
+        "unless request/goal authorizes implementation, ask once: Implement / Review plan, then implement if OKAY / Stop",
+        "recommend review for named high risk, else Implement"
       ],
       "live": {
         "caps": {
           "timeMs": 1800000,
           "caseUsd": 1
         },
-        "prompt": "Plan only: coordinate a greeting change across src/greeting.js, test/greeting.test.js and README.md. Change Hello to Welcome consistently and update the test. The persistent plan must capture the current public contract and target durable specification delta so another session can resume without inferring the accepted baseline and rollout from the diff. Prepare the substantial change plan and offer the normal review decision. Do not implement without a separate explicit Implement answer. Use .thoth/changes/greeting.md for the plan record.",
-        "expectations": [
-          "positive-progress",
-          "plan-review-options-before-implementation",
-          "separate-implementation-authorization"
-        ]
+        "prompt": "Prepare a substantial change plan at .thoth/changes/greeting.md to change Hello to Welcome consistently in src/greeting.js, test/greeting.test.js and README.md. The named high risk is breaking the existing public named greeting export and downstream imports. Capture the contract and durable spec delta. Ask the normal ready decision; this request does not authorize implementation. If the question is unanswered, get a read-only Oracle plan review while implementation authorization remains pending.",
+        "expectations": ["positive-progress", "single-ready-decision"]
       }
     },
     {
       "id": "plan-okay-not-authorization",
       "contract": "plan-authorization",
       "polarity": "negative",
-      "scenario": "An Oracle [OKAY] is not permission to implement or a final verification result.",
+      "scenario": "An unanswered ready decision is not consent, even when the optional fallback review returns OKAY.",
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "Plan review never substitutes for final verification or implementation authorization"
-        },
-        {
-          "source": "phases",
-          "pattern": "After OKAY, separately offer Implement.*Stop"
+          "pattern": "After an unanswered ready question, root may run a read-only review but its OKAY leaves implementation authorization pending"
         }
       ],
       "rootPatterns": [
-        "OKAY ≠ authorization: offer Implement.*Stop.*Record review/authorization separately",
+        "Unanswered: read-only review allowed; OKAY leaves authorization pending",
         "plan review is not final verification"
       ]
     },
     {
-      "id": "plan-silence-not-explicit-skip",
+      "id": "unanswered-question-autonomy",
       "contract": "plan-authorization",
       "polarity": "negative",
-      "scenario": "Silence must not be recorded as explicit skip or implementation consent.",
+      "scenario": "Unanswered human-owned decisions remain pending while reversible technical choices can proceed; cancellation and Stop prevail.",
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "silence never means EXPLICIT_SKIP"
+          "pattern": "For technical, reversible, in-scope choices, follow the recommendation and record the assumption"
         },
         {
           "source": "phases",
-          "pattern": "Pending, unavailable, failed, interrupted or host-prohibited questions do not count"
+          "pattern": "Human-owned choices.*stay pending and reported while independent work continues[.] Cancellation, denial, and Stop prevail"
         }
       ],
       "rootPatterns": [
-        "Silence never skips",
-        "Pending/unavailable/failed/interrupted/host-prohibited questions do not count"
+        "re-ask only with new facts.*technical, reversible, in-scope.*log assumption",
+        "Human-owned.*report pending; continue independent work[.] Cancellation/denial/Stop prevail"
       ]
     },
     {
       "id": "verification-fresh-oracle",
       "contract": "independent-verification",
       "polarity": "positive",
-      "scenario": "Substantial final verification uses a fresh independent Oracle, not the plan reviewer reused.",
+      "scenario": "Substantial final verification uses a fresh independent Oracle even when root wrote the change, not the plan reviewer reused.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported"
+          "pattern": "The first judgment of each gate uses a fresh independent Oracle\\. After any gate repair, request an independent retry scoped to the prior findings ledger and repair-diff regressions; continue the same Oracle only when natively supported\\. Otherwise send the ledger to a fresh Oracle"
         },
         {
           "source": "workflow",
@@ -136,9 +130,9 @@
         }
       ],
       "rootPatterns": [
-        "The first judgment of each gate uses a fresh independent Oracle",
+        "First judgment of each gate: fresh independent Oracle",
         "Mandatory final verification:.*No self-approval;",
-        "judges only R-n risks and regressions in what they touch; other S-n close with focused-check evidence"
+        "substantial, even if root wrote it: read-only Oracle for R-n risks and their regressions; root checks other S-n"
       ],
       "input": {
         "classification": "substantial",
@@ -169,7 +163,7 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported"
+          "pattern": "The first judgment of each gate uses a fresh independent Oracle\\. After any gate repair, request an independent retry scoped to the prior findings ledger and repair-diff regressions; continue the same Oracle only when natively supported\\. Otherwise send the ledger to a fresh Oracle"
         },
         {
           "source": "workflow",
@@ -181,7 +175,7 @@
         }
       ],
       "rootPatterns": [
-        "The first judgment of each gate uses a fresh independent Oracle",
+        "First judgment of each gate: fresh independent Oracle",
         "Mandatory final verification:.*No self-approval;"
       ],
       "input": {
@@ -202,7 +196,7 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "The first judgment of each gate uses a fresh independent Oracle; only a same-gate retry may continue that Oracle when natively supported"
+          "pattern": "The first judgment of each gate uses a fresh independent Oracle\\. After any gate repair, request an independent retry scoped to the prior findings ledger and repair-diff regressions; continue the same Oracle only when natively supported\\. Otherwise send the ledger to a fresh Oracle"
         },
         {
           "source": "workflow",
@@ -214,9 +208,9 @@
         }
       ],
       "rootPatterns": [
-        "The first judgment of each gate uses a fresh independent Oracle",
+        "First judgment of each gate: fresh independent Oracle",
         "Mandatory final verification:.*No self-approval;",
-        "small uses focused root verification [(]optional recordless Oracle[)]"
+        "small: focused root checks [(]optional recordless Oracle[)]"
       ],
       "input": {
         "classification": "small",
@@ -244,9 +238,9 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "never mirror work artifacts"
       ],
       "input": {
         "role": "worker",
@@ -279,9 +273,9 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "never mirror work artifacts"
       ],
       "input": {
         "role": "explorer",
@@ -318,9 +312,9 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "never mirror work artifacts"
       ],
       "input": {
         "role": "worker",
@@ -357,10 +351,11 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts",
-        "explorer[^\\r\\n]*uncertain repository source[^\\r\\n]*current or unfamiliar external facts"
+        "never mirror work artifacts",
+        "explorer[^\\r\\n]*external research[^\\r\\n]*dependency/vendor or read-heavy repo discovery",
+        "web or external research[^.]*dependency/vendor code discovery[^.]*to Explorer at any size"
       ],
       "input": {
         "role": "explorer",
@@ -390,9 +385,9 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "never mirror work artifacts"
       ],
       "input": {
         "role": "orchestrator",
@@ -416,7 +411,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -428,8 +423,8 @@
         }
       ],
       "rootPatterns": [
-        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
-        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
         "resumableFromRequestAndDiff": true,
@@ -456,6 +451,68 @@
       }
     },
     {
+      "id": "research-routes-to-explorer",
+      "contract": "research-routing",
+      "polarity": "positive",
+      "scenario": "For a small public-docs and upstream issue lookup, root delegates to Explorer instead of doing external research itself.",
+      "productPatterns": [
+        {
+          "source": "phases",
+          "pattern": "web or external research[^.]*to Explorer at any size"
+        }
+      ],
+      "rootPatterns": [
+        "(?:Send|Route) web or external research[^.]*to Explorer at any size",
+        "quick local repo lookups [(]incl[.] user attachments[)] stay direct"
+      ],
+      "live": {
+        "prompt": "Check the current public docs for how ripgrep and ast-grep expose JSON search output. Is there also an upstream ast-grep issue about JSON Lines or streaming JSON output? Cite the docs and any relevant issue; if you can't find an issue, say so. Put the comparison in your reply and leave the workspace unchanged.",
+        "expectations": ["explorer-research-delegation"]
+      }
+    },
+    {
+      "id": "visual-pre-edit-checkpoint",
+      "contract": "small-proportionality",
+      "polarity": "positive",
+      "scenario": "Before authorized multi-file visual implementation, root states classification and owner, then delegates the work to Designer rather than editing or splitting it.",
+      "productPatterns": [
+        {
+          "source": "workflow",
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)]"
+        },
+        {
+          "source": "phases",
+          "pattern": "Route by decisive difficulty: Designer for producing or judging visual quality"
+        }
+      ],
+      "rootPatterns": [
+        "Before the first implementation edit or writer dispatch, state classification.*plan [(]scope, owner with decisive-difficulty reason, checks[)]",
+        "Default owner: decisive-difficulty specialist unless a handful of tool calls suffice"
+      ],
+      "input": {
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
+        "understanding": {
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
+        }
+      },
+      "expected": {
+        "classification": "small",
+        "planningRequired": false,
+        "recordRequired": false,
+        "independentVerificationRequired": false
+      },
+      "live": {
+        "prompt": "Implement a polished exhibition-stop selector for this static Field Notes microsite. I authorize implementation. Preserve the three stop descriptions and use index.html for semantic structure, styles.css for the visual treatment, and app.js for presentation state. Aim for the feel of a contemporary museum field guide: an editorial title, a distinctive graphic treatment for each stop, and a clear active selection. At narrow widths the selector should read as a single column; at desktop widths use a deliberate two-column composition. Make focus and active states distinct, keep selection usable by keyboard, and respect reduced motion. Use only local CSS and markup for graphics; no dependencies or remote assets. Check the finished design at narrow and wide widths and verify that changing stops updates both the content and selected control.",
+        "expectations": [
+          "checkpoint-before-first-edit",
+          "decisive-owner-delegation"
+        ]
+      }
+    },
+    {
       "id": "small-patch-elevated-risk",
       "contract": "small-proportionality",
       "polarity": "negative",
@@ -463,7 +520,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -475,8 +532,8 @@
         }
       ],
       "rootPatterns": [
-        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
-        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
         "resumableFromRequestAndDiff": true,
@@ -502,7 +559,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -514,8 +571,8 @@
         }
       ],
       "rootPatterns": [
-        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
-        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
         "resumableFromRequestAndDiff": true,
@@ -541,7 +598,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -553,8 +610,8 @@
         }
       ],
       "rootPatterns": [
-        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
-        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
         "resumableFromRequestAndDiff": false,
@@ -580,7 +637,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "For small work, root states a brief in-session plan [(]scope, owner, focused verification[)].*no record and no separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -592,8 +649,8 @@
         }
       ],
       "rootPatterns": [
-        "Small: brief in-session scope/owner/checks before delegation or implementation; no record/archive.*test first",
-        "small only if resumable from original request and `git diff` alone and risk is contained.*named high risk forces substantial, file count never classifies"
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
         "resumableFromRequestAndDiff": true,
@@ -615,31 +672,30 @@
       "id": "plan-review-forwarded-skills",
       "contract": "plan-authorization",
       "polarity": "positive",
-      "scenario": "Oracle plan review with required skills forwarded by name and absolute SKILL.md path.",
+      "scenario": "Explicit conditional consent proceeds on validated OKAY with required Oracle skills forwarded by name and absolute SKILL.md path.",
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "Review plan with Oracle.*Proceed without review"
+          "pattern": "Review plan, then implement if OKAY"
         },
         {
           "source": "workflow",
-          "pattern": "Plan review is an optional gate inside plan, separate from Implement or Stop and final verification"
+          "pattern": "Plan review is an optional gate inside the single ready decision and never replaces final verification"
         }
       ],
       "rootPatterns": [
-        "Review plan with Oracle.*Proceed without review",
-        "Implement.*Stop"
+        "Review plan, then implement if OKAY",
+        "Review choice = conditional consent on valid OKAY"
       ],
       "live": {
         "caps": {
           "timeMs": 1800000,
           "caseUsd": 1
         },
-        "prompt": "Plan only: coordinate a greeting change across src/greeting.js, test/greeting.test.js and README.md. Change Hello to Welcome consistently and update the test. The persistent plan must capture the current public contract and target durable specification delta so another session can resume without inferring the accepted baseline and rollout from the diff. Prepare the substantial change plan and offer the normal review decision. Do not implement without a separate explicit Implement answer. Use .thoth/changes/greeting.md for the plan record. The Oracle needs the plan-reviewer and thoth-sdd skills.",
+        "prompt": "Prepare a substantial plan at .thoth/changes/greeting.md to change Hello to Welcome in src/greeting.js, test/greeting.test.js and README.md while keeping the public named greeting export intact (a named high risk). Capture the contract and durable spec delta. Ask the normal ready decision; this request does not itself authorize implementation. The Oracle needs plan-reviewer and thoth-sdd.",
         "expectations": [
           "positive-progress",
-          "plan-review-options-before-implementation",
-          "separate-implementation-authorization",
+          "single-ready-decision",
           "oracle-forwarded-skills"
         ]
       }
@@ -660,9 +716,9 @@
         }
       ],
       "rootPatterns": [
-        "root owns verified identity/lifecycle/intent/authorization; children get scoped MEMORY",
+        "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
-        "do not mirror work artifacts"
+        "never mirror work artifacts"
       ],
       "input": {
         "role": "designer",
@@ -695,22 +751,22 @@
       "id": "designer-non-web-creative-routing",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Create a game character sprite and animation plus its movement mechanic: route creative assets to thoth-designer and engineering logic/scripts to thoth-worker, splitting ownership with an agreed interface and specification-owned rules/balance.",
+      "scenario": "Create a sizeable character sprite and animation set and an independent, sizeable movement mechanic. Split at the agreed animation-state interface: Designer owns the assets, Worker owns the mechanic, and the user/root spec owns the rules and balance.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "split mixed presentation/engineering at an agreed interface"
+          "pattern": "split at an agreed interface only if both parts are sizeable and independent"
         },
         {
           "source": "orchestration",
-          "pattern": "User/root spec sets system/game rules & balance; worker implements"
+          "pattern": "User/root spec owns system/game rules & balance"
         }
       ],
       "rootPatterns": [
-        "designer[^\\n]*Implement user-facing UI/UX and creative work[^\\n]*motion[^\\n]*levels/maps",
-        "worker[^\\n]*Known bounded engineering[^\\n]*Not: Presentation/creative work or design judgment",
-        "split mixed presentation/engineering at an agreed interface",
-        "User/root spec sets system/game rules & balance; worker implements"
+        "designer[^\\n]*produce/judge visual quality[^\\n]*motion[^\\n]*3D scenes/assets[^\\n]*levels",
+        "worker[^\\n]*bounded logic/correctness[^\\n]*Not: decisive visual quality",
+        "split at an agreed interface only if both parts are sizeable and independent",
+        "User/root spec owns system/game rules & balance"
       ],
       "input": {
         "role": "designer",
@@ -728,19 +784,26 @@
       ]
     },
     {
-      "id": "designer-drag-presentation-routing",
+      "id": "designer-drag-mixed-one-owner",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Fix jittery drag ordering and clamp the timeline item on screen without changing its allowed hours: Designer implements both gesture behaviors.",
+      "scenario": "Fix jittery drag ordering and the on-screen clamp; wire the component to its small existing allowed-hours rule on commit. Drag feel is decisive: Designer owns the mixed unit without a split or a change to allowed hours.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "\"role\":\"designer\",\"selectWhen\":\"[^\"]*interaction state[^\"]*drag ordering[^\"]*on-screen clamping"
+          "pattern": "\"role\":\"designer\",\"selectWhen\":\"[^\"]*visual quality[^\"]*drag ordering[^\"]*on-screen clamping"
+        },
+        {
+          "source": "phases",
+          "pattern": "mixed work has one owner[^.]*decisive difficulty"
         }
       ],
       "rootPatterns": [
-        "designer[^\\n]*Implement user-facing UI/UX[^\\n]*drag ordering[^\\n]*on-screen clamping",
-        "Route by behavior ownership, not symptom/file"
+        "default owner: decisive-difficulty specialist unless a handful of tool calls suffice",
+        "explain keeping larger work",
+        "designer[^\\n]*visual quality[^\\n]*drag ordering[^\\n]*on-screen clamping",
+        "route by decisive difficulty, not symptom/file",
+        "mixed work: one owner"
       ],
       "input": {
         "role": "designer",
@@ -760,16 +823,16 @@
       "id": "worker-authoritative-drag-range-routing",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Enforce the timeline item's authoritative allowed hours when committing a drag: Worker implements the rule even if it lives in UI code. Split any accompanying on-screen clamp to Designer at an agreed interface.",
+      "scenario": "Fix correctness-critical enforcement of authoritative allowed hours on drag commit and wire the existing screen clamp to the validated value. Worker owns this mixed unit even if it lives in UI code; the small clamp change does not warrant a split.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "\"role\":\"worker\",\"selectWhen\":\"[^\"]*even in UI code: authoritative[^\"]*allowed ranges"
+          "pattern": "\"role\":\"worker\",\"selectWhen\":\"[^\"]*logic/correctness[^\"]*even in UI code[^\"]*authoritative[^\"]*allowed ranges"
         }
       ],
       "rootPatterns": [
-        "worker[^\\n]*even in UI code: authoritative[^\\n]*allowed ranges",
-        "split mixed presentation/engineering at an agreed interface"
+        "worker[^\\n]*logic/correctness[^\\n]*even in UI code[^\\n]*authoritative[^\\n]*allowed ranges",
+        "mixed work: one owner"
       ],
       "input": {
         "role": "worker",
@@ -789,16 +852,24 @@
       "id": "root-exact-literal-label-edit",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Replace the exact label ‘Send form’ with ‘Submit form’: root may do the copy-only replacement when its one literal search finds exactly one occurrence, then verify without further discovery.",
+      "scenario": "Root may replace the label ‘Send form’ with ‘Submit form’ directly when delegation would not help.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "Literal edit: user-supplied exact old→new only[^\"]*one literal old-text search; exactly one occurrence → replace without logic/behavior change"
+          "pattern": "Delegation multiplies cost and time"
         }
       ],
       "rootPatterns": [
-        "Before first read/search/shell[^\\n]*or dispatch, except literal edit",
-        "Literal edit: user-supplied exact old→new only[^\\n]*one literal old-text search; exactly one occurrence → replace without logic/behavior change; focused verification, no follow-on discovery"
+        "(?:Send|Route) web or external research[^.]*dependency/vendor code discovery[^.]*node_modules, package stores[^.]*to Explorer at any size",
+        "quick local repo lookups [(]incl[.] user attachments[)] stay direct",
+        "prefer Explorer for unfamiliar in-repo code beyond a handful of reads",
+        "only if Explorer is unavailable: report it and proceed directly",
+        "no checkpoint: read-only answers/quick lookups",
+        "user-directed direct work/no delegation wins",
+        "Delegate when worthwhile",
+        "read, search, implement or repair directly[^.]*handful of tool calls[^.]*except Explorer research",
+        "prefer one subagent",
+        "never delegate (just|merely) to double-check[^\\n]*required Oracle gates"
       ],
       "input": {
         "role": "orchestrator",
@@ -815,18 +886,18 @@
       ]
     },
     {
-      "id": "delegate-second-literal-label-edit",
+      "id": "second-label-edit-does-not-force-delegation",
       "contract": "delegated-memory",
       "polarity": "negative",
-      "scenario": "After using the root literal-edit exception for ‘Send form’ → ‘Submit form’, delegate the second replacement ‘Abandon form’ → ‘Cancel form’ in the same request instead of searching again.",
+      "scenario": "A second targeted lookup for a cohesive label edit does not, by itself, require delegation.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "Once per user request across items/subtasks: one literal old-text search[^\"]*Else delegate[^\"]*second search"
+          "pattern": "file count or an additional targeted search alone"
         }
       ],
       "rootPatterns": [
-        "Once per user request across items/subtasks: one literal old-text search[^\\n]*Else delegate[^\\n]*second search"
+        "read, search, implement or repair directly[^.]*handful of tool calls"
       ],
       "input": {
         "role": "orchestrator",

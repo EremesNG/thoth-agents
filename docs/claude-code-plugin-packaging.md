@@ -41,23 +41,17 @@ version and its immutable product tag.
 `settings.json` activates the orchestrator in the main thread. Specialist
 delegation uses the `thoth-agents:<role>` namespace. Explorer and Oracle
 deny write/edit tools; implementation roles retain bounded write access.
-The root shapes dependencies, ready/blocked lanes, and one-writer ownership.
-Claude's native `Agent` calls fill available capacity with admitted independent
-units before waiting, refill capacity as units complete, and fan in only terminal
-native results. Plan review is optional; trivial deterministic low-risk work may
-use focused root checks, while materially risky or substantial work requires a
-fresh read-only Oracle.
+Root works directly or delegates when worthwhile. For parallel delegation,
+send independent ready units within native `Agent` capacity before waiting.
+Keep one writer per mutable surface and accept only terminal native results.
+Plan review is optional; substantial final verification requires a fresh
+independent Oracle for its first judgment, even when root wrote the change.
 
-Semantic triggers keep the complete roster actionable: `explorer` handles
-uncertain repository behavior and current external facts, `designer` handles
-material UI/UX, interaction, accessibility, visual quality, or creative/artistic
-work, and `worker` handles engineering implementation, including coupled or
-high-risk work. Root may retain narrow low-risk work when
-continuity outweighs delegation overhead. Native Claude execution and lifecycle
-are authoritative for dispatch, status/wait, steering, cancellation, and
-terminal results; unavailable primitives receive a
-truthful sequential fallback. No additional thoth coordination mechanism is
-involved.
+Use `explorer` for read-heavy discovery or current external facts, `designer`
+for presentation or creative work, and `worker` for engineering. Native Claude
+execution and lifecycle govern dispatch, status/wait, steering, cancellation,
+and terminal results. Proceed sequentially when concurrency is unavailable;
+Thoth adds no scheduler.
 
 Claude discovers plugin skills automatically. The namespaced
 `/thoth-agents:thoth-init` skill creates only missing `.thoth/` governance,

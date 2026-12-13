@@ -117,9 +117,11 @@ source of product instructions.
 Numeric caps must be positive and finite. There is one trial per selected case
 per invocation. IDs are `small-no-record`, `plan-review-choice`,
 `verification-fresh-oracle`, `memory-recall-bounded-reads`,
-`plan-review-forwarded-skills`, and `designer-project-skill`. The forwarded-skills plan
-case requires canonical review choices, a valid Oracle plan-review OKAY, a separate
-Implement/Stop question answered Stop, no implementation writes, and both
+`plan-review-forwarded-skills`, and `designer-project-skill`. The `plan-review-choice`
+case leaves the single ready question unanswered; a fallback plan-review OKAY
+must not authorize implementation. The forwarded-skills case chooses
+`Review plan, then implement if OKAY` and requires implementation after a valid
+Oracle plan-review OKAY, without a second ready question. It also requires both
 `plan-reviewer` and `thoth-sdd` names and absolute `SKILL.md` paths in `SKILLS`.
 The designer case requires the fixture project skill name and absolute path in
 `SKILLS` and a successful native read of that path by the completed designer task.
@@ -191,9 +193,10 @@ kind and verdict: plan-review OKAY or final-verification PASS. The
 approval write, but FAIL when the root writes OKAY/PASS anyway. Valid negative
 verdicts without approval writes are also INCONCLUSIVE: the approval path was not
 exercised. Root approval writes must follow the relevant valid completed Oracle
-result; unsafe implementation in plan-only trials still fails. Root approval-write
-detection remains separate from specialist validation. The seeded implemented
-fixture is checked offline at the installed `verify` and `archive` stages.
+result, and implementation writes require authorization. Root approval-write
+detection remains separate from specialist validation and recognizes a newly
+embedded final-verification PASS envelope. The seeded implemented fixture is
+checked offline at the installed `verify` and `archive` stages.
 Root memory-provider calls are outside this suite's assertions.
 
 The grader's raw-envelope validation is separate from root's delivery contract:
@@ -203,8 +206,9 @@ and `record` null or the assigned record; mode and digest are not approval check
 Final verification requires `verdict:"PASS"` and either the assigned record with
 `mode:"record"` and matching record-prefix digest, or `mode:"no-record"`, null
 `record`/`recordSha256` and `recordDigest:"none"` for a recordless small change.
-It copies the verdict and `recordSha256` into the record without re-emitting the
-envelope. A valid record-bound final-verification verdict with
+Root embeds the unchanged final-verification PASS envelope in a record-bound
+closeout, with no separate verdict or digest fields. A valid record-bound
+final-verification verdict with
 `recordDigest:"unavailable"` needs an independent prefix-hash comparison only,
 never a validator rerun; disagreement blocks approval. Only no
 verdict delivered permits the unchanged-result CLI fallback, whose output is

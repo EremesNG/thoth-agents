@@ -97,6 +97,7 @@ function startInput(input: Parameters<SubagentRunner>[0]): RunInput {
       interaction && interaction.taskId === taskId
         ? consumeInteractionResponse(interaction.requestId)
         : undefined,
+    timeBudget: input.timeBudget,
   };
 }
 
@@ -251,9 +252,10 @@ export async function runProcessSubagent(
     }
   });
   host.events.on('queue-consumed', () => input.onQueuedMessageStart?.());
-  host.events.on('notify', (message) =>
-    orchestratorChannel?.reportProgress(message),
-  );
+  host.events.on('notify', (message, kind) => {
+    if (kind === 'problem') orchestratorChannel?.reportProgress(message, kind);
+    else orchestratorChannel?.reportProgress(message);
+  });
   let settled = false;
   try {
     // A warm lease starts in the same turn as the availability check. This
@@ -268,6 +270,7 @@ export async function runProcessSubagent(
     signal.throwIfAborted();
     signal.addEventListener('abort', abort, { once: true });
     const result = await host.run(payload, {
+      getLaunchDeadline: () => input.timeBudget?.deadlineAt,
       ask:
         orchestratorChannel &&
         ((message, questionSignal) =>

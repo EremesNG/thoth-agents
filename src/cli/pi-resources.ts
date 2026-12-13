@@ -35,6 +35,7 @@ import {
   type PiSpecialistToolOverrides,
   readPiSpecialistToolOverrides,
   replaceToolsField,
+  UnsafePiToolSequenceError,
 } from './pi-tool-config';
 
 export { RETIRED_PI_RESEARCH_NAME } from './pi-retired-tools';
@@ -345,10 +346,11 @@ function migrateToolNames(
   names: readonly string[],
   denied: readonly string[] = [],
   installed: readonly string[] = [],
+  inline = false,
 ): string[] {
   const result = new Map<string, string>();
   for (const token of names) {
-    const name = inlineToolName(token);
+    const name = inline ? inlineToolName(token) : token;
     const target = RENAMED_TOOLS.get(name) ?? name;
     if (!MIGRATION_TARGETS.has(target)) {
       result.set(token, token);
@@ -393,33 +395,46 @@ function replaceDenials(content: string, denials: string[]): string {
   return next;
 }
 
-// Managed grants serialize as comma-separated inline tools. Mirror native
-// parseInlineTools and sanitizeTools before an empty list triggers defaults.
-function hasEffectiveGrant(grants: readonly string[]): boolean {
-  return grants.some((grant) => {
-    const name = inlineToolName(grant);
+// Mirror native parseInlineTools and sanitizeTools before an empty list
+// triggers defaults. Sequence entries are already literal tool names.
+function migrateGrants(
+  tools: readonly string[],
+  inline: boolean | undefined,
+  denied: readonly string[],
+  installed: readonly string[] | undefined,
+): string[] | undefined {
+  const grants = migrateToolNames(tools, denied, installed, inline);
+  const effective = grants.some((grant) => {
+    const name = inline ? inlineToolName(grant) : grant;
     return name.length > 0 && !name.startsWith('subagent_');
   });
+  return effective ? grants : undefined;
 }
 
 function migrateManagedTools(
   content: string,
   installed: PiSpecialistToolOverrides,
 ): string | undefined {
-  const { tools, disallowedTools = [] } =
-    readPiSpecialistToolOverrides(content);
+  const {
+    tools,
+    inlineTools,
+    disallowedTools = [],
+  } = readPiSpecialistToolOverrides(content, { managedSync: true });
   const denied = migrateToolNames(disallowedTools);
   // A Librarian merge must not mask the loss of every installed grant.
   if (
     installed.tools &&
-    !hasEffectiveGrant(
-      migrateToolNames(installed.tools, denied, installed.tools),
+    !migrateGrants(
+      installed.tools,
+      installed.inlineTools,
+      denied,
+      installed.tools,
     )
   )
     return undefined;
   if (tools) {
-    const grants = migrateToolNames(tools, denied, installed.tools);
-    if (!hasEffectiveGrant(grants)) return undefined;
+    const grants = migrateGrants(tools, inlineTools, denied, installed.tools);
+    if (!grants) return undefined;
     if (grants.join(', ') !== tools.join(', '))
       content = replaceToolsField(content, grants);
   }
@@ -497,7 +512,9 @@ function planExplorerMigration(
       parseDocument(source).get(LIBRARIAN_MIGRATIONS_FIELD),
     ),
   );
-  const overrides = readPiSpecialistToolOverrides(content);
+  const overrides = readPiSpecialistToolOverrides(content, {
+    managedSync: true,
+  });
   const tools = [
     ...(overrides.tools ?? getPiSpecialistDefaultTools('explorer')),
   ];
@@ -515,7 +532,12 @@ function planExplorerMigration(
       item.path,
       formatRetiredResearchMigration({
         path: item.path,
-        ...migratedGrantNotice(tools, added, blocked, denied),
+        ...migratedGrantNotice(
+          overrides.inlineTools ? tools.map(inlineToolName) : tools,
+          added,
+          blocked,
+          denied,
+        ),
         restrictions: item.restrictions,
       }) + scopeNote,
     );
@@ -637,6 +659,7 @@ export function syncPiSpecialists(
           current === undefined
             ? {}
             : readPiSpecialistToolOverrides(current, {
+                managedSync: true,
                 expectedName: role === 'explorer' ? name : undefined,
               });
         let blockedAdvancement: string[] = [];
@@ -701,6 +724,10 @@ export function syncPiSpecialists(
             `${PI_EXPLORER_ADVANCEMENT_BLOCKED} (${target}): blocked grants: ${blockedAdvancement.join(', ')}.`,
           );
       } catch (error) {
+        if (error instanceof UnsafePiToolSequenceError) {
+          diagnostics.push(`Preserved ${target} unchanged: ${error.message}`);
+          continue;
+        }
         diagnostics.push(
           `Preserved ${name} unchanged because its tool, disallowed_tools, or skills override is malformed: ${error instanceof Error ? error.message : String(error)}. Fix the frontmatter explicitly before synchronizing this role.`,
         );

@@ -278,6 +278,100 @@ Keep this body.
     expect(result.changed).toContain(explorer);
   });
 
+  test.each([
+    ["'mem_recall'", true],
+    ["'mem_recall'", false],
+    ["mem_recall'", false],
+    ['"mem_recall', false],
+    ['mem_get"', true],
+    ["'subagent_run'", false],
+  ] as const)('preserves literal sequence grant %s and native permissions (Context7 conflict: %s)', (literal, conflict) => {
+    const options = fixture();
+    vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    const worker = join(options.piRoot, 'agents/thoth-worker.md');
+    const grants = literal === "'subagent_run'" ? [literal] : ['read', literal];
+    if (conflict) grants.push('mcp__context7__query_docs');
+    const original = `---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: ${JSON.stringify(grants)}\ndisallowed_tools: [mcp__context7]\n---\nKeep this body.\n`;
+    writeDefinition(explorer, original);
+    writeDefinition(
+      worker,
+      '---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: [read, mem_get]\n---\nWorker.\n',
+    );
+    const nativeSelection = () => {
+      const agent = loadSubagents(options.packageRoot).find(
+        ({ name }) => name === 'thoth-explorer',
+      );
+      if (!agent) throw new Error('Missing native Explorer definition');
+      return resolveEffectiveToolSelection(
+        agent.tools,
+        ['read', 'thoth_mem__mem_recall', 'thoth_mem__mem_get'],
+        agent.disallowed_tools ?? [],
+        false,
+        false,
+      );
+    };
+    const before = nativeSelection();
+    expect(before).not.toContain('thoth_mem__mem_recall');
+    expect(before).not.toContain('thoth_mem__mem_get');
+    const result = syncPiSpecialists(options);
+    expect(nativeSelection()).toEqual(before);
+    expect(result.changed).not.toContain(explorer);
+    expect(readFileSync(explorer, 'utf8')).toBe(original);
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0]).toContain(explorer);
+    expect(result.diagnostics[0]).toContain('tools');
+    expect(result.diagnostics[0]).toContain(literal);
+    expect(result.diagnostics[0]).toMatch(/edit.*manually/i);
+    expect(result.changed).toContain(worker);
+    expect(
+      readPiToolConfig(options.piRoot, ['worker']).roles[0]?.tools,
+    ).toEqual(['read', 'thoth_mem__mem_get']);
+  });
+
+  test.each([
+    ['worker', 'disallowed_tools'],
+    ['librarian', 'tools'],
+    ['librarian', 'disallowed_tools'],
+  ])('preserves %s with a literal boundary quote in a %s block sequence', (role, field) => {
+    const options = fixture();
+    const target = join(options.piRoot, `agents/thoth-${role}.md`);
+    const original = `---\nname: thoth-${role}\nmanaged-by: thoth-agents\n${field}:\n- "mem_recall'"\n---\nBody.\n`;
+    writeDefinition(target, original);
+    const result = syncPiSpecialists(options);
+    expect(result.changed).not.toContain(target);
+    expect(readFileSync(target, 'utf8')).toBe(original);
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0]).toContain(target);
+    expect(result.diagnostics[0]).toContain(field);
+    expect(result.diagnostics[0]).toContain("mem_recall'");
+    expect(result.diagnostics[0]).toMatch(/edit.*manually/i);
+  });
+
+  test('reports no duplicate Librarian addition for a quoted inline Explorer grant', () => {
+    const options = fixture();
+    writeDefinition(
+      join(options.piRoot, 'agents/thoth-explorer.md'),
+      `---
+name: thoth-explorer
+managed-by: thoth-agents
+tools: "read, 'mem_recall'"
+---
+Explorer.
+`,
+    );
+    writeDefinition(
+      join(options.piRoot, 'agents/thoth-librarian.md'),
+      librarianDefinition('tools: [mem_recall]\n'),
+    );
+    expect(syncPiSpecialists(options).diagnostics).toEqual([
+      expect.stringContaining('added tools: none;'),
+    ]);
+    expect(
+      readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
+    ).toEqual(['read', 'thoth_mem__mem_recall']);
+  });
+
   test('migrates Context7 aliases in managed tool lists only, keeping a backup once', () => {
     const options = fixture();
     const agents = join(options.piRoot, 'agents');

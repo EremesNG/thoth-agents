@@ -47,7 +47,10 @@ export interface PiToolSaveResult {
 export interface PiSpecialistToolOverrides {
   tools?: string[];
   disallowedTools?: string[];
+  inlineTools?: boolean;
 }
+
+export class UnsafePiToolSequenceError extends Error {}
 
 interface ParsedFrontmatter {
   source: string;
@@ -334,19 +337,43 @@ function validateMigrationDefinition(
     throw new Error('skills must be a list of nonempty names or globs');
 }
 
+// Managed sync serializes lists as inline strings. Native Pi treats quotes
+// inside a sequence item literally, but strips boundary quotes on inline grants.
+function assertSafeInlineConversion(mapping: YAMLMap): void {
+  for (const field of ['tools', 'disallowed_tools'] as const) {
+    const node = mapping.get(field, true);
+    if (!isSeq(node)) continue;
+    for (const item of node.items) {
+      if (
+        isScalar(item) &&
+        typeof item.value === 'string' &&
+        /^['"]|['"]$/.test(item.value)
+      )
+        throw new UnsafePiToolSequenceError(
+          `Cannot safely convert ${field} sequence item ${item.value} to an inline list. Edit it manually before synchronizing.`,
+        );
+    }
+  }
+}
+
 export function readPiSpecialistToolOverrides(
   content: string,
   {
     retired = false,
+    managedSync = false,
     expectedName,
-  }: { retired?: boolean; expectedName?: string } = {},
+  }: { retired?: boolean; managedSync?: boolean; expectedName?: string } = {},
 ): PiSpecialistToolOverrides {
   const { mapping, source } = parseFrontmatter(content);
+  if (managedSync || retired) assertSafeInlineConversion(mapping);
   if (expectedName) validateMigrationDefinition(mapping, expectedName);
   const parsedTools = parseToolsField(mapping, source, retired);
   const disallowedTools = parseDisallowedToolsField(mapping, source);
   return {
     ...(parsedTools.present ? { tools: parsedTools.tools } : {}),
+    ...(managedSync
+      ? { inlineTools: isScalar(mapping.get('tools', true)) }
+      : {}),
     ...(disallowedTools !== undefined ? { disallowedTools } : {}),
   };
 }

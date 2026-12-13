@@ -5,6 +5,8 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-12
+
 ### Added
 
 - Show start time, deadline, hard ceiling, and approximate time remaining in child launch and continuation prompts. Model fallback keeps the existing window; `subagent_continue` starts a new one. Near-deadline checkpoint requests show elapsed and remaining time.

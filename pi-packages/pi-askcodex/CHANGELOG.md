@@ -4,6 +4,8 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-12
+
 ### Changed
 
 - Renamed the delegation tool to `codex__ask` in namespace `codex`. In codemode use `tools.codex.ask(...)`.

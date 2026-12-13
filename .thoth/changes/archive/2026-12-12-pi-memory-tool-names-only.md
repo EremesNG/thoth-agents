@@ -92,7 +92,63 @@ case-sensitive `## Authorization` heading.
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. The round-2 blocker is resolved. Unsafe sequence entries are preserved without widening permissions, and no regression was found in the repair diff.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "test",
+      "locator": "src/cli/pi-resources.test.ts; src/cli/pi-tool-config.test.ts",
+      "claim": "Independent focused Vitest run passed 215/215 tests.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "native-probe",
+      "locator": "src/cli/pi-tool-config.ts:340-378; src/cli/pi-resources.ts:125-128,661-664,727-730",
+      "claim": "432 unsafe sequence cases covering installed definitions, live Librarian and backups preserved the original bytes, emitted one diagnostic and allowed an independent worker migration. All 144 applicable native permission comparisons remained unchanged, including the round-2 reproduction.",
+      "basis": "observed",
+      "uncertainty": "In-memory filesystem; bounded combinations."
+    },
+    {
+      "id": "E3",
+      "kind": "differential-probe",
+      "locator": "src/cli/pi-resources.ts:345-363,400-444,515-543",
+      "claim": "486 safe scalar and sequence migrations compared against a8fa9fca produced identical written bytes, changed paths, native permissions and diagnostics. Cases included 159 fail-closed outcomes, 190 Librarian merges and 42 Context7 conflicts.",
+      "basis": "observed",
+      "uncertainty": "Bounded differential matrix, not exhaustive."
+    }
+  ],
+  "verification": [
+    {
+      "check": "R-1/S-2 literal YAML sequence preservation",
+      "method": "Focused tests and in-memory sync with native Pi loading and permission resolution.",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2"],
+      "reason": "Boundary-quoted sequence items are rejected before inline conversion, preserving the definition and its permissions."
+    },
+    {
+      "check": "Repair-diff regressions",
+      "method": "Differential sync against a8fa9fca using both versions of the modified modules.",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E3"],
+      "reason": "Safe migrations, quoted inline grants, denial enforcement and empty-list safeguards retain their previous behavior."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root → validate the gate result and proceed to archive.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/pi-memory-tool-names-only.md",
+    "reviewedRecordSha256": "a88597167c934ada81faf12ac6a9b479f76eacf2084eb99c7c0ef5e600dd61d5"
+  }
+}
 ```
 
 - S-1: PASS | `pnpm vitest run src/harness/writers/pi-agent.test.ts src/cli/pi-tool-config.test.ts src/cli/pi-resources.test.ts` (196 passed, root rerun) | commit bc16e73d; S-1 red 4 failures; regenerated pi/agents assets grant only thoth_mem__mem_*
@@ -101,4 +157,4 @@ PENDING
 - S-1, S-2, S-3: PASS | `pnpm run check:ci` 0 (warnings only), `pnpm run typecheck` 0, `pnpm run build` 0 | root closeout
 - Source: .thoth/specs/cli-installation/spec.md | sha256:4e37c6f029f9fd0c8088cca93865826e2249295d84c318270d094c370ea23446
 
-**Archive**: PENDING
+**Archive**: READY

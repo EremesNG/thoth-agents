@@ -446,10 +446,10 @@ Codex operations MUST reject `--scope=project` before any plan or mutation with 
 
 ### Requirement: Migrate renamed Pi tool names in managed agents
 
-Pi managed agent sync MUST rewrite installed `tools` and `disallowed_tools` entries `bg_task_<verb>`, `AskAntigravity`, `agy_web_search`, `agy_read_url` and `AskCodex` to `bg_tasks__<verb>`, `agy__ask`, `agy__web_search`, `agy__read_url` and `codex__ask`, and MUST add `thoth_mem__mem_recall` and `thoth_mem__mem_get` next to installed `mem_recall` and `mem_get` entries in both fields. It MUST NOT duplicate entries or alter entries it does not migrate, and MUST omit a grant it replaces or adds when an installed exact-name denial (after migration) names it. It MUST apply this denial migration even when the Context7 grant migration is skipped for a denial conflict, without introducing the Context7 proxy. It MUST write nothing for a definition whose explicit tool list would become empty, reporting a diagnostic instead. It MUST keep a backup of the previous file per the existing sync convention.
+Pi managed agent sync MUST rewrite installed `tools` and `disallowed_tools` entries `bg_task_<verb>`, `AskAntigravity`, `agy_web_search`, `agy_read_url`, `AskCodex`, `mem_recall` and `mem_get` to `bg_tasks__<verb>`, `agy__ask`, `agy__web_search`, `agy__read_url`, `codex__ask`, `thoth_mem__mem_recall` and `thoth_mem__mem_get`. It MUST NOT duplicate entries or alter entries it does not migrate, and MUST omit a grant it replaces when an installed exact-name denial (after migration) names it. It MUST apply this denial migration even when the Context7 grant migration is skipped for a denial conflict, without introducing the Context7 proxy. It MUST write nothing for a definition whose explicit tool list would become empty, reporting a diagnostic instead. It MUST keep a backup of the previous file per the existing sync convention.
 
 #### Scenario: Migrate renamed Pi tool names in managed agents
 
-- **GIVEN** an installed managed worker with tools `read, mem_recall, bg_task_list, custom_tool` and disallowed_tools `AskAntigravity, thoth_mem__mem_recall`
+- **GIVEN** an installed managed worker with tools `read, mem_recall, mem_get, bg_task_list, custom_tool` and disallowed_tools `AskAntigravity, thoth_mem__mem_recall`
 - **WHEN** Pi install sync runs
-- **THEN** the tools become `read, mem_recall, bg_tasks__list, custom_tool`, the disallowed_tools become `agy__ask, thoth_mem__mem_recall`, and a backup of the previous file exists
+- **THEN** the tools become `read, thoth_mem__mem_get, bg_tasks__list, custom_tool`, the disallowed_tools become `agy__ask, thoth_mem__mem_recall`, and a backup of the previous file exists

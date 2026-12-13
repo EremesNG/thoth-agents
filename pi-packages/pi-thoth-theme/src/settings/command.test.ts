@@ -136,7 +136,7 @@ describe('/thoth-theme command', () => {
     const panel = await session.open();
     // icons → unicode, animation → minimal, density → line, welcome off
     panel.press(RIGHT, DOWN, RIGHT, RIGHT, DOWN, RIGHT, RIGHT);
-    panel.press(DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, ' ', ENTER);
+    panel.press(DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, ' ', ENTER);
     await panel.done;
     expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({
       icons: 'unicode',
@@ -185,6 +185,25 @@ describe('/thoth-theme command', () => {
       ttlMinutes: 120,
       providerTtlMinutes: { custom: 15, openai: 30, 'openai-codex': 30 },
     });
+    expect(overlay.requestRender).toHaveBeenCalled();
+    expect(session.ui.notify).not.toHaveBeenCalled();
+  });
+
+  it('persists the Timestamps toggle as a live patch without overwriting sibling fields', async () => {
+    const session = setup({ timestamps: { extra: 'kept' }, custom: 1 });
+    expect(session.config.timestamps).toEqual({ enabled: true });
+    const panel = await session.open();
+    expect(panel.text()).toContain('[x] Timestamps');
+    expect(panel.text()).not.toContain('Timestamps  (requires /reload)');
+    panel.press(DOWN, DOWN, DOWN, DOWN, DOWN, ' ');
+    expect(panel.text()).toContain('[ ] Timestamps');
+    panel.press(ENTER);
+    await panel.done;
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
+      timestamps: { extra: 'kept', enabled: false },
+      custom: 1,
+    });
+    expect(session.config.timestamps).toEqual({ enabled: false });
     expect(overlay.requestRender).toHaveBeenCalled();
     expect(session.ui.notify).not.toHaveBeenCalled();
   });

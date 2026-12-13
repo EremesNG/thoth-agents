@@ -35,7 +35,7 @@ and bottom `╰─…╯` frame, separated from the content by blank lines. Both
 fill the content width after Pi's horizontal padding and adapt on terminal resize.
 Framing is skipped when the width is missing, invalid, or too narrow to fit the
 title, one fill cell and the closing corner (13 columns with the current icons).
-This is display-only: stored messages, assistant replies and thinking are unchanged.
+Framing is display-only: it does not change stored messages.
 Blank content and already-framed messages are left alone. The frame is independent
 of the optional modules below.
 
@@ -46,6 +46,33 @@ terminal for the Nerd glyph; use `"icons": "unicode"` for its Unicode fallback.
 
 Markdown accents and syntax colors remain shared with assistant messages; only
 ordinary user text and the frame use `userMessageText` (`#E8DCB5`).
+
+## Chat timestamps
+
+Timestamps are on by default in live chat and session history. They show local
+`HH:MM:SS` for today and `YYYY-MM-DD HH:MM:SS` for other days.
+
+- **User messages:** at the right end of the box's top border.
+- **Assistant responses, default custom messages and expanded summaries:** a
+  dim, right-aligned last line of each Markdown block. Streaming assistant text,
+  thinking blocks and custom messages with their own renderer are not stamped.
+- **Themed tool cards:** the call time is the last dim part of the frame's footer
+  or the first row's tail in `compact` and `line` mode. This also applies to tools
+  using the theme's standard Render KIT footer or compact rows. Narrow cards
+  drop the timestamp before the status glyph or expand key. The call time is
+  separate from the execution duration.
+
+The theme uses persisted session-entry times where available. If a live message
+has no matching entry, its time is the first render time. Identical live text
+on the same type of message may show the earlier occurrence's time until Pi
+rebuilds the chat from session entries. Each finished assistant text block has
+its own stamp. A tool call not found in the entries can use its execution-start
+time; it has no timestamp until one of those times is available.
+
+To turn timestamps off, uncheck **Timestamps** in `/thoth-theme`, or set
+`"timestamps": { "enabled": false }` in `pi-thoth-theme.json`. The panel applies
+changes immediately to new renders and refreshes themed tool cards; cached
+Markdown blocks update when Pi renders them again (for example on resize).
 
 ## Modules
 
@@ -133,6 +160,7 @@ Edit `~/.pi/agent/pi-thoth-theme.json` (or
     "subscriptionProviders": ["claude-bridge", "antigravity", "junie"]
   },
   "inputBox": { "enabled": true },
+  "timestamps": { "enabled": true },
   "tools": {
     "enabled": true,
     "respectPackages": ["thoth-agents", "@thoth-agents/*", "thoth-mem"]
@@ -244,6 +272,7 @@ overlay:
 │     Tool density  ‹ frame ›                         │
 │     [x] Cache expiry                                │
 │     Cache TTL     ‹ 60m ›                           │
+│     [x] Timestamps                                 │
 │     [x] Status line  (requires /reload)             │
 │     [x] Input box  (requires /reload)               │
 │     [x] Tool cards  (requires /reload)              │
@@ -253,15 +282,15 @@ overlay:
 
 - `↑`/`↓` move; `←`/`→` cycle the enum rows (icons `nerd|unicode|ascii`,
   animation `full|reduced|minimal|off`, tool density `frame|compact|line`,
-  cache TTL `5|15|30|60|120` minutes); `Space` toggles a module or the cache
-  countdown; `*` marks changed rows.
+  cache TTL `5|15|30|60|120` minutes); `Space` toggles a module, timestamps or
+  the cache countdown; `*` marks changed rows.
 - `Enter` or `s` saves, `Esc` or `q` cancels without changes. A failed save
   (for example a malformed config file) shows the error in the panel and leaves
   the file and the running settings untouched.
 - Saving writes `pi-thoth-theme.json` atomically, preserving unknown fields and
   settings the panel does not edit.
-- **Live now:** icons, animation, tool density and both cache-expiry rows apply
-  immediately, including to tool cards and a mounted prompt-cache countdown.
+- **Live now:** icons, animation, tool density, timestamps and both cache-expiry
+  rows apply without a reload.
 - **After `/reload`:** the status line, input box, tool cards and welcome
   toggles are saved at once but only take effect after `/reload`; the panel marks
   them and Pi reminds you after saving.
@@ -287,7 +316,7 @@ Apply changes with `/reload`; there is no runtime command for this setting.
   meaningful output line, when available. For example (colors omitted):
 
   ```text
-  ✓ bash echo hello · 0.1s · exit 0
+  ✓ bash echo hello · 0.1s · exit 0 · 14:32:05
   └ hello · ctrl+o to expand
   ```
 

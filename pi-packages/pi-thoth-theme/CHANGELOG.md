@@ -4,6 +4,10 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Show local timestamps in live chat and history: in user box titles, after finished assistant text, default custom messages and expanded summaries, and in themed tool footers or compact rows. Times include seconds and add the date for other days. Disable them live with **Timestamps** in `/thoth-theme` (`timestamps.enabled` in JSON). Identical live texts can share an earlier time until Pi rebuilds the transcript from session entries; streaming text and thinking blocks are not stamped.
+
 ## [0.10.3] - 2026-12-09
 
 ### Fixed

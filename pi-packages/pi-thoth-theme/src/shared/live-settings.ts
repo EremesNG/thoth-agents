@@ -41,6 +41,10 @@ export function applyLiveSettings(
     };
     Object.assign(config.cacheExpiry, patch.cacheExpiry);
   }
+  if (patch.timestamps) {
+    config.timestamps ??= { enabled: true };
+    Object.assign(config.timestamps, patch.timestamps);
+  }
   if (patch.tools) Object.assign(config.tools, patch.tools);
   if (patch.welcome) Object.assign(config.welcome, patch.welcome);
   if (patch.inputBox) {

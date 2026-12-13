@@ -965,3 +965,13 @@ The `@thoth-agents/pi-image-gen` package, an attributed Apache-2.0 fork of upstr
 - **GIVEN** the fork installed with a Gemini API key and a newly released Gemini image model absent from the catalog
 - **WHEN** the user runs `/image-gen setup` and selects that model, then asks for an image
 - **THEN** the picker lists the model as discovered next to catalog models, generation succeeds through the Gemini adapter, and when discovery fails the picker still lists the catalog with a diagnostic
+
+### Requirement: Thoth theme chat timestamps
+
+`@thoth-agents/pi-thoth-theme` MUST, unless `timestamps.enabled` is `false` in `pi-thoth-theme.json` or the `/thoth-theme` panel, show the local time (`HH:MM:SS` today, `YYYY-MM-DD HH:MM:SS` otherwise) of user messages in the user box top border, of finished assistant text blocks, custom messages without their own renderer and expanded summaries as a dim right-aligned trailing line, and of every theme tool card as the last dim part of its status footer or collapsed first row; persisted elements and live elements found in the session entries MUST use their session-entry time, tool cards MUST use the time of the entry that issued the call, live elements MUST keep a stable time across re-renders (identical live texts of the same type MAY share the earlier occurrence time until a transcript re-render from entries), and narrow widths MUST drop the timestamp before the status glyph or expand key.
+
+#### Scenario: Thoth theme chat timestamps
+
+- **GIVEN** a session with a user message, an assistant reply and a `bash` tool call from yesterday, reloaded today with timestamps enabled
+- **WHEN** the chat history renders
+- **THEN** each element shows `YYYY-MM-DD HH:MM:SS` from its session entry, a new message sent now shows `HH:MM:SS`, and disabling the toggle removes every timestamp 

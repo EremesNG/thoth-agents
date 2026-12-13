@@ -2,6 +2,7 @@ import type { Theme } from '@earendil-works/pi-coding-agent';
 import type { Component } from '@earendil-works/pi-tui';
 import type { ThemeConfig, ToolDensity } from '../shared/config.ts';
 import { resolveExpandHint } from '../shared/expand-hint.ts';
+import { toolTimestamp } from '../timestamps/tool.ts';
 import { createComponent } from './box.ts';
 import { buildCompactRows, compactElapsed } from './compact-row.ts';
 import { hasToolResult } from './frame.ts';
@@ -54,6 +55,7 @@ export function compactCall(
             mode: config.icons,
             ...parts,
             tail: [compactElapsed(context, 'running')],
+            timestamp: toolTimestamp(config, context),
             frame: context?.state?.animationFrame,
           },
           width,
@@ -86,6 +88,7 @@ export function compactResult(
           compactElapsed({ ...context, isPartial }, state),
           ...(isPartial ? [] : (counts ?? [])),
         ],
+        timestamp: toolTimestamp(config, context),
         frame: context?.state?.animationFrame,
         expandHint: isPartial ? '' : resolveExpandHint(context),
       },

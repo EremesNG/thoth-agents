@@ -4,11 +4,12 @@ import type {
   ToolRenderResultOptions,
 } from '@earendil-works/pi-coding-agent';
 import { detachRenderContext } from '@thoth-agents/pi-core';
-import { toolFooter } from '../render-kit/index.ts';
+import { framedToolCallFooter, framedToolFooter } from '../render-kit/index.ts';
 import { settingsComponent } from '../shared/cache.ts';
 import type { ThemeConfig } from '../shared/config.ts';
 import { expandHintSuffix, resolveExpandHint } from '../shared/expand-hint.ts';
 import { icon as semanticIcon } from '../shared/icons.ts';
+import { toolTimestamp } from '../timestamps/tool.ts';
 import { getToolBorderTone } from './border.ts';
 import { createComponent, escapeOutputRow, getResultText } from './box.ts';
 import { buildCompactRows, compactElapsed } from './compact-row.ts';
@@ -127,6 +128,7 @@ function createCustomShellTool(shellConfig: ShellConfig, config: ThemeConfig) {
                     title: shellConfig.title,
                     summary: summarizeCommand(rawArgs, ellipsis),
                     tail: [compactElapsed(context, 'running')],
+                    timestamp: toolTimestamp(config, context),
                     frame: context?.state?.animationFrame,
                   },
                   width,
@@ -146,10 +148,12 @@ function createCustomShellTool(shellConfig: ShellConfig, config: ThemeConfig) {
         const comp = createComponent((width: number) => {
           const safeWidth = Math.max(0, width);
           const cmdLines = command ? command.split('\n') : [''];
-          const footer =
-            context?.executionStarted && context.isPartial
-              ? toolFooter(theme, { status: 'running', context }, config.icons)
-              : undefined;
+          const footer = framedToolCallFooter(
+            theme,
+            context,
+            config,
+            safeWidth,
+          );
           const title = `${theme.fg('accent', icon)} ${theme.bold ? theme.bold(theme.fg('toolTitle', shellConfig.title)) : theme.fg('toolTitle', shellConfig.title)}`;
           const preview = cmdLines.map(
             (l) =>
@@ -253,6 +257,7 @@ function createCustomShellTool(shellConfig: ShellConfig, config: ThemeConfig) {
                         `${lineCount} ${lineCount === 1 ? 'line' : 'lines'}`,
                       ]),
                 ],
+                timestamp: toolTimestamp(config, context),
                 frame: context?.state?.animationFrame,
                 continuation: firstOutputLine(output) || '(no output)',
                 errorLine: firstOutputLine(textOutput),
@@ -266,7 +271,7 @@ function createCustomShellTool(shellConfig: ShellConfig, config: ThemeConfig) {
         return createComponent((width: number) => {
           const safeWidth = Math.max(0, width);
 
-          const footer = toolFooter(
+          const footer = framedToolFooter(
             theme,
             {
               status: isPartial ? 'running' : isErr ? 'failed' : 'completed',
@@ -277,7 +282,8 @@ function createCustomShellTool(shellConfig: ShellConfig, config: ThemeConfig) {
                 wordsStr,
               ],
             },
-            config.icons,
+            config,
+            safeWidth,
           );
 
           if (allLines.length === 0) {

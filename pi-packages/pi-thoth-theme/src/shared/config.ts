@@ -62,6 +62,12 @@ export interface ThemeConfig {
     collapsed?: ToolDensity;
   };
   welcome: { enabled: boolean };
+  /** Omission enables chat timestamps for programmatic configs. */
+  timestamps?: { enabled: boolean };
+}
+
+export function timestampsEnabled(config: ThemeConfig): boolean {
+  return config.timestamps?.enabled !== false;
 }
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -149,6 +155,7 @@ export interface ThemeConfigPatch {
   inputBox?: { enabled?: boolean };
   tools?: { enabled?: boolean; collapsed?: ToolDensity };
   welcome?: { enabled?: boolean };
+  timestamps?: { enabled?: boolean };
 }
 
 /** Reread and patch settings without replacing producer-owned/unknown fields. */
@@ -180,6 +187,7 @@ export function saveThemeConfig(
     'tools',
     'welcome',
     'cacheExpiry',
+    'timestamps',
   ] as const) {
     if (patch[key] !== undefined) {
       updated[key] = { ...asObject(config[key]), ...patch[key] };
@@ -239,5 +247,6 @@ export function loadConfig(configPath = defaultConfigPath()): ThemeConfig {
         collapsed === 'compact' || collapsed === 'line' ? collapsed : 'frame',
     },
     welcome: { enabled: moduleEnabled(config.welcome) },
+    timestamps: { enabled: moduleEnabled(config.timestamps) },
   };
 }

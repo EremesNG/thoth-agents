@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { loadSubagents } from '../../pi-packages/pi-subagents/src/config';
+import { resolveEffectiveToolSelection } from '../../pi-packages/pi-subagents/src/tool-patterns';
 import { piAdapter } from '../harness/adapters/pi';
 import { mergePiSubagentsConfig } from './pi-install';
 import { readPiModelConfig, savePiModelConfig } from './pi-model-config';
@@ -81,6 +82,14 @@ describe('Pi specialist synchronization', () => {
       'read, thoth_mem__mem_get, bg_tasks__list, custom_tool',
       'agy__ask, thoth_mem__mem_recall',
     ],
+    ["read, 'mem_recall'", 'mem_recall', 'read', 'thoth_mem__mem_recall'],
+    [
+      "'mem_get', 'mem_recall', 'AskCodex', 'custom_tool'",
+      'bash',
+      "thoth_mem__mem_get, thoth_mem__mem_recall, codex__ask, 'custom_tool'",
+      'bash',
+    ],
+    ["'mem_get', 'thoth_mem__mem_get'", 'bash', "'thoth_mem__mem_get'", 'bash'],
     ['read, bash, AskCodex', 'bash', 'read, bash, codex__ask', 'bash'],
     [
       'read, AskCodex, agy_web_search, agy_read_url',
@@ -124,6 +133,8 @@ describe('Pi specialist synchronization', () => {
     ["AskCodex, ''", 'codex__ask'],
     ["AskCodex, 'subagent_run'", 'codex__ask'],
     ['mem_recall', 'thoth_mem__mem_recall'],
+    ["'mem_recall'", "'mem_recall'"],
+    ["'mem_get'", '["mem_get"]'],
   ])('preserves the definition when a denied replacement would effectively empty tools: %s', (tools, deny) => {
     const options = fixture();
     const target = join(options.piRoot, 'agents/thoth-worker.md');
@@ -133,6 +144,28 @@ describe('Pi specialist synchronization', () => {
     expect(result.diagnostics.join('\n')).toMatch(/worker.*empty/i);
     expect(result.changed).not.toContain(target);
     expect(readFileSync(target, 'utf8')).toBe(original);
+  });
+
+  test('matches double-quoted inline grants against YAML-quoted sequence denials', () => {
+    const options = fixture();
+    const target = join(options.piRoot, 'agents/thoth-worker.md');
+    writeDefinition(
+      target,
+      `---
+name: thoth-worker
+managed-by: thoth-agents
+tools: 'read, "mem_recall", "mem_get", "AskCodex"'
+disallowed_tools: ["mem_recall", 'AskCodex']
+---
+`,
+    );
+    expect(syncPiSpecialists(options).changed).toContain(target);
+    expect(readPiToolConfig(options.piRoot, ['worker']).roles[0]).toMatchObject(
+      {
+        tools: ['read', 'thoth_mem__mem_get'],
+        disallowedTools: ['thoth_mem__mem_recall', 'codex__ask'],
+      },
+    );
   });
 
   test('checks the final grants even when no installed tool list exists', () => {
@@ -193,6 +226,56 @@ describe('Pi specialist synchronization', () => {
     });
     expect(readFileSync(explorer, 'utf8')).toContain('Keep this body.');
     expect(readFileSync(librarian, 'utf8')).toBe(shippedLibrarian());
+  });
+
+  test.each([
+    false,
+    true,
+  ])('keeps wildcard memory access denied across an explicit indentless Context7 conflict (dual get: %s)', (dualGet) => {
+    const options = fixture();
+    vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
+    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
+    writeDefinition(
+      explorer,
+      `---
+name: thoth-explorer
+managed-by: thoth-agents
+? tools
+:
+- "*"
+- mem_recall
+${dualGet ? '- mem_get\n- thoth_mem__mem_get\n' : ''}- mcp__context7__query_docs
+disallowed_tools: [mem_recall, mcp__context7]
+---
+Keep this body.
+`,
+    );
+    const result = syncPiSpecialists(options);
+    expect(result.diagnostics.join('\n')).toContain(
+      'mcp__context7 is explicitly denied',
+    );
+    const agent = loadSubagents(options.packageRoot).find(
+      ({ name }) => name === 'thoth-explorer',
+    );
+    if (!agent) throw new Error('Missing native Explorer definition');
+    expect(
+      resolveEffectiveToolSelection(
+        agent.tools,
+        ['thoth_mem__mem_recall', 'thoth_mem__mem_get'],
+        agent.disallowed_tools ?? [],
+        false,
+        false,
+      ),
+    ).not.toContain('thoth_mem__mem_recall');
+    expect(agent).toMatchObject({
+      tools: [
+        '*',
+        ...(dualGet ? ['thoth_mem__mem_get'] : []),
+        'mcp__context7__query_docs',
+      ],
+      disallowed_tools: ['thoth_mem__mem_recall', 'mcp__context7'],
+    });
+    expect(result.changed).toContain(explorer);
   });
 
   test('migrates Context7 aliases in managed tool lists only, keeping a backup once', () => {
@@ -1206,6 +1289,7 @@ Old body.
     '[read, 42]',
     '[[read]]',
     '"read*"',
+    `"'mem_recall'"`,
     '["tool?"]',
   ])('leaves malformed disallowed_tools %s unchanged with a diagnostic', (value) => {
     const options = fixture();

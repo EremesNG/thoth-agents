@@ -336,23 +336,30 @@ const RENAMED_TOOLS = new Map([
 ]);
 const MIGRATION_TARGETS = new Set(RENAMED_TOOLS.values());
 
+// Match Pi's parseInlineTools without changing unrelated operator spellings.
+function inlineToolName(token: string): string {
+  return token.trim().replace(/^['"]|['"]$/g, '');
+}
+
 function migrateToolNames(
   names: readonly string[],
   denied: readonly string[] = [],
   installed: readonly string[] = [],
 ): string[] {
-  const result = new Set<string>();
-  for (const name of names) {
+  const result = new Map<string, string>();
+  for (const token of names) {
+    const name = inlineToolName(token);
     const target = RENAMED_TOOLS.get(name) ?? name;
-    // An existing exact grant remains operator-owned even if also denied.
-    if (
-      !MIGRATION_TARGETS.has(target) ||
-      (target === name && installed.includes(target)) ||
-      !denied.includes(target)
-    )
-      result.add(target);
+    if (!MIGRATION_TARGETS.has(target)) {
+      result.set(token, token);
+      continue;
+    }
+    // A target already installed remains operator-owned, even if also denied.
+    if (name === target && installed.includes(token)) result.set(target, token);
+    else if (!denied.includes(target) && !result.has(target))
+      result.set(target, target);
   }
-  return [...result];
+  return [...result.values()];
 }
 
 function replaceDenials(content: string, denials: string[]): string {
@@ -390,7 +397,7 @@ function replaceDenials(content: string, denials: string[]): string {
 // parseInlineTools and sanitizeTools before an empty list triggers defaults.
 function hasEffectiveGrant(grants: readonly string[]): boolean {
   return grants.some((grant) => {
-    const name = grant.trim().replace(/^['"]|['"]$/g, '');
+    const name = inlineToolName(grant);
     return name.length > 0 && !name.startsWith('subagent_');
   });
 }

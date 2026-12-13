@@ -405,10 +405,20 @@ export function replaceToolsField(
     pair.srcToken &&
     'explicitKey' in pair.srcToken &&
     pair.srcToken.explicitKey === true;
-  if (isSeq(pair.value) && !pair.value.flow && !explicitKey) {
-    const [keyStart, keyEnd] = sourceRange(pair.key, parsed.source);
-    start = keyStart;
-    replacement = `${parsed.source.slice(keyStart, keyEnd)}: ${rendered}`;
+  if (isSeq(pair.value) && !pair.value.flow) {
+    if (!explicitKey) {
+      const [keyStart, keyEnd] = sourceRange(pair.key, parsed.source);
+      start = keyStart;
+      replacement = `${parsed.source.slice(keyStart, keyEnd)}: ${rendered}`;
+    } else if (
+      pair.value.srcToken?.type === 'block-seq' &&
+      parsed.mapping.srcToken?.type === 'block-map' &&
+      pair.value.srcToken.indent === parsed.mapping.srcToken.indent
+    ) {
+      // An explicit key retains the colon line; unlike the sequence, its
+      // replacement scalar must be indented beyond the mapping.
+      replacement = `  ${rendered}`;
+    }
   }
   const next =
     content.slice(0, parsed.blockStart + start) +

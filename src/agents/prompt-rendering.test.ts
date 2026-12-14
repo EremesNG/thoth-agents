@@ -98,6 +98,32 @@ const SHIPPED_ROOT_RENDERERS = [
 
 test.each(
   SHIPPED_ROOT_RENDERERS,
+)('%s bounds advisory Oracle consults separately from gates', (_harness, render) => {
+  const root = render();
+  expect(root).toMatch(
+    /May consult fresh Oracle ≤~3\/task: hard\/high-risk after orientation, before first substantive write or if stuck\/changing approach/,
+  );
+  expect(root).toContain(
+    'Not small/trivial; user no-delegation/no-review wins',
+  );
+  expect(root).toContain(
+    'Advice only: no approval/gate credit/replacement; consultant ≠ first gate judge',
+  );
+  expect(root).toContain('Unavailable: proceed + report; gates fail closed');
+  expect(root).toContain(
+    'goal, current approach, anchored evidence, failed attempts, one decision question',
+  );
+  expect(root).toContain(
+    'Deviate only citing empirical failure or primary-source contradiction',
+  );
+  expect(root).toContain(
+    'Evidence conflict: reconcile once, no silent switch (native continuation; else fresh Oracle + advice + counterevidence)',
+  );
+  expect(root.length).toBeLessThanOrEqual(9_600);
+});
+
+test.each(
+  SHIPPED_ROOT_RENDERERS,
 )('%s routes Explorer research by category, not by size', (_harness, render) => {
   const root = render();
   const rules = {
@@ -155,7 +181,7 @@ test.each(
   expect
     .soft(root)
     .toMatch(/first judgment of each gate: fresh independent Oracle/i);
-  expect.soft(root.length, harness).toBeLessThanOrEqual(9_000);
+  expect.soft(root.length, harness).toBeLessThanOrEqual(9_600);
 });
 
 test.each(
@@ -344,6 +370,23 @@ test('requires a fresh ledger-scoped retry when native continuation is unavailab
   });
   expect(root).toContain('Give a fresh Oracle the ledger on retry.');
   expect(root).not.toContain('Same-gate retry may use');
+});
+
+test.each(
+  HARNESS_RENDERERS,
+)('keeps $harness Oracle consult advice outside gate envelopes', ({
+  render,
+}) => {
+  const oracle = render('oracle');
+  expect(oracle).toContain(
+    'Consult: answer decision first (recommendation, decisive risks, what evidence changes it). Compact Markdown; no envelope/approval.',
+  );
+  expect(oracle).toContain(
+    'Assigned plan-review/final-verification: one fenced ```thoth-result JSON only.',
+  );
+  expect(oracle).toContain(
+    'Same-gate retry: prior findings ledger and repair-diff regressions only.',
+  );
 });
 
 test.each(
@@ -1027,12 +1070,12 @@ describe('AI-first prompt rendering', () => {
     ...DIALECTS,
     PI_PROMPT_DIALECT,
   ])('keeps shared specialist prompts compact in $harness', (dialect) => {
-    // The 5,116-character cap allows 201 more for the shared tool-execution section.
+    // The 5,400-character cap includes shared tool execution and Oracle consult guidance.
     for (const role of [...READ_ONLY_ROLES, ...WRITER_ROLES]) {
       expect(
         renderRolePrompt(sectionsFor(role), dialect).length,
         role,
-      ).toBeLessThan(5_317);
+      ).toBeLessThan(5_400);
     }
   });
 
@@ -1316,7 +1359,7 @@ describe('AI-first prompt rendering', () => {
       ['Pi', renderPiRootInstructions()],
     ] as const;
     for (const [harness, root] of roots) {
-      expect.soft(root.length, harness).toBeLessThanOrEqual(9_000);
+      expect.soft(root.length, harness).toBeLessThanOrEqual(9_600);
     }
   });
 });
@@ -1378,9 +1421,9 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "66399cf60bddaf8f850f9e0d68ab3a2ad1bd28cd8e4fd92db3bfaa35061c3d8a",
+          "49ac82936f5a3b6b4346678a736dbdc21dac0107ec68e45fd494df249a1a077f",
           "e20677c8b0534ebdc50d5f6f88d798212153bf09a05b56a1f5fd6837cde86fe0",
-          "6da159fb4a1cbacb0f5138c7b4e120413166cb909fd3e51c3e47cce99ab6321d",
+          "403d92107ece25fca6558bda05723fff54de0fd7668c657d13cd13c288dca9e4",
           "43725bb7857818a3024d7074d9e8b6486bd586c8422cc589c9a603936a954bf9",
           "50e336daca0512ae8952f06ef700333779a56f7220214b838ce7b3b5492cf8d3",
         ],
@@ -1388,9 +1431,9 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "aeb277d3284cced00a9c7b8555e26f272ecffdf8a70a2c465aed463943d3abc8",
+          "9a88c07ec25d2633da165f600cc4b3e850ae7630c60000a9dc6817a89d47726c",
           "d18338412a0f345792740364001a680dd43bbdcc0cdeadd6e866e2c24e104240",
-          "c96dca8ce8794db7058670f2e991a04014163ca6ad6fedfbd7965fa59ea8b705",
+          "5f1ba13aaeee64d23204b11c91df26b769351833a7f8cd94cffd0354b6fbabf4",
           "6a7ecdf2cd7a068b25e842b92ade77875bcc8112f60b650f23eb808cce20c740",
           "6d3f3a943a476fae0a442bdb97a1d7651a06e9e99a60292f8167cb1285d3173c",
         ],
@@ -1398,9 +1441,9 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "2cd24c2a69fb7f3bd8f0570ff8fecac4d9532e005d766a305fc7f001eb813b6c",
+          "ac6cff04c04a7f5ef8190499657aec8e234fc8b194c956187aac6ab6175b1bf3",
           "2f2b03a305b81bf46c75631b9e636a6a58f4aecfe2b35958ddb98f818120c13a",
-          "4f9457c440d32aaa413040776706d1fb864f72eb0e780c28daa3bc4c7288f887",
+          "9ad6924558bca32c263b2c33bb07f4c2135fbdd15b6b4257fa58e0cb9e136c9b",
           "352868a27ff8b3faf3324eb75c1bfd4595e1f03c6c84d1af961648d05cba7472",
           "4dc5b15ba19a40a6e2c62ec4caab547d2bc7fb59f9137b5300e70c2fc394069e",
         ],
@@ -1413,15 +1456,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '34874cb7ddb89508a5207ea5be3efdad87df7c6779084d41823efcfd1ebed469',
+    'a71ec4251d02fac591474650f526ee8cb94d9a5e45a6758851262df796595b00',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'd70274bae04586b27171c7dc07a81731590861368e635ab3ad93d563c8aaa3ee',
+    '2919e11f33ab41f3736350e98a76106ec10513c3bd768a5584a0f93b3c7706a1',
   ],
   [
     PI_PROMPT_DIALECT,
-    '504cd505d5fe60eb4c2a6c4a0ebe1aacd9e7f12d9b1a36673ed92f408581164c',
+    'e25e893f02bf0a88c95c9beed5e355053d3ca25ffccf579decd09d388fd0ae85',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>
@@ -1434,7 +1477,7 @@ test.each([
 
 test('Codex hook root stays compact and restricts continuation', () => {
   const payload = SHIPPED_ROOT_RENDERERS[4][1]();
-  expect(payload.length).toBeLessThanOrEqual(9_000);
+  expect(payload.length).toBeLessThanOrEqual(9_600);
   for (const rule of [
     'fork_turns: "none"',
     'role instructions from the plugin hook, not inherited history',

@@ -13,6 +13,24 @@ in-session plan without a persistent record; substantial work continues through
 its record and ready decision. Read-only answers and quick lookups need no
 checkpoint.
 
+## Consult Oracle for advice
+
+On hard or high-risk work, consider a fresh Oracle after orientation and
+before the first substantive write, and when stuck or changing approach.
+Skip small or trivial work. Aim for at most about three consults per task.
+Respect explicit user instructions against delegation or review.
+
+Send the goal, current approach, anchored evidence, failed attempts and one
+decision question. Weigh the recommendation; depart only by citing an
+empirical failure or primary-source contradiction. If evidence conflicts
+with advice, reconcile once on that same consult rather than silently
+switching: use native continuation if available, otherwise give a fresh
+Oracle the advice and conflicting evidence.
+
+A consult gives no approval and never satisfies or replaces a gate. The
+consulted Oracle cannot give a gate’s fresh first judgment. If Oracle is
+unavailable for advice, proceed and report it; gates fail closed.
+
 ## Choose ownership, then bound the outcome
 
 - Root owns reviewed commits as known low-risk mechanical work. On accepting a

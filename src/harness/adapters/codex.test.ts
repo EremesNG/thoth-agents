@@ -80,7 +80,7 @@ describe('Codex adapter v0.3', () => {
   test('renders a compact Codex root coordinator', () => {
     const root = renderCodexRootInstructions();
 
-    expect(root.length).toBeLessThanOrEqual(9_000);
+    expect(root.length).toBeLessThanOrEqual(9_600);
     expect(root).toContain('Root:');
     expect(root).toContain('Delegate when worthwhile:');
     expect(root).toContain('<implementation-ownership>');
@@ -211,7 +211,7 @@ describe('Codex adapter v0.3', () => {
         .replace(/^<!-- thoth-agents:codex-root:start -->\n/, '')
         .replace(/\n<!-- thoth-agents:codex-root:end -->\n$/, ''),
     );
-    expect(root.length).toBeLessThanOrEqual(9_000);
+    expect(root.length).toBeLessThanOrEqual(9_600);
     for (const rule of [
       'v1 `wait_agent` with enabled/trusted hooks',
       '`agent` is a status-map key, not provenance',

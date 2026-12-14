@@ -212,7 +212,7 @@ describe('OpenCode v0.3 prompt boundaries', () => {
         expect(length, agent.name).toBeLessThanOrEqual(rootCap);
       } else {
         // Configured OpenCode prompts include the model profile and shared specialist rules.
-        expect(length, agent.name).toBeLessThan(5_400);
+        expect(length, agent.name).toBeLessThan(5_550);
       }
     }
   });

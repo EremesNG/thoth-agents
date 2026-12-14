@@ -413,6 +413,25 @@ describe('canonical workflow bundle contracts', () => {
     );
   });
 
+  test('bounds Oracle consults in implement guidance', () => {
+    const guidance = readFileSync(
+      'skills/thoth-sdd/references/phases/implement.md',
+      'utf8',
+    ).replace(/\s+/g, ' ');
+    expect(guidance).toMatch(
+      /hard or high-risk.*after orientation.*before the first substantive write.*stuck or changing approach/i,
+    );
+    expect(guidance).toContain(
+      'goal, current approach, anchored evidence, failed attempts and one decision question',
+    );
+    expect(guidance).toMatch(
+      /empirical failure or primary-source contradiction.*reconcile once.*native continuation.*fresh Oracle.*advice and conflicting evidence/i,
+    );
+    expect(guidance).toMatch(
+      /never satisfies or replaces a gate.*proceed and report.*gates fail closed/i,
+    );
+  });
+
   test('offers direct work and worthwhile delegation without weakening independent review', () => {
     const readGuidance = (path: string) =>
       readFileSync(`skills/thoth-sdd/${path}.md`, 'utf8').replace(/\s+/g, ' ');

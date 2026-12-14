@@ -42,7 +42,7 @@ export function sendSubagentQuestionMessage(
         },
       },
     },
-    { triggerTurn: true, deliverAs: 'followUp' },
+    { triggerTurn: true, deliverAs: 'steer' },
   );
 }
 

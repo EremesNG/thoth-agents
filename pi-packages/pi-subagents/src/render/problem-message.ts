@@ -32,7 +32,7 @@ export function sendSubagentProblemMessage(
       ].join('\n'),
       details: { task_id: taskId, wake_id: wakeId, report: preview },
     },
-    { triggerTurn: true, deliverAs: 'followUp' },
+    { triggerTurn: true, deliverAs: 'steer' },
   );
 }
 

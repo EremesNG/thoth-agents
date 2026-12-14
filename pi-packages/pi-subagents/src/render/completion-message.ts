@@ -185,7 +185,7 @@ export function sendSubagentCompletionMessage(
     },
     {
       triggerTurn: true,
-      deliverAs: 'followUp',
+      deliverAs: 'steer',
     },
   );
 }

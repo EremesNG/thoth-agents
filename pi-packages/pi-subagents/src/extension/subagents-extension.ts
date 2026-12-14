@@ -180,8 +180,22 @@ export default function subagentsExtension(pi: any): void {
   let rootRunActive = false;
   let notificationCtx: ExtensionContext | undefined;
   let cancelHistoryPruning: (() => Promise<void>) | undefined;
-  // Pi followUps cannot be selectively cancelled once queued during a turn.
+  // Pi steering cannot be selectively cancelled once queued, so hold entries
+  // until the next turn boundary and recheck them there, like queued user input.
   const notificationOutbox = new Set<() => void>();
+  const flushNotificationOutbox = () => {
+    for (const send of notificationOutbox) {
+      notificationOutbox.delete(send);
+      try {
+        send();
+      } catch (error) {
+        console.error(
+          '[pi-subagents] Failed to deliver parent notification:',
+          error,
+        );
+      }
+    }
+  };
   const deliverNotification = (send: () => void) => {
     // signal is live before our agent_start handler, unlike the event-owned flag.
     // Compaction/tree controllers are separate and do not appear in ctx.signal.
@@ -423,8 +437,12 @@ export default function subagentsExtension(pi: any): void {
 
   // turn_end carries final tool messages after every message_end interceptor.
   pi.on?.('turn_end', (event: any, ctx: ExtensionContext) => {
-    if (currentSessionId(ctx) === activeSessionId)
-      manager.confirmResultAcknowledgments(event.toolResults ?? []);
+    if (currentSessionId(ctx) !== activeSessionId) return;
+    manager.confirmResultAcknowledgments(event.toolResults ?? []);
+    // Steer after this turn's tool results, before the next LLM call. Failed or
+    // aborted turns keep holding until the run settles.
+    if (event.outcome === 'aborted' || event.outcome === 'error') return;
+    flushNotificationOutbox();
   });
 
   pi.on?.('agent_start', (_event: unknown, ctx: ExtensionContext) => {
@@ -439,7 +457,7 @@ export default function subagentsExtension(pi: any): void {
     ({ message }: MessageStartEvent, ctx: ExtensionContext) => {
       if (currentSessionId(ctx) !== activeSessionId) return;
       // Unlike agent_start, this identifies the actual custom message, including
-      // when Pi admits a follow-up in a run started by a different message.
+      // when Pi admits a queued message in a run started by a different message.
       if (
         message.role !== 'custom' ||
         message.customType !== SUBAGENT_PROBLEM_MESSAGE
@@ -461,17 +479,7 @@ export default function subagentsExtension(pi: any): void {
     for (const [taskId, wake] of problemWakes)
       if (wake.phase === 'handed-off' && wake.consuming)
         problemWakes.delete(taskId);
-    for (const send of notificationOutbox) {
-      notificationOutbox.delete(send);
-      try {
-        send();
-      } catch (error) {
-        console.error(
-          '[pi-subagents] Failed to deliver parent notification:',
-          error,
-        );
-      }
-    }
+    flushNotificationOutbox();
     rootRunActive = false;
   });
 

@@ -220,7 +220,7 @@ describe('problem notification outbox', () => {
       }
       expect(wakes()).toHaveLength(1);
       const [[wake, options]] = wakes();
-      expect(options).toEqual({ triggerTurn: true, deliverAs: 'followUp' });
+      expect(options).toEqual({ triggerTurn: true, deliverAs: 'steer' });
       expect(wake.content).toContain(id);
       expect(wake.content).toContain('Missing credential');
       expect(wake.content).toContain(
@@ -474,8 +474,8 @@ describe('parent notification outbox', () => {
         host.ctx,
       );
       await setImmediate();
-      await host.readResult(launched.task_ids[0]);
       const acknowledged = vi.spyOn(host.manager, 'isResultAcknowledged');
+      await host.readResult(launched.task_ids[0]);
       await host.settle();
       expect(
         acknowledged.mock.calls.map(([task]) => [task.attempt, task.result]),
@@ -855,7 +855,7 @@ describe('parent notification outbox', () => {
     }
   });
 
-  it('holds attention with followUp delivery and drops stale deadline, attempt, status or session', async () => {
+  it('holds attention with steer delivery and drops stale deadline, attempt, status or session', async () => {
     const host = await fixture();
     try {
       host.busy();
@@ -882,7 +882,7 @@ describe('parent notification outbox', () => {
       );
       expect(host.sendMessage.mock.calls[0][1]).toEqual({
         triggerTurn: true,
-        deliverAs: 'followUp',
+        deliverAs: 'steer',
       });
       await host.settle();
       expect(host.sendMessage).toHaveBeenCalledOnce();
@@ -1024,7 +1024,7 @@ describe('parent notification outbox', () => {
     }
   });
 
-  it('sends idle notifications immediately with the existing followUp contract', async () => {
+  it('sends idle notifications immediately with the steer contract', async () => {
     const host = await fixture();
     try {
       host.complete('done');
@@ -1034,8 +1034,7 @@ describe('parent notification outbox', () => {
       ).toEqual(['subagent-completion', 'subagent-question']);
       expect(
         host.sendMessage.mock.calls.every(
-          ([, options]) =>
-            options.triggerTurn && options.deliverAs === 'followUp',
+          ([, options]) => options.triggerTurn && options.deliverAs === 'steer',
         ),
       ).toBe(true);
       const request = host.manager.getTask('question')!.pending_questions![0];
@@ -1076,6 +1075,60 @@ describe('parent notification outbox', () => {
         'yes',
       );
       await answer;
+    } finally {
+      await host.emit('session_shutdown');
+    }
+  });
+
+  it('steers held notifications at the next completed turn boundary without waiting for settlement', async () => {
+    const host = await fixture();
+    try {
+      host.busy();
+      const answer = host.ask('question');
+      await Promise.resolve();
+      host.complete('first');
+      expect(host.sendMessage).not.toHaveBeenCalled();
+      await host.emit('turn_end', { outcome: 'completed', toolResults: [] });
+      expect(
+        host.sendMessage.mock.calls.map(([msg, options]) => [
+          msg.details.task.id,
+          options,
+        ]),
+      ).toEqual([
+        ['question', { triggerTurn: true, deliverAs: 'steer' }],
+        ['first', { triggerTurn: true, deliverAs: 'steer' }],
+      ]);
+      host.complete('second');
+      expect(host.sendMessage).toHaveBeenCalledTimes(2);
+      await host.emit('turn_end', { outcome: 'completed', toolResults: [] });
+      expect(host.sendMessage).toHaveBeenCalledTimes(3);
+      await host.settle();
+      expect(host.sendMessage).toHaveBeenCalledTimes(3);
+      const request = host.manager.getTask('question')!.pending_questions![0];
+      host.manager.replyToQuestion(
+        'parent',
+        'question',
+        request.request_id,
+        'yes',
+      );
+      await answer;
+    } finally {
+      await host.emit('session_shutdown');
+    }
+  });
+
+  it.each([
+    'aborted',
+    'error',
+  ])('keeps holding after an %s turn until the run settles', async (outcome) => {
+    const host = await fixture();
+    try {
+      host.busy();
+      host.complete('held');
+      await host.emit('turn_end', { outcome, toolResults: [] });
+      expect(host.sendMessage).not.toHaveBeenCalled();
+      await host.settle();
+      expect(host.sendMessage).toHaveBeenCalledOnce();
     } finally {
       await host.emit('session_shutdown');
     }
@@ -1126,7 +1179,11 @@ describe('parent notification outbox', () => {
       await answer;
       host.complete('running');
       await host.settle();
-      expect(host.sendMessage).toHaveBeenCalledTimes(1);
+      // The question was still pending at the turn boundary, so it was steered;
+      // the running read must not suppress the later completion.
+      expect(
+        host.sendMessage.mock.calls.map(([msg]) => msg.customType),
+      ).toEqual(['subagent-question', 'subagent-completion']);
     } finally {
       await host.emit('session_shutdown');
     }

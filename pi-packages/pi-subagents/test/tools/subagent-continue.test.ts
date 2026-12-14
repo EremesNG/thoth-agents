@@ -413,7 +413,7 @@ describe('subagent_continue tool', () => {
       expect(events).toEqual(['result', 'question']);
       expect(deliverQuestion).toHaveBeenCalledWith(
         expect.objectContaining({ customType: 'subagent-question' }),
-        { triggerTurn: true, deliverAs: 'followUp' },
+        { triggerTurn: true, deliverAs: 'steer' },
       );
       const result = await continued;
       expect(result.isError).not.toBe(true);

@@ -17,7 +17,7 @@ Requires Pi `>=1.5.0` and Node `>=22.19.0`; development SDK/TUI dependencies are
 - Project-scoped task history in a global SQLite data/cache location.
 - TUI history panel via `/subagents` or `ctrl+,` by default.
 - Task-to-background handoff via `ctrl+h` by default, configurable in `subagents.json`, or automatically on timeout attention.
-- Automatic background completion/failure notifications that start or queue a parent-orchestrator response; no polling is needed just to wait.
+- Automatic background completion/failure notifications that start or queue a parent-orchestrator response; no polling is needed just to wait. While the root is busy they are held and steered at its next completed turn boundary (after the current tool calls, before the next LLM call), like queued user input, instead of waiting for the whole run to finish. Notifications already handled at that boundary (result read through `subagent_result`, question answered through `subagent_reply`, stale attention) are dropped; aborted or failed turns keep holding until the run settles.
 - TUI execution rendering can expand/collapse tool and rendered component output with `ctrl+o`, show/hide assistant thinking blocks with `ctrl+t`, and display queued/consumed steering messages in the owning task detail timeline.
 - Named model profiles via `/subagents-model` and definition tool editor via `/subagents-tools`, both on pi-core's shared list-editor shell.
 - Per-agent/default model and thinking-effort configuration.
@@ -744,7 +744,7 @@ Behavior:
 
 Launch and continuation prompts show the execution window's start, current deadline, and hard ceiling as ISO 8601 timestamps, plus approximate minutes remaining. This applies to inline and process-hosted children. Model fallback shares the existing window; `subagent_continue` starts a fresh one.
 
-Before the current deadline, the root receives one automated `subagent-attention` follow-up with remaining time, extensions used/remaining, recent progress/checkpoint updates, and a partial output preview tail. Blocking task-mode runs/continuations in the same parent session are automatically handed off to background before attention delivery, returning control to the parent without `ctrl+h`. Held notices are dropped if the attempt or deadline is no longer current. Like other subagent notifications, attention is child input, not user authorization.
+Before the current deadline, the root receives one automated `subagent-attention` notification with remaining time, extensions used/remaining, recent progress/checkpoint updates, and a partial output preview tail. Blocking task-mode runs/continuations in the same parent session are automatically handed off to background before attention delivery, returning control to the parent without `ctrl+h`. Held notices are dropped if the attempt or deadline is no longer current. Like other subagent notifications, attention is child input, not user authorization.
 
 For background runs, a best-effort checkpoint steering request gives the child approximate minutes elapsed and remaining. It asks the child to report done/pending work and touched files through `notify_orchestrator({ message: "..." })`, then continue working. The request is sent only when `notify_orchestrator` is verified for the current attempt. Enqueue does not prove consumption or that a checkpoint arrived.
 
@@ -817,7 +817,7 @@ Live-message requirements, visibility, and lifecycle:
 
 Only the exact originating parent Pi session may reply. `request_id` may be omitted only when that task has exactly one pending question. Unknown tasks, unknown/stale requests, ambiguous replies, unavailable caller identity, foreign sessions, and empty replies return clear errors without consuming a question. A successful reply resolves that child tool call with the reply text; it is not a steering message or a new child session.
 
-Questions arrive as automated `subagent-question` messages with task id, agent, UUID request id, and question text. They trigger a parent turn using follow-up delivery, like completion notifications. They are subagent input, **not user messages or user authorization**. The orchestrator may ask the human a material decision with its own user-question tool before answering through `subagent_reply`.
+Questions arrive as automated `subagent-question` messages with task id, agent, UUID request id, and question text. They trigger a parent turn, or are steered at the busy root's next turn boundary, like completion notifications. They are subagent input, **not user messages or user authorization**. The orchestrator may ask the human a material decision with its own user-question tool before answering through `subagent_reply`.
 
 ## Tools exposed only to selected children
 
@@ -843,8 +843,8 @@ notify_orchestrator({ message: "The required fixture is missing.", kind: "proble
 
 - Injected for every child when `enable_notify_orchestrator` is true (default), unless denied by `disallowed_tools`, independently of `enable_ask_orchestrator` and the tool selection form. Oracle can notify while ask remains denied.
 - `kind` is optional. Omit it or use `"progress"` for routine updates and checkpoints. Progress does not send a parent message or trigger a root turn. The latest five `progress_updates` are available in task details, status/list tools and timeout context.
-- Use `kind: "problem"` for task or environment problems such as a missing file, broken credential, or silently failing tool. It records the report like progress and requests a root turn via a `subagent-problem` follow-up that identifies the task and marks the report as child input, not a user instruction or authorization. Neither kind waits for a reply; keep working where possible.
-- If the root is busy, the follow-up waits for it to settle. Repeats of the pending report collapse, and each session/task has at most one pending wake through the root turn that consumes it. Stale or foreign reports are dropped before handoff to Pi; after handoff there is no recall guarantee.
+- Use `kind: "problem"` for task or environment problems such as a missing file, broken credential, or silently failing tool. It records the report like progress and requests a root turn via a `subagent-problem` notification that identifies the task and marks the report as child input, not a user instruction or authorization. Neither kind waits for a reply; keep working where possible.
+- If the root is busy, the notification waits for its next completed turn boundary (or settlement after an aborted or failed turn). Repeats of the pending report collapse, and each session/task has at most one pending wake through the root turn that consumes it. Stale or foreign reports are dropped before handoff to Pi; after handoff there is no recall guarantee.
 - Like ask, notify is child-only and `model-only`: codemode scripts cannot invoke it. `ask_orchestrator` still takes only `{ message }` and carries blocking questions.
 
 ## Commands and shortcuts

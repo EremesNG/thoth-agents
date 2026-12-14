@@ -326,7 +326,7 @@ describe('completion message render', () => {
     expect(sendMessage.mock.calls[0][0].content).toContain('subtask_notify_1');
     expect(sendMessage.mock.calls[0][1]).toEqual({
       triggerTurn: true,
-      deliverAs: 'followUp',
+      deliverAs: 'steer',
     });
   });
 

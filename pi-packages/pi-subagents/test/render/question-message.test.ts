@@ -96,7 +96,7 @@ describe('question message render and delivery', () => {
     expect(payload.content).toContain(question.request_id);
     expect(payload.content).toContain(question.message);
     expect(payload.content).toContain('subagent_reply');
-    expect(options).toEqual({ triggerTurn: true, deliverAs: 'followUp' });
+    expect(options).toEqual({ triggerTurn: true, deliverAs: 'steer' });
     expect(options).toEqual(sendMessage.mock.calls[1]![1]);
   });
 

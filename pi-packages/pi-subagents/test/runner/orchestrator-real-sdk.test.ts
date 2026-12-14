@@ -168,7 +168,7 @@ it.each([
         expect(notification.details.task_id).toBe(taskId);
         expect(delivery).toEqual({
           triggerTurn: true,
-          deliverAs: 'followUp',
+          deliverAs: 'steer',
         });
         requestIds.add(notification.details.request_id);
         const reply = await tools.get('subagent_reply').execute(
@@ -284,7 +284,7 @@ it('answers repeated injected real-SDK questions through subagent_reply in the s
       const [notification, delivery] = pi.sendMessage.mock.calls[index]!;
       expect(notification.customType).toBe('subagent-question');
       expect(notification.details.task_id).toBe(id);
-      expect(delivery).toEqual({ triggerTurn: true, deliverAs: 'followUp' });
+      expect(delivery).toEqual({ triggerTurn: true, deliverAs: 'steer' });
       expect(manager.getTask(id)?.status).toBe('running');
       expect(childReplies).toHaveLength(index);
       const result = await tools.get('subagent_reply').execute(

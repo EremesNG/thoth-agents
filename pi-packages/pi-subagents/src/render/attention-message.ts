@@ -33,7 +33,7 @@ export function sendSubagentAttentionMessage(
         full_result: content,
       },
     },
-    { triggerTurn: true, deliverAs: 'followUp' },
+    { triggerTurn: true, deliverAs: 'steer' },
   );
 }
 

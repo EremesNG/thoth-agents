@@ -733,7 +733,7 @@ describe('subagent_run tool', () => {
       expect(events.indexOf('result')).toBeLessThan(events.indexOf('question'));
       expect(deliverQuestion).toHaveBeenCalledWith(
         expect.objectContaining({ customType: 'subagent-question' }),
-        { triggerTurn: true, deliverAs: 'followUp' },
+        { triggerTurn: true, deliverAs: 'steer' },
       );
       expect(reviewerReturned).toBe(peer !== 'other-session');
       if (peer !== 'other-session') {

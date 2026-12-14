@@ -208,7 +208,7 @@ Every root MUST present the specialist roster with positive and negative trigger
 
 - **GIVEN** a request needing a library's current API facts and a known one-file fix
 - **WHEN** the root shapes work
-- **THEN** it may delegate the external research to `explorer`, may apply the fix itself, and no `librarian` role is offered 
+- **THEN** it may delegate the external research to `explorer`, may apply the fix itself, and no `librarian` role is offered
 
 ### Requirement: Use the strongest truthful native role selector
 
@@ -438,7 +438,7 @@ When root delegates implementation, it MUST route by where the difficulty lies, 
 
 - **GIVEN** a delegated timeline fix where the component clamps on screen and a small existing domain rule defines the allowed range, and separately a game feature with a sizeable sprite/animation set and an independent sizeable movement mechanic
 - **WHEN** root shapes the delegated work
-- **THEN** the timeline fix goes to one owner chosen by its decisive difficulty without a forced split, the game feature is split at an agreed interface between `designer` and `worker`, and an unexplained login hang is located before any implementer is chosen 
+- **THEN** the timeline fix goes to one owner chosen by its decisive difficulty without a forced split, the game feature is split at an agreed interface between `designer` and `worker`, and an unexplained login hang is located before any implementer is chosen
 
 ### Requirement: Root-optimized handoffs and concise output style
 
@@ -528,4 +528,14 @@ Oracle instructions on every harness MUST treat evidence reported by root or the
 
 - **GIVEN** a final-verification assignment whose record reports a passing focused test for an R-n risk
 - **WHEN** the Oracle judges that risk
-- **THEN** it reruns or inspects that decisive check itself before PASS, and an unrelated style issue it notices is reported as a nonblocking caution 
+- **THEN** it reruns or inspects that decisive check itself before PASS, and an unrelated style issue it notices is reported as a nonblocking caution
+
+### Requirement: Oracle consults return advice, not approval
+
+Oracle instructions on every harness MUST state that a consult answers the decision question first with a recommendation, the decisive risks and what evidence would change it, as compact markdown without a `thoth-result` envelope, and that consult advice never approves; gate instructions, the envelope schema, citation limits and retry bounds stay unchanged.
+
+#### Scenario: Oracle consults return advice, not approval
+
+- **GIVEN** an Oracle consult asking which of two approaches to take
+- **WHEN** the Oracle answers
+- **THEN** it leads with a recommendation, decisive risks and what would change it, and emits no gate envelope 

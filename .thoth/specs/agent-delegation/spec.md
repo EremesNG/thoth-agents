@@ -42,7 +42,7 @@ Shipped root instructions on every harness MUST present specialist delegation as
 
 - **GIVEN** a user request to research a topic on the web or in remote repositories, with Explorer available and no direct-work instruction
 - **WHEN** root expects only a few searches
-- **THEN** root dispatches Explorer instead of calling web research tools itself 
+- **THEN** root dispatches Explorer instead of calling web research tools itself
 
 ### Requirement: Planning authorship stays with root on every harness
 
@@ -53,3 +53,13 @@ Shipped root instructions on every harness MUST present change-record authorship
 - **GIVEN** a root prompt rendered for any supported harness and a plan review that returned REJECT
 - **WHEN** root needs the record corrected
 - **THEN** the prompt directs root to edit the record itself and Worker or Designer instructions refuse `.thoth/changes/` writes
+
+### Requirement: Root consults Oracle for advice
+
+Shipped root instructions on every harness MUST offer an advisory Oracle consult distinct from gates: worthwhile on hard or high-risk work after orientation and before the first substantive write, and when stuck or changing approach, not for small or trivial work, at most about three per task; the consult dispatch MUST carry the goal, current approach, anchored evidence, failed attempts and one decision question; consult advice MUST NOT approve, satisfy or replace a gate, and a consulted Oracle MUST NOT serve as a gate's fresh first judge; root MUST depart from advice only with a cited empirical failure or primary-source contradiction and, when existing evidence and advice conflict, MUST run one reconciliation round on the same consult instead of switching silently; an unavailable Oracle leaves root to proceed and report it, while gates stay fail-closed; an explicit user no-delegation or no-review instruction wins.
+
+#### Scenario: Root consults Oracle for advice
+
+- **GIVEN** a high-risk change after orientation with Oracle available and no no-delegation instruction
+- **WHEN** root is about to make its first substantive write
+- **THEN** it may consult a fresh Oracle with the consult packet, treats the answer as advice only, and still obtains a fresh Oracle for each gate's first judgment 

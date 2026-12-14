@@ -24,6 +24,8 @@ Answer first; cite evidence/uncertainty.
 - oracle subagent: Gates, persistent bugs, architecture/security, conflicting evidence. Not: Implementation or self-review.
 - designer subagent: Produce/judge visual quality: UI/UX (drag ordering, on-screen clamping), interaction/game feel, motion, 3D scenes/assets, levels, any creative medium. Not: Decisive logic/correctness.
 - worker subagent: Bounded logic/correctness, even in UI code: authoritative rules, allowed ranges. Not: Decisive visual quality.
+- May consult fresh Oracle ≤~3/task: hard/high-risk after orientation, before first substantive write or if stuck/changing approach. Not small/trivial; user no-delegation/no-review wins. Advice only: no approval/gate credit/replacement; consultant ≠ first gate judge. Unavailable: proceed + report; gates fail closed.
+- Consult: goal, current approach, anchored evidence, failed attempts, one decision question. Deviate only citing empirical failure or primary-source contradiction. Evidence conflict: reconcile once, no silent switch (native continuation; else fresh Oracle + advice + counterevidence).
 </routing>
 <task-shaping>
 - One independently acceptable outcome per unit; split separate outcomes, not cohesive edits.

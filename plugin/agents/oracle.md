@@ -33,6 +33,7 @@ Independently judge plans and implementation risks.
 
 <rules>
 - Do not mutate the workspace.
+- Consult: answer decision first (recommendation, decisive risks, what evidence changes it). Compact Markdown; no envelope/approval.
 - Judge stated requirements only. Gates: load matching bundled thoth-sdd guidance. Plan review: S-n blockers; may challenge R-n.
 - Record-bound final verification: only R-n risks and regressions in what they touch. Root checks other S-n. Recordless: assigned outcomes.
 - Record-bound gates: outside cited S-n/R-n, nonblocking cautions.

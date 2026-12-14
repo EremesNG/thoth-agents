@@ -304,7 +304,19 @@ diff. Writers never approve their own work.
 | Explorer | Oracle |
 | :---: | :---: |
 | <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
-| **Finds the relevant evidence.** Uses the repository for project-owned facts and external sources for third-party or current API facts, distinguishing official guidance from community examples. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it, rerunning or inspecting the decisive checks instead of trusting reported results. |
+| **Finds the relevant evidence.** Uses the repository for project-owned facts and external sources for third-party or current API facts, distinguishing official guidance from community examples. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it, rerunning or inspecting the decisive checks instead of trusting reported results. Also gives advisory second opinions on hard decisions. |
+
+The Oracle works in two modes. A **gate** (plan review or final verification)
+returns a validated verdict and is the only way to approve. A **consult** is
+advice only: the Orchestrator asks it on hard or high-risk work before the first
+substantive change, or when stuck or changing approach, at most about three
+times per task. Each consult sends the goal, current approach, evidence, failed
+attempts, and one decision question; the Oracle answers with a recommendation,
+the decisive risks, and what would change its mind. The Orchestrator follows the
+advice unless a test or primary source contradicts it, and settles a conflict
+with one reconciliation round instead of switching silently. A consult never
+replaces a gate, and if the Oracle is unavailable the work continues and the
+Orchestrator says so.
 
 ### Design and implementation
 
@@ -393,9 +405,12 @@ Other harnesses use their own model configuration and capability rules. In
 Claude Code, Explorer defaults to `sonnet` with `medium` effort.
 
 When choosing role models, give the Oracle a model from a different family than
-the Orchestrator so independent review does not share the writer's blind spots;
-give Designer a vision-capable model that is strong at visual output (frontend,
-3D, assets); and give Worker a cost-effective model, which does not need vision.
+the Orchestrator so independent review does not share the writer's blind spots,
+and at least as capable as the models it judges or advises: a weaker reviewer
+misses what a stronger writer gets wrong (thoth-agents does not check this for
+you). Give Designer a vision-capable model that is strong at visual output
+(frontend, 3D, assets), and give Worker a cost-effective model, which does not
+need vision.
 
 In OpenCode, `/subagents-tools` edits global/project allow/ask/deny overrides for
 the four specialists, independently of model profiles. Project rules layer on

@@ -64,7 +64,7 @@ authorization.
 
 Tests: `src/harness/core/agent-pack.test.ts`,
 `src/harness/core/agent-routing.test.ts`, and `src/agents/prompt-rendering.test.ts`.
-The rendering tests cap each root at 9,000 characters, including the Codex hook
+The rendering tests cap each root at 9,600 characters, including the Codex hook
 payload.
 
 ## Oracle gate results and ordinary returns
@@ -78,9 +78,26 @@ Recordless verification does not require citations. The Oracle treats evidence
 reported by root or the writer as claims and reruns or inspects the decisive
 checks itself, preferring focused checks over full suites.
 
+Besides gates, root may ask the Oracle for an advisory consult: on hard or
+high-risk work after orientation and before the first substantive write, and
+when stuck or changing approach; not for small or trivial work, and about three
+consults per task at most. The consult carries the goal, current approach,
+anchored evidence, failed attempts, and one decision question, because the
+Oracle does not see root's transcript. The Oracle answers with a recommendation,
+the decisive risks, and what evidence would change it, without an envelope.
+Consult advice never approves, never satisfies or replaces a gate, and a
+consulted Oracle is not a gate's fresh first judge. Root departs from advice
+only with a cited empirical failure or primary-source contradiction; when
+existing evidence and advice conflict, it runs one reconciliation round on the
+same consult instead of switching silently. An unavailable Oracle leaves root to
+proceed and report it; gates stay fail-closed. Owners: root rules in
+`src/harness/core/agent-pack.ts`, Oracle rules in `src/agents/prompt-sections.ts`,
+and the fuller protocol in `skills/thoth-sdd/references/phases/implement.md`.
+
 Model independence is a configuration choice, not enforced: assign the Oracle a
 model from a different family than root, because agents grading their own or
-similar output tend to be lenient. Designer benefits from a vision-capable model
+similar output tend to be lenient, and at least as capable as the models it
+judges or advises; no runtime check compares model strength. Designer benefits from a vision-capable model
 strong at visual output; Worker can use a cost-effective model without vision.
 
 Only Oracle plan-review and final-verification assignments return schema-versioned

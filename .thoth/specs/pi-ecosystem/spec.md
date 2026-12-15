@@ -974,4 +974,14 @@ The `@thoth-agents/pi-image-gen` package, an attributed Apache-2.0 fork of upstr
 
 - **GIVEN** a session with a user message, an assistant reply and a `bash` tool call from yesterday, reloaded today with timestamps enabled
 - **WHEN** the chat history renders
-- **THEN** each element shows `YYYY-MM-DD HH:MM:SS` from its session entry, a new message sent now shows `HH:MM:SS`, and disabling the toggle removes every timestamp 
+- **THEN** each element shows `YYYY-MM-DD HH:MM:SS` from its session entry, a new message sent now shows `HH:MM:SS`, and disabling the toggle removes every timestamp
+
+### Requirement: Optional fullscreen sticky user prompt
+
+The optional sticky prompt MUST follow the user turn at the top of fullscreen scrollback and jump visually to that prompt without taking the layout root or changing the session.
+
+#### Scenario: Optional fullscreen sticky user prompt
+
+- **GIVEN** a supported chat with or without sidebar
+- **WHEN** scrolling away from the bottom past a prompt start
+- **THEN** one clickable contextual line follows that turn and disappears at its start or the live bottom

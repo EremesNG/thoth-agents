@@ -5,6 +5,12 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-15
+
+### Changed
+
+- Deliver background notifications to a busy parent after its current tool calls, before the next model request. Skip notices already handled or no longer relevant.
+
 ## [0.20.0] - 2026-12-12
 
 ### Added

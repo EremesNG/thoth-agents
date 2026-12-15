@@ -1,6 +1,6 @@
 {
   "name": "@thoth-agents/pi-sticky-prompt",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Show a clickable user prompt above Pi fullscreen scrollback.",
   "license": "MIT",
   "type": "module",

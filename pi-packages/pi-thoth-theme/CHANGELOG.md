@@ -4,6 +4,12 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-15
+
+### Added
+
+- Show prompt-cache age with color thresholds based on the request provider. Override estimated lifetimes per provider with `providerTtlMinutes`.
+
 ## [0.11.0] - 2026-12-12
 
 ### Added

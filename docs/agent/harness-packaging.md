@@ -113,9 +113,9 @@
   materializes the four specialists for the separate
   `@thoth-agents/pi-subagents` runtime from
   `npm:@thoth-agents/pi-subagents@>=0.3.0`.
-  The root package and all thirteen `pi-packages/*` members declare Pi SDK peers
-  `>=1.5.0`, pin development SDK/TUI dependencies to `1.9.0`, and require Node
-  `>=22.19.0`. Features requiring APIs above this Pi floor must be runtime-guarded.
+  The root package and `pi-packages/*` members declare package-specific Pi SDK
+  peers, pin development SDK/TUI dependencies to `1.9.0`, and require Node
+  `>=22.19.0`. Guard features requiring APIs above each package's Pi floor.
   The workspace `@thoth-agents/pi-core` (`pi-packages/pi-core`) is a library of
   typed, versioned `pi.events` channels, session-state publish/request/subscribe
   helpers, the Render KIT contract/registry, the discoverable Work panel v2
@@ -547,6 +547,15 @@ discovery, so mixed versions hide incompatible sections regardless of load order
 Subagent state is v2; background state, usage, requests and Render KIT remain v1. See
 [the provider and discovery API](../../pi-packages/pi-core/README.md#work-panel-v2).
 
+## Pi sticky prompt
+
+[pi-sticky-prompt](../../pi-packages/pi-sticky-prompt/README.md) is a manual-only
+selective MIT fork of pi-prompt-jump. It follows the user turn at the top of
+fullscreen scrollback and jumps without changing the branch. Keep the frame
+and click hooks independent of sidebar layout ownership. Verify with
+`pnpm --filter @thoth-agents/pi-sticky-prompt run test` and the built bundle
+checks, including the upstream notice in `LICENSE`.
+
 ## Pi sidebar and UI coordination
 
 `@thoth-agents/pi-sidebar` mounts only in interactive TUI sessions and never
@@ -929,7 +938,7 @@ npm view @thoth-agents/<pkg> version
 
 Order: pi-core, pi-subagents, pi-questions-user, pi-todo, pi-antigravity-bridge,
 pi-background-tasks, pi-claude-bridge, pi-askcodex, pi-openai-fast, pi-thoth-theme,
-pi-sidebar, pi-contained-shell, pi-junie-bridge, pi-image-gen.
+pi-sidebar, pi-contained-shell, pi-junie-bridge, pi-image-gen, pi-sticky-prompt.
 
 The contained-shell package starts at 0.1.0 and follows the same manual first
 publish and trusted-publisher setup. Installer-managed npm setup cannot complete

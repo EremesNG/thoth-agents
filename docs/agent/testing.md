@@ -320,10 +320,10 @@ separate, consented check.
 `.github/workflows/ci.yml` keeps all checks in one workflow for the Release gate.
 Every job checks out the repository and uses `.github/actions/setup/action.yml`:
 Node `22.19`, pnpm `11.2.2`, Bun `1.3.14`, cached pnpm store and frozen installation.
-The root install includes all eleven `pi-packages/*` members and
+The root install includes all `pi-packages/*` members and
 `opencode-packages/opencode-multi-codex`. The parallel graph has 20 job instances:
 
-- `static` on Linux: `pnpm run check:ci`, `pnpm run typecheck`, all twelve package
+- `static` on Linux: `pnpm run check:ci`, `pnpm run typecheck`, all package
   typechecks (Linux only), and the PR-only version-bump warning.
 - `root-tests`: three Linux shards of `pnpm exec vitest run --shard=i/3`, covering
   both unit and eval projects without changing eval isolation. Every shard checks
@@ -335,7 +335,7 @@ The root install includes all eleven `pi-packages/*` members and
   its two-minute timeout.
 - `packages-linux` and `packages-windows`: six lanes per OS, grouped as background;
   subagents; Claude; Antigravity + OpenAI fast; AskCodex + theme; and core + todo +
-  questions + sidebar + OpenCode multi-codex. Each package has a separate
+  questions + sidebar + sticky prompt + image generation + OpenCode multi-codex. Each package has a separate
   `!cancelled()`-guarded step so failures do not hide later packages. Every package
   runs `test`, except Claude runs offline `test:unit` (never its live `test`).
   OpenCode multi-codex also builds on both OSes.

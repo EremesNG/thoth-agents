@@ -296,6 +296,15 @@ The CLI installs and verifies these Pi packages in order:
     containment of `bash` and `powershell`, including pipeline descendants. It
     preserves the tool names and theme renderers and is a no-op on other platforms.
 
+For a clickable prompt at the top of fullscreen scrollback, try the optional
+[sticky prompt](../pi-packages/pi-sticky-prompt/README.md). The installer does
+not add it. From a checkout with workspace dependencies installed, run:
+
+```sh
+pnpm --filter @thoth-agents/pi-sticky-prompt build
+pi -e ./pi-packages/pi-sticky-prompt/dist/index.ts
+```
+
 The [sidebar](../pi-packages/pi-sidebar/README.md) starts in auto mode with
 Session, Workspace, Cost and discovered work-source panels, with themed
 headers, static Agents/Background status-icon counts with zero counts omitted

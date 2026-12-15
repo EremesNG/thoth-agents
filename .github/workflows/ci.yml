@@ -65,6 +65,8 @@ jobs:
         run: pnpm --filter @thoth-agents/pi-thoth-theme run typecheck
       - name: Typecheck pi-sidebar
         run: pnpm --filter @thoth-agents/pi-sidebar run typecheck
+      - name: Typecheck pi-sticky-prompt
+        run: pnpm --filter @thoth-agents/pi-sticky-prompt run typecheck
       - name: Typecheck pi-claude-bridge
         run: pnpm --filter @thoth-agents/pi-claude-bridge run typecheck
       - name: Typecheck opencode-multi-codex
@@ -166,6 +168,9 @@ jobs:
       - name: Test pi-sidebar
         if: ${{ !cancelled() && matrix.lane == 'utilities' }}
         run: pnpm --filter @thoth-agents/pi-sidebar run test
+      - name: Test pi-sticky-prompt
+        if: ${{ !cancelled() && matrix.lane == 'utilities' }}
+        run: pnpm --filter @thoth-agents/pi-sticky-prompt run test
       - name: Test opencode-multi-codex
         if: ${{ !cancelled() && matrix.lane == 'utilities' }}
         run: pnpm --filter @thoth-agents/opencode-multi-codex run test
@@ -227,6 +232,9 @@ jobs:
       - name: Test pi-sidebar
         if: ${{ !cancelled() && matrix.lane == 'utilities' }}
         run: pnpm --filter @thoth-agents/pi-sidebar run test --retry=2
+      - name: Test pi-sticky-prompt
+        if: ${{ !cancelled() && matrix.lane == 'utilities' }}
+        run: pnpm --filter @thoth-agents/pi-sticky-prompt run test --retry=2
       - name: Test opencode-multi-codex
         if: ${{ !cancelled() && matrix.lane == 'utilities' }}
         run: pnpm --filter @thoth-agents/opencode-multi-codex run test --retry=2

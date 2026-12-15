@@ -86,6 +86,10 @@ const packages = {
   },
   'pi-thoth-theme': { event: 'session_start' },
   'pi-sidebar': { command: 'sidebar', event: 'session_start' },
+  'pi-sticky-prompt': {
+    event: 'session_start',
+    assets: ['LICENSE', 'README.md', 'CHANGELOG.md'],
+  },
 };
 const hostPackages = ['pi-coding-agent', 'pi-agent-core', 'pi-ai', 'pi-tui'];
 
@@ -409,6 +413,17 @@ test(
           `${name}: packed bundle activates without sibling SDK copies`,
           async () => {
             const installed = copyPackedPackage(name, install);
+            if (name === 'pi-sticky-prompt') {
+              const license = readFileSync(join(installed, 'LICENSE'), 'utf8');
+              assert.match(
+                license,
+                /Copyright \(c\) 2026 Prompt Jump contributors/,
+              );
+              assert.match(
+                license,
+                /Permission is hereby granted, free of charge/,
+              );
+            }
             assert.ok(
               !existsSync(join(install, 'node_modules/@earendil-works')),
             );

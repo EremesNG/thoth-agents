@@ -163,7 +163,7 @@ API keys and the newer ChatGPT token-sharing flow are not supported.
 ### Optional Pi extensions (manual install)
 
 The installer does **not** install or manage the Claude/Antigravity/Junie bridges,
-pi-openai-fast, pi-image-gen, or pi-askcodex. Install only those you want, then restart Pi:
+pi-openai-fast, pi-image-gen, pi-sticky-prompt, or pi-askcodex. Install only those you want, then restart Pi:
 
 ```bash
 pi install npm:@thoth-agents/pi-claude-bridge
@@ -176,6 +176,10 @@ pi install npm:@thoth-agents/pi-askcodex
 `pi-askcodex` adds the `codex__ask` delegation tool, not a model provider, and
 requires Codex Desktop with a working Codex login. See its
 [package guide](pi-packages/pi-askcodex/README.md) for requirements and approvals.
+
+[pi-sticky-prompt](pi-packages/pi-sticky-prompt/README.md) shows a clickable user
+prompt at the top of fullscreen scrollback. Follow its local build and `pi -e`
+instructions to try it for one session, with or without the sidebar.
 
 `pi-image-gen` adds generation tools and a standalone MCP executable. It is a
 fork of abhishek944's [pi-image-gen](https://github.com/abhishek944/astack/tree/main/packages/pi-image-gen).
@@ -195,7 +199,7 @@ and logged in with a JetBrains Account; `/junie models` refreshes its catalog an
 
 ### Pi package inventory
 
-The fourteen first-party `@thoth-agents/pi-*` packages are:
+The first-party `@thoth-agents/pi-*` packages are:
 
 | Package | Setup |
 | --- | --- |
@@ -210,6 +214,7 @@ The fourteen first-party `@thoth-agents/pi-*` packages are:
 | [`@thoth-agents/pi-openai-fast`](pi-packages/pi-openai-fast/README.md) | Optional/manual |
 | [`@thoth-agents/pi-questions-user`](pi-packages/pi-questions-user/README.md) | Installer-managed |
 | [`@thoth-agents/pi-sidebar`](pi-packages/pi-sidebar/README.md) | Installer-managed |
+| [`@thoth-agents/pi-sticky-prompt`](pi-packages/pi-sticky-prompt/README.md) | Optional/manual |
 | [`@thoth-agents/pi-subagents`](pi-packages/pi-subagents/README.md) | Installer-managed |
 | [`@thoth-agents/pi-thoth-theme`](pi-packages/pi-thoth-theme/README.md) | Installer-managed |
 | [`@thoth-agents/pi-todo`](pi-packages/pi-todo/README.md) | Installer-managed |

@@ -26,7 +26,7 @@ For Pi, the installer MUST invoke the canonical `skills` CLI with the concrete `
 
 - **GIVEN** a user-scope Pi install whose `PI_CODING_AGENT_DIR` differs from the skills CLI destination, or a project-scope Pi install
 - **WHEN** the external skills are installed
-- **THEN** the user-scope install fails or returns an explicit manual action without claiming discovery, and the project-scope install runs without `--global` in the project root and verifies the project destination 
+- **THEN** the user-scope install fails or returns an explicit manual action without claiming discovery, and the project-scope install runs without `--global` in the project root and verifies the project destination
 
 ### Requirement: Keep SDD runtime independent of the CLI
 
@@ -40,13 +40,13 @@ Installation MAY invoke Pi, npm, the skills CLI, and provider setup, but after i
 
 ### Requirement: Preserve harness-native discovery
 
-Pi MUST discover the five thoth-owned workflow skills directly from the installed `thoth-agents` package manifest. Pi MUST discover exactly four package-owned specialist definitions (explorer, oracle, designer, worker) from the install scope's agent directory: Pi's global agent directory in user scope, `<root>/.pi/agents` in project scope. Exception: a thoth-owned librarian whose retirement is deferred by a noncanonical global Explorer shadow stays discoverable until it is retired, after which exactly four remain. Setup MUST remove only provably attributable legacy copied skill duplicates and a thoth-owned retired librarian definition. That removal is deferred with a diagnostic while a noncanonical global Explorer shadows the owned one, until its tools are merged into Explorer. Setup MUST install the four external skills from their canonical repositories, and MUST remain independent of CLI/network access during SDD execution. The extension MUST inject exactly one adaptive-root contract without a duplicate `APPEND_SYSTEM.md` block. Unowned canonical conflicts MUST be preserved and reported. A successful user-scope update MUST remove the attributable legacy root block and duplicate owned-skill copies while leaving unrelated operator content unchanged; project scope MUST NOT modify global legacy content. Diagnosis MUST report each layer independently without inferring the last-complete ledger, and MUST return a bounded repair or manual action without falling through to another harness. The packed package MUST contain only thoth-owned extension, agent, prompt, skill and diagnostic assets referencing external runtimes by pinned source. Pi discovery rules MUST NOT change OpenCode, Codex and Claude Code flows.
+Pi MUST discover the six thoth-owned workflow skills directly from the installed `thoth-agents` package manifest. Pi MUST discover exactly four package-owned specialist definitions (explorer, oracle, designer, worker) from the install scope's agent directory: Pi's global agent directory in user scope, `<root>/.pi/agents` in project scope. Exception: a thoth-owned librarian whose retirement is deferred by a noncanonical global Explorer shadow stays discoverable until it is retired, after which exactly four remain. Setup MUST remove only provably attributable legacy copied skill duplicates and a thoth-owned retired librarian definition. That removal is deferred with a diagnostic while a noncanonical global Explorer shadows the owned one, until its tools are merged into Explorer. Setup MUST install the four external skills from their canonical repositories, and MUST remain independent of CLI/network access during SDD execution. The extension MUST inject exactly one adaptive-root contract without a duplicate `APPEND_SYSTEM.md` block. Unowned canonical conflicts MUST be preserved and reported. A successful user-scope update MUST remove the attributable legacy root block and duplicate owned-skill copies while leaving unrelated operator content unchanged; project scope MUST NOT modify global legacy content. Diagnosis MUST report each layer independently without inferring the last-complete ledger, and MUST return a bounded repair or manual action without falling through to another harness. The packed package MUST contain only thoth-owned extension, agent, prompt, skill and diagnostic assets referencing external runtimes by pinned source. Pi discovery rules MUST NOT change OpenCode, Codex and Claude Code flows.
 
 #### Scenario: Preserve harness-native discovery
 
-- **GIVEN** a complete Pi setup from the prior release with a thoth-owned unedited `thoth-librarian.md` and no unowned canonical conflict or Explorer shadow
-- **WHEN** a user-scope Update succeeds, or a project-scope install completes in `<root>`
-- **THEN** exactly four package-owned specialist definitions are discoverable from that scope's agent directory, the user-scope update retires the owned librarian after merging its tools into Explorer, and the project-scope install leaves global definitions unchanged 
+- **GIVEN** a built distribution
+- **WHEN** Pi discovers the manifest skills
+- **THEN** all six owned skills including final-verifier are available once without changing specialist counts
 
 ### Requirement: Leave QA tooling to the project
 
@@ -62,4 +62,4 @@ Project-scope installs MUST install the four mandatory external skills with `npx
 
 - **GIVEN** a project-scope install for Claude Code, OpenCode or Pi
 - **WHEN** mandatory skills are installed
-- **THEN** `npx skills add` runs in the project root without `--global` and verification checks the project skill destinations 
+- **THEN** `npx skills add` runs in the project root without `--global` and verification checks the project skill destinations

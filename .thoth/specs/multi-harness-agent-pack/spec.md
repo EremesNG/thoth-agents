@@ -14,13 +14,13 @@ The system MUST support OpenCode, Codex, Claude Code, and Pi; OpenCode MUST rema
 
 ### Requirement: Preserve the five-role contract
 
-The native Pi package MUST derive one ambient orchestrator root and the four explorer, oracle, designer, and worker specialists from the canonical role contracts, MUST NOT create an orchestrator child definition, and MUST preserve role prompts, model/effort metadata where Pi supports them (including max through @thoth-agents/pi-subagents effort), memory envelopes, ownership, and return contracts. The retired quick/deep writer tier and the retired librarian role MUST NOT remain an active role or alias. Root lifecycle injection MUST provide exactly one current adaptive-root contract without duplicate APPEND_SYSTEM.md persistence. Five owned skills MUST resolve from the package manifest without copied global duplicates. Specialist synchronization MUST make exactly four attributable definitions discoverable for @thoth-agents/pi-subagents, MUST remove a previously thoth-owned librarian definition, and MUST preserve/report unowned canonical conflicts instead of overwriting them. No native child identity marker may be invented.
+The native Pi package MUST derive one ambient orchestrator root and the four explorer, oracle, designer, and worker specialists from the canonical role contracts, MUST NOT create an orchestrator child definition, and MUST preserve role prompts, model/effort metadata where Pi supports them (including max through @thoth-agents/pi-subagents effort), memory envelopes, ownership, and return contracts. The retired quick/deep writer tier and the retired librarian role MUST NOT remain an active role or alias. Root lifecycle injection MUST provide exactly one current adaptive-root contract without duplicate APPEND_SYSTEM.md persistence. Six owned skills MUST resolve from the package manifest without copied global duplicates. Specialist synchronization MUST make exactly four attributable definitions discoverable for @thoth-agents/pi-subagents, MUST remove a previously thoth-owned librarian definition, and MUST preserve/report unowned canonical conflicts instead of overwriting them. No native child identity marker may be invented.
 
 #### Scenario: Preserve the five-role contract
 
-- **GIVEN** a Pi install that previously synchronized a thoth-owned `thoth-librarian.md`
-- **WHEN** specialists are synchronized
-- **THEN** exactly the four explorer, oracle, designer and worker definitions are discoverable, the owned librarian definition is removed, and each child keeps its role and model/effort contract without root prompt injection
+- **GIVEN** a built distribution
+- **WHEN** Pi discovers the manifest skills
+- **THEN** all six owned skills including final-verifier are available once without changing specialist counts
 
 ### Requirement: Use adaptive-root delegation
 
@@ -44,21 +44,23 @@ The Pi extension and specialist definitions MUST apply the strongest native root
 
 ### Requirement: Publish a native Pi package with runtime-autonomous assets
 
-The published thoth-agents npm artifact MUST identify as a Pi package, MUST declare exactly one compiled native extension and the five packaged thoth-owned workflow skills through supported Pi manifest fields, MUST ship the four canonical specialist resources, and MUST remain usable from its installed package root without invoking the thoth-agents CLI or network during ordinary Pi runtime. Exactly four attributable specialists MUST be discoverable for @thoth-agents/pi-subagents in the install scope (globally in user scope, under `<root>/.pi/agents` in project scope), and the packed-package verifier MUST expect exactly those four. Unowned canonical conflicts MUST be preserved/reported. Root injection MUST remain singular without persistent duplicate APPEND_SYSTEM.md, and manifest skills MUST not acquire global copies. Installation MUST verify the exact first-party package before downstream work, preserve zero-mutation preview, block unowned replacement and all downstream work on first-party failure, and restore/verify receipt-bound prior source and path on failed replacement. Explicit normalized local-package-root installation MUST match executing identity/version, verify Pi canonical source and resolved path, complete downstream packages/skills/ledger, omit provider setup and print separate local provider-install guidance.
+The published thoth-agents npm artifact MUST identify as a Pi package, MUST declare exactly one compiled native extension and the six packaged thoth-owned workflow skills through supported Pi manifest fields, MUST ship the four canonical specialist resources, and MUST remain usable from its installed package root without invoking the thoth-agents CLI or network during ordinary Pi runtime. Exactly four attributable specialists MUST be discoverable for @thoth-agents/pi-subagents in the install scope (globally in user scope, under `<root>/.pi/agents` in project scope), and the packed-package verifier MUST expect exactly those four. Unowned canonical conflicts MUST be preserved/reported. Root injection MUST remain singular without persistent duplicate APPEND_SYSTEM.md, and manifest skills MUST not acquire global copies. Installation MUST verify the exact first-party package before downstream work, preserve zero-mutation preview, block unowned replacement and all downstream work on first-party failure, and restore/verify receipt-bound prior source and path on failed replacement. Explicit normalized local-package-root installation MUST match executing identity/version, verify Pi canonical source and resolved path, complete downstream packages/skills/ledger, omit provider setup and print separate local provider-install guidance.
 
 #### Scenario: Publish a native Pi package with runtime-autonomous assets
 
-- **GIVEN** a built package
-- **WHEN** Pi assets are verified with the packed-package verifier and installed in user or project scope
-- **THEN** exactly four canonical specialists ship and become discoverable in that scope's agent directory without global copies of manifest skills
+- **GIVEN** a built distribution
+- **WHEN** Pi discovers the manifest skills
+- **THEN** all six owned skills including final-verifier are available once without changing specialist counts
 
 ### Requirement: Publish shared plugin bundles
 
-The repository and npm package MUST contain one versioned shared `plugin/` bundle
-with Codex and Claude manifests and one copy of the five canonical owned skills.
-Marketplace catalogs remain in the separately versioned `EremesNG/thoth-plugins`
-repository; this package MUST NOT generate project-local marketplace files.
-Generated plugin versions MUST equal the root package version.
+The repository and npm package MUST contain one versioned shared `plugin/` bundle with Codex and Claude manifests and one copy of the six canonical owned skills. Marketplace catalogs remain in the separately versioned `EremesNG/thoth-plugins` repository; this package MUST NOT generate project-local marketplace files. Generated plugin versions MUST equal the root package version.
+
+#### Scenario: Publish shared plugin bundles
+
+- **GIVEN** a built distribution
+- **WHEN** the shared bundle is inspected
+- **THEN** all six owned skills including final-verifier are available once without changing specialist counts
 
 ### Requirement: Install the Codex plugin through its native manager
 
@@ -538,4 +540,4 @@ Oracle instructions on every harness MUST state that a consult answers the decis
 
 - **GIVEN** an Oracle consult asking which of two approaches to take
 - **WHEN** the Oracle answers
-- **THEN** it leads with a recommendation, decisive risks and what would change it, and emits no gate envelope 
+- **THEN** it leads with a recommendation, decisive risks and what would change it, and emits no gate envelope

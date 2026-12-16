@@ -92,13 +92,13 @@ OpenCode status and model-role readback MUST recognize a complete active `agents
 
 ### Requirement: Provide owned OpenCode workflow skills from the plugin package
 
-The OpenCode plugin MUST register the five canonical thoth-owned workflow skills from its installed package through the OpenCode skill domain; the OpenCode installer MUST NOT copy them into or delete anything from the OpenCode skills directory, and when legacy same-name copies exist there it MUST move them, only after explicit operator confirmation, into a new no-clobber backup below a hidden (dot-prefixed) directory segment that host skill scanning does not traverse, otherwise (including when a move fails) leaving them untouched with a warning that they shadow the packaged skills.
+The OpenCode plugin MUST register the six canonical thoth-owned workflow skills from its installed package through the OpenCode skill domain; the OpenCode installer MUST NOT copy them into or delete anything from the OpenCode skills directory, and when legacy same-name copies exist there it MUST move them, only after explicit operator confirmation, into a new no-clobber backup below a hidden (dot-prefixed) directory segment that host skill scanning does not traverse, otherwise (including when a move fails) leaving them untouched with a warning that they shadow the packaged skills.
 
 #### Scenario: Provide owned OpenCode workflow skills from the plugin package
 
-- **GIVEN** a complete installed thoth-agents package and a stale `thoth-sdd` copy under `~/.config/opencode/skills/`
-- **WHEN** `install --agent=opencode` runs and the operator confirms the move
-- **THEN** the copy is moved unchanged into the backup directory and OpenCode 2.3.0 lists all five owned skills once with paths inside the installed package
+- **GIVEN** a built distribution
+- **WHEN** OpenCode registers its packaged skills
+- **THEN** all six owned skills including final-verifier are available once without changing specialist counts
 
 ### Requirement: Pin the OpenCode plugin to the executing release
 

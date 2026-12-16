@@ -136,7 +136,7 @@ Before the first implementation edit or writer dispatch, root MUST state its cla
 
 - **GIVEN** an authorized multi-file feature whose decisive difficulty is visual quality and that needs more than a handful of tool calls
 - **WHEN** root finishes understanding it and prepares to implement
-- **THEN** root first states the classification with its reason and a plan naming Designer as owner, and does not edit implementation files itself 
+- **THEN** root first states the classification with its reason and a plan naming Designer as owner, and does not edit implementation files itself
 
 ### Requirement: Repair final-verification failures under independent re-verification
 
@@ -167,3 +167,13 @@ Root MUST make one local commit per verified substantial task unit; the record M
 - **GIVEN** a verified task unit
 - **WHEN** root accepts it
 - **THEN** a local commit exists, the task row is checked without a SHA field, and nothing is pushed
+
+### Requirement: Use workflow skills without plugin roles
+
+The sibling workflow bundle MUST expose final-verifier and support explicit skills-only use without named agents. In that context only, where governance permits, prefer fresh independent native review or use documented self-review when delegation is unavailable or prohibited. Standalone results MUST remain distinct from plugin Oracle approval and require matching record binding and evidence for archive. Only for that explicit standalone context, this supersedes the Oracle-only and independent-only clauses of `Verify independently and archive declared deltas`, `Bind final review to judged record content`, `Closeout requires the validated Oracle envelope` and `Repair final-verification failures under independent re-verification`: substitute the selected reviewer and distinct matching result, retaining digest invalidation, evidence, retries in the same modality and transactional archive. Plugin gates remain independent.
+
+#### Scenario: Use workflow skills without plugin roles
+
+- **GIVEN** a skills-only project allowing direct review
+- **WHEN** no independent reviewer is available
+- **THEN** a documented passing self-review can close the bound record only in explicit standalone mode

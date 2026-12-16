@@ -21,6 +21,7 @@ import {
 } from '../../thoth-sdd/scripts/durable-deltas.mjs';
 import {
   assertNoSymlinkAncestors,
+  parseStandaloneReviewMode,
   resolveSddChangeLocation,
   validate,
 } from '../../thoth-sdd/scripts/validate.mjs';
@@ -154,8 +155,12 @@ function recordSnapshot(root, path) {
   return { stat, content };
 }
 
-function validateArchive(recordPath) {
-  const result = validate({ change: recordPath, through: 'archive' });
+function validateArchive(recordPath, reviewMode) {
+  const result = validate({
+    change: recordPath,
+    through: 'archive',
+    reviewMode,
+  });
   if (!result.valid)
     throw new Error(
       `Archive rejected: ${result.errors.map((error) => error.code).join(', ')}`,
@@ -163,7 +168,8 @@ function validateArchive(recordPath) {
   return result;
 }
 
-export function archiveChange({ change, date, projectRoot }) {
+export function archiveChange({ change, date, projectRoot, reviewMode }) {
+  if (reviewMode !== undefined) parseStandaloneReviewMode(reviewMode);
   const input = projectRoot ? resolve(projectRoot, change) : resolve(change);
   const {
     id,
@@ -237,7 +243,7 @@ export function archiveChange({ change, date, projectRoot }) {
     snapshot = recordSnapshot(root, recordPath);
     // The validator reads by path; only accept its result while that path still
     // matches the pinned bytes and file version.
-    const result = validateArchive(recordPath);
+    const result = validateArchive(recordPath, reviewMode);
     assertActiveRecord();
     updates = planUpdates(root, result.deltas);
     assertReviewedBaselines(root, updates, result.specBaselines ?? []);
@@ -271,7 +277,7 @@ export function archiveChange({ change, date, projectRoot }) {
     );
     assertActiveRecord();
     // Refresh reviewed source checks without accepting a different record version.
-    validateArchive(recordPath);
+    validateArchive(recordPath, reviewMode);
     assertActiveRecord();
     const reviewed = new Map(
       (result.specBaselines ?? []).map((baseline) => [baseline.path, baseline]),
@@ -420,8 +426,19 @@ export function archiveChange({ change, date, projectRoot }) {
   };
 }
 
-export function archiveWork({ projectRoot, recordPath, changeRoot, date }) {
-  return archiveChange({ change: recordPath ?? changeRoot, date, projectRoot });
+export function archiveWork({
+  projectRoot,
+  recordPath,
+  changeRoot,
+  date,
+  reviewMode,
+}) {
+  return archiveChange({
+    change: recordPath ?? changeRoot,
+    date,
+    projectRoot,
+    reviewMode,
+  });
 }
 
 if (
@@ -432,6 +449,11 @@ if (
     const options = {};
     for (let i = 2; i < process.argv.length; i++) {
       if (process.argv[i] === '--json') options.json = true;
+      else if (process.argv[i] === '--review-mode')
+        options.reviewMode = parseStandaloneReviewMode(
+          process.argv[++i],
+          options.reviewMode,
+        );
       else if (['--project', '--change', '--date'].includes(process.argv[i])) {
         const key = process.argv[i].slice(2);
         options[key === 'project' ? 'projectRoot' : key] = process.argv[++i];

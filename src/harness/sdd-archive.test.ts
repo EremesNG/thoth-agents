@@ -15,6 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
 
 const script = join(process.cwd(), 'skills/thoth-archive/scripts/archive.mjs');
+const validator = join(process.cwd(), 'skills/thoth-sdd/scripts/validate.mjs');
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const roots: string[] = [];
 function matchSnippet(text: string, pattern: RegExp) {
@@ -126,11 +127,23 @@ ${JSON.stringify({
   writeFileSync(change, before + verify);
   return { root, change };
 }
-function archive(f: { root: string; change: string }, env = {}) {
+function archive(
+  f: { root: string; change: string },
+  env = {},
+  flags: string[] = [],
+) {
   return spawnSync(
     process.execPath,
-    [script, '--change', f.change, '--date', '2026-09-28', '--json'],
+    [script, '--change', f.change, '--date', '2026-09-28', '--json', ...flags],
     { windowsHide: true, encoding: 'utf8', env: { ...process.env, ...env } },
+  );
+}
+
+function validateRecord(change: string, through: string, flags: string[] = []) {
+  return spawnSync(
+    process.execPath,
+    [validator, '--change', change, '--through', through, '--json', ...flags],
+    { windowsHide: true, encoding: 'utf8' },
   );
 }
 afterEach(() => {
@@ -139,6 +152,339 @@ afterEach(() => {
 });
 const addition =
   '- `ADDED widget` **New behavior** — The widget MUST respond.\n  - GIVEN an active widget; WHEN invoked; THEN it responds.';
+
+function standaloneRecord(
+  oracle: string,
+  mode: 'standalone-native' | 'standalone-self',
+) {
+  const text = oracle
+    .replace(
+      '- Scope confirmed.\n',
+      `- Scope confirmed.\n\n**Final review mode**: ${mode}\n`,
+    )
+    .replace(
+      '**Plan review**: OKAY\n**Plan review selection**: EXPLICIT_REVIEW',
+      '**Plan review**: NOT_REQUESTED',
+    );
+  const digest = hash(text.split('## Authorization')[0]);
+  const reviewer =
+    mode === 'standalone-native' ? 'Native worker run 14' : 'Implementing root';
+  const basis =
+    mode === 'standalone-native'
+      ? 'Fresh read-only native reviewer did not write or repair this change.'
+      : 'Delegation prohibited; local policy permits documented self-review.';
+  const receipt = `**Standalone review**:\n\n\`\`\`thoth-standalone-review
+Mode: ${mode}
+Reviewed record: .thoth/changes/demo.md
+Reviewed record SHA-256: ${digest}
+Verdict: PASS
+Reviewer: ${reviewer}
+Basis: ${basis}
+Evidence: Widget regression checks passed with zero failures.
+\`\`\``;
+  return text
+    .replace(
+      /^\*\*(?:Reviewer|Independent from implementer|Verdict|Reviewed record SHA-256)\*\*:.*\n/gm,
+      '',
+    )
+    .replace(
+      /\*\*Oracle envelope\*\*:\n\n```thoth-result\n[\s\S]*?\n```/,
+      receipt,
+    );
+}
+
+const self = ['--review-mode', 'standalone-self'];
+
+describe('standalone final review', () => {
+  test.each([
+    'standalone-native',
+    'standalone-self',
+  ] as const)('archives a current %s receipt only with matching explicit mode', (mode) => {
+    const f = fixture(addition);
+    const original = standaloneRecord(readFileSync(f.change, 'utf8'), mode);
+    writeFileSync(f.change, original);
+    const flags = ['--review-mode', mode];
+    for (const through of ['plan', 'verify', 'archive']) {
+      const result = validateRecord(f.change, through, flags);
+      expect(result.status, result.stdout || result.stderr).toBe(0);
+    }
+    expect(validateRecord(f.change, 'archive').status).toBe(1);
+    const wrongMode =
+      mode === 'standalone-native' ? 'standalone-self' : 'standalone-native';
+    const wrong = validateRecord(f.change, 'archive', [
+      '--review-mode',
+      wrongMode,
+    ]);
+    expect(wrong.status).toBe(1);
+    expect(wrong.stdout).toContain('SDD-STANDALONE-REVIEW-MODE');
+    expect(archive(f).status).toBe(1);
+    expect(readFileSync(f.change, 'utf8')).toBe(original);
+
+    const result = archive(f, {}, flags);
+    expect(result.status, result.stderr).toBe(0);
+    const archived = join(f.root, '.thoth/changes/archive/2026-09-28-demo.md');
+    expect(readFileSync(archived, 'utf8')).toBe(original);
+    expect(existsSync(f.change)).toBe(false);
+    expect(
+      readFileSync(join(f.root, '.thoth/specs/widget/spec.md'), 'utf8'),
+    ).toContain('The widget MUST respond.');
+    expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
+  });
+
+  test('binds exact BOM/CRLF bytes and keeps the original record path after moving', () => {
+    const f = fixture();
+    const original = standaloneRecord(
+      readFileSync(f.change, 'utf8'),
+      'standalone-self',
+    );
+    const crlf = `\uFEFF${original.replaceAll('\n', '\r\n')}`;
+    const bound = crlf.replace(
+      /^Reviewed record SHA-256: .+$/m,
+      `Reviewed record SHA-256: ${hash(crlf.split('## Authorization')[0])}`,
+    );
+    writeFileSync(f.change, bound);
+    const result = archive(f, {}, self);
+    expect(result.status, result.stderr).toBe(0);
+    const archived = join(f.root, '.thoth/changes/archive/2026-09-28-demo.md');
+    expect(readFileSync(archived, 'utf8')).toBe(bound);
+    expect(validateRecord(archived, 'archive', self).status).toBe(0);
+  });
+
+  test('rejects invalid UTF-8 even if the replacement-decoded prefix has the supplied digest', () => {
+    const f = fixture();
+    const oracle = readFileSync(f.change, 'utf8').replace(
+      'Deliver behavior.',
+      'Deliver \uFFFD behavior.',
+    );
+    const original = Buffer.from(standaloneRecord(oracle, 'standalone-self'));
+    const offset = original.indexOf('\uFFFD');
+    const malformed = Buffer.concat([
+      original.subarray(0, offset),
+      Buffer.from([0x80]),
+      original.subarray(offset + 3),
+    ]);
+    expect(malformed.toString()).toBe(original.toString());
+    writeFileSync(f.change, malformed);
+    const result = archive(f, {}, self);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('SDD-STANDALONE-REVIEW-INVALID');
+    expect(readFileSync(f.change)).toEqual(malformed);
+  });
+
+  test('rolls back standalone archive when a durable write is interrupted', () => {
+    const f = fixture(addition);
+    const original = standaloneRecord(
+      readFileSync(f.change, 'utf8'),
+      'standalone-native',
+    );
+    writeFileSync(f.change, original);
+    const result = archive(
+      f,
+      { THOTH_ARCHIVE_TEST_FAULT: 'after-first-canonical-write' },
+      ['--review-mode', 'standalone-native'],
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Injected archive fault');
+    expect(readFileSync(f.change, 'utf8')).toBe(original);
+    expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
+    expect(existsSync(join(f.root, '.thoth/changes/archive'))).toBe(false);
+    expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
+  });
+
+  test('allows pre-review verify without a receipt but cannot archive it', () => {
+    const f = fixture();
+    const original = standaloneRecord(
+      readFileSync(f.change, 'utf8'),
+      'standalone-self',
+    );
+    writeFileSync(
+      f.change,
+      original.replace(
+        /\*\*Standalone review\*\*:\n\n```thoth-standalone-review\n[\s\S]*?\n```/,
+        '',
+      ),
+    );
+    expect(validateRecord(f.change, 'verify', self).status).toBe(0);
+    expect(archive(f, {}, self).stderr).toContain(
+      'SDD-STANDALONE-REVIEW-MISSING',
+    );
+  });
+
+  test.each([
+    [
+      'mode differs from receipt',
+      (record: string) =>
+        record.replace('\nMode: standalone-self', '\nMode: standalone-native'),
+      'SDD-STANDALONE-REVIEW-MODE',
+    ],
+    [
+      'mode moved below Authorization',
+      (record: string) =>
+        record
+          .replace('**Final review mode**: standalone-self\n', '')
+          .replace(
+            '## Verification',
+            '## Verification\n\n**Final review mode**: standalone-self',
+          ),
+      'SDD-STANDALONE-REVIEW-MODE',
+    ],
+    [
+      'duplicate mode in a quote',
+      (record: string) =>
+        record.replace(
+          '## Risks',
+          '> **Final review mode**: standalone-native\n\n## Risks',
+        ),
+      'SDD-STANDALONE-REVIEW-MODE',
+    ],
+    [
+      'hidden mode',
+      (record: string) =>
+        record.replace(
+          '**Final review mode**: standalone-self',
+          '<!--\n**Final review mode**: standalone-self\n-->',
+        ),
+      'SDD-STANDALONE-REVIEW-MODE',
+    ],
+    [
+      'Oracle mixed in',
+      (record: string, oracle: string) =>
+        `${record}\n${matchSnippet(oracle, /```thoth-result\n[\s\S]*?\n```/)}`,
+      'SDD-STANDALONE-REVIEW-MIXED',
+    ],
+    [
+      'legacy Oracle fields mixed in',
+      (record: string) =>
+        record.replace(
+          '## Verification',
+          '## Verification\n\n**Independent from implementer**: Yes',
+        ),
+      'SDD-STANDALONE-REVIEW-MIXED',
+    ],
+    [
+      'failed verdict',
+      (record: string) => record.replace('Verdict: PASS', 'Verdict: FAIL'),
+      'SDD-STANDALONE-REVIEW-NOT-PASS',
+    ],
+    [
+      'blocked verdict',
+      (record: string) => record.replace('Verdict: PASS', 'Verdict: BLOCKED'),
+      'SDD-STANDALONE-REVIEW-NOT-PASS',
+    ],
+    [
+      'stale prefix',
+      (record: string) =>
+        record.replace('Deliver behavior.', 'Deliver changed behavior.'),
+      'SDD-VERIFICATION-STALE',
+    ],
+    [
+      'incorrect bound path',
+      (record: string) =>
+        record.replace(
+          'Reviewed record: .thoth/changes/demo.md',
+          'Reviewed record: .thoth/changes/other.md',
+        ),
+      'SDD-STANDALONE-REVIEW-RECORD-MISMATCH',
+    ],
+    [
+      'duplicate verdict field',
+      (record: string) =>
+        record.replace('Verdict: PASS', 'Verdict: FAIL\nVerdict: PASS'),
+      'SDD-STANDALONE-REVIEW-INVALID',
+    ],
+    [
+      'missing reviewer basis',
+      (record: string) => record.replace(/\nBasis: .*/, ''),
+      'SDD-STANDALONE-REVIEW-INVALID',
+    ],
+    [
+      'placeholder review evidence',
+      (record: string) => record.replace(/\nEvidence: .*/, '\nEvidence: N/A'),
+      'SDD-STANDALONE-REVIEW-INVALID',
+    ],
+    [
+      'missing implementation authorization',
+      (record: string) =>
+        record.replace(
+          '**Implementation**: AUTHORIZED',
+          '**Implementation**: PENDING',
+        ),
+      'SDD-AUTHORIZATION',
+    ],
+    [
+      'duplicate receipt',
+      (record: string) =>
+        `${record}\n${matchSnippet(record, /```thoth-standalone-review\n[\s\S]*?\n```/)}`,
+      'SDD-STANDALONE-REVIEW-INVALID',
+    ],
+    [
+      'hidden receipt',
+      (record: string) =>
+        record
+          .replace('**Standalone review**:', '<!--\n**Standalone review**:')
+          .replace('\n**Archive**', '\n-->\n\n**Archive**'),
+      'SDD-STANDALONE-REVIEW-INVALID',
+    ],
+    [
+      'failed acceptance check',
+      (record: string) => record.replace('S-1: PASS |', 'S-1: FAIL |'),
+      'SDD-VERIFICATION-COVERAGE',
+    ],
+    [
+      'stale source',
+      (record: string) =>
+        record.replace(
+          /(Source: source.txt \| sha256:)[a-f0-9]{64}/,
+          `$1${'0'.repeat(64)}`,
+        ),
+      'SDD-VERIFICATION-SOURCE',
+    ],
+    [
+      'archive not ready',
+      (record: string) =>
+        record.replace('**Archive**: READY', '**Archive**: PENDING'),
+      'SDD-ARCHIVE-READINESS',
+    ],
+  ] as const)('rejects %s before writing archive or durable deltas', (_name, edit, code) => {
+    const f = fixture(addition);
+    const oracle = readFileSync(f.change, 'utf8');
+    const edited = edit(standaloneRecord(oracle, 'standalone-self'), oracle);
+    writeFileSync(f.change, edited);
+    const result = archive(f, {}, self);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(code);
+    expect(readFileSync(f.change, 'utf8')).toBe(edited);
+    expect(existsSync(join(f.root, '.thoth/specs/widget/spec.md'))).toBe(false);
+    expect(existsSync(join(f.root, '.thoth/changes/archive'))).toBe(false);
+    expect(existsSync(join(f.root, '.thoth/.archive-transaction'))).toBe(false);
+  });
+
+  test('keeps Oracle default strict and never falls back from a failed or explicit standalone selection', () => {
+    const f = fixture();
+    expect(validateRecord(f.change, 'archive').status).toBe(0);
+    expect(validateRecord(f.change, 'archive', self).status).toBe(1);
+    const oracle = readFileSync(f.change, 'utf8');
+    const mixed = oracle.replace(
+      '**Archive**',
+      '**Standalone review**:\n\n**Archive**',
+    );
+    writeFileSync(f.change, mixed);
+    const result = validateRecord(f.change, 'archive');
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('SDD-STANDALONE-REVIEW-MODE');
+  });
+
+  test('invalid or repeated option is rejected rather than defaulting', () => {
+    const f = fixture();
+    const unknown = ['--review-mode', 'invalid'];
+    for (const flags of [unknown, [...self, ...self], ['--review-mode']]) {
+      const result = validateRecord(f.change, 'archive', flags);
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain('--review-mode');
+      expect(archive(f, {}, flags).stderr).toContain('--review-mode');
+    }
+  });
+});
 
 describe('transactional .thoth change archive', () => {
   test('archive refuses an envelope after an intervening H2 without mutations', () => {

@@ -45,14 +45,17 @@ Provider memory is independent of project records.
 
 ### III. Bounded ownership and verification
 
-Explorer and Oracle are read-only. When work is delegated, route it by where
-the difficulty lies: Designer for producing or judging visual quality, Worker for
-logic or correctness. A mixed unit has one owner and is split only when both
-parts are sizeable and independent. Root may write directly. Delegation depth is one and each mutable surface has one writer. Root
-accepts terminal dependency results before releasing consumers.
+Research and review assignments are read-only. With the full plugin, use
+Explorer for delegated research and Oracle for independent gates. When work is
+delegated, route it by decisive difficulty: Designer for visual quality and Worker
+for logic or correctness, or a capable native agent when using only the skills.
+A mixed unit has one owner; split it only when both parts are sizeable and
+independent. Root may write directly. Delegation depth is one and each mutable
+surface has one writer. Root accepts terminal dependency results before releasing
+consumers.
 
-For substantial work, unless the request or goal already authorizes
-implementation, root MUST ask one ready decision: `Implement`, `Review plan,
+For substantial work in the full plugin, unless the request or goal already
+authorizes implementation, root MUST ask one ready decision: `Implement`, `Review plan,
 then implement if OKAY`, or `Stop`, recommending review when named high risks
 exist and Implement otherwise. Explicitly choosing review is conditional consent:
 its read-only Oracle `OKAY` proceeds without another question; repair `REJECT`
@@ -68,21 +71,37 @@ authorization of substantial work), which stay pending and reported while
 independent work continues. Cancellation, denial, and `Stop` always prevail.
 Root MUST NOT claim an explicit user choice that did not occur.
 
-At archive, record plan review `OKAY` or `NOT_REQUESTED` and implementation
-`AUTHORIZED`. Review never replaces final verification.
+Skills-only plans may use native read-only advice or a direct self-check, but
+MUST NOT report that advice as Oracle `OKAY`. At archive, record formal plan
+review `OKAY` only after the Oracle gate or `NOT_REQUESTED` after direct
+authorization without that gate, and implementation `AUTHORIZED` only once
+properly authorized. Conditional Oracle consent MUST NOT be bypassed by an
+advisory review, a self-check, or marking the gate `NOT_REQUESTED`. Plan review
+never replaces final verification.
 
-Every change is verified;
-small work uses focused root checks (or optional recordless Oracle). Substantial
-work starts final verification with a fresh independent Oracle judging only R-n
-risks and regressions in what they touch. Other S-n close with focused evidence; one row may cover several S-n. The
-embedded final-verification envelope is the sole authority for verdict and
-reviewed digest. No writer approves their own work. Record-bound gates allow up to three blockers
-citing S-n or R-n per round. Retry only the prior findings ledger and repair-diff
-regressions, using the same Oracle only for native same-gate continuation. After
-three consecutive REJECT or FAIL rounds on one gate, stop and escalate to the user.
-Archive to `.thoth/changes/archive/<date>-<id>.md` (ISO calendar date) only after
-complete evidence, a current record-bound PASS, and successful archive-stage
-validation.
+Every change is verified. Small work uses focused root checks or optional
+recordless review. Substantial work judges named R-n risks and regressions in
+what they touch; other S-n close with focused evidence. One row may cover
+several S-n. Default full-plugin review starts with a fresh independent Oracle;
+the embedded final-verification envelope is the sole authority for verdict and
+reviewed digest. No writer gives independent approval of their own work.
+
+Only for explicit skills-only substantial work, declare one matching review
+mode in Decisions and use the matching validator and archive flag. Prefer a
+fresh independent read-only native reviewer (`standalone-native`) when allowed
+and available. Use documented self-review (`standalone-self`) only when native
+review is unavailable or delegation is prohibited and self-review is allowed.
+Use the separate current, record-bound standalone receipt, never an Oracle
+marker or envelope. Neither hook or delivery failure nor a failed Oracle review
+permits a switch to standalone.
+
+Record-bound reviews allow up to three blockers citing S-n or R-n per round.
+Retry only prior findings and repair-diff regressions, in the same modality;
+continue the same delegated reviewer only via native same-gate continuation.
+After three consecutive REJECT or FAIL rounds on one gate, stop and escalate to
+the user. Archive to `.thoth/changes/archive/<date>-<id>.md` (ISO calendar date)
+only after complete evidence, a current record-bound PASS in the selected mode,
+and successful archive-stage validation.
 
 ### IV. Durable governance
 

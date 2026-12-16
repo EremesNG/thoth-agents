@@ -17,7 +17,7 @@
 - OpenCode remains default and requires >=2.3.0. `package.json#exports["."]`
   points to `dist/index.js`: the host prefers `server`, then the root export
   for both local directories and npm packages. The v2 domain plugin registers
-  five roles, six tools, MCPs, `/thoth-init` and five owned skills directly
+  five roles, six tools, MCPs, `/thoth-init` and six owned skills directly
   from absolute package paths. OpenCode config-discovered same-ID copies
   shadow them. Installation offers a confirmed backup move of legacy copies,
   never deletion; otherwise it warns. See [CLI installation](cli-installation.md)
@@ -109,7 +109,7 @@
   `./dist/pi.js` and `./skills` in `package.json#pi`. Generation writes five
   package-owned `pi/agents/*.md` assets plus `.thoth-agents-assets.json`; no
   orchestrator child or external implementation tree is packaged. Pi discovers
-  the five owned skills from the manifest, while the shared synchronizer
+  the six owned skills from the manifest, while the shared synchronizer
   materializes the four specialists for the separate
   `@thoth-agents/pi-subagents` runtime from
   `npm:@thoth-agents/pi-subagents@>=0.3.0`.
@@ -339,7 +339,7 @@
   bypass those aliases. Root model and external override precedence remain
   Pi-owned.
 - Both central catalog entries resolve to one `plugin/` bundle containing one copy of the
-  five canonical thoth-owned skills, including `thoth-sdd` and `plan-reviewer`.
+  six canonical thoth-owned skills, including `thoth-sdd` and `final-verifier`.
   Harness-specific manifests and MCP files
   coexist in that bundle. External skills are installed from their source
   repositories by the mandatory CLI flow; published installs then invoke

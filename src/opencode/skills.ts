@@ -3,15 +3,9 @@ import { resolve } from 'node:path';
 import type { Plugin } from '@opencode/plugin';
 import type { SkillEditor } from '@opencode/plugin/promise/skill';
 import { parse } from 'yaml';
+import { THOTH_OWNED_SKILL_NAMES } from '../harness/core/owned-skills';
 import type { OpenCodeDependencies } from './context';
 
-const ownedSkills = [
-  'thoth-init',
-  'thoth-sdd',
-  'thoth-constitution',
-  'thoth-archive',
-  'plan-reviewer',
-] as const;
 type SkillInfo = Parameters<SkillEditor['add']>[0];
 
 export async function registerSkills(
@@ -21,7 +15,7 @@ export async function registerSkills(
   // Read the complete bundle before registering: incomplete installs must not
   // silently expose only part of the workflow.
   const skills: SkillInfo[] = [];
-  for (const id of ownedSkills) {
+  for (const id of THOTH_OWNED_SKILL_NAMES) {
     const path = resolve(deps.packageRoot, 'skills', id, 'SKILL.md');
     try {
       const source = await readFile(path, 'utf8');

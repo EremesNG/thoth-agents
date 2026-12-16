@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -309,7 +311,7 @@ describe('canonical workflow bundle contracts', () => {
     );
   });
 
-  test('publishes the five Agent Skills from canonical and generated roots', () => {
+  test('publishes the six Agent Skills from canonical and generated roots', () => {
     const packageRoot = mkdtempSync(join(tmpdir(), 'thoth-skill-metadata-'));
 
     try {
@@ -324,6 +326,7 @@ describe('canonical workflow bundle contracts', () => {
         'thoth-constitution',
         'thoth-archive',
         'plan-reviewer',
+        'final-verifier',
       ]);
 
       const activationBoundaries = {
@@ -355,6 +358,7 @@ describe('canonical workflow bundle contracts', () => {
           'blocker-only',
           'does not authorize implementation',
         ],
+        'final-verifier': ['final verification', 'Oracle', 'standalone'],
       };
 
       for (const skillsRoot of [
@@ -386,6 +390,176 @@ describe('canonical workflow bundle contracts', () => {
       }
     } finally {
       rmSync(packageRoot, { recursive: true, force: true });
+    }
+  });
+
+  test('routes skills-only final review without downgrading the plugin gate', () => {
+    const skill = (path: string) => readFileSync(`skills/${path}`, 'utf8');
+    const verify = skill('thoth-sdd/references/phases/verify.md');
+    expect(verify).toContain('final-verifier/SKILL.md');
+    expect(verify).toContain('fresh independent read-only Oracle');
+    const verifier = skill('final-verifier/SKILL.md');
+    expect(verifier).toContain('fresh, independent read-only native reviewer');
+    expect(verifier).toContain('recordPrefixSha256');
+    expect(verifier).toContain('```thoth-standalone-review');
+    expect(verifier).not.toContain('```thoth-result');
+    expect(skill('thoth-archive/SKILL.md')).toContain('--review-mode');
+    expect(skill('thoth-constitution/templates/constitution.md')).toContain(
+      'standalone-self',
+    );
+    expect(skill('plan-reviewer/SKILL.md')).toContain('`NOT_REQUESTED`');
+  });
+
+  test('closes a skills-only change using the packaged final-verifier example', () => {
+    const root = mkdtempSync(join(tmpdir(), 'thoth standalone '));
+    const skills = join(root, 'skills');
+    const project = join(root, 'project');
+    try {
+      cpSync(join(process.cwd(), 'plugin', 'skills'), skills, {
+        recursive: true,
+      });
+      mkdirSync(project);
+      const init = runInit(
+        join(skills, 'thoth-init/scripts/init.mjs'),
+        project,
+      );
+      expect(init.status, init.stderr).toBe(0);
+
+      const recordPath = '.thoth/changes/example.md';
+      const record = join(project, recordPath);
+      const source = 'reviewed fixture\n';
+      writeFileSync(join(project, 'source.txt'), source);
+      const sourceDigest = createHash('sha256').update(source).digest('hex');
+      const plan = `# Change: example
+
+**Classification**: substantial
+**Scope**: local
+**Uncertainty**: low
+**Risk**: high
+
+## Log
+
+Deliver the example behavior.
+
+## Specs
+
+### Intent
+
+Deliver a passing example.
+
+### Non-goals
+
+No unrelated edits.
+
+### Acceptance
+
+- S-1: The source fixture contains the expected line.
+
+## Decisions
+
+**Final review mode**: standalone-self
+
+## Risks
+
+- R-1: The expected line could be missing (S-1).
+
+## Deltas
+
+- None.
+
+## Plan
+
+Check the expected line in the source fixture.
+
+- [x] S-1: Verify the line in the source fixture.
+
+`;
+      const verification = `## Authorization
+
+**Plan review**: NOT_REQUESTED
+**Implementation**: AUTHORIZED
+
+## Verification
+
+- S-1: PASS | Read source.txt | Expected line present.
+- Source: source.txt | sha256:${sourceDigest}
+`;
+      writeFileSync(record, plan + verification);
+      const run = (args: string[]) =>
+        spawnSync(process.execPath, args, { cwd: project, encoding: 'utf8' });
+      const flags = ['--review-mode', 'standalone-self'];
+      for (const stage of ['plan', 'verify']) {
+        const result = run([
+          join(skills, 'thoth-sdd/scripts/validate.mjs'),
+          '--change',
+          recordPath,
+          '--through',
+          stage,
+          '--json',
+          ...flags,
+        ]);
+        expect(result.status, result.stdout || result.stderr).toBe(0);
+      }
+
+      const guide = readFileSync(
+        join(skills, 'final-verifier/SKILL.md'),
+        'utf8',
+      );
+      const digestCode = guide.match(
+        /^node --input-type=module -e "([^"]+)"/m,
+      )?.[1];
+      expect(digestCode).toBeDefined();
+      const digest = run([
+        '--input-type=module',
+        '-e',
+        digestCode ?? '',
+        join(skills, 'thoth-sdd/scripts/record-digest.mjs'),
+        recordPath,
+      ]);
+      expect(digest.status, digest.stderr).toBe(0);
+      expect(digest.stdout.trim()).toBe(
+        createHash('sha256').update(plan).digest('hex'),
+      );
+      const receipt = guide.match(
+        /\*\*Standalone review\*\*:\n\n```thoth-standalone-review\n[\s\S]*?\n```/,
+      )?.[0];
+      expect(receipt).toBeDefined();
+      const completed = `${plan}${verification}\n${receipt
+        ?.replace('standalone-native', 'standalone-self')
+        .replace('.thoth/changes/<id>.md', recordPath)
+        .replace('<64 lowercase hex>', digest.stdout.trim())
+        .replace(/^Reviewer: .+$/m, 'Reviewer: Implementing root')
+        .replace(
+          /^Basis: .+$/m,
+          'Basis: The skills-only harness lacks delegation; local rules permit self-review.',
+        )
+        .replace(
+          /^Evidence: .+$/m,
+          'Evidence: The expected line in source.txt was read and matched.',
+        )}\n\n**Archive**: READY\n`;
+      writeFileSync(record, completed);
+
+      const archiveArgs = [
+        join(skills, 'thoth-archive/scripts/archive.mjs'),
+        '--change',
+        recordPath,
+        '--date',
+        '2026-09-28',
+        '--json',
+      ];
+      expect(run(archiveArgs).status).toBe(1);
+      expect(readFileSync(record, 'utf8')).toBe(completed);
+      const archived = run([...archiveArgs, ...flags]);
+      expect(archived.status, archived.stdout || archived.stderr).toBe(0);
+      expect(existsSync(record)).toBe(false);
+      expect(
+        readFileSync(
+          join(project, '.thoth/changes/archive/2026-09-28-example.md'),
+          'utf8',
+        ),
+      ).toBe(completed);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 
@@ -451,19 +625,18 @@ describe('canonical workflow bundle contracts', () => {
     expect(explore).toMatch(
       /gather evidence directly or delegate when worthwhile/i,
     );
-    for (const guidance of [sdd, explore]) {
-      for (const rule of [
-        /(?:send|route) web or external research[^.]*web search[^.]*pages\/docs[^.]*remote repos\/issue trackers[^.]*dependency\/vendor code discovery[^.]*node_modules[^.]*package stores[^.]*to Explorer at any size/i,
-        /only if Explorer is unavailable: report it and proceed directly/i,
-        /quick local repo lookups \(incl\. user attachments\) stay direct/i,
-        /explicit direct-work or no-delegation instructions win/i,
-        /prefer Explorer for unfamiliar in-repo code beyond a handful of reads/i,
-      ])
-        expect.soft(guidance).toMatch(rule);
-      expect(guidance).not.toMatch(
-        /specific discovery ownership|known-source question|unlocated discovery path/i,
-      );
-    }
+    expect(sdd).toContain('[explore phase](references/phases/explore.md)');
+    for (const rule of [
+      /(?:send|route) web or external research[^.]*web search[^.]*pages\/docs[^.]*remote repos\/issue trackers[^.]*dependency\/vendor code discovery[^.]*node_modules[^.]*package stores[^.]*to Explorer at any size/i,
+      /only if Explorer is unavailable: report it and proceed directly/i,
+      /quick local repo lookups \(incl\. user attachments\) stay direct/i,
+      /explicit direct-work or no-delegation instructions win/i,
+      /prefer Explorer for unfamiliar in-repo code beyond a handful of reads/i,
+    ])
+      expect.soft(explore).toMatch(rule);
+    expect(explore).not.toMatch(
+      /specific discovery ownership|known-source question|unlocated discovery path/i,
+    );
     expect(implement).toMatch(
       /root may implement directly or delegate when worthwhile/i,
     );

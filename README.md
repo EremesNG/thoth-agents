@@ -379,8 +379,13 @@ applies only declared durable updates to `.thoth/specs/`, and moves the record t
 for record sections, validator stages, and bounded review retries.
 
 Shipped skills: `thoth-init`, `thoth-sdd`, `thoth-constitution`,
-`thoth-archive`, and `plan-reviewer`. The CLI also installs the mandatory external
-skills `simplify`, `tdd`, `progressive-context-router`, and `grill-me`.
+`thoth-archive`, `plan-reviewer`, and `final-verifier`. You can also
+[use the skills together without the plugin](docs/sdd-pipeline.md#run-with-only-the-workflow-skills):
+prefer a fresh native reviewer, or document self-review where allowed. This is
+separate from the full plugin's mandatory Oracle gate.
+
+The full-plugin CLI also installs `simplify`, `tdd`, `progressive-context-router`,
+and `grill-me`.
 
 ## Configure and update
 

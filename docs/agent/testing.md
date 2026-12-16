@@ -25,7 +25,7 @@ sequentially in a separate project; `*.live.ts` is excluded.
 | build | `pnpm run build` | root | `package.json`, `release.yml` |
 | offline OpenCode host E2E | `pnpm run test:opencode-e2e` | root after build and CLI bootstrap | [OpenCode mock E2E lane](#opencode-mock-e2e-lane) |
 | built Pi extension bundles | `pnpm run test:pi-extensions` | root after build | `scripts/pi-extension-bundles.test.mjs` |
-| packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, five attributable runtime-discovered skills, one `session_start` materializing four specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
+| packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, six attributable runtime-discovered skills, one `session_start` materializing four specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
 
 Replace `path/to/test` with a real test; do not literally run the placeholder.
 
@@ -149,7 +149,7 @@ Cleanup timeout means child termination is unconfirmed, not safe completion.
 Each case uses a temporary fixture/git workspace and agent directory, in-memory
 settings/session, the auth copy, skill assets, and explicitly loaded root and real
 subagent extensions. Parent skill discovery uses exactly the root package manifest's
-`pi.skills` paths (currently five package skills). External required skills (`tdd`,
+`pi.skills` paths (currently six package skills). External required skills (`tdd`,
 `simplify`, `progressive-context-router`, `grill-me`) are copied with
 supporting assets from `THOTH_EVAL_SKILLS_DIR` into the temporary agent directory.
 Missing required skills produce named setup warnings; they are never installed
@@ -585,7 +585,7 @@ Set project `opencode.json` to
 `opencode serve --stdio --hostname 127.0.0.1 --port 0`; use non-model API listing
 commands. Await `agent.list` first (activation barrier), then list commands,
 skills and plugins. Expect five Thoth roles, orchestrator default, no native
-explore/general, `/thoth-init`, five package-path skills and an active plugin
+explore/general, `/thoth-init`, six package-path skills and an active plugin
 without warnings. The pinned public API has no tool-list endpoint: six tool
 registrations are checked by the registration/cache suites, not host listing.
 Close server stdin and await exit. Never use the

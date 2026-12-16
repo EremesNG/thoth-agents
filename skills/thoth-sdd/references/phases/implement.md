@@ -13,7 +13,7 @@ in-session plan without a persistent record; substantial work continues through
 its record and ready decision. Read-only answers and quick lookups need no
 checkpoint.
 
-## Consult Oracle for advice
+## Consult Oracle for advice (full plugin)
 
 On hard or high-risk work, consider a fresh Oracle after orientation and
 before the first substantive write, and when stuck or changing approach.
@@ -29,7 +29,10 @@ Oracle the advice and conflicting evidence.
 
 A consult gives no approval and never satisfies or replaces a gate. The
 consulted Oracle cannot give a gate’s fresh first judgment. If Oracle is
-unavailable for advice, proceed and report it; gates fail closed.
+unavailable for advice, proceed and report it; gates fail closed. In skills-only
+work a native read-only consultant can give bounded advice if allowed and
+available; otherwise investigate directly. Keep that advice separate from any
+fresh final judgment.
 
 ## Choose ownership, then bound the outcome
 
@@ -41,9 +44,11 @@ unavailable for advice, proceed and report it; gates fail closed.
   restarting exploration, planning, or delegation. Small work has no automatic
   commit. Push, PR creation, and merge require separate explicit user
   authorization.
-- The owner defaults to the specialist matching the decisive difficulty unless
-  remaining work fits a handful of tool calls. Explicit direct-work or
-  no-delegation instructions win. Root states why it keeps larger work.
+- In the full plugin the owner defaults to the specialist matching the decisive
+  difficulty unless remaining work fits a handful of tool calls. Skills-only
+  work can assign a suited native agent when worthwhile and available, or stay
+  direct. Explicit direct-work or no-delegation instructions win. Root states
+  why it keeps larger work.
   Root may implement directly or delegate when worthwhile: parallel independent work,
   isolating noisy or large context, independent judgment, or a separate writer
   for a distinct surface. File count or another search does not force delegation.
@@ -72,7 +77,7 @@ unavailable for advice, proceed and report it; gates fail closed.
   Missing inputs or interfaces, conflicting ownership, a new independent
   outcome, or material scope or risk growth returns bounded progress to root for
   reassessment before expansion. Keep one writer per surface and preserve the
-  native lifecycle, configured effort, and required independent verification.
+  native lifecycle, configured effort, and the required final review mode.
 
 ## Work until the outcome is satisfied, not until time runs out
 
@@ -99,7 +104,7 @@ unavailable for advice, proceed and report it; gates fail closed.
 - Reconcile owned background commands before returning. The final handoff includes
   the actual outcome, changed surfaces, checks, limitations, and next action. A
   late notification must preserve that handoff, not replace it with an acknowledgment.
-- Final independent review remains separate, including after direct work. See
-  [verify](verify.md) for when independent review is required or unavailable.
+- Final review remains separate, including after direct work. See [verify](verify.md)
+  for the required full-plugin gate or explicit skills-only review path.
 
 These are instruction-level safeguards, not a runtime scheduler or latency guarantee.

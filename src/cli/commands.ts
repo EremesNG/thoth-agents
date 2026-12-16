@@ -348,7 +348,7 @@ Use the latest CLI install or interactive CLI Update to change the pinned releas
 
 OpenCode ${OPENCODE_MIN_VERSION} or later is required before applying configuration.
 OpenCode install configures the adaptive five-role roster and native subagent delegation.
-The plugin provides its five owned skills from its installed package; no global copies are written.
+The plugin provides its owned workflow skills from its installed package; no global copies are written.
 Provider capability is external and reported only from caller-supplied evidence.
 
 External required skills are installed for every harness:

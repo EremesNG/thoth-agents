@@ -1,5 +1,8 @@
 # Proportional SDD pipeline
 
+This guide describes the full plugin unless noted. If you only installed the
+skills, see [Run with only the workflow skills](#run-with-only-the-workflow-skills).
+
 **Explore → resolve uncertainty → classify → plan → implement task by task →
 verify → archive.** Every change explores current behavior and constraints, then
 settles intent, non-goals, and observable acceptance using evidence or safe
@@ -17,6 +20,35 @@ reported while independent work continues. These include unsettled intent or
 scope, destructive or irreversible actions, security, push/PR/merge/release,
 spending, and substantial implementation authorization. Never invent an answer,
 missing fact, or secret. Cancellation, denial, and `Stop` prevail.
+
+## Run with only the workflow skills
+
+Copy all six complete directories from [`skills/`](../skills/README.md) into one
+skills root supported by your harness. Keep their sibling paths intact and use
+Node.js >=22.19 for the bundled scripts. Use `thoth-init` if the project lacks
+`.thoth/` governance, then start with `thoth-sdd`. Existing project rules still
+apply; initialization does not amend them.
+
+Use the same phases, direct authorization, task checks and single record.
+Delegate through your harness when allowed and useful, or work directly. No
+Thoth agents, progress tool, plugin hooks or external skills are required.
+Optional plan review is advice, not Oracle `OKAY`: after direct authorization
+record the formal gate as `NOT_REQUESTED`. Conditional Oracle consent still
+requires the Oracle gate or a new direct authorization where allowed.
+
+For substantial changes choose the mode explicitly in Decisions before plan
+validation, following [thoth-sdd](../skills/thoth-sdd/SKILL.md#workflow-mode):
+
+- `standalone-native`: Prefer a fresh, independent read-only native reviewer.
+- `standalone-self`: If native review is unavailable or delegation is prohibited,
+  perform a separate, documented self-review only where governing rules allow it.
+
+Use the matching `--review-mode` flag when validating and archiving. Remove the
+Oracle marker and fence from the template. On a current PASS, record the distinct
+[standalone receipt](../skills/final-verifier/SKILL.md#skills-only-native-or-documented-self-review),
+passing S-n evidence and current source baselines, then run `thoth-archive` with
+the same flag. Never switch from the full-plugin gate to standalone because
+Oracle or its delivery failed. Small changes need no receipt or archive.
 
 ## Classify after understanding
 
@@ -72,8 +104,9 @@ Push, PR, and merge require separate explicit authorization.
 Small work uses focused root verification or an optional recordless Oracle.
 Substantial work requires final verification even when root wrote the change.
 A fresh independent Oracle gives the first judgment on named R-n risks and
-regressions in what they touch. Root closes other S-n outcomes with
-focused-check evidence. No self-approval.
+regressions in what they touch. Give the Oracle the absolute
+[`final-verifier` skill](../skills/final-verifier/SKILL.md) path in `SKILLS`.
+Root closes other S-n outcomes with focused-check evidence. No self-approval.
 
 Use the installed `thoth-sdd` validator on the substantial record:
 

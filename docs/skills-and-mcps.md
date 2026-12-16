@@ -9,10 +9,11 @@ uses already installed local contracts and never invokes the CLI or a download.
 | `thoth-init` | Offline idempotent minimum `.thoth/` governance at `.thoth/constitution.md`, preserving existing project governance and history. |
 | `thoth-sdd` | Seven-phase workflow, resume-test classification, one flat substantial record, and `explore`, `plan`, `verify`, `archive` validation. |
 | `thoth-constitution` | Explicit versioned amendments and governance validator. |
-| `thoth-archive` | Current independent PASS, transactional declared durable updates, and `.thoth/changes/archive/YYYY-MM-DD-<id>.md`. |
-| `plan-reviewer` | Optional blocker-focused read-only plan review. |
+| `thoth-archive` | Validated closeout and transactional application of declared deltas, then archive at `.thoth/changes/archive/YYYY-MM-DD-<id>.md`. |
+| `plan-reviewer` | Optional blocker-focused plan review: Oracle gate or skills-only advice. |
+| `final-verifier` | Risk-scoped checks for the full-plugin Oracle gate or explicit standalone final review. |
 
-Root loads only the current phase: explore → resolve uncertainty → classify →
+In the full plugin, root loads only the current phase: explore → resolve uncertainty → classify →
 plan → implement task by task → verify → archive. Small work can resume from the
 original request and `git diff` alone with contained risk; it has no persistent
 record or archive. For substantial work use `.thoth/changes/<id>.md`. If not
@@ -31,7 +32,10 @@ scoped to named risks and regressions in what they touch. See the
 | `progressive-context-router` | `EremesNG/skills` | Repository instruction and context-router work. |
 | `grill-me` | `EremesNG/skills` | Explicit interview or unresolved material human-owned decision. |
 
-Build copies the five owned skills to shared `plugin/skills` for Codex and
+To use just the skills, copy the six complete sibling directories into a skills
+root your harness already loads. See [standalone SDD](sdd-pipeline.md#run-with-only-the-workflow-skills).
+
+Build copies the six owned skills to shared `plugin/skills` for Codex and
 Claude. OpenCode registers them directly from absolute package paths, but in
 OpenCode 2.2.5 config-discovered same-ID copies shadow them. The installer offers
 a confirmed backup move, never deletion; see [legacy skill recovery](installation.md#opencode-legacy-skill-copies). Pi

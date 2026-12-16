@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isUtf8 } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import {
@@ -22,7 +23,12 @@ import { validateResult } from './validate-result.mjs';
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const gates = ['explore', 'plan', 'verify', 'archive'];
-const usage = `Usage: node validate.mjs --change <path> --through <${gates.join('|')}> [--json]`;
+const standaloneModes = ['standalone-native', 'standalone-self'];
+const modeLabel = '**Final review mode**:';
+const standaloneMarker = '**Standalone review**:';
+const standaloneFence = 'thoth-standalone-review';
+const oracleMarker = '**Oracle envelope**:';
+const usage = `Usage: node validate.mjs --change <path> --through <${gates.join('|')}> [--review-mode ${standaloneModes.join('|')}] [--json]`;
 const flatSections = [
   'Log',
   'Specs',
@@ -40,6 +46,14 @@ const issue = (code, message, recordName = 'record') => ({
   artifact: recordName,
   message,
 });
+
+export function parseStandaloneReviewMode(value, previous) {
+  if (previous !== undefined || !standaloneModes.includes(value))
+    throw new Error(
+      `--review-mode must be supplied once as ${standaloneModes.join(' or ')}`,
+    );
+  return value;
+}
 
 function fail(code, message) {
   const error = new Error(message);
@@ -436,7 +450,11 @@ function validRiskCitations(risks, ids) {
 }
 
 // Whole-file textual binding: Markdown containers never hide candidates or markers.
-function scanOracleEnvelope(text, legacy) {
+function scanReviewBlock(text, legacy, marker, fenceName) {
+  const openingPattern = new RegExp(
+    `^(\\s*)(?:[>*+-]\\s*|\\d+[.)]\\s*)*(\`{3,}|~{3,})\\s*${fenceName}`,
+    'i',
+  );
   const lines = text.split(/(?<=\n)/).map((raw, index) => {
     const line = raw.replace(/\r?\n$/, '');
     return { raw, line: index === 0 ? line.replace(/^\uFEFF/, '') : line };
@@ -454,9 +472,8 @@ function scanOracleEnvelope(text, legacy) {
   );
   const verificationEnd = nextSection < 0 ? lines.length : nextSection;
   for (const [index, { line }] of lines.entries()) {
-    if (line.trim() === '**Oracle envelope**:') markers.push(index);
-    const opening =
-      /^(\s*)(?:[>*+-]\s*|\d+[.)]\s*)*(`{3,}|~{3,})\s*thoth-result/i.exec(line);
+    if (line.trim() === marker) markers.push(index);
+    const opening = openingPattern.exec(line);
     if (!opening) continue;
     let end = index + 1;
     for (; end < lines.length; end++) {
@@ -706,7 +723,7 @@ function verificationLineFields(line, inComment) {
   return { fields, inComment };
 }
 
-function verificationRows(text, labelPrefix) {
+function visibleMarkdownFields(text, select) {
   const rows = [];
   let inComment = false;
   let rawHtmlEnd;
@@ -741,12 +758,7 @@ function verificationRows(text, labelPrefix) {
       }
     }
     const visible = verificationLineFields(line, inComment);
-    if (
-      !inComment &&
-      (line.startsWith(`- ${labelPrefix}`) ||
-        line.startsWith(`* ${labelPrefix}`))
-    )
-      rows.push(visible.fields);
+    if (!inComment && select(line)) rows.push(visible.fields);
     inComment = visible.inComment;
   }
   return rows;
@@ -765,7 +777,13 @@ function concreteVerificationField(field) {
 }
 
 function hasVerificationCoverage(text, ids, legacy) {
-  const rows = verificationRows(text, legacy ? 'AC-' : 'S-');
+  const labelPrefix = legacy ? 'AC-' : 'S-';
+  const rows = visibleMarkdownFields(
+    text,
+    (line) =>
+      line.startsWith(`- ${labelPrefix}`) ||
+      line.startsWith(`* ${labelPrefix}`),
+  );
   if (legacy && rows.length !== ids.length) return false;
 
   const labels = legacy
@@ -790,7 +808,142 @@ function hasVerificationCoverage(text, ids, legacy) {
   return covered.size === known.size;
 }
 
-export function validate({ change, through }) {
+function fieldCandidates(text, labels) {
+  const names = labels.map((label) => label.toLowerCase());
+  return text.split(/\r?\n/).filter((line) => {
+    const field = /^\s*(?:[>*+-]\s*|\d+[.)]\s*)*(\*\*[^*]+\*\*)\s*:/.exec(line);
+    return field && names.includes(`${field[1].toLowerCase()}:`);
+  });
+}
+
+function validateStandaloneMode(text, extraction, reviewMode, legacy, report) {
+  const declarations = fieldCandidates(text, [modeLabel]);
+  const markers = fieldCandidates(text, [standaloneMarker]);
+  if (reviewMode === undefined) {
+    if (declarations.length || markers.length || extraction.fences.length)
+      report('MODE', 'Standalone review requires explicit --review-mode');
+    return;
+  }
+  const expected = `${modeLabel} ${reviewMode}`;
+  const [prefix] = text.split(/^## Authorization\r?$/m, 1);
+  const decisions = section(prefix, 'Decisions', { trim: false }) ?? '';
+  if (
+    legacy ||
+    declarations.length !== 1 ||
+    declarations[0] !== expected ||
+    !decisions.split(/\r?\n/).includes(expected) ||
+    !visibleMarkdownFields(text, (line) => line === expected).length
+  )
+    report(
+      'MODE',
+      `Exactly one visible ${expected} is required in Decisions before Authorization on the flat record`,
+    );
+}
+
+function validateStandaloneReview({
+  text,
+  extraction,
+  oracle,
+  reviewMode,
+  requireReceipt,
+  expectedRecord,
+  report,
+}) {
+  const oracleFields = [
+    oracleMarker,
+    '**Reviewer**:',
+    '**Independent from implementer**:',
+    '**Reviewed record SHA-256**:',
+    '**Verdict**:',
+  ];
+  if (oracle.fences.length || fieldCandidates(text, oracleFields).length)
+    report(
+      'MIXED',
+      'Oracle envelope and legacy verdict fields cannot accompany standalone review',
+    );
+
+  const { markers, fences, positioned } = extraction;
+  const candidates = fieldCandidates(text, [standaloneMarker]);
+  if (!candidates.length && !fences.length) {
+    if (requireReceipt)
+      report('MISSING', 'A standalone final-review receipt is required');
+    return;
+  }
+  if (
+    candidates.length !== 1 ||
+    candidates[0] !== standaloneMarker ||
+    markers.length !== 1 ||
+    fences.length !== 1 ||
+    !positioned ||
+    !fences[0].closed ||
+    !visibleMarkdownFields(text, (line) => line === standaloneMarker).length
+  ) {
+    report(
+      'INVALID',
+      'Exactly one visible standalone review marker and closed receipt are required in Verification',
+    );
+    return;
+  }
+
+  // A fixed-line receipt admits no duplicate, unknown, or reordered fields.
+  const lines = fences[0].block.replace(/\r?\n$/, '').split(/\r?\n/);
+  const keys = [
+    'Mode',
+    'Reviewed record',
+    'Reviewed record SHA-256',
+    'Verdict',
+    'Reviewer',
+    'Basis',
+    'Evidence',
+  ];
+  const values = keys.map((key, index) => {
+    const prefix = `${key}: `;
+    const line = lines[index + 1];
+    return line?.startsWith(prefix) ? line.slice(prefix.length) : '';
+  });
+  const [mode, path, digest, verdict, ...documentation] = values;
+  if (
+    lines.length !== keys.length + 2 ||
+    lines[0] !== `\`\`\`${standaloneFence}` ||
+    lines.at(-1) !== '```' ||
+    values.some((value) => !value || value !== value.trim()) ||
+    !/^[a-f0-9]{64}$/.test(digest) ||
+    !['PASS', 'FAIL', 'BLOCKED'].includes(verdict) ||
+    !documentation.every(
+      (value) =>
+        concreteVerificationField(value) &&
+        !/^(?:n\/a|unknown|not run|not available|placeholder)[.!?]*$/i.test(
+          value,
+        ),
+    )
+  ) {
+    report(
+      'INVALID',
+      'Malformed standalone receipt or missing concrete reviewer, basis or evidence',
+    );
+    return;
+  }
+  if (mode !== reviewMode)
+    report(
+      'MODE',
+      'Receipt mode must match the explicitly selected standalone mode',
+    );
+  if (path !== expectedRecord)
+    report(
+      'RECORD-MISMATCH',
+      `Standalone receipt must review ${expectedRecord}`,
+    );
+  if (digest !== recordPrefixSha256(text))
+    report(
+      'STALE',
+      'Standalone receipt does not match the content before Authorization',
+    );
+  if (verdict !== 'PASS')
+    report('NOT-PASS', 'Standalone final-review verdict must be PASS');
+}
+
+export function validate({ change, through, reviewMode }) {
+  if (reviewMode !== undefined) parseStandaloneReviewMode(reviewMode);
   if (!gates.includes(through))
     throw new Error(`Invalid SDD validation stage: ${through}
 ${usage}`);
@@ -848,9 +1001,19 @@ ${usage}`);
     const stat = lstatMaybe(recordPath);
     if (!stat?.isFile() || stat.isSymbolicLink())
       throw new Error(`${id}.md must be a regular file`);
-    text = readFileSync(recordPath, 'utf8');
+    const bytes = readFileSync(recordPath);
+    if (reviewMode !== undefined && !isUtf8(bytes))
+      fail(
+        'SDD-STANDALONE-REVIEW-INVALID',
+        'Standalone records must be valid UTF-8 for exact digest binding',
+      );
+    text = bytes.toString('utf8');
   } catch (error) {
-    errors.push(issue('SDD-CHANGE-MISSING', error.message, `${id}.md`));
+    const code =
+      error.code === 'SDD-STANDALONE-REVIEW-INVALID'
+        ? error.code
+        : 'SDD-CHANGE-MISSING';
+    errors.push(issue(code, error.message, `${id}.md`));
     return {
       valid: false,
       through,
@@ -948,6 +1111,49 @@ ${usage}`);
   if (deltaSection)
     preflightDeltas(projectRoot, deltas, errors, warnings, recordName);
 
+  const reportStandalone = (code, message) =>
+    errors.push(
+      issue(
+        code === 'STALE'
+          ? 'SDD-VERIFICATION-STALE'
+          : `SDD-STANDALONE-REVIEW-${code}`,
+        message,
+        recordName,
+      ),
+    );
+  const standalone = scanReviewBlock(
+    text,
+    legacy,
+    standaloneMarker,
+    standaloneFence,
+  );
+  validateStandaloneMode(
+    text,
+    standalone,
+    reviewMode,
+    legacy,
+    reportStandalone,
+  );
+
+  const oracle =
+    complete || reviewMode !== undefined
+      ? scanReviewBlock(text, legacy, oracleMarker, 'thoth-result')
+      : undefined;
+  // Archived records retain the original active path used for review.
+  const expectedRecord = legacy
+    ? `.thoth/changes/${id}/${id}.md`
+    : `.thoth/changes/${id}.md`;
+  if (reviewMode !== undefined)
+    validateStandaloneReview({
+      text,
+      extraction: standalone,
+      oracle,
+      reviewMode,
+      requireReceipt: through === 'archive',
+      expectedRecord,
+      report: reportStandalone,
+    });
+
   if (complete) {
     const authorizationHeading = /^## Authorization$/m.exec(text);
     const auth = section(text, 'Authorization') ?? '';
@@ -999,7 +1205,7 @@ ${usage}`);
     const verificationText =
       section(text, 'Verification', { trim: false }) ?? '';
     // Envelope contents are not record fields, AC rows, or reviewed source lines.
-    const extraction = scanOracleEnvelope(text, legacy);
+    const extraction = reviewMode === undefined ? oracle : standalone;
     const verificationFields = extraction.fences.reduce(
       (fields, fence) =>
         fence.closed ? fields.replace(fence.block, '') : fields,
@@ -1007,17 +1213,15 @@ ${usage}`);
     );
     const verified = verificationFields.trim();
     if (through === 'archive') {
-      validateOracleEnvelope({
-        extraction,
-        verificationFields,
-        recordSha256: recordPrefixSha256(text),
-        // Archived records retain the active path reviewed by the Oracle.
-        expectedRecord: legacy
-          ? `.thoth/changes/${id}/${id}.md`
-          : `.thoth/changes/${id}.md`,
-        errors,
-        recordName,
-      });
+      if (reviewMode === undefined)
+        validateOracleEnvelope({
+          extraction,
+          verificationFields,
+          recordSha256: recordPrefixSha256(text),
+          expectedRecord,
+          errors,
+          recordName,
+        });
       if (!hasVerificationCoverage(verificationText, ids, legacy)) {
         errors.push(
           issue(
@@ -1179,6 +1383,11 @@ function args(argv) {
   const options = {};
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--json') options.json = true;
+    else if (argv[i] === '--review-mode')
+      options.reviewMode = parseStandaloneReviewMode(
+        argv[++i],
+        options.reviewMode,
+      );
     else if (['--change', '--through'].includes(argv[i]))
       options[argv[i].slice(2)] = argv[++i];
     else

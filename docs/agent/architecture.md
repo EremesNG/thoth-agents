@@ -47,7 +47,7 @@ persistence, receipts, state, and recovery remain outside this package.
 5. Pi CLI setup first installs the exact executing `thoth-agents` package. Its
    `before_agent_start` hook contributes the bounded ambient root and
    `session_start` safely synchronizes four package-owned specialists. Pi loads
-   the five owned skills from the package manifest. The CLI then installs the
+   the six owned skills from the package manifest. The CLI then installs the
    nine selected packages, including
    `npm:@thoth-agents/pi-subagents@>=0.3.0`,
    `npm:@thoth-agents/pi-todo@>=0.3.0`,

@@ -4,6 +4,7 @@ export const THOTH_OWNED_SKILL_NAMES = [
   'thoth-constitution',
   'thoth-archive',
   'plan-reviewer',
+  'final-verifier',
 ] as const;
 
 export type ThothOwnedSkillName = (typeof THOTH_OWNED_SKILL_NAMES)[number];

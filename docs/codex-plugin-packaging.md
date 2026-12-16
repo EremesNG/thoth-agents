@@ -26,7 +26,8 @@ plugin/
     ├── thoth-sdd/
     ├── thoth-constitution/
     ├── thoth-archive/
-    └── plan-reviewer/
+    ├── plan-reviewer/
+    └── final-verifier/
 ```
 
 The Codex manifest declares `skills: "./skills/"` and
@@ -62,7 +63,7 @@ the sibling installed `thoth-sdd` skill.
 
 `pnpm run integration:sync` renders both harness manifests, their MCP surfaces,
 Claude agents/settings, Codex hook declarations/loader/payloads, and one copy
-of the five thoth-owned skills. It does not
+of the six thoth-owned skills. It does not
 render or package a marketplace catalog. External skills remain CLI-installed from their canonical
 repositories. `pnpm run build` synchronizes before compilation. The npm version
 lifecycle used by `release:patch`, `release:minor`, and `release:major` keeps

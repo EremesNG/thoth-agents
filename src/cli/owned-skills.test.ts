@@ -80,7 +80,7 @@ describe('OpenCode owned skill synchronization', () => {
     );
   });
 
-  test('plans exactly five canonical global skills without writing', () => {
+  test('plans exactly six canonical global skills without writing', () => {
     const packageRoot = temporaryRoot('thoth-owned-package-');
     const homeDir = temporaryRoot('thoth-owned-home-');
     writeCanonicalBundle(packageRoot);
@@ -367,7 +367,7 @@ describe('OpenCode owned skill synchronization', () => {
     const packageRoot = temporaryRoot('thoth-owned-package-');
     writeCanonicalBundle(packageRoot);
     const entries = getPiOwnedSkillEntries({ packageRoot });
-    expect(entries).toHaveLength(5);
+    expect(entries).toHaveLength(6);
     expect(
       entries.every((entry) => entry.destinationPath === entry.sourcePath),
     ).toBe(true);

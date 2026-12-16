@@ -86,6 +86,7 @@ it('discovers manifest and required skills in the parent and lets real lean chil
         ...names,
         'thoth-sdd',
         'plan-reviewer',
+        'final-verifier',
         'thoth-init',
         'thoth-constitution',
         'thoth-archive',

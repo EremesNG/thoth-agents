@@ -264,7 +264,7 @@ describe('Pi operations', () => {
     ).toBe(false);
     expect(
       sync.items.some(({ title }) =>
-        title.includes('Inspect five package-declared Pi skills'),
+        title.includes('Inspect package-declared Pi skills'),
       ),
     ).toBe(true);
     expect(sync.canApply).toBe(false);

@@ -943,7 +943,7 @@ function piPlan(
       },
     }));
   items.push({
-    title: 'Inspect five package-declared Pi skills',
+    title: 'Inspect package-declared Pi skills',
     target: { kind: 'skill', label: 'Pi package-declared skills' },
     preview: configuredPackageRoot
       ? getPiOwnedSkillEntries({ packageRoot: configuredPackageRoot })
@@ -1044,7 +1044,7 @@ function piPlan(
           label: 'Pi package-declared skill evidence blocker',
           state: 'unknown',
           observed:
-            'A receipt-validated configured Pi package root with all five manifest-owned skills is required before Sync.',
+            'A receipt-validated configured Pi package root with all manifest-owned skills is required before Sync.',
         },
       ]
     : [];

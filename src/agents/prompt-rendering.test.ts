@@ -447,8 +447,8 @@ test.each([
       /record-bound gates.*outside cited S-n\/R-n.*nonblocking cautions/i,
     );
   expect.soft(oracle).toMatch(/judge stated requirements only/i);
-  expect.soft(oracle).toMatch(/load matching bundled thoth-sdd guidance/i);
-  expect.soft(oracle).toMatch(/plan review: S-n blockers; may challenge R-n/i);
+  expect.soft(oracle).toContain('Load `plan-reviewer`');
+  expect.soft(oracle).toContain('final verification: `final-verifier`');
   expect
     .soft(oracle)
     .toMatch(/root checks other S-n\. recordless: assigned outcomes/i);
@@ -987,6 +987,7 @@ describe('AI-first prompt rendering', () => {
         expect(contract).not.toContain('thoth-result');
         expect(contract).not.toContain('schemaVersion');
       } else {
+        expect(output).toContain('final verification: `final-verifier`');
         expect(contract).toContain('Assigned plan-review/final-verification:');
         expect(contract).toContain('one fenced ```thoth-result JSON only');
         expect(contract).toContain('plan-review: OKAY|REJECT');
@@ -1423,7 +1424,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
         [
           "49ac82936f5a3b6b4346678a736dbdc21dac0107ec68e45fd494df249a1a077f",
           "e20677c8b0534ebdc50d5f6f88d798212153bf09a05b56a1f5fd6837cde86fe0",
-          "403d92107ece25fca6558bda05723fff54de0fd7668c657d13cd13c288dca9e4",
+          "13101c7927e5a5b7d8048bd50a875c90ee632c989716e9e4fe851695440b64e2",
           "43725bb7857818a3024d7074d9e8b6486bd586c8422cc589c9a603936a954bf9",
           "50e336daca0512ae8952f06ef700333779a56f7220214b838ce7b3b5492cf8d3",
         ],
@@ -1433,7 +1434,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
         [
           "9a88c07ec25d2633da165f600cc4b3e850ae7630c60000a9dc6817a89d47726c",
           "d18338412a0f345792740364001a680dd43bbdcc0cdeadd6e866e2c24e104240",
-          "5f1ba13aaeee64d23204b11c91df26b769351833a7f8cd94cffd0354b6fbabf4",
+          "a83e7d56823aaebb3bcfcf0932eff09ceb239915969bb2581977c81d364bdb35",
           "6a7ecdf2cd7a068b25e842b92ade77875bcc8112f60b650f23eb808cce20c740",
           "6d3f3a943a476fae0a442bdb97a1d7651a06e9e99a60292f8167cb1285d3173c",
         ],
@@ -1443,7 +1444,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
         [
           "ac6cff04c04a7f5ef8190499657aec8e234fc8b194c956187aac6ab6175b1bf3",
           "2f2b03a305b81bf46c75631b9e636a6a58f4aecfe2b35958ddb98f818120c13a",
-          "9ad6924558bca32c263b2c33bb07f4c2135fbdd15b6b4257fa58e0cb9e136c9b",
+          "c798d7aa30d9da5d7af5f7e7bff192fdba60036c643877d922f2e7eed8c4ce72",
           "352868a27ff8b3faf3324eb75c1bfd4595e1f03c6c84d1af961648d05cba7472",
           "4dc5b15ba19a40a6e2c62ec4caab547d2bc7fb59f9137b5300e70c2fc394069e",
         ],
@@ -1456,15 +1457,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'a71ec4251d02fac591474650f526ee8cb94d9a5e45a6758851262df796595b00',
+    'd8bae92c21e98d780da5151107c518144f15005e37b0220d9aa2197b06cd5739',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    '2919e11f33ab41f3736350e98a76106ec10513c3bd768a5584a0f93b3c7706a1',
+    '548d9b46f1a1b8014debd9719aa6e1fbccdb1c4ec8856a12a57296dd0da4ed33',
   ],
   [
     PI_PROMPT_DIALECT,
-    'e25e893f02bf0a88c95c9beed5e355053d3ca25ffccf579decd09d388fd0ae85',
+    'dca97c2ebc908a023896b4fa2cf00240289d5c6c85a241aa577158639f34f652',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

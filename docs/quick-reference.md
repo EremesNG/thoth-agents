@@ -40,7 +40,7 @@ npx thoth-agents@latest install --agent=claude
 Every installation uses the thoth-agents CLI to install external skills through
 `npx skills add`; published installs then invoke provider-owned thoth-mem setup.
 An explicit local Pi package install omits the provider step and directs the
-operator to install local thoth-mem separately. OpenCode >=2.3.0 registers five
+operator to install local thoth-mem separately. OpenCode >=2.3.0 registers six
 owned skills from package paths; 2.2.5 config-discovered same-ID copies shadow
 them. The installer offers a confirmed backup move, never deletion; otherwise
 it warns. See [legacy skill recovery](installation.md#opencode-legacy-skill-copies).
@@ -93,11 +93,10 @@ human authority.
 
 ## Skills
 
-`thoth-init`, `thoth-sdd`, `thoth-constitution`, `thoth-archive`, and
-`plan-reviewer` ship in
-every harness bundle. The installer obtains `simplify`, `tdd`,
-`progressive-context-router`, and `grill-me` from their canonical
-repositories.
+`thoth-init`, `thoth-sdd`, `thoth-constitution`, `thoth-archive`,
+`plan-reviewer`, and `final-verifier` ship in every harness bundle. The installer
+obtains `simplify`, `tdd`, `progressive-context-router`, and `grill-me` from their
+canonical repositories.
 
 ## Operations
 

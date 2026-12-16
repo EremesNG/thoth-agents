@@ -68,7 +68,7 @@ function setCatalogBaseline(root: string, publishedVersion: string): void {
   const baselineVersion = publishedVersion === '0.0.0' ? '0.0.1' : '0.0.0';
   plugin.version = baselineVersion;
   plugin.ref = `v${baselineVersion}`;
-  // The previous release contract must evolve with renamed packaged skills.
+  // Keep the previous release inventory distinct from the bundle being published.
   plugin.requiredSkills = [
     'plan-reviewer',
     'thoth-archive',
@@ -119,6 +119,7 @@ function createFixture(version = '0.3.12', createTag = true): Fixture {
   mkdirSync(join(pluginWork, 'plugin', '.codex-plugin'), { recursive: true });
   mkdirSync(join(pluginWork, 'plugin', '.claude-plugin'), { recursive: true });
   const requiredSkills = [
+    'final-verifier',
     'plan-reviewer',
     'thoth-archive',
     'thoth-constitution',
@@ -287,6 +288,7 @@ describe('thoth-agents marketplace publication', () => {
       registry.plugins.find(({ name }) => name === 'thoth-agents')
         ?.requiredSkills,
     ).toEqual([
+      'final-verifier',
       'plan-reviewer',
       'thoth-archive',
       'thoth-constitution',

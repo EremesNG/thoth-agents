@@ -27,11 +27,12 @@ plugin/
     ├── thoth-sdd/
     ├── thoth-constitution/
     ├── thoth-archive/
-    └── plan-reviewer/
+    ├── plan-reviewer/
+    └── final-verifier/
 ```
 
 Every agent Markdown file is generated from the canonical `src/agents/` prompt
-contract. The five owned skills are copied once from the canonical root
+contract. The six owned skills are copied once from the canonical root
 `skills/` tree. Codex-only assets are inert for Claude. Both plugin manifests
 equal the root package version. The central catalog independently pins that
 version and its immutable product tag.
@@ -67,7 +68,7 @@ bundle.
 
 `pnpm run integration:sync` regenerates both manifests, Claude agent
 files/settings, both MCP surfaces, both asset inventories, and one copy of the
-five thoth-owned skills. It does not generate a marketplace catalog. External
+six thoth-owned skills. It does not generate a marketplace catalog. External
 skills remain CLI-installed from their canonical repositories. Build and npm
 version lifecycle commands run this synchronization, keeping release versions
 and shared bundle contents aligned; release then publishes only the

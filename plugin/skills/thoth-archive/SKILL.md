@@ -1,6 +1,6 @@
 ---
 name: thoth-archive
-description: Applies declared .thoth/specs deltas and archives substantial SDD changes after an independent Oracle PASS, with archive-stage validation.
+description: Applies declared .thoth/specs deltas and archives substantial SDD changes after an independent Oracle PASS or an explicitly selected standalone PASS, with archive-stage validation.
 license: MIT
 compatibility: Requires Node.js >=22.19 and installed sibling thoth-sdd skill.
 metadata:
@@ -10,23 +10,31 @@ metadata:
 
 # Thoth Archive
 
-Root archives only after the implementation writer has terminated and a current
-independent Oracle PASS covers the record's named risks and regressions in what
-they touch. The first final judgment uses a fresh Oracle; retries follow
-`thoth-sdd`'s bounded same-gate retry rule. Complete `## Verification`
-with the unchanged, matching PASS envelope, evidence for every accepted outcome
-(rows may group outcomes),
-reviewed source hashes, and `**Archive**: READY`. For every affected canonical
-spec, record a SHA-256 `Source` baseline or an explicit `absent` entry. Structural
-validation does not replace Oracle approval. Do not create a separate report.
+Root archives only after implementation is finished, any delegated writer has
+terminated, and a current [final-verifier](../final-verifier/SKILL.md) PASS covers
+the record's named risks and regressions in what they touch. Complete
+`## Verification` with evidence for every accepted outcome (rows may group
+outcomes), reviewed sources, and `**Archive**: READY`. For every affected
+canonical spec keep a SHA-256 `Source` baseline or an explicit `absent` entry.
+Structural validation does not establish provenance, scope, or authorization.
+Do not create a separate report.
 
-Run:
+**Full plugin (default):** Require independent Oracle PASS with the
+unchanged, matching PASS envelope. The first judgment uses a fresh Oracle; retries follow
+`thoth-sdd`'s bounded same-gate retry rule. Run without a mode flag:
 
 ```text
 node "<skill-dir>/scripts/archive.mjs" --change .thoth/changes/<id>.md --date YYYY-MM-DD --json
 ```
 
-The script validates at the `archive` stage, applies only declared requirement
+**Skills-only (explicit):** If governing rules allow, use the same command with
+`--review-mode standalone-native` or `--review-mode standalone-self`, matching
+`**Final review mode**:` in Decisions and the current `thoth-standalone-review`
+PASS receipt in Verification. No Oracle marker or fence belongs in this record.
+See the [receipt and review rules](../final-verifier/SKILL.md#skills-only-native-or-documented-self-review).
+Never use a standalone flag to recover from missing or failed Oracle approval.
+
+In either mode the script validates at the `archive` stage, applies only declared requirement
 deltas to `.thoth/specs/<capability>/spec.md`, and moves the unchanged record to
 `.thoth/changes/archive/YYYY-MM-DD-<id>.md`. `--project <repository-root>` is
 optional; it must match the record's project. JSON reports the change ID, archived

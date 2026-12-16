@@ -13,12 +13,8 @@ metadata:
 The seven phases are **explore → resolve uncertainty → classify → plan → implement task by task → verify → archive**. Plan and archive apply only to substantial work; authorization and final verification apply to every change.
 
 1. **Explore** proportionally to understand current behavior, constraints, and uncertainty.
-   Route web or external research (web search, fetch pages/docs, query remote
-   repos/issue trackers) and dependency/vendor code discovery (`node_modules`,
-   package stores) to Explorer at any size. Explicit direct-work or no-delegation
-   instructions win. Only if Explorer is unavailable: report it and proceed
-   directly. Quick local repo lookups (incl. user attachments) stay direct.
-   Prefer Explorer for unfamiliar in-repo code beyond a handful of reads.
+   Follow the [explore phase](references/phases/explore.md) for direct discovery
+   and when to delegate.
 2. **Resolve uncertainty**: settle the intended outcome, non-goals, and observable
    acceptance. Use evidence or safe bounded assumptions that preserve intent. Ask
    only for material human-owned decisions that cannot safely be inferred.
@@ -36,13 +32,12 @@ The seven phases are **explore → resolve uncertainty → classify → plan →
 5. **Implement task by task** after authorization. Test first; use focused checks
    and accept each result before dependent work.
    For substantial work, root makes one local commit per verified unit.
-6. **Verify** every change. Use focused root verification for small work (optional
-   recordless Oracle). For substantial work, the first final judgment uses a
-   fresh independent Oracle, even if root wrote the change. Oracle judges only
-   named R-n risks and regressions in what they touch; root closes other S-n
-   outcomes with focused-check evidence.
-7. **Archive** substantial work after independent PASS and successful archive
-   validation, applying only declared durable deltas.
+6. **Verify** every change with focused evidence. For substantial work, use the
+   reviewer required by the workflow mode, even if root wrote the change. The
+   reviewer judges only named R-n risks and regressions in what they touch; root
+   closes other S-n outcomes with focused-check evidence.
+7. **Archive** substantial work after a current PASS in the selected mode and
+   successful archive validation, applying only declared durable deltas.
 
 Explore and resolve themselves force no document, agent, or interview, but both
 must precede classification. An unresolved material decision blocks classification
@@ -52,6 +47,34 @@ planning before more work. Never silently settle
 material product, architecture, security, or destructive choices. Do not
 auto-increment package versions. Use native harness lifecycle and status; never
 build a scheduler, state mirror, or process tooling.
+
+## Workflow mode
+
+**Full plugin (default):** Keep Thoth specialist routing. For substantial work,
+the first final judgment uses a fresh independent Oracle, even if root wrote the
+change. No writer approves their own work. Missing or failed Oracle delivery,
+tools, or hooks never imply a mode change. If the Oracle is unavailable, report the gate
+blocked; use the compact fallback only to validate an actual unchanged Oracle
+result delivered without a hook verdict.
+
+**Skills-only (explicit):** Use these sibling skills together, without relying on
+Thoth agents, hooks, progress tools, or other plugin resources. Root means the
+session coordinating the work. Where allowed, use the harness's own subagents
+for a bounded assignment when helpful, including a fresh read-only reviewer;
+otherwise work directly within the same ownership and authorization boundaries.
+Use the native question mechanism if available; otherwise ask in the conversation.
+Existing stricter project governance always prevails.
+
+For substantial skills-only work, choose and document exactly one mode in
+`## Decisions` before the first record validation: `**Final review mode**: standalone-native`
+for a fresh independent native reviewer, or `**Final review mode**: standalone-self`
+for documented self-review only if native review is unavailable or delegation is
+prohibited and self-review is allowed. Report the basis for the choice. Supply the
+matching `--review-mode` to record validation and archive. In a standalone record
+remove the template's Oracle marker and `thoth-result` fence entirely before
+validation; do not record an Oracle verdict. A mode change requires an explicit
+new decision, clean revalidation and fresh review when allowed; never switch to
+bypass a failed gate or conditional authorization.
 
 ## Ownership and decisions
 
@@ -71,9 +94,11 @@ double-check your work; required Oracle gates apply. Root keeps reviewed commits
 Preserve operator-selected model and effort, including max. Keep one writer per
 mutable surface.
 
-The owner defaults to the specialist matching the decisive difficulty unless
-remaining work fits a handful of tool calls. Explicit direct-work or no-delegation
-instructions win. Root states why it keeps larger work.
+With the full plugin, the owner defaults to the specialist matching the decisive
+difficulty unless remaining work fits a handful of tool calls. In skills-only
+work use an appropriate native agent when worthwhile and available, or keep the
+work direct. Explicit direct-work or no-delegation instructions win. Root states
+why it keeps larger work.
 
 For implementation, locate unknown causes first, then route by decisive
 difficulty, not symptom or file location. Choose Designer when the hard part is
@@ -96,8 +121,10 @@ Cancellation, denial, and `Stop` prevail. Report host limits truthfully; never
 claim a user choice that did not occur or invent missing facts or secrets.
 
 At substantial `ready`, show a concise plan summary (goal, acceptance, units,
-risks, record path). Unless the request or goal already authorizes implementation,
-ask one ready question: `Implement` / `Review plan, then implement if OKAY` /
+risks, record path). For skills-only authorization use the sibling
+[plan-reviewer](../plan-reviewer/SKILL.md#skills-only-plan-advice), not the formal
+Oracle gate. In the full plugin, unless the request or goal already authorizes
+implementation, ask one ready question: `Implement` / `Review plan, then implement if OKAY` /
 `Stop`. Recommend review when named high risks exist, otherwise Implement.
 Explicitly choosing review is conditional consent: a validated `OKAY` proceeds
 without another question. With an unanswered ready question, root may run a
@@ -105,12 +132,16 @@ read-only review, but its `OKAY` leaves implementation authorization pending.
 Cancellation, denial, and `Stop` prevail, including after authorization.
 Record `Plan review: OKAY` after validated review or `Plan review: NOT_REQUESTED`
 when no review was requested, and `Implementation: AUTHORIZED` only once authorized.
-Plan review never replaces final verification. No writer approves their own work.
-Report independent review as unavailable only if the user prohibits delegation
-or review, or no Oracle is available. Do not claim independent PASS or archive
-without required independent review.
+Plan review never replaces final verification. In the full plugin report
+independent review as unavailable only if the user prohibits delegation or review,
+or no Oracle is available. Do not claim independent PASS or archive without required independent
+review.
 
 ## Oracle gates and bounded retries
+
+These Oracle rules apply to the full plugin. Standalone final review uses the
+same risk and regression method and bounded retries, but follows the selected
+modality in [final-verifier](../final-verifier/SKILL.md).
 
 Plan review OKAY/REJECT judges the record; root repairs REJECT in the same
 record and reruns affected checks. Final verification PASS/FAIL judges the
@@ -133,9 +164,10 @@ risk does not substitute for a required independent PASS.
 
 ## Bounded execution
 
-Root uses the harness progress tool (Pi `todo`, Claude `TodoWrite`, OpenCode
-`todowrite`, Codex `update_plan`) to show SDD progress. Before implementation,
-create one item per remaining applicable stage:
+Root uses the harness progress tool, if available (Pi `todo`, Claude `TodoWrite`,
+OpenCode `todowrite`, Codex `update_plan`), to show SDD progress. Otherwise track
+progress in the conversation and the applicable record, without a sidecar.
+Before implementation, create one item per remaining applicable stage:
 explore/resolve/classify/plan (where applicable). Track ready, optional plan
 review, and authorization as checkpoints, not phases.
 Pi `todo` may hold several in_progress items for concurrently active stages or
@@ -205,7 +237,7 @@ parent. Read only the current phase reference:
 [explore](references/phases/explore.md), [resolve](references/phases/resolve.md),
 [plan](references/phases/plan.md), [implement](references/phases/implement.md),
 or [verify](references/phases/verify.md). Use this entrypoint for classification,
-and sibling skills for plan review and archive. Use installed local assets only;
+and sibling skills for plan review, final verification, and archive. Use installed local assets only;
 do not provision skills or run a network installer mid-workflow.
 
 ## Specialist result validation
@@ -310,8 +342,16 @@ node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --throug
   coverage for every S-n. Pass it before `ready`; ready is not a validator stage.
 - `verify` adds completed tasks, plan-review disposition, implementation
   authorization, and current reviewed sources (at least one `Source` entry).
-  Run it before asking for final Oracle review. Root-owned final evidence and
+  Run it before the final review. Root-owned final evidence and
   archive readiness may still be placeholders.
+
+For standalone substantial work, append `--review-mode standalone-native` or
+`--review-mode standalone-self` (matching the Decisions field) whenever validating
+that record. Follow [final-verifier](../final-verifier/SKILL.md#skills-only-native-or-documented-self-review)
+for the distinct receipt needed at archive.
+
+### Full-plugin closeout
+
 - In Verification, record PASS checks and evidence for every S-n (a row may
   cover several), keep the current `Source` baselines, and set `**Archive**: READY`.
   Archive validation requires exactly one valid PASS envelope matching the record

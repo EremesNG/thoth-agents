@@ -23,12 +23,15 @@ outputs before consumers start. Avoid duplicate discovery and auxiliary artifact
 Audit the one record for measurable acceptance, consistency, and risk coverage.
 Root repairs gaps and reruns affected checks; unresolved material gaps block
 implementation. Run `node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --through plan --json`
-on the complete plan including task rows. Passing is necessary, not sufficient:
-review the approach and scope before declaring ready. Material changes reopen
-understanding and classification.
+on the complete plan including task rows. For skills-only work prepare the record
+and add its matching `--review-mode` per [workflow mode](../../SKILL.md#workflow-mode).
+Passing is necessary, not sufficient: review the approach and scope before
+ready. Material changes reopen understanding and classification.
 
 At substantial `ready`, show a concise plan summary (goal, acceptance, units,
-risks, record path). Unless the request or goal already authorizes implementation,
+risks, record path). In skills-only work follow the
+[plan advice and direct authorization procedure](../../../plan-reviewer/SKILL.md#skills-only-plan-advice).
+In the full plugin, unless the request or goal already authorizes implementation,
 ask one ready question: `Implement` / `Review plan, then implement if OKAY` /
 `Stop`. Recommend review when named high risks exist, otherwise Implement.
 Explicitly choosing review is conditional consent: a validated `OKAY` proceeds

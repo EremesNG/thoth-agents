@@ -52,8 +52,8 @@ central plugin installed and returns close-Codex-and-retry guidance. No
 cross-platform process-name check is claimed, and a restart activates the new
 state but does not garbage-collect orphan caches.
 
-The plugin contains the five thoth-owned workflow skills, including
-`plan-reviewer`, packaged MCP configuration, and `codex-hooks/`:
+The plugin contains the six thoth-owned workflow skills, including
+`plan-reviewer` and `final-verifier`, packaged MCP configuration, and `codex-hooks/`:
 
 - `hooks.json`: `SessionStart` injects the ambient root prompt on startup,
   resume, clear and compact; `SubagentStart` injects one of the four role prompts

@@ -167,10 +167,16 @@ try {
     )
     .map((entry) => entry.name)
     .sort();
-  if (skills.length !== 5)
-    throw new Error(
-      `Expected five packaged skills, received ${skills.length}.`,
-    );
+  const ownedSkills = [
+    'final-verifier',
+    'plan-reviewer',
+    'thoth-archive',
+    'thoth-constitution',
+    'thoth-init',
+    'thoth-sdd',
+  ];
+  if (JSON.stringify(skills) !== JSON.stringify(ownedSkills))
+    throw new Error(`Packed workflow skill inventory differs: ${skills}.`);
   for (const forbidden of [
     'thoth-mem',
     'pi-subagents',
@@ -239,7 +245,7 @@ try {
   }));
   if (JSON.stringify(discoveredSkills) !== JSON.stringify(expectedSkills))
     throw new Error(
-      `Real Pi did not discover exactly the five attributable skills: ${JSON.stringify(discoveredSkills)}.`,
+      `Real Pi did not discover exactly the six attributable skills: ${JSON.stringify(discoveredSkills)}.`,
     );
   const materializedSpecialists = [
     ...(observation.materializedSpecialists ?? []),

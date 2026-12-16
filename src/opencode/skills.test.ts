@@ -18,6 +18,7 @@ const names = [
   'thoth-constitution',
   'thoth-archive',
   'plan-reviewer',
+  'final-verifier',
 ];
 
 test.each([
@@ -34,8 +35,8 @@ test.each([
   const deps = { packageRoot: process.cwd() } as OpenCodeDependencies;
   await registerSkills(ctx, deps);
   await registerSkills(ctx, deps);
-  expect(add).toHaveBeenCalledTimes(5);
-  expect(update).toHaveBeenCalledTimes(5);
+  expect(add).toHaveBeenCalledTimes(names.length);
+  expect(update).toHaveBeenCalledTimes(names.length);
 
   // Pinned core: plugin/supervisor.ts:98-101 runs external packages before
   // plugin/internal.ts:269-283's post plugins. config/plugin/skill.ts:177-179

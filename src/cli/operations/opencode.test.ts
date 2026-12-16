@@ -525,20 +525,24 @@ describe('OpenCode operations adapter v0.3', () => {
     const status = getOpenCodeStatus(context());
     const skills = status.targets.filter(({ kind }) => kind === 'skill');
 
-    expect(skills).toHaveLength(9);
+    expect(skills).toHaveLength(10);
     expect(skills).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ label: 'Simplify', state: 'installed' }),
         expect.objectContaining({ label: 'Tdd', state: 'missing' }),
         expect.objectContaining({ label: 'Thoth-SDD', state: 'installed' }),
         expect.objectContaining({ label: 'Plan-Reviewer', state: 'installed' }),
+        expect.objectContaining({
+          label: 'Final-Verifier',
+          state: 'installed',
+        }),
       ]),
     );
     expect(
       skills.filter(({ observed }) =>
         observed?.includes('package-provided skill'),
       ),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
   });
 
   test('status reports superseded legacy copies only when present, without modifying them', () => {

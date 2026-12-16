@@ -29,7 +29,7 @@ execution does not.
   back to a `latest` plugin entry. Managed entries from legacy `plugin` and
   v2 `plugins` converge to one `thoth-agents@<version>` under `plugins`,
   preserving unrelated entries. No `agent.*.disable` is written.
-- OpenCode registers the five owned skills from package `skills/<name>/SKILL.md`
+- OpenCode registers the six owned skills from package `skills/<name>/SKILL.md`
   paths. OpenCode config-discovered copies shadow same-ID package skills.
   Install/Update detects legacy copies; interactive CLI/TUI asks for confirmation,
   or non-interactive runs require `--move-legacy-opencode-skills`. Only then does
@@ -104,7 +104,7 @@ execution does not.
   first-party state from the receipt plus Pi's configured source/resolved path;
   it never attributes packaged skills to the executing CLI root. Update blocks
   configured-unowned or conflicting state with a manual recovery action.
-  Operation previews and results inspect the five package-declared skills only
+  Operation previews and results inspect the six package-declared skills only
   beneath that validated configured root; they are diagnostic evidence, not
   globally synchronized or changed targets. Sync blocks when that root or any
   declared skill is unavailable. Only

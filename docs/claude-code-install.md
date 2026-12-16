@@ -1,7 +1,7 @@
 # Claude Code Install
 
 Claude Code receives a native plugin containing the orchestrator, four namespaced
-specialists, MCP configuration, and the five workflow skills owned by
+specialists, MCP configuration, and the six workflow skills owned by
 thoth-agents. The CLI remains a required installation step for the four external
 skills and provider-owned thoth-mem setup, but agents do not consume either CLI
 during work execution.
@@ -82,7 +82,7 @@ initialization is offline and idempotent and preserves existing constitutions.
 | Surface | Contents |
 | --- | --- |
 | `agents/` | Main `orchestrator` plus `explorer`, `oracle`, `designer`, and `worker` generated from canonical source |
-| `skills/` | Five owned workflow skills, including `plan-reviewer` |
+| `skills/` | Six owned workflow skills, including `final-verifier` |
 | `.mcp.json` | Packaged thoth-agents research MCP configuration |
 | `settings.json` | Activates the orchestrator as the main plugin agent |
 

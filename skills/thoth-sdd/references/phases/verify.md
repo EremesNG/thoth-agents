@@ -1,11 +1,14 @@
 # Verify
 
 Every change needs final verification of the actual diff and focused checks
-against accepted outcomes. For small work use focused root verification, or an
-optional recordless Oracle judging the assigned outcomes. For substantial work
-the first final judgment uses a fresh independent read-only Oracle, even if root
-wrote the change. Judge only the named R-n risks and regressions in what they touch;
-root closes other S-n outcomes with focused-check evidence.
+against accepted outcomes. Load [final-verifier](../../../final-verifier/SKILL.md)
+for the review procedure and supply its absolute `SKILL.md` path in `SKILLS`
+when assigning a reviewer. For small work use focused root verification, or an
+optional independent recordless review. In the full plugin use Oracle for that
+optional review. For substantial work in the full plugin the first final judgment
+uses a fresh independent read-only Oracle, even if root wrote the change. Judge
+only the named R-n risks and regressions in what they touch; root closes other
+S-n outcomes with focused-check evidence.
 
 The Oracle treats evidence reported by root or the writer as claims. It inspects
 frozen inputs, reruns or inspects the decisive checks itself, and looks for
@@ -14,10 +17,23 @@ full suite.
 
 Record-bound reviews return at most three blocking findings per round, each
 citing S-n or R-n. Uncited issues and issues outside the scope of cited S-n/R-n
-are nonblocking cautions. Recordless findings need no citations. No writer
-approves their own work. Report independent review as unavailable only if the user
-prohibits delegation or review, or no Oracle is available. Do not claim independent
-PASS or archive without required independent review.
+are nonblocking cautions. Recordless findings need no citations. In the full
+plugin, no writer approves their own work. Report independent review as
+unavailable only if the user prohibits delegation or review,
+or no Oracle is available. Do not claim independent PASS or archive without
+required independent review.
+
+## Skills-only workflow
+
+For a substantial record explicitly declared `standalone-native` or
+`standalone-self`, run the same `verify` command below with the matching
+`--review-mode` flag. Freeze the scope, diff and record; use the selected review
+procedure and distinct receipt in [final-verifier](../../../final-verifier/SKILL.md#skills-only-native-or-documented-self-review).
+Root records evidence for every S-n, keeps current reviewed `Source` baselines
+and sets `**Archive**: READY` only after a current PASS. Retry only prior findings
+and repair-diff regressions in the same modality; stop after three consecutive
+FAIL rounds as below. Then use the matching standalone flag in `thoth-archive`.
+Skip the Oracle-only handling below; no hook or envelope is involved.
 
 ## Request and validate the gate
 

@@ -17,7 +17,10 @@ for the end-to-end lifecycle.
 - `skills/thoth-constitution/`: explicit versioned governance lifecycle.
 - `skills/thoth-init/`: offline, preserving initialization of minimum `.thoth`
   governance.
-- `skills/plan-reviewer/`: optional blocker-focused fresh read-only review.
+- `skills/plan-reviewer/`: optional blocker-focused read-only review, with
+  a distinct advice-only skills path.
+- `skills/final-verifier/`: shared risk/regression method, Oracle reviewer
+  instructions, and the distinct standalone review receipt.
 - `src/harness/core/owned-skills.ts`: shared owned-skill inventory consumed by
   OpenCode, Codex, Claude Code, and Pi.
 - `.thoth/constitution.md` and `.thoth/specs/`: active project governance and
@@ -43,7 +46,7 @@ implementation: **Implement / Review plan, then implement if OKAY / Stop**.
 An explicit review choice is conditional consent. A fallback review while the
 ready question is unanswered never authorizes implementation, even on OKAY.
 Substantial work requires final verification even when root wrote the change.
-A fresh independent Oracle gives the first judgment on named R-n risks and
+In the full plugin, root supplies `final-verifier` to the Oracle. A fresh independent Oracle gives the first judgment on named R-n risks and
 regressions in what they touch; root closes other S-n outcomes with focused
 checks. The unchanged PASS envelope is the sole authority for verdict and digest.
 Evidence must cover every S-n but may be grouped. `archive.mjs` validates the
@@ -51,6 +54,14 @@ closeout before archiving; no separate validation run is needed. The
 [pipeline guide](../sdd-pipeline.md) covers unanswered decisions, validator stages,
 and bounded gate retries.
 These contracts ship in installed skills, not in this development documentation.
+
+Skills-only use explicitly records `standalone-native` or `standalone-self`
+under Decisions and passes matching `--review-mode` to validation and archive.
+Standalone requires current record binding and a distinct receipt (no Oracle
+marker or envelope), plus the same S-n evidence and source baselines. It neither
+changes full-plugin defaults nor amends existing stricter governance. Native
+read-only review is preferred; documented self-review applies only when native
+review is unavailable or delegation is prohibited and governance permits it.
 
 Owners: `src/harness/core/sdd.ts` (`classifySddChange`,
 `SDD_PHASE_PROTOCOLS`, `getSddFinalVerificationDecision`),

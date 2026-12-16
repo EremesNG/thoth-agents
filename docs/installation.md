@@ -13,7 +13,7 @@ orchestration layer that its plugin manifest cannot provide.
 - Network access during installation for the plugin, external skills, and
   provider-owned thoth-mem setup
 
-The five thoth-owned workflow skills are packaged. Codex and Claude discover
+The six thoth-owned workflow skills are packaged. Codex and Claude discover
 them through their native plugin managers; OpenCode >=2.3.0 registers them
 directly from the installed package. The installer obtains the four mandatory
 external skills from their canonical repositories with `npx skills add`, then
@@ -72,7 +72,7 @@ plugins retain relative order. It no longer writes `agent.*.disable`. If package
 before changing configuration and never substitutes `latest`.
 
 The plugin registers five roles using the effective model profile, makes orchestrator default,
-removes native explore/general, and exposes `/thoth-init` plus five owned
+removes native explore/general, and exposes `/thoth-init` plus six owned
 skills at package `skills/<name>/SKILL.md` paths. OpenCode applies
 config-discovered skills after external plugins, so same-ID copies shadow the
 packaged skills. The installer offers a confirmed backup move, never deletion
@@ -525,10 +525,10 @@ requires configured, loadable, and real-Pi observed evidence, and atomically
 commits `${XDG_CONFIG_HOME:-~/.config}/thoth-agents/pi-package.json`. The native
 extension supplies one bounded root block per turn; it and the CLI share one
 safe synchronizer for exactly four definitions under `~/.pi/agent/agents/`.
-Pi discovers the five owned skills from the package manifest. The CLI installs
+Pi discovers the six owned skills from the package manifest. The CLI installs
 only the four external skills with `--agent pi --global --yes --copy`. No
 orchestrator child is created. Status, previews, and applied results attribute
-the five package skills only to the receipt-validated root reported by Pi;
+the six package skills only to the receipt-validated root reported by Pi;
 Sync refuses to proceed without that evidence and never copies those skills to
 a global skill directory.
 
@@ -815,7 +815,7 @@ file and list added tools, blocked grants and unmigrated restrictions. Librarian
 ## OpenCode legacy skill copies
 
 OpenCode lets config-discovered same-ID copies shadow packaged skills.
-Install/Update detects the five owned names under `skills/` and `skill/` in the
+Install/Update detects the six owned names under `skills/` and `skill/` in the
 resolved OpenCode config directory and legacy `~/.config/opencode`, deduplicating
 identical realpaths. Interactive CLI/TUI asks before moving them. For an explicit
 non-interactive move, use:
@@ -850,8 +850,8 @@ Do not configure either if you want package skills to remain authoritative.
 ## Skill ownership
 
 All harness distributions carry only thoth-owned workflow skills: `thoth-init`,
-`thoth-sdd`, `thoth-constitution`, `thoth-archive`, and `plan-reviewer`.
-OpenCode registers these five from package paths; config-discovered same-ID
+`thoth-sdd`, `thoth-constitution`, `thoth-archive`, `plan-reviewer`, and
+`final-verifier`. OpenCode registers these six from package paths; config-discovered same-ID
 copies shadow them in OpenCode (see [legacy skill recovery](#opencode-legacy-skill-copies));
 `thoth-init` never installs them or copies their workflow templates into a
 project.

@@ -76,7 +76,7 @@ describe('prompt dialects', () => {
       CODEX_PROMPT_DIALECT.capabilities.renderCapabilityDisclosure(
         'delegatedExecution',
       ),
-    ).toBeUndefined();
+    ).toContain('conditional');
     expect(
       CODEX_PROMPT_DIALECT.capabilities.renderCapabilityDisclosure(
         'runtimeHooks',
@@ -112,8 +112,8 @@ describe('prompt dialects', () => {
       ),
     ).toContain('diagnostic-only');
     expect(CODEX_PROMPT_DIALECT.capabilities.capabilities).toMatchObject({
-      delegatedExecution: 'supported',
-      parallelDelegation: 'supported',
+      delegatedExecution: 'conditional',
+      parallelDelegation: 'conditional',
       rolePermissions: 'instruction-only',
     });
   });
@@ -123,10 +123,9 @@ describe('prompt dialects', () => {
       freshDelegation: '`collaboration.spawn_agent` with `fork_turns: "none"`',
       sameAssignmentContinuation:
         '`collaboration.followup_task` for the existing agent',
-      independentContext:
-        'children get role instructions from the plugin hook, not inherited history',
+      independentContext: 'v1 `fork_context: false`',
       statusAction: 'wait and inspect status',
-      terminalState: 'terminal mailbox completion or failure update',
+      terminalState: 'terminal result from the assigned native sender',
       nonterminalState: 'collaboration.wait_agent timeout or silence',
       sameSessionProbe: 'collaboration.list_agents on the same task path',
       enforcement: 'runtime-supported',

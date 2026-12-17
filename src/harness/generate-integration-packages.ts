@@ -181,7 +181,6 @@ export function generateIntegrationPackages({
   }
 
   for (const artifact of codexRender.artifacts) {
-    if (!artifact.path.startsWith('.codex-plugin/')) continue;
     written.push(
       writeArtifact(
         projectRoot,

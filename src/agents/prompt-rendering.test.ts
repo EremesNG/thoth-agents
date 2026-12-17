@@ -254,18 +254,11 @@ const HARNESS_RENDERERS = [
     harness: 'Codex',
     questionTool: 'request_user_input',
     render(role: SpecialistRole, config?: PluginConfig) {
-      return [
-        renderAgentArtifact(
-          codexAdapter,
-          `.codex/agents/thoth-agents-${role}.toml`,
-          config,
-        ),
-        renderAgentArtifact(
-          codexAdapter,
-          `.codex-plugin/codex-hooks/payloads/${role}.md`,
-          config,
-        ),
-      ].join('\n');
+      return renderAgentArtifact(
+        codexAdapter,
+        `.codex-plugin/codex-hooks/payloads/${role}.md`,
+        config,
+      );
     },
   },
   {
@@ -403,17 +396,6 @@ test.each(
   expect
     .soft(oracle)
     .toMatch(/recordless final.verification.*does not require citations/i);
-});
-
-test('Codex Oracle TOML points to the plugin hook for role instructions', () => {
-  const toml = renderAgentArtifact(
-    codexAdapter,
-    '.codex/agents/thoth-agents-oracle.toml',
-  );
-  expect(toml).toContain('name = "oracle"');
-  expect(toml).toContain(
-    'developer_instructions = "Role instructions are delivered as developer context at session start by the thoth-agents plugin hook."',
-  );
 });
 
 test.each([
@@ -1173,11 +1155,13 @@ describe('AI-first prompt rendering', () => {
       const questions = output.match(/<questions>([\s\S]*?)<\/questions>/)?.[1];
 
       expect(returnContract).toContain('openQuestions?, nextAction?');
-      expect(output).toContain(
+      const fields =
         role === 'oracle'
-          ? 'Return: compact markdown fields: conclusion, evidence, verification?, risks?, openQuestions?, nextAction?'
-          : 'Return: compact markdown fields: conclusion, changedFiles?, verification?, evidence?, risks?, openQuestions?, nextAction?',
-      );
+          ? 'conclusion, evidence, verification?, risks?, openQuestions?, nextAction?'
+          : 'conclusion, changedFiles?, verification?, evidence?, risks?, openQuestions?, nextAction?';
+      expect(returnContract).toContain(fields);
+      if (harness !== 'Codex')
+        expect(output).toContain(`Return: compact markdown fields: ${fields}`);
       expect(output).not.toContain('<evidence-only>');
       if (harness === 'Pi') {
         expect(questions?.trim()).toBe(
@@ -1363,7 +1347,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "0ddbf439e8e9bce87fa68ae1d6ac0212baeca2d807d9d8a2d1505bef15c0d214",
+          "213a5db8a8ac022b3672318b6333da6b976ac4279e51e4d0a359f211398f8fb5",
           "a83e7d56823aaebb3bcfcf0932eff09ceb239915969bb2581977c81d364bdb35",
           "33abd2aa9240bfe650de13e3688072950b6d7d857cc2dda80ca3d041a0d365c9",
         ],
@@ -1408,16 +1392,14 @@ test('Codex hook root stays compact and restricts continuation', () => {
   expect(payload.length).toBeLessThanOrEqual(9_600);
   for (const rule of [
     'fork_turns: "none"',
-    'role instructions from the plugin hook, not inherited history',
-    'New objectives, SDD phases, mutable surfaces or independent judgments require fresh specialists',
+    'default child',
+    'fork_context: false',
     'New units default to fresh children',
-    'completed child of the same role',
-    'objective and SDD phase are unchanged',
-    'mutable surface is unchanged (or read-only)',
-    'no independent judgment is required',
+    'same role, objective, phase and write scope',
+    'no independent judgment',
     'First judgment of each gate: fresh independent Oracle',
-    'use `collaboration.list_agents` to inspect timeouts or thread limits',
-    'Do not `send_message` to a completed child: it blocks slot eviction.',
+    'collaboration.list_agents',
+    'Never `send_message` to completed children',
   ])
     expect.soft(payload).toContain(rule);
   expect(payload).not.toContain(

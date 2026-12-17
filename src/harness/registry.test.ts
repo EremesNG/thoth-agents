@@ -56,7 +56,9 @@ describe('harness registry', () => {
 
     expect(result).toMatchObject({ ok: true, harness: 'codex' });
     if (result.ok) {
-      expect(result.adapter.capabilities.agentDefinitions).toBe('supported');
+      expect(result.adapter.capabilities.agentDefinitions).toBe(
+        'instruction-only',
+      );
       expect(result.adapter.capabilities.memoryGovernanceEnforcement).toBe(
         'instruction-only',
       );

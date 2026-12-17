@@ -164,7 +164,7 @@ Root owns the record, acceptance, integration and local commits. Order below; st
   - Owner: root
   - Writes: src/opencode/, src/tui/ role consumers, evals/opencode/ and associated tests
   - Check: offline host registration, scoped profile precedence, no nested delegation and stable verdict replay pass.
-- [ ] S-7: Deliver task instructions through Codex plugin resources and native delegation after S-8 proof.
+- [x] S-7: Deliver task instructions through Codex plugin resources and native delegation after S-8 proof.
   - Owner: root
   - Writes: src/harness/adapters/codex.ts, src/harness/generate-integration-packages.ts, Codex prompt dialect, plugin resources and tests
   - Check: clean plugin-only home without named agents; startup/resume/clear/compact, unavailable hooks, constrained tools, task handoff, model override handling and review success/failure. No cross-harness hook discovery.
@@ -201,7 +201,8 @@ PENDING
 - S-5: PASS | root reran Pi resources, installation, adapter, runtime and project scope | 412 passed; Worker reports 599 package tests, typecheck, check:ci and rendered byte parity passed. Existing explicit allowlists retained; customized retired definitions may remain discoverable with warnings. S-10 must update scripts/verify-pi-package.mjs.
 - S-6 Claude: PASS | root reran adapter, CLI operations, generation and gate hook tests | 83 passed. Isolated Claude Code 2.1.348 validator reported three agents, two hooks and six skills. No live activation test; S-10 document deprecated settings.json agent and explicit --agent thoth-agents:orchestrator fallback. Shell/MCP restrictions remain behavioral.
 - S-6 OpenCode: PASS | root reran isolated permissions, agents, override store and adapter | 67 passed. Worker reported 12/12 mock-provider E2E on isolated OpenCode 2.4.4 including Worker dispatch and Oracle verdicts, 467 focused checks and typecheck passed. Locked actions override user grants, not arbitrary shell/MCP isolation.
-- S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
+- S-7: PASS | root reran Codex adapter, gates, generation, prompts and contracts | 401 passed. Plugin-only path without agent TOMLs or named SubagentStart; fresh native attribution required by instructions, not tested live. S-9 must replace obsolete CLI role artifact consumer and trust expectations before installation is usable.
+- S-9, S-10: PENDING | focused checks | evidence after authorization
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:6792081c230a680e8ad49be0f28818f4c3eafce4c498839221dfba10451249b0
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:750616305c6040a018630803e2735a691391b149e1b3bf3bce4b5566c1c219e1
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:8345b666f3b28ad9f140bd8582ced7112db248674ff21d12062fe2e844423400

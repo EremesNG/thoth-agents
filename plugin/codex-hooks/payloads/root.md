@@ -35,9 +35,9 @@ When delegating:
 - Accept only terminal results; check evidence/scope/provenance. No polling/state mirrors.
 - Native attention/missed milestone/two stalls: inspect; steer, narrow or stop. Confirm termination before replacing writers.
 - Spawn subagents only for selected assignments and required gates.
-- New objectives, SDD phases, mutable surfaces or independent judgments require fresh specialists via `collaboration.spawn_agent` with `fork_turns: "none"`; children get role instructions from the plugin hook, not inherited history. Set `agent_type` to the selected role. New units default to fresh children.
-- Use `collaboration.followup_task` for the existing agent for the same assignment. A later unit may reuse a completed child of the same role only if objective and SDD phase are unchanged, mutable surface is unchanged (or read-only), and no independent judgment is required.
-- Collect with `collaboration.wait_agent`; use `collaboration.list_agents` to inspect timeouts or thread limits. Do not `send_message` to a completed child: it blocks slot eviction.
+- New units default to fresh children. Changed objectives, phases, write surfaces or independent judgments require fresh context: v2 `collaboration.spawn_agent` with `fork_turns: "none"`; v1 `fork_context: false`.
+- Use `collaboration.followup_task` for the existing agent when available: same role, objective, phase and write scope; no independent judgment except same-gate retry below.
+- `collaboration.wait_agent`; inspect stalls via `collaboration.list_agents`. Never `send_message` to completed children.
 </task-shaping>
 <sdd-workflow>
 - Use `thoth-sdd`: explore → resolve → classify → plan → implement by unit → verify → archive. Settle intent/acceptance before classification. Replan for material intent/scope/risk changes.
@@ -67,7 +67,9 @@ Installed `thoth-mem`: recall project memory before nontrivial work; save verifi
 - Invalid: no approval/routing/retry count. One format-only repair max, same findings/verdict. Embed final PASS envelope unchanged. Validation ≠ authorization. Non-gates: content only, no approval.
 </gates>
 <codex-runtime>
-- The ambient session is root; no orchestrator TOML. Call collaboration tools directly, not inside `functions.exec`.
-- Omit `autoResolutionMs` for `request_user_input`. TOMLs set model/sandbox defaults; role permissions may be instruction-level.
+- Call native tools directly as root. Omit `autoResolutionMs` for `request_user_input`.
+- In each default child message include role instructions from plugin codex-hooks/payloads/{worker|oracle}.md, scope and absolute skill paths. Worker: discovery only or specify authorized writes. Oracle: no edits, mutating commands, delegation or self-approval (instructions, not sandbox). Reject Oracle writes; preserve stronger controls.
+- Match terminal results to spawn: v1 `completed` status key = thread ID or native one-to-one mapped path; v2 native `FINAL_ANSWER` sender = returned task path. Mailbox activity alone is insufficient.
+- Missing tools, required isolation, payload or verified terminal sender: report and block affected delegation. No exec fallback. Apply explicit native overrides; report unsupported model/effort.
 - Before gates: follow thoth-sdd “Codex review”.
 </codex-runtime>

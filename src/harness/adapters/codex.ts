@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url';
 import { renderConfiguredRolePrompt } from '../../agents/configured-role-prompt';
 import { CODEX_PROMPT_DIALECT } from '../../agents/prompt-dialects';
 import {
-  CONFIRMED_OPENAI_SUBAGENT_PRESET,
   DEFAULT_MODELS,
   getAgentOverride,
   getPrimaryModelId,
@@ -16,7 +15,6 @@ import { renderCodexHookScript } from '../codex-hook-script';
 import {
   type AgentRoleContract,
   getAgentPackContract,
-  renderAgentRoutingDescription,
 } from '../core/agent-pack';
 import { memoryGovernanceDiagnostics } from '../core/memory-governance';
 import {
@@ -32,7 +30,6 @@ import type {
   HarnessRenderResult,
 } from '../types';
 import { renderCodexPluginPackage } from '../writers/codex-plugin-package';
-import { renderCodexToml } from '../writers/codex-toml';
 import { LEGACY_CODEX_AGENT_ARTIFACTS } from './codex-legacy-agents';
 import {
   codexSurfaceDiagnostic,
@@ -63,7 +60,7 @@ function createCodexPluginPackageManifest(context: HarnessRenderContext): {
     name: 'thoth-agents',
     version: readRootPackageVersion(context),
     description:
-      'Bundled AI-first work skills and MCP configuration; the three-role global Codex layer requires thoth-agents CLI setup.',
+      'Work skills, MCP and native task guidance. Automatic root instructions require trusted SessionStart hooks and Node.',
   };
 }
 
@@ -101,40 +98,37 @@ function createCodexBuiltinMcpJsonConfig(): Record<string, unknown> {
   };
 }
 
-function createCodexBuiltinMcpTomlConfig(): Record<string, unknown> {
-  return {
-    mcp_servers: createCodexBuiltinMcpServers(),
-  };
-}
-
-type CodexSubagentName = keyof typeof CONFIRMED_OPENAI_SUBAGENT_PRESET;
-
-function isCodexSubagentName(name: string): name is CodexSubagentName {
-  return name in CONFIRMED_OPENAI_SUBAGENT_PRESET;
-}
-
 const CODEX_ROOT_START = '<!-- thoth-agents:codex-root:start -->';
 const CODEX_ROOT_END = '<!-- thoth-agents:codex-root:end -->';
 
 export const CODEX_CAPABILITIES: HarnessCapabilities =
   CODEX_PROMPT_DIALECT.capabilities.capabilities;
 
-function codexRuntimeGuidance(): string {
+function codexRuntimeGuidance(config?: PluginConfig): string {
+  const preferences = getAgentPackContract().roles.flatMap(({ name }) => {
+    if (name === 'orchestrator') return [];
+    const override = getAgentOverride(config, name);
+    const primary = getPrimaryModelId(override?.model);
+    const model = primary === 'inherit' ? undefined : primary;
+    const first = Array.isArray(override?.model)
+      ? override.model[0]
+      : undefined;
+    const effort =
+      (typeof first === 'object' ? first.variant : undefined) ??
+      override?.variant;
+    return model || effort
+      ? [`- ${name}: ${JSON.stringify({ model, effort })}`]
+      : [];
+  });
   return [
     '<codex-runtime>',
-    '- The ambient session is root; no orchestrator TOML. Call collaboration tools directly, not inside `functions.exec`.',
-    '- Omit `autoResolutionMs` for `request_user_input`. TOMLs set model/sandbox defaults; role permissions may be instruction-level.',
+    '- Call native tools directly as root. Omit `autoResolutionMs` for `request_user_input`.',
+    '- In each default child message include role instructions from plugin codex-hooks/payloads/{worker|oracle}.md, scope and absolute skill paths. Worker: discovery only or specify authorized writes. Oracle: no edits, mutating commands, delegation or self-approval (instructions, not sandbox). Reject Oracle writes; preserve stronger controls.',
+    '- Match terminal results to spawn: v1 `completed` status key = thread ID or native one-to-one mapped path; v2 native `FINAL_ANSWER` sender = returned task path. Mailbox activity alone is insufficient.',
+    '- Missing tools, required isolation, payload or verified terminal sender: report and block affected delegation. No exec fallback. Apply explicit native overrides; report unsupported model/effort.',
+    ...preferences,
     '- Before gates: follow thoth-sdd “Codex review”.',
     '</codex-runtime>',
-  ].join('\n');
-}
-
-function codexRoleInstructions(role: AgentRoleContract): string {
-  return [
-    '<role-operational-contract>',
-    '- Permissions, memory governance, runtime hooks, and provider-per-agent controls are instruction-level unless the active Codex runtime documents stronger enforcement.',
-    `- ${role.name} runs as a Codex custom-agent TOML entry; the orchestrator remains the ambient Codex root session, not a generated role TOML.`,
-    '</role-operational-contract>',
   ].join('\n');
 }
 
@@ -142,8 +136,8 @@ function roleInstructions(
   role: AgentRoleContract,
   config?: PluginConfig,
 ): string {
-  const model = getCodexAgentModel(role, config) ?? DEFAULT_MODELS[role.name];
-
+  const model =
+    getAgentOverride(config, role.name)?.model ?? DEFAULT_MODELS[role.name];
   return [
     renderConfiguredRolePrompt({
       role: role.name,
@@ -151,7 +145,10 @@ function roleInstructions(
       config,
       model,
     }),
-    codexRoleInstructions(role),
+    role.name === 'oracle'
+      ? 'Do not edit files, run mutating commands, delegate, or approve your own work. Report conflicts and any mutation to root.'
+      : 'Limit work to authorized writes. For discovery only, make no edits and return evidence, gaps and uncertainty.',
+    'Permissions are inherited; these instructions do not enforce a sandbox. Preserve stronger restrictions.',
   ].join('\n\n');
 }
 
@@ -164,7 +161,7 @@ function codexRootPayload(config?: PluginConfig): string {
     model: rootOverride?.model ?? DEFAULT_MODELS.orchestrator,
   });
 
-  return [rootPrompt, codexRuntimeGuidance()].join('\n');
+  return [rootPrompt, codexRuntimeGuidance(config)].join('\n');
 }
 
 export function renderCodexRootInstructions(config?: PluginConfig): string {
@@ -174,7 +171,6 @@ export function renderCodexRootInstructions(config?: PluginConfig): string {
 }
 
 function codexHookPackage(config?: PluginConfig) {
-  // These exact role names also populate the TOML name field, not the TOML filenames.
   const roles = getAgentPackContract().roles.filter(
     (role) => role.name !== 'orchestrator',
   );
@@ -200,12 +196,6 @@ function codexHookPackage(config?: PluginConfig) {
           outputFields: ['additionalContext'],
         },
         {
-          event: 'SubagentStart',
-          matcher: `^(${roles.map((role) => role.name).join('|')})$`,
-          handler,
-          outputFields: ['additionalContext'],
-        },
-        {
           event: 'PostToolUse',
           matcher: '^(multi_agent_v1)?wait_agent$',
           handler: {
@@ -220,7 +210,7 @@ function codexHookPackage(config?: PluginConfig) {
     files: [
       {
         path: '.codex-plugin/codex-hooks/context.cjs',
-        content: renderCodexHookScript(roles.map((role) => role.name)),
+        content: renderCodexHookScript(),
       },
       {
         path: '.codex-plugin/codex-hooks/payloads/root.md',
@@ -232,27 +222,6 @@ function codexHookPackage(config?: PluginConfig) {
       })),
     ],
   };
-}
-
-function getCodexAgentModel(
-  role: AgentRoleContract,
-  config?: PluginConfig,
-): string | undefined {
-  if (!isCodexSubagentName(role.name)) return undefined;
-
-  return (
-    getPrimaryModelId(config?.agents?.[role.name]?.model) ??
-    CONFIRMED_OPENAI_SUBAGENT_PRESET[role.name].model
-  );
-}
-
-function getCodexAgentEffort(
-  role: AgentRoleContract,
-  config?: PluginConfig,
-): string | undefined {
-  if (!isCodexSubagentName(role.name)) return undefined;
-  if (getPrimaryModelId(config?.agents?.[role.name]?.model)) return undefined;
-  return CONFIRMED_OPENAI_SUBAGENT_PRESET[role.name].effort;
 }
 
 function hasCodexConfig(
@@ -274,85 +243,6 @@ function hasCodexPackageRoot(
 /** @internal Exact pre-hook rendering, retained only for ownership attribution. */
 export function renderLegacyCodexAgentArtifacts(): HarnessArtifact[] {
   return LEGACY_CODEX_AGENT_ARTIFACTS.map((artifact) => ({ ...artifact }));
-}
-
-function renderAgentArtifacts({ config }: { config?: PluginConfig }): {
-  artifacts: HarnessArtifact[];
-  diagnostics: HarnessDiagnostic[];
-} {
-  const artifacts: HarnessArtifact[] = [];
-  const diagnostics: HarnessDiagnostic[] = [];
-  for (const role of getAgentPackContract().roles.filter(
-    (candidate) => candidate.name !== 'orchestrator',
-  )) {
-    const model = getCodexAgentModel(role, config);
-    const effort = getCodexAgentEffort(role, config);
-    const toml = renderCodexToml({
-      surfaceId: 'project-agent-toml',
-      values: {
-        name: role.name,
-        description: renderAgentRoutingDescription(role),
-        developer_instructions:
-          'Role instructions are delivered as developer context at session start by the thoth-agents plugin hook.',
-        ...(model ? { model } : {}),
-        ...(effort ? { model_reasoning_effort: effort } : {}),
-        sandbox_mode: role.canMutateWorkspace ? 'workspace-write' : 'read-only',
-      },
-    });
-
-    diagnostics.push(...toml.diagnostics);
-    artifacts.push({
-      harness: 'codex',
-      kind: 'agent-config',
-      path: `.codex/agents/thoth-agents-${role.name}.toml`,
-      description: `Codex agent definition for ${role.name}.`,
-      content: toml.content,
-    });
-  }
-
-  return { artifacts, diagnostics };
-}
-
-function renderConfigArtifacts(): {
-  artifacts: HarnessArtifact[];
-  diagnostics: HarnessDiagnostic[];
-} {
-  const config = renderCodexToml({
-    surfaceId: 'project-config-toml',
-    values: {
-      approval_policy: 'on-request',
-      sandbox_mode: 'workspace-write',
-      'skills.config': { enabled: true, sources: ['repo'] },
-      agents: getAgentPackContract()
-        .roles.filter((role) => role.name !== 'orchestrator')
-        .map((role) => role.name),
-    },
-  });
-  const mcp = renderCodexToml({
-    surfaceId: 'mcp-server-config',
-    values: createCodexBuiltinMcpTomlConfig(),
-  });
-
-  return {
-    artifacts: [
-      {
-        harness: 'codex',
-        kind: 'harness-config',
-        path: '.codex/config.toml',
-        description: 'Codex project configuration snippet for the agent pack.',
-        content: config.content,
-      },
-      {
-        harness: 'codex',
-        kind: 'mcp-config',
-        path: '.codex/config.toml',
-        description:
-          'Codex MCP configuration snippet for unrelated integrations.',
-        content: mcp.content,
-      },
-    ],
-    diagnostics: [...config.diagnostics, ...mcp.diagnostics],
-  };
 }
 
 function capabilityDiagnostics({
@@ -382,27 +272,9 @@ function hookReadinessDiagnostics(): HarnessDiagnostic[] {
   return [
     {
       severity: 'warning',
-      code: 'codex.hooks.project_trust.required',
-      message:
-        'Codex project-local hooks require trusted project configuration before .codex/hooks.json or inline [hooks] command handlers are active; generated artifacts remain diagnostic-only until trust and features.hooks are reviewed.',
-      harness: 'codex',
-      surface: 'project-hooks-json',
-      fallback: 'diagnostic-only',
-    },
-    {
-      severity: 'warning',
-      code: 'codex.hooks.features_hooks.required',
-      message:
-        'Codex hook loading is gated by features.hooks; this adapter reports the docs-backed config surface but does not generate hook scripts or claim runtime enforcement.',
-      harness: 'codex',
-      surface: 'features-hooks-toggle',
-      fallback: 'diagnostic-only',
-    },
-    {
-      severity: 'warning',
       code: 'codex.hooks.plugin_trust.required',
       message:
-        'Bundled Codex plugin hook configuration is package content only; activation requires features.plugin_hooks and plugin hook trust review, and this adapter does not enable hooks automatically or claim hard permission enforcement.',
+        'Disabled, unsupported or untrusted plugin hooks or missing Node make automatic root delivery and v1 verdicts unavailable. Native child tools and model/effort controls depend on the host.',
       harness: 'codex',
       surface: 'plugin-hooks-bundle',
       fallback: 'diagnostic-only',
@@ -416,8 +288,6 @@ export const codexAdapter: HarnessAdapter = {
   capabilities: CODEX_CAPABILITIES,
   render(context: HarnessRenderContext): HarnessRenderResult {
     const config = hasCodexConfig(context) ? context.config : undefined;
-    const agentArtifacts = renderAgentArtifacts({ config });
-    const configArtifacts = renderConfigArtifacts();
     const hooks = codexHookPackage(config);
     const pluginPackage = renderCodexPluginPackage({
       hookFiles: hooks.files,
@@ -445,14 +315,8 @@ export const codexAdapter: HarnessAdapter = {
 
     return {
       harness: 'codex',
-      artifacts: [
-        ...agentArtifacts.artifacts,
-        ...configArtifacts.artifacts,
-        ...pluginPackage.artifacts,
-      ],
+      artifacts: pluginPackage.artifacts,
       diagnostics: [
-        ...agentArtifacts.diagnostics,
-        ...configArtifacts.diagnostics,
         ...pluginPackage.diagnostics,
         ...(hasPackagedHooks ? hookReadinessDiagnostics() : []),
         ...capabilityDiagnostics({ includeHooks: hasPackagedHooks }),

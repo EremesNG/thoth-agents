@@ -63,9 +63,9 @@ const OPENCODE_CAPABILITIES: HarnessCapabilities = {
 };
 
 export const CODEX_PROMPT_CAPABILITIES: HarnessCapabilities = {
-  agentDefinitions: 'supported',
-  delegatedExecution: 'supported',
-  parallelDelegation: 'supported',
+  agentDefinitions: 'instruction-only',
+  delegatedExecution: 'conditional',
+  parallelDelegation: 'conditional',
   runtimeHooks: 'unknown',
   mcpConfiguration: 'supported',
   skillPackaging: 'supported',
@@ -209,10 +209,9 @@ export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
         '`collaboration.followup_task` for the existing agent',
       oracleGateContinuation:
         '`collaboration.followup_task` for the prior Oracle',
-      independentContext:
-        'children get role instructions from the plugin hook, not inherited history',
+      independentContext: 'v1 `fork_context: false`',
       statusAction: 'wait and inspect status',
-      terminalState: 'terminal mailbox completion or failure update',
+      terminalState: 'terminal result from the assigned native sender',
       nonterminalState: 'collaboration.wait_agent timeout or silence',
       sameSessionProbe: 'collaboration.list_agents on the same task path',
       enforcement: 'runtime-supported',

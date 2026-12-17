@@ -849,6 +849,8 @@ Check the expected line in the source fixture.
         ?.split('###')[0]
         .replace(/\s+/g, ' ') ?? '';
     for (const rule of [
+      /native default child/,
+      /absolute.*SKILL\.md/,
       /fresh.*distinct from every author/,
       /assignment message.*Do not edit.*run mutating commands.*delegate.*approve your own work/,
       /inherited write access.*not a sandbox/,

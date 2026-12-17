@@ -109,6 +109,31 @@ describe('generateIntegrationPackages', () => {
         skills: './skills/',
         mcpServers: './codex.mcp.json',
       });
+      expect(
+        listFiles(pluginRoot).filter((path) => path.endsWith('.toml')),
+      ).toEqual([]);
+      expect(codexManifest.description).not.toMatch(/requires.*CLI/);
+      const readPayload = (name: string) =>
+        readFileSync(
+          join(pluginRoot, `codex-hooks/payloads/${name}.md`),
+          'utf8',
+        );
+      const root = readPayload('root');
+      expect(root).toContain('codex-hooks/payloads');
+      expect(root).toMatch(/v1.*thread ID.*one-to-one/);
+      expect(root).toMatch(/v2.*FINAL_ANSWER.*task path/);
+      const skill = readFileSync(
+        join(pluginRoot, 'skills/thoth-sdd/SKILL.md'),
+        'utf8',
+      ).replace(/\s+/g, ' ');
+      expect(skill).toMatch(
+        /SessionStart.*unavailable.*codex-hooks\/payloads\/root.md/,
+      );
+      expect(skill).toMatch(/missing.*block dispatch/i);
+      expect(readPayload('worker')).toContain('authorized writes');
+      expect(readPayload('oracle')).toContain(
+        'Do not edit files, run mutating commands, delegate, or approve your own work',
+      );
       expect(codexManifest.hooks).toBe('./codex-hooks/hooks.json');
       expect(claudeManifest.hooks).toBe('./claude-hooks/hooks.json');
       expect(

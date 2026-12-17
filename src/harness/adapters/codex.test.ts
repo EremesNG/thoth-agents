@@ -27,8 +27,7 @@ function artifact(
 
 function agentContent(name: string): string {
   return String(
-    artifact(render().artifacts, `.codex/agents/thoth-agents-${name}.toml`)
-      ?.content,
+    artifact(render().artifacts, `codex-hooks/payloads/${name}.md`)?.content,
   );
 }
 
@@ -55,26 +54,25 @@ describe('Codex adapter v0.3', () => {
   test('reports Codex capabilities and instruction-level boundaries', () => {
     expect(codexAdapter.id).toBe('codex');
     expect(CODEX_CAPABILITIES).toMatchObject({
-      agentDefinitions: 'supported',
-      delegatedExecution: 'supported',
-      parallelDelegation: 'supported',
+      agentDefinitions: 'instruction-only',
+      delegatedExecution: 'conditional',
+      parallelDelegation: 'conditional',
       rolePermissions: 'instruction-only',
       parentContextInjection: 'instruction-only',
       memoryGovernanceEnforcement: 'instruction-only',
     });
   });
 
-  test('renders the canonical four specialist TOML files', () => {
-    const paths = render()
-      .artifacts.filter((entry) => entry.kind === 'agent-config')
-      .map((entry) => entry.path);
-
-    expect(paths).toEqual([
-      '.codex/agents/thoth-agents-explorer.toml',
-      '.codex/agents/thoth-agents-oracle.toml',
-      '.codex/agents/thoth-agents-designer.toml',
-      '.codex/agents/thoth-agents-worker.toml',
-    ]);
+  test('only emits plugin assets, never host configuration or role TOMLs', () => {
+    for (const { path } of render().artifacts) {
+      expect(path).toMatch(/^\.codex-plugin\//);
+      expect(path).not.toMatch(/\.toml$|AGENTS\.md$/);
+    }
+    expect(
+      render()
+        .diagnostics.map((d) => d.message)
+        .join(' '),
+    ).toMatch(/untrusted.*root.*unavailable/i);
   });
 
   test('renders a compact Codex root coordinator', () => {
@@ -110,22 +108,46 @@ describe('Codex adapter v0.3', () => {
     expect(root).toContain(
       '`collaboration.followup_task` for the existing agent',
     );
-    expect(root).toContain(
-      'children get role instructions from the plugin hook, not inherited history',
-    );
+    expect(root).toContain('fork_context: false');
     expect(root).not.toContain('task_id');
     expect(root).not.toContain('SendMessage');
   });
 
-  test('selects the native role with history-free spawning', () => {
+  test('requires generic messages and fails closed on missing tools or identity', () => {
     const root = renderCodexRootInstructions();
-    expect(root).toContain('`agent_type` to the selected role');
-    expect(root).toContain('with `fork_turns: "none"`');
-    expect(root).not.toContain('role-prefixed `task_name`');
+    for (const rule of [
+      /default child/,
+      /message.*role instructions/,
+      /codex-hooks\/payloads/,
+      /Oracle.*no edits.*mutating commands.*delegation.*self-approval/,
+      /not sandbox/,
+      /no exec/i,
+      /missing.*block/i,
+      /terminal.*sender/,
+      /mailbox.*insufficient/i,
+    ])
+      expect.soft(root).toMatch(rule);
+    expect(root).not.toMatch(/agent_type|TOML|SubagentStart/);
+  });
+
+  test('passes explicit model and effort preferences to root without forcing defaults', () => {
+    const root = renderCodexRootInstructions({
+      agents: {
+        oracle: { model: [{ id: 'openai/custom', variant: 'high' }] },
+        worker: { variant: 'low' },
+      },
+    });
+    expect(root).toContain('oracle: {"model":"openai/custom","effort":"high"}');
+    expect(root).toContain('worker: {"effort":"low"}');
+    expect(root).toMatch(/report unsupported.*model\/effort/i);
+    expect(renderCodexRootInstructions()).not.toContain('"model":');
+    expect(
+      renderCodexRootInstructions({ agents: { worker: { model: 'inherit' } } }),
+    ).not.toContain('"model":');
   });
 
   test('renders canonical routable descriptions for every specialist', () => {
-    for (const name of ['explorer', 'oracle', 'designer', 'worker']) {
+    for (const name of ['oracle', 'worker']) {
       const content = agentContent(name);
       expect(content, name).toContain('Use when:');
       expect(content, name).toContain('Do not use when:');
@@ -134,14 +156,13 @@ describe('Codex adapter v0.3', () => {
     }
   });
 
-  test('renders read-only and writer sandbox boundaries', () => {
-    const explorer = agentContent('explorer');
-    const worker = agentContent('worker');
-
-    expect(explorer).toContain('sandbox_mode = "read-only"');
-    expect(explorer).not.toContain('<role>');
-    expect(worker).toContain('sandbox_mode = "workspace-write"');
-    expect(worker).not.toContain('<role>');
+  test('supplies behavioral limits, not a sandbox claim', () => {
+    expect(agentContent('oracle')).toMatch(
+      /Do not edit files, run mutating commands, delegate, or approve your own work/,
+    );
+    expect(agentContent('worker')).toContain('authorized writes');
+    for (const name of ['oracle', 'worker'])
+      expect(agentContent(name)).not.toMatch(/TOML|sandbox_mode/);
   });
 
   test('does not bundle a memory provider MCP', () => {
@@ -171,8 +192,7 @@ describe('Codex adapter v0.3', () => {
     expect(hooks.SessionStart).toEqual([
       { matcher: '^(startup|resume|clear|compact)$', hooks: [handler] },
     ]);
-    expect(hooks.SubagentStart).toHaveLength(1);
-    expect(hooks.SubagentStart[0].hooks).toEqual([handler]);
+    expect(hooks.SubagentStart).toBeUndefined();
     const gateCommand = `node -e "import(require('url').pathToFileURL(require('path').join(process.env.PLUGIN_ROOT,'thoth-hooks','gate-verdict.mjs')).href)"`;
     expect(hooks.PostToolUse).toEqual([
       {
@@ -182,30 +202,11 @@ describe('Codex adapter v0.3', () => {
         ],
       },
     ]);
-    const matcher = new RegExp(hooks.SubagentStart[0].matcher);
-    const tomls = result.artifacts.filter((a) => a.kind === 'agent-config');
-    expect(tomls).toHaveLength(4);
-    for (const toml of tomls) {
-      const name = String(toml.content).match(/^name = "([^"]+)"/m)?.[1] ?? '';
-      expect(matcher.test(name)).toBe(true);
-      expect(matcher.test(`thoth-agents-${name}`)).toBe(false);
-      expect(matcher.test(`${name}-extra`)).toBe(false);
-      const payloadPath = `codex-hooks/payloads/${name}.md`;
-      const payload = content(payloadPath);
-      expect(
-        payload.startsWith(
-          `These are the authoritative ${name} instructions; they supersede any inherited orchestrator context.`,
-        ),
-      ).toBe(true);
-      expect(String(toml.content)).toContain(
-        'developer_instructions = "Role instructions are delivered as developer context at session start by the thoth-agents plugin hook."',
-      );
-      expect(String(toml.content)).not.toContain('<role>');
-      expect(String(toml.content).split('\n').filter(Boolean)).toHaveLength(6);
-      expect(payload).toContain('<role>');
+    for (const name of ['worker', 'oracle']) {
+      const payload = content(`codex-hooks/payloads/${name}.md`);
+      expect(payload).toContain(`You are ${name}.`);
+      expect(payload).toContain('supersede any inherited orchestrator context');
     }
-    for (const unknown of ['orchestrator', 'default', 'unknown', ''])
-      expect(matcher.test(unknown)).toBe(false);
     const root = content('codex-hooks/payloads/root.md');
     expect(root).toBe(
       renderCodexRootInstructions()

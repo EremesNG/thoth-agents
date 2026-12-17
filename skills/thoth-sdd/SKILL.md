@@ -10,6 +10,12 @@ metadata:
 
 # Thoth SDD
 
+Codex plugin root sessions: if SessionStart instructions are unavailable,
+report the gap. For a trusted plugin read `codex-hooks/payloads/root.md`
+relative to the plugin root (two levels above this skill directory). Never
+assume a child received role instructions. If required resources or native
+tools are missing, block dispatch and report why; no exec substitute.
+
 The seven phases are **explore → resolve uncertainty → classify → plan → implement task by task → verify → archive**. Plan and archive apply only to substantial work; authorization and final verification apply to every change.
 
 1. **Explore** proportionally to understand current behavior, constraints, and uncertainty.
@@ -289,9 +295,9 @@ result.
 
 For each initial gate judgment spawn a fresh native reviewer distinct from every
 author, never a resumed worker. For gates these instructions override generic
-role and lifecycle defaults: use the native default child if no Oracle TOML is
-available; do not require a custom `agent_type` or a role hook. Give the child
-the assigned plan-reviewer or final-verifier skill, scope, current evidence,
+role and lifecycle defaults: use the native default child with the packaged
+`codex-hooks/payloads/oracle.md` instructions in the message. Give the child
+the absolute `SKILL.md` path for plan-reviewer or final-verifier, scope, current evidence,
 record binding and expected result contract. Include in the assignment message:
 “You are the independent Oracle. Do not edit files, run mutating commands,
 delegate, or approve your own work. Report conflicts and any mutation to root.”

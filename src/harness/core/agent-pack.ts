@@ -286,9 +286,9 @@ export const DEFAULT_DELEGATION_LIFECYCLE = `- New objectives, phases, work unit
 - For parallel work, use \`{{backgroundDelegationTool}}\`{{backgroundWaitInstruction}}`;
 
 export const CODEX_DELEGATION_LIFECYCLE = [
-  '- New objectives, SDD phases, mutable surfaces or independent judgments require fresh specialists via {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}. Set `agent_type` to the selected role. New units default to fresh children.',
-  '- Use {{lifecycleSameAssignmentContinuation}} for the same assignment. A later unit may reuse a completed child of the same role only if objective and SDD phase are unchanged, mutable surface is unchanged (or read-only), and no independent judgment is required.',
-  '- Collect with `collaboration.wait_agent`; use `collaboration.list_agents` to inspect timeouts or thread limits. Do not `send_message` to a completed child: it blocks slot eviction.',
+  '- New units default to fresh children. Changed objectives, phases, write surfaces or independent judgments require fresh context: v2 {{lifecycleFreshDelegation}}; {{lifecycleIndependentContext}}.',
+  '- Use {{lifecycleSameAssignmentContinuation}} when available: same role, objective, phase and write scope; no independent judgment except same-gate retry below.',
+  '- `collaboration.wait_agent`; inspect stalls via `collaboration.list_agents`. Never `send_message` to completed children.',
 ].join('\n');
 
 const EVIDENCE_RETURN_FIELDS = [

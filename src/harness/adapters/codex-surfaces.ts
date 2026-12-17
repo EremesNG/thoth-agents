@@ -282,14 +282,13 @@ export const CODEX_SURFACES = [
     target: 'permission-control',
     status: 'unsupported',
     fields: [
-      'conditional agent_type selection',
-      'role-prefixed fallback',
+      'assignment message',
       'per-role permission enforcement',
       'per-agent tool allow/deny equivalent to OpenCode permissions',
     ],
     diagnosticCode: 'codex.permission.memory.enforcement_gap',
     summary:
-      'Static packages cannot guarantee active-runtime named-role selection: use collaboration.spawn_agent agent_type when exposed, otherwise the bounded role-prefixed fallback is instruction-only; per-role permission enforcement and OpenCode-style MCP/tool deny maps are not validated.',
+      'Use the native default child with role instructions in the assignment message. Neither per-role permission enforcement nor tool restrictions are guaranteed.',
     evidence:
       'Codex approvals/security docs cover sandbox and approval policies, not exact OpenCode per-agent permission maps.',
     fallback: 'instruction-only',

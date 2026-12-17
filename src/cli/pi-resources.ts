@@ -620,10 +620,10 @@ function migrateManagedTools(
     : replaceDenials(content, denied);
 }
 
-function migrateContext7Grants(content: string): string {
-  const { tools } = readPiSpecialistToolOverrides(content);
-  if (!tools?.some((tool) => RETIRED_CONTEXT7_GRANTS.has(tool))) return content;
-
+function migrateContext7Grants(
+  content: string,
+  tools: readonly string[],
+): string {
   const migrated: string[] = [];
   let proxyGranted = false;
   for (const tool of tools) {
@@ -637,15 +637,21 @@ function migrateContext7Grants(content: string): string {
   return replaceToolsField(content, migrated);
 }
 
-function findIntroducedContext7Denial(
+function findContext7Conflict(
   installed: PiSpecialistToolOverrides,
   proposed: PiSpecialistToolOverrides,
+  projectRoot?: string,
 ): string | undefined {
-  if (
-    installed.tools?.includes(CONTEXT7_PROXY) ||
-    !proposed.tools?.includes(CONTEXT7_PROXY)
-  )
-    return undefined;
+  // A transferred alias can first reach this upgrade on a later activation.
+  // Even an existing proxy may be removed locally, leaving only the alias.
+  if (projectRoot) {
+    const removals = projectWorkerRemovals(projectRoot);
+    const removed = [CONTEXT7_PROXY, ...RETIRED_CONTEXT7_GRANTS].find((name) =>
+      selectsContext7Tool(removals, name),
+    );
+    if (removed) return removed;
+  }
+  if (installed.tools?.includes(CONTEXT7_PROXY)) return;
   // The proxy dispatches both operations, not just the alias being replaced.
   return (installed.disallowedTools ?? proposed.disallowedTools)?.find(
     (tool) => tool === CONTEXT7_PROXY || RETIRED_CONTEXT7_GRANTS.has(tool),
@@ -659,21 +665,30 @@ function refreshManagedRole(
   current: string | undefined,
   installed: PiSpecialistToolOverrides,
   diagnostics: string[],
+  projectRoot?: string,
 ): string | undefined {
   if (current !== undefined)
     content = preserveOverrides(content, current, role, installed);
-  content = migrateContext7Grants(content);
-  const context7Conflict = findIntroducedContext7Denial(
-    installed,
-    readPiSpecialistToolOverrides(content),
-  );
+  const proposed = readPiSpecialistToolOverrides(content);
+  const tools = proposed.tools ?? [];
+  const convertsAlias = tools.some((tool) => RETIRED_CONTEXT7_GRANTS.has(tool));
+  const checkProject =
+    role === 'worker' && current !== undefined && convertsAlias;
+  const context7Conflict =
+    convertsAlias || tools.includes(CONTEXT7_PROXY)
+      ? findContext7Conflict(
+          installed,
+          proposed,
+          checkProject ? projectRoot : undefined,
+        )
+      : undefined;
   if (context7Conflict) {
     diagnostics.push(
-      `Skipped Context7 tool grant migration (${target}): ${context7Conflict} is explicitly denied; introducing ${CONTEXT7_PROXY} would bypass the restriction.`,
+      `Skipped Context7 tool grant migration (${target}): ${context7Conflict} is explicitly denied; replacing aliases with ${CONTEXT7_PROXY} could change effective access.`,
     );
     if (current === undefined) return;
     content = current;
-  }
+  } else if (convertsAlias) content = migrateContext7Grants(content, tools);
   const migrated = migrateManagedTools(content, installed);
   if (migrated === undefined) {
     diagnostics.push(
@@ -900,6 +915,7 @@ function synchronize(
             current,
             installed,
             diagnostics,
+            project,
           );
           if (content === undefined) continue;
         }

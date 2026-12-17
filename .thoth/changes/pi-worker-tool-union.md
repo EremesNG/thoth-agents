@@ -19,6 +19,8 @@ Producto Pi y mis dos configuraciones
 
 - Final review round 2 FAIL at ef6dea6a. Prior concurrency repair passed. R-1/S-1: validate inline tokens before excluding delegation. R-1/S-1/S-2: check applicable Worker overlay removals during definition union even without retired overlay keys. R-1/R-2/S-2: require native enumeration of the managed destination, including Windows extension casing. Isolated regressions only; no live writes.
 
+- Final review round 3 FAIL at f7b3fc10. Inline validation and native discovery passed. E4b R-1/S-1/S-2: preserve transferred Context7 aliases when subsequent refresh without live sources would defeat project removals. User chose «Corregir el caso pendiente y volver a verificar» after escalation. Test consecutive activations from both migration paths with isolated data only.
+
 ## Specs
 
 ### Intent
@@ -95,5 +97,7 @@ PENDING
 - S-1, S-2, S-3: PASS | repair tests | 218 root tests passed across resources, project scope and startup; Worker reported 594 focused. Native tool interpretation, inheritance, proxy denial, unresolved live definitions and concurrent migration lock covered. typecheck, check:ci, build, verify:pi-package and diff check passed. A lock left after process termination requires manual review. No further personal writes.
 
 - Round 2 repairs (S-1/S-2, R-1/R-2): validate inline tokens before filtering, check applicable project removals against installed Worker grants and require native discovery of the managed destination. Worker reported 607 tests passing including 13 new cases; Root reran 231 on Windows. Typecheck, check:ci, build, verify:pi-package (two specialists, six skills, one session start) and diff check passed. No further personal writes. Linux not run locally.
+
+- E4b (R-1/S-1/S-2): Worker refresh checks applicable project removals before alias conversion even after retirement. Eight isolated regression cases cover repeated activations and controls. Worker reported 615 passing; Root repeated 239 on Windows. Typecheck, check:ci, build, verify:pi-package and diff check passed. No further personal writes.
 
 **Archive**: PENDING

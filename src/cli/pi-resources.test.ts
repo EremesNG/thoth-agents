@@ -287,6 +287,89 @@ describe('Pi specialist synchronization', () => {
     });
   });
 
+  const queryAlias = 'mcp__context7__query_docs';
+  const proxy = 'mcp__context7';
+  test.each([
+    { scope: 'project', selective: true, remove: queryAlias },
+    { scope: 'project', selective: false, remove: proxy, existing: true },
+    { scope: 'project', selective: false, remove: queryAlias },
+    { scope: 'global', selective: true, remove: queryAlias },
+    { scope: 'global', selective: false, remove: 'mcp__context7__*' },
+    { scope: 'project', selective: false, remove: 'unrelated', convert: true },
+    { scope: 'inactive', selective: false, remove: queryAlias, convert: true },
+    {
+      scope: 'project',
+      selective: true,
+      remove: queryAlias,
+      existing: true,
+    },
+  ])('rechecks a transferred Context7 alias on later activations ($scope, selective: $selective, remove: $remove, existing: $existing)', ({
+    scope,
+    selective,
+    remove,
+    convert,
+    existing,
+  }) => {
+    const global = fixture();
+    const project = join(global.packageRoot, '.pi');
+    const local = scope === 'project';
+    const options = {
+      ...global,
+      piRoot: local ? project : global.piRoot,
+      globalPiRoot: global.piRoot,
+      activeProjectRoot: scope === 'inactive' ? undefined : project,
+      projectRoots: local
+        ? []
+        : [join(project, 'agents'), join(project, 'subagents')],
+    };
+    const worker = seedWorker(options);
+    if (existing)
+      writeDefinition(
+        worker,
+        workerText.replace('tools: read', `tools: read, ${proxy}`),
+      );
+    const [designer, explorer] = shippedPair(options);
+    rmSync(designer.target);
+    writeDefinition(
+      explorer.target,
+      explorer.content.replace(/^tools:.*/m, `tools: ${queryAlias}`),
+    );
+    const overlay = join(project, 'subagents.json');
+    const original = JSON.stringify({
+      agents: { 'thoth-worker': { tools: { remove: [remove] } } },
+    });
+    writeDefinition(overlay, original);
+    const first = (selective ? migratePiWorkerTools : syncPiSpecialists)(
+      options,
+    );
+    expect(first.success).toBe(true);
+    expect(existsSync(explorer.target)).toBe(false);
+    expect(readFileSync(worker, 'utf8')).toContain(queryAlias);
+    const initial = ['read'];
+    if (existing && remove !== proxy) initial.push(proxy);
+    if (remove === 'unrelated' || remove === proxy) initial.push(queryAlias);
+    expect(nativeTools(global, 'thoth-worker')).toEqual(initial);
+    for (let retry = 0; retry < 2; retry++) {
+      const refreshed = syncPiSpecialists(options);
+      expect(refreshed.success).toBe(true);
+      expect(nativeTools(global, 'thoth-worker')).toEqual(
+        convert ? ['read', proxy] : initial,
+      );
+      expect(
+        readPiToolConfig(options.piRoot, ['worker']).roles[0].tools,
+      ).toEqual(
+        convert
+          ? ['read', proxy]
+          : ['read', ...(existing ? [proxy] : []), queryAlias],
+      );
+      if (!convert)
+        expect(refreshed.diagnostics.join(' ')).toContain(
+          remove === proxy ? proxy : queryAlias,
+        );
+      expect(readFileSync(overlay, 'utf8')).toBe(original);
+    }
+  });
+
   test.each([
     ['active project installation', true, true, true],
     ['project setup', true, false, true],

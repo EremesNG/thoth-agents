@@ -156,7 +156,7 @@ Root owns the record, acceptance, integration and local commits. Order below; st
   - Owner: root
   - Writes: src/harness/adapters/pi.ts, Pi resource generation, src/cli/ Pi setup and affected pi-packages/pi-subagents/ tests and role-specific consumers
   - Check: global/project and lean-child fixtures, tool registry and managed overlays, web and design skills, custom profiles, denied tools, no child delegation, no widened Oracle tools.
-- [ ] S-6: Regenerate Claude plugin roles including the main orchestrator.
+- [x] S-6: Regenerate Claude plugin roles including the main orchestrator.
   - Owner: root
   - Writes: src/harness/adapters/claude-code.ts, shared generator Claude surfaces and tests
   - Check: native plugin discovery, namespacing, main-thread tools and review hand-back tests pass without global definitions.
@@ -199,7 +199,8 @@ PENDING
 - S-9 preparation: PASS | root reran six Codex install, Pi resources/scope, OpenCode store and CLI scope suites | 299 passed; worker reports 1066 tests, typecheck and check:ci passed. Retired grants not replayed; extend retirement to Explorer/Designer at cutover. Full lifecycle still pending.
 - S-4: PASS | root: nine suites covering contracts, routing, prompts, skills, SDD and configuration | 480 tests passed. Worker reported typecheck and 13 integration checks passed. Generated roster reduced to two specialists; host-specific migrations and tests remain below.
 - S-5: PASS | root reran Pi resources, installation, adapter, runtime and project scope | 412 passed; Worker reports 599 package tests, typecheck, check:ci and rendered byte parity passed. Existing explicit allowlists retained; customized retired definitions may remain discoverable with warnings. S-10 must update scripts/verify-pi-package.mjs.
-- S-6, S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
+- S-6 Claude: PASS | root reran adapter, CLI operations, generation and gate hook tests | 83 passed. Isolated Claude Code 2.1.348 validator reported three agents, two hooks and six skills. No live activation test; S-10 document deprecated settings.json agent and explicit --agent thoth-agents:orchestrator fallback. Shell/MCP restrictions remain behavioral.
+- S-6 OpenCode, S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:6792081c230a680e8ad49be0f28818f4c3eafce4c498839221dfba10451249b0
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:750616305c6040a018630803e2735a691391b149e1b3bf3bce4b5566c1c219e1
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:8345b666f3b28ad9f140bd8582ced7112db248674ff21d12062fe2e844423400

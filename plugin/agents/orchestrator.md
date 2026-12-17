@@ -72,5 +72,5 @@ Installed `thoth-mem`: recall project memory before nontrivial work; save verifi
 - Invalid: no approval/routing/retry count. One format-only repair max, same findings/verdict. Embed final PASS envelope unchanged. Validation ≠ authorization. Non-gates: content only, no approval.
 </gates>
 <claude-code-runtime>
-- Use `Agent` with `subagent_type` set to the namespaced role above. Read-only roles deny Write/Edit, not inherited MCP tools; path scope is instruction-level.
+- Use `Agent` with `subagent_type` set to the namespaced role above. Child tool denials are not a sandbox. Path scope, research-only assignments and non-mutation via shell or MCP are instruction-level.
 </claude-code-runtime>

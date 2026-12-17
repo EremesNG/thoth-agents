@@ -100,7 +100,7 @@ function claudeCodeRoleInstructions(role: AgentRoleContract): string {
     `- ${role.name} runs as an auto-discovered Claude Code plugin subagent invoked via Agent(subagent_type: ${claudeCodeSubagentType(role.name)}); plugin subagents are namespaced with the plugin name. The orchestrator is the main Claude Code session.`,
     ...(role.mode === 'read-only'
       ? [
-          '- Write and Edit are denied in frontmatter while all other inherited tools, including MCP tools, remain available.',
+          '- Never use mutating shell commands or MCP calls. Frontmatter tool denials are not a sandbox.',
         ]
       : []),
     '</role-operational-contract>',
@@ -144,7 +144,7 @@ export function renderClaudeCodeRootInstructions(
   return [
     rootPrompt,
     '<claude-code-runtime>',
-    '- Use `Agent` with `subagent_type` set to the namespaced role above. Read-only roles deny Write/Edit, not inherited MCP tools; path scope is instruction-level.',
+    '- Use `Agent` with `subagent_type` set to the namespaced role above. Child tool denials are not a sandbox. Path scope, research-only assignments and non-mutation via shell or MCP are instruction-level.',
     '</claude-code-runtime>',
   ].join('\n');
 }
@@ -213,15 +213,15 @@ function renderSubagentArtifacts(config?: PluginConfig): HarnessArtifact[] {
   for (const role of getAgentPackContract().roles.filter(
     (candidate) => candidate.name !== 'orchestrator',
   )) {
-    // A denylist preserves inherited MCP tools while enforcing read-only roles.
-    // Coordination agents need Edit/Write, so their .thoth/ path scope remains
-    // instruction-level.
     const content = renderClaudeCodeSubagent({
       name: role.name,
       description: renderAgentRoutingDescription(role),
       model: getClaudeCodeAgentModel(role, config),
       effort: getClaudeCodeAgentEffort(role, config),
-      ...(role.mode === 'read-only' ? { disallowedTools: 'Write, Edit' } : {}),
+      disallowedTools:
+        role.mode === 'read-only'
+          ? 'Write, Edit, NotebookEdit, Agent'
+          : 'Agent',
       instructions: roleInstructions(role, config),
     });
 

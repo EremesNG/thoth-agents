@@ -224,6 +224,7 @@ describe('claudeCodeOperationAdapter', () => {
     const result = applyClaudeCodePlan(plan);
 
     expect(result.applied).toBe(true);
+    expect(existsSync(join(home, '.claude', 'agents'))).toBe(false);
     expect(effects).toEqual([
       'native:plugin marketplace add https://github.com/EremesNG/thoth-plugins.git --scope user',
       'native:plugin install thoth-agents@thoth-plugins --scope user',
@@ -439,9 +440,8 @@ describe('claudeCodeOperationAdapter', () => {
     const roles = defaultClaudeCodeModelRoles();
     const modelOf = (role: string) =>
       roles.find((entry) => entry.role === role)?.model;
-    expect(modelOf('explorer')).toBe('sonnet');
+    expect(roles).toHaveLength(2);
     expect(modelOf('oracle')).toBe('opus');
-    expect(modelOf('designer')).toBe('sonnet');
     expect(modelOf('worker')).toBe('sonnet');
   });
 
@@ -526,7 +526,7 @@ test('restoration cannot mutate the Claude manager-owned cache', () => {
     'agents',
   );
   mkdirSync(cache, { recursive: true });
-  const path = join(cache, 'explorer.md');
+  const path = join(cache, 'worker.md');
   const content = `---
 model: custom
 effort: high
@@ -535,7 +535,7 @@ Keep cache content.
 `;
   writeFileSync(path, content);
   const plan = buildRestoreModelPlan('claude', [], context());
-  expect(plan.items).toHaveLength(4);
+  expect(plan.items).toHaveLength(2);
   expect(plan.canApply).toBe(false);
   expect(
     plan.warnings.some(

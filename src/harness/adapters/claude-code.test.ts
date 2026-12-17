@@ -63,14 +63,12 @@ describe('Claude Code adapter v0.3', () => {
     });
   });
 
-  test('renders four specialists plus the main-thread orchestrator', () => {
+  test('renders only Worker and Oracle plus the main-thread orchestrator', () => {
     const paths = render()
       .artifacts.filter((entry) => entry.kind === 'agent-config')
       .map((entry) => entry.path);
 
     expect(paths).toEqual([
-      'agents/designer.md',
-      'agents/explorer.md',
       'agents/oracle.md',
       'agents/orchestrator.md',
       'agents/worker.md',
@@ -84,7 +82,6 @@ describe('Claude Code adapter v0.3', () => {
         String(artifact(artifacts, suffix)?.content),
       )?.[1];
 
-    expect(modelOf('agents/explorer.md')).toBe('sonnet');
     expect(modelOf('agents/oracle.md')).toBe('opus');
     expect(modelOf('agents/worker.md')).toBe('sonnet');
   });
@@ -96,8 +93,6 @@ describe('Claude Code adapter v0.3', () => {
         String(artifact(artifacts, suffix)?.content),
       )?.[1];
 
-    expect(effortOf(defaults, 'agents/explorer.md')).toBe('medium');
-    expect(effortOf(defaults, 'agents/designer.md')).toBe('medium');
     expect(effortOf(defaults, 'agents/worker.md')).toBe('medium');
     expect(effortOf(defaults, 'agents/oracle.md')).toBe('high');
 
@@ -105,25 +100,31 @@ describe('Claude Code adapter v0.3', () => {
       projectRoot: process.cwd(),
       config: {
         agents: {
-          designer: { variant: 'high' },
+          oracle: { model: 'sonnet', variant: 'max' },
           worker: { variant: 'invalid' },
         },
       },
     }).artifacts;
-    expect(effortOf(overridden, 'agents/designer.md')).toBe('high');
+    expect(effortOf(overridden, 'agents/oracle.md')).toBe('max');
+    expect(artifact(overridden, 'agents/oracle.md')?.content).toContain(
+      'model: sonnet',
+    );
     expect(effortOf(overridden, 'agents/worker.md')).toBe('medium');
   });
 
   test('renders namespaced explicit selection and canonical routing descriptions', () => {
     const result = render();
-    expect(renderClaudeCodeRootInstructions()).toContain('subagent_type');
-    expect(renderClaudeCodeRootInstructions()).toContain(
-      'thoth-agents:designer',
+    const root = renderClaudeCodeRootInstructions();
+    expect(root).toContain('subagent_type');
+    expect(new Set(root.match(/thoth-agents:[\w-]+/g))).toEqual(
+      new Set(['thoth-agents:oracle', 'thoth-agents:worker']),
     );
-    for (const name of ['explorer', 'oracle', 'designer', 'worker']) {
+    for (const name of ['oracle', 'worker']) {
       const content = String(
         artifact(result.artifacts, `agents/${name}.md`)?.content,
       );
+      expect(content).toContain(`name: ${name}\n`);
+      expect(content).toContain('Do not delegate further');
       expect(content, name).toContain('Use when:');
       expect(content, name).toContain('Do not use when:');
       expect(content, name).toContain('Escalate when:');
@@ -163,12 +164,32 @@ describe('Claude Code adapter v0.3', () => {
     expect(instructions).not.toContain('fork_turns');
   });
 
-  test('limits read-only roles by native tool denial', () => {
+  test('restricts child delegation and distinguishes tool denial from behavioral limits', () => {
     const { artifacts } = render();
-    const explorer = String(artifact(artifacts, 'agents/explorer.md')?.content);
+    const worker = String(artifact(artifacts, 'agents/worker.md')?.content);
+    const oracle = String(artifact(artifacts, 'agents/oracle.md')?.content);
+    expect(worker).toContain(
+      'bounded research, design, implementation, testing and verification',
+    );
+    expect(worker).toContain('Research only: no workspace mutation');
+    expect(worker).toMatch(/^disallowedTools: Agent$/m);
+    expect(oracle).toContain('Mode: read-only');
+    expect(oracle).toContain('Do not mutate the workspace');
+    expect(oracle).toContain(
+      'disallowedTools: "Write, Edit, NotebookEdit, Agent"',
+    );
+    expect(oracle).not.toContain('all other inherited tools');
+    expect(oracle).toContain('mutating shell commands or MCP calls');
+    expect(renderClaudeCodeRootInstructions()).toContain('not a sandbox');
+  });
 
-    expect(explorer).toContain('Mode: read-only');
-    expect(explorer).toContain('disallowedTools: "Write, Edit"');
+  test('binds hand-back verdicts to the assigned agent and fails closed without a validator', () => {
+    const root = renderClaudeCodeRootInstructions();
+    expect(root).toContain('match `agent` to Agent `agentId`');
+    expect(root).toContain('background without hand-back) compact fallback');
+    expect(root).toContain(
+      '`validate-result.mjs` on unchanged result; no validator ⇒ blocked',
+    );
   });
 
   test('activates the orchestrator as the main thread', () => {
@@ -180,7 +201,7 @@ describe('Claude Code adapter v0.3', () => {
       String(artifact(artifacts, 'settings.json')?.content),
     ) as { agent?: string };
 
-    expect(orchestrator).not.toMatch(/^tools:/m);
+    expect(orchestrator).not.toMatch(/^(?:tools|disallowedTools|effort):/m);
     expect(orchestrator).toContain('model: inherit');
     expect(settings.agent).toBe('orchestrator');
   });

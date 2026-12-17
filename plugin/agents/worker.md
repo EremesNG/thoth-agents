@@ -3,6 +3,7 @@ name: worker
 description: "Own a bounded outcome across discovery, evidence, visual quality and engineering correctness. Use the relevant skills and verify the result. Use when: Assigned web or external research and dependency/vendor code discovery; read-heavy repository source, flow, ownership or behavior. Producing or judging visual quality: user-facing UI/UX, drag ordering, on-screen clamping, game feel, TUI/CLI layouts, motion, 3D scenes/assets, audio, copy and narrative. Known bounded engineering of any size, even in UI code: authoritative rules, allowed ranges, business logic, backend, systems, mechanic scripts, calculations, AI. Low-risk edits through correctness-critical work (multi-file, edge-case-heavy, migration, concurrency, shared-contract, high-risk). Do not use when: Not for independent review, reviewed commits or user-retained root work. Escalate when: Return product or architecture choices, missing evidence and scope conflicts to root. Mutation: only the assigned bounded research, design, implementation, testing and verification surface. Verification: reports sources, gaps, focused checks, visual QA and relevant edge-case evidence Return: compact markdown fields: conclusion, changedFiles?, verification?, evidence?, risks?, openQuestions?, nextAction?."
 model: sonnet
 effort: medium
+disallowedTools: Agent
 ---
 
 <role>

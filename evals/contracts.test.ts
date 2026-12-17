@@ -48,6 +48,28 @@ const productText = {
   verification: VERIFICATION_PROTOCOL.join('\n'),
 };
 
+// Prompt evidence only: a routing instruction is not an observed model action.
+describe.each(
+  Object.entries(roots),
+)('%s delegation baseline', (host, prompt) => {
+  test.each([
+    ['quick local lookup', /quick local repo lookups.*stay direct/i],
+    ['one web page', /fetch pages\/docs.*Explorer at any size/i],
+    ['one vendor symbol', /dependency\/vendor.*Explorer at any size/i],
+    ['cohesive UI and logic', /mixed work: one owner/i],
+    ['broad discovery', /isolate large\/noisy context/i],
+    ['two disjoint features', /parallel independent work/i],
+    ['conflicting edits', /one writer per surface/i],
+    ['independent risk review', /fresh independent Oracle/i],
+  ] as const)('%s', (_, rule) => {
+    expect(prompt).toMatch(rule);
+  });
+
+  test('stays within the resident instruction budget', () => {
+    expect(prompt.length, host).toBeLessThanOrEqual(9600);
+  });
+});
+
 describe('versioned behavioral contracts', () => {
   test('does not limit direct work to a single literal-edit exception', () => {
     for (const [name, guidance] of Object.entries({

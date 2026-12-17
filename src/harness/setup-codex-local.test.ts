@@ -12,7 +12,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { syncCodexLocalSetup } from '../../scripts/setup-codex-local';
-import { CODEX_ROLE_NAMES } from '../cli/codex-paths';
 
 const temporaryRoots: string[] = [];
 const packageVersion = (
@@ -64,7 +63,7 @@ afterEach(() => {
 });
 
 describe('Codex local development setup', () => {
-  test('surfaces preserved legacy roles and supports explicit backup recovery', async () => {
+  test('reports preserved roles and rejects the retired replacement flag', async () => {
     const { renderLegacyCodexAgentArtifacts } = await import(
       './adapters/codex'
     );
@@ -89,13 +88,12 @@ describe('Codex local development setup', () => {
       cachebuster: 'recovery-test',
     };
     const first = syncCodexLocalSetup(options);
-    expect(first.warnings.join('\n')).toContain(
-      'legacy full TOML (migratable)',
-    );
+    expect(first.warnings.join('\n')).toContain('Preserved retired Codex role');
+    expect(() =>
+      syncCodexLocalSetup({ ...options, replaceLegacyAgents: true }),
+    ).toThrow('--replace-legacy-agents is retired');
     expect(readFileSync(path, 'utf8')).toBe(original);
-    syncCodexLocalSetup({ ...options, replaceLegacyAgents: true });
-    expect(readFileSync(`${path}.bak`, 'utf8')).toBe(original);
-    expect(readFileSync(path, 'utf8')).not.toContain('Historical revision.');
+    expect(readdirSync(dirname(path))).toEqual(['thoth-agents-worker.toml']);
   });
 
   test('exposes the local synchronization through the package command', () => {
@@ -108,7 +106,7 @@ describe('Codex local development setup', () => {
     );
   });
 
-  test('synchronizes the personal plugin payload and the standalone Codex agent pack', () => {
+  test('synchronizes the personal plugin without writing global agents or config', () => {
     const homeDirectory = temporaryHome();
     const marketplacePath = personalMarketplace(homeDirectory);
     const marketplaceBefore = readFileSync(marketplacePath, 'utf8');
@@ -160,17 +158,7 @@ describe('Codex local development setup', () => {
     const rootInstructions = readFileSync(join(codexHome, 'AGENTS.md'), 'utf8');
     expect(rootInstructions).toContain('# User instructions');
     expect(rootInstructions).toBe('# User instructions\n');
-    for (const role of CODEX_ROLE_NAMES) {
-      expect(
-        readFileSync(
-          join(codexHome, 'agents', `thoth-agents-${role}.toml`),
-          'utf8',
-        ),
-      ).toContain(`name = "${role}"`);
-    }
-    expect(readFileSync(join(codexHome, 'config.toml'), 'utf8')).toContain(
-      'default_mode_request_user_input = true',
-    );
+    expect(readdirSync(codexHome)).toEqual(['AGENTS.md']);
   });
 
   test.each([

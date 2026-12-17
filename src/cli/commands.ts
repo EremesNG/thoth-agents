@@ -5,7 +5,10 @@ import {
 } from '../config';
 import { getHarnessAdapter } from '../harness/registry';
 import { requestCodexHookConsent } from './codex-hook-consent';
-import { CODEX_ROLE_NAMES } from './codex-install';
+import {
+  CODEX_MODEL_GUIDANCE,
+  CODEX_REPLACEMENT_RETIRED,
+} from './codex-install';
 import { doctorCodex, uninstallCodex } from './codex-lifecycle';
 import { install } from './install';
 import {
@@ -305,7 +308,7 @@ Commands:
   list                  List managed surfaces and actions
   update                Preview a complete selected-harness CLI refresh
   sync                  Preview managed configuration sync
-  model                 Preview role model/provider settings
+  model                 Preview role model/provider settings (not Codex)
 
 Options:
   --no-tui               Non-interactive mode
@@ -322,7 +325,8 @@ Options:
   --scope=user|project   Install scope for install/update/sync/status (default: user)
                          Codex supports only user (global) scope; --scope=project is rejected for Codex
   --project-root=PATH    Absolute project root for --scope=project (default: current directory)
-  --harness=...          Select harness for status/update/sync/model (opencode|codex|claude|pi)
+  --harness=...          Select harness for status/update/sync (opencode|codex|claude|pi)
+                         Codex: select model and effort in a native session or assignment where supported
   --role-effort=role=effort
                          Set a repeatable role effort; use inherit or default for no override
   -h, --help             Show this help message
@@ -453,13 +457,7 @@ function buildOperationPlan(
 }
 
 function defaultModelRoles(harness: OperationHarnessArg): ModelRoleInput[] {
-  if (harness === 'codex') {
-    return CODEX_ROLE_NAMES.map((role) => ({
-      role,
-      model: 'openai/gpt-5.4-mini',
-    }));
-  }
-
+  if (harness === 'codex') return [];
   if (harness === 'claude') {
     return defaultClaudeCodeModelRoles();
   }
@@ -538,7 +536,7 @@ function printModelGuidance(): number {
     [
       'Model command requires explicit model input.',
       'Examples:',
-      '  thoth-agents model --harness=codex --role=worker --model=openai/gpt-5.4-mini',
+      CODEX_MODEL_GUIDANCE,
       '  thoth-agents model --harness=opencode --role-model=worker=openai/gpt-5.4',
       'Preview is the default. Add --apply only after reviewing the plan.',
     ].join('\n'),
@@ -601,6 +599,14 @@ async function runOperationCommand(
   args: OperationArgs,
   services: CliModelCommandServices,
 ): Promise<number> {
+  if (args.replaceLegacyAgents) {
+    console.error(CODEX_REPLACEMENT_RETIRED);
+    return 1;
+  }
+  if (command === 'model' && selectedHarness(args) === 'codex') {
+    console.error(CODEX_MODEL_GUIDANCE);
+    return 1;
+  }
   if (command === 'doctor' || command === 'uninstall') {
     if (args.scope === 'project') {
       console.error(CODEX_GLOBAL_ONLY_MESSAGE);
@@ -611,7 +617,6 @@ async function runOperationCommand(
       args.all ||
       args.roles.length ||
       args.trustHooks ||
-      args.replaceLegacyAgents ||
       (command === 'doctor' && args.apply)
     ) {
       console.error(
@@ -657,15 +662,6 @@ async function runOperationCommand(
     return 0;
   }
 
-  if (
-    args.replaceLegacyAgents &&
-    (command !== 'update' || selectedHarness(args) !== 'codex')
-  ) {
-    console.error(
-      '--replace-legacy-agents supports only update --agent=codex.',
-    );
-    return 1;
-  }
   if (command === 'update' || command === 'sync') {
     const error = scopeFailure(args, [selectedHarness(args)]);
     if (error) {
@@ -690,7 +686,6 @@ async function runOperationCommand(
                 dryRun: !args.apply || args.dryRun,
               })
             : false,
-        replaceLegacyAgents: args.replaceLegacyAgents,
       }),
       args,
       services.applyOperationPlan ?? applyOperationPlan,

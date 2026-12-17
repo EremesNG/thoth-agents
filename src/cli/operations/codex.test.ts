@@ -15,7 +15,7 @@ import { applyCodexSetup, buildCodexSetupPlan } from '../codex-install';
 import type { CodexCommandExecutor } from '../codex-plugin-install';
 import { finalizeHarnessInstall } from '../install-completion';
 import { readInstallLedger, recordCompletedInstall } from '../install-ledger';
-import { getShippedModelRoles } from '../model-defaults';
+
 import { resolveExecutingPackageVersion } from '../package-version';
 import { buildRestoreModelPlan } from '../tui/operations';
 import {
@@ -25,7 +25,6 @@ import {
   buildCodexSyncPlan,
   buildCodexUpdatePlan,
   getCodexStatus,
-  resolveCodexEffort,
 } from './codex';
 import type { HarnessStatusReport } from './types';
 
@@ -165,10 +164,6 @@ function rolePath(home: string, role: string): string {
 
 function managedModelsPath(home: string): string {
   return join(home, '.codex', 'agents', '.thoth-agents-managed-models.json');
-}
-
-function roleModel(content: string): string | undefined {
-  return /^model\s*=\s*"([^"]+)"\s*$/m.exec(content)?.[1];
 }
 
 describe('Codex operations adapter', () => {
@@ -385,37 +380,7 @@ describe('Codex operations adapter', () => {
     }
   });
 
-  test('resolves only exact catalog efforts in the documented Codex surface', () => {
-    const base = {
-      role: 'worker',
-      model: 'gpt-5.6-sol',
-      catalogId: 'openai/gpt-5.6-sol',
-      availableEfforts: ['none', 'max', 'ultra', 'future-level'],
-    };
-    expect(
-      resolveCodexEffort({
-        ...base,
-        effort: { kind: 'effort', value: 'ultra' },
-      }),
-    ).toEqual({ ok: true, value: 'ultra' });
-    expect(
-      resolveCodexEffort({
-        ...base,
-        effort: { kind: 'effort', value: 'future-level' },
-      }),
-    ).toMatchObject({ ok: false, code: 'codex-effort-undocumented' });
-    expect(
-      resolveCodexEffort({
-        ...base,
-        availableEfforts: ['none', 'max'],
-        effort: { kind: 'effort', value: 'ultra' },
-      }),
-    ).toMatchObject({ ok: false, code: 'codex-effort-model-unsupported' });
-    expect(
-      resolveCodexEffort({ ...base, effort: { kind: 'inherit' } }),
-    ).toEqual({ ok: true, value: undefined });
-  });
-  test('Codex status classifies managed runtime surfaces without inspecting plugin-manager cache', () => {
+  test('Codex status classifies managed runtime surfaces and native plugin capability', () => {
     const dir = mkdtempSync(join(tmpdir(), 'thoth-codex-ops-'));
     try {
       const home = join(dir, 'home');
@@ -424,16 +389,13 @@ describe('Codex operations adapter', () => {
       setup(dir, home);
       expect(getCodexStatus(context(dir, home)).state).toBe('installed');
 
-      writeFileSync(
-        rolePath(home, 'worker'),
-        readFileSync(rolePath(home, 'worker'), 'utf8').replace(
-          'name = "worker"',
-          'name = "worker-drift"',
-        ),
-      );
-      expect(getCodexStatus(context(dir, home)).state).toBe('drift');
-
-      setup(dir, home);
+      mkdirSync(join(home, '.codex', 'agents'), { recursive: true });
+      writeFileSync(rolePath(home, 'worker'), '# custom');
+      const report = getCodexStatus(context(dir, home));
+      expect(
+        report.diagnostics.map((item) => item.message).join(' '),
+      ).toContain(rolePath(home, 'worker'));
+      expect(report.state).toBe('drift');
       writeFileSync(managedModelsPath(home), '{ invalid json');
       const unknown = getCodexStatus(context(dir, home));
       expect(unknown.state).toBe('unknown');
@@ -491,7 +453,7 @@ describe('Codex operations adapter', () => {
         sync.items.some((item) =>
           item.title.includes('Materialize Codex role'),
         ),
-      ).toBe(true);
+      ).toBe(false);
       expect(existsSync(join(home, '.codex', 'config.toml'))).toBe(false);
 
       expect(applyCodexPlan(sync).applied).toBe(true);
@@ -528,7 +490,7 @@ describe('Codex operations adapter', () => {
 
       const applied = applyCodexPlan(plan);
       expect(applied.applied).toBe(true);
-      expect(existsSync(rolePath(home, 'worker'))).toBe(true);
+      expect(existsSync(rolePath(home, 'worker'))).toBe(false);
       expect(installRequiredSkillMock).toHaveBeenCalledTimes(4);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -557,197 +519,30 @@ describe('Codex operations adapter', () => {
     }
   });
 
-  test('Codex model plan targets only generated subagent model lines and managed state', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'thoth-codex-ops-'));
+  test('retired model and restore plans cannot be applied', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'codex-model-'));
     try {
-      const home = join(dir, 'home');
-      const plan = buildCodexModelPlan(
-        {
-          harness: 'codex',
-          dryRun: true,
-          roles: [
-            { role: 'worker', model: 'openai/gpt-5.5' },
-            {
-              role: 'designer',
-              provider: 'openai',
-              model: 'gpt-5.4-mini',
-              catalogId: 'openai/gpt-5.4-mini',
-              availableEfforts: ['medium'],
-              effort: { kind: 'effort', value: 'medium' },
-            },
-            { role: 'orchestrator', model: 'gpt-5.5' },
-          ],
-        },
-        context(dir, home),
-      );
-
-      expect(plan.action).toBe('model-config');
-      expect(plan.canApply).toBe(true);
-      expect(plan.items).toHaveLength(2);
-      expect.soft(plan.items[0]?.preview).toContain('"model":"gpt-5.5"');
-      expect.soft(plan.items[1]?.preview).toContain('"model":"gpt-5.4-mini"');
-      expect(plan.items[1]?.preview).toContain('"effort":"medium"');
-      expect(plan.warnings.map((item) => item.message).join('\n')).toContain(
-        'orchestrator',
-      );
-      expect(plan.disclaimers.map((item) => item.message).join('\n')).toContain(
-        'generated subagent TOML model lines',
-      );
-      expect(existsSync(join(home, '.codex', 'config.toml'))).toBe(false);
+      const source = context(dir, dir);
+      for (const plan of [
+        buildCodexModelPlan(
+          {
+            harness: 'codex',
+            dryRun: true,
+            roles: [{ role: 'worker', model: 'mine' }],
+          },
+          source,
+        ),
+        buildRestoreModelPlan('codex', [], source),
+      ]) {
+        expect(plan.canApply).toBe(false);
+        expect(plan.summary).toContain('native Codex');
+        expect(applyCodexPlan(plan).applied).toBe(false);
+      }
+      expect(existsSync(rolePath(dir, 'worker'))).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-
-  test('Codex apply requires explicit applyable plans and preserves user-owned TOML fields', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'thoth-codex-ops-'));
-    try {
-      const home = join(dir, 'home');
-      const unsafe = {
-        ...buildCodexUpdatePlan(context(dir, home)),
-        canApply: false,
-      };
-      expect(applyCodexPlan(unsafe).applied).toBe(false);
-      expect(existsSync(join(home, '.codex', 'config.toml'))).toBe(false);
-
-      const update = buildCodexUpdatePlan(context(dir, home));
-      const applied = applyCodexPlan(update);
-      expect(applied.applied).toBe(true);
-      expect(existsSync(rolePath(home, 'worker'))).toBe(true);
-      expect(
-        applyCodexPlan({ ...buildCodexUpdatePlan(context(dir, home)) }).applied,
-      ).toBe(false);
-      expect(
-        applyCodexPlan({
-          ...buildCodexInstallPlan(context(dir, home)),
-          canApply: false,
-        }).applied,
-      ).toBe(false);
-
-      const workerPath = rolePath(home, 'worker');
-      const workerBefore = readFileSync(workerPath, 'utf8').replace(
-        'sandbox_mode = "workspace-write"',
-        'sandbox_mode = "read-only"',
-      );
-      writeFileSync(workerPath, workerBefore);
-      const modelPlan = buildCodexModelPlan(
-        {
-          harness: 'codex',
-          dryRun: true,
-          roles: [{ role: 'worker', model: 'openai/gpt-5.4-mini' }],
-        },
-        context(dir, home),
-      );
-      const modelApplied = applyCodexPlan(modelPlan);
-      expect(modelApplied.applied).toBe(true);
-      const workerAfter = readFileSync(workerPath, 'utf8');
-      expect(roleModel(workerAfter)).toBe('gpt-5.4-mini');
-      expect(workerAfter).toContain('sandbox_mode = "read-only"');
-      expect(workerAfter).toContain('model_reasoning_effort = "max"');
-      expect(workerAfter).not.toContain('toggle');
-      expect(workerAfter).not.toContain('budget_tokens');
-
-      const clearPlan = buildCodexModelPlan(
-        {
-          harness: 'codex',
-          dryRun: true,
-          roles: [
-            {
-              role: 'worker',
-              model: 'openai/gpt-5.4-mini',
-              effort: { kind: 'inherit' },
-            },
-          ],
-        },
-        context(dir, home),
-      );
-      expect(applyCodexPlan(clearPlan).applied).toBe(true);
-      expect(readFileSync(workerPath, 'utf8')).not.toContain(
-        'model_reasoning_effort',
-      );
-      expect(readFileSync(managedModelsPath(home), 'utf8')).toContain(
-        'gpt-5.4-mini',
-      );
-      expect(readFileSync(managedModelsPath(home), 'utf8')).not.toContain(
-        'openai/gpt-5.4-mini',
-      );
-      expect(getCodexStatus(context(dir, home)).state).toBe('drift');
-
-      setup(dir, home);
-      expect(roleModel(readFileSync(workerPath, 'utf8'))).toBe('gpt-5.4-mini');
-      expect(readFileSync(workerPath, 'utf8')).not.toContain(
-        'model_reasoning_effort',
-      );
-      // Sync no longer erases the operator's sandbox change.
-      expect(readFileSync(workerPath, 'utf8')).toContain(
-        'sandbox_mode = "read-only"',
-      );
-      expect(getCodexStatus(context(dir, home)).state).toBe('drift');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
-test('restores Codex defaults without replacing unrelated TOML settings', () => {
-  const home = mkdtempSync(join(tmpdir(), 'codex-restore-'));
-  try {
-    setup(home, home);
-    const defaults = getShippedModelRoles('codex');
-    const before = defaults.map((role) => {
-      const path = rolePath(home, role.role);
-      const content = readFileSync(path, 'utf8')
-        .replace(/^model = .*$/m, 'model = "custom-model"')
-        .replace(
-          /^model_reasoning_effort = .*$/m,
-          'model_reasoning_effort = "high"',
-        );
-      writeFileSync(path, content);
-      return content;
-    });
-    const configPath = join(home, '.codex', 'config.toml');
-    const configBefore = readFileSync(configPath, 'utf8');
-    const plan = buildRestoreModelPlan(
-      'codex',
-      ['gpt-6-luna', 'gpt-6.2-sol'].map((model) => ({
-        id: `openai/${model}`,
-        catalogId: `openai/${model}`,
-        label: model,
-        provider: 'openai',
-        source: 'remote' as const,
-        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-      })),
-      {
-        ...context(home, home),
-        codexHome: join(home, '.codex'),
-      },
-    );
-    expect(plan.canApply).toBe(true);
-    defaults.forEach((role, index) => {
-      expect(readFileSync(rolePath(home, role.role), 'utf8')).toBe(
-        before[index],
-      );
-    });
-    expect(applyCodexPlan(plan).applied).toBe(true);
-    defaults.forEach((role, index) => {
-      const after = readFileSync(rolePath(home, role.role), 'utf8');
-      expect(roleModel(after)).toBe(role.model);
-      expect(after).toContain(
-        `model_reasoning_effort = "${role.effort?.kind === 'effort' ? role.effort.value : ''}"`,
-      );
-      const unrelated = (text: string) =>
-        text.replace(/^model(?:_reasoning_effort)? = .*$/gm, '');
-      expect(unrelated(after)).toBe(unrelated(before[index] ?? ''));
-    });
-    expect(readFileSync(configPath, 'utf8')).toBe(configBefore);
-    setup(home, home);
-    for (const role of defaults)
-      expect(roleModel(readFileSync(rolePath(home, role.role), 'utf8'))).toBe(
-        role.model,
-      );
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
 });
 
 describe('Codex hook migration operations', () => {
@@ -809,21 +604,24 @@ function seedHookBundle(home: string): void {
     'codex-hooks',
   );
   mkdirSync(join(root, 'payloads'), { recursive: true });
+  mkdirSync(join(root, '../thoth-hooks'), { recursive: true });
+  writeFileSync(join(root, '../thoth-hooks/gate-verdict.mjs'), 'fixture');
   for (const file of [
     'hooks.json',
     'context.cjs',
-    ...['root', 'designer', 'explorer', 'oracle', 'worker'].map(
-      (role) => `payloads/${role}.md`,
-    ),
+    ...['root', 'oracle', 'worker'].map((role) => `payloads/${role}.md`),
   ])
-    writeFileSync(join(root, file), 'fixture');
+    writeFileSync(
+      join(root, file),
+      readFileSync(join(PACKAGE_ROOT, 'plugin', 'codex-hooks', file)),
+    );
 }
 
 describe('Codex migration execution ordering', () => {
   test.each([
     'install',
     'update',
-  ] as const)('%s verifies the hook bundle only after the plugin step and migrates the legacy block', (action) => {
+  ] as const)('%s verifies the hook bundle only after the plugin step and preserves the legacy block', (action) => {
     const dir = mkdtempSync(join(tmpdir(), 'codex-migration-order-'));
     const home = join(dir, 'home');
     const target = join(home, '.codex/AGENTS.md');
@@ -857,358 +655,106 @@ describe('Codex migration execution ordering', () => {
         'plugin marketplace list --json',
         'plugin list --available --json',
       ]);
-      expect(readFileSync(target, 'utf8')).toBe('operator\r\n\r\n');
-      expect(readFileSync(`${target}.bak`, 'utf8')).toContain('legacy');
+      expect(readFileSync(target, 'utf8')).toContain('legacy');
+      expect(existsSync(`${target}.bak`)).toBe(false);
       const sync = buildCodexSyncPlan(operationContext);
       expect(sync.canApply).toBe(true);
       expect(applyCodexPlan(sync).applied).toBe(true);
-      expect(readFileSync(target, 'utf8')).toBe('operator\r\n\r\n');
+      expect(readFileSync(target, 'utf8')).toContain('legacy');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 });
 
-test('sync removes the legacy block with a hook-capable plugin and reports the backup', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'codex-sync-migrate-'));
-  const home = join(dir, 'home');
-  const target = join(home, '.codex/AGENTS.md');
+test.each([
+  buildCodexSyncPlan,
+  buildCodexInstallPlan,
+  buildCodexUpdatePlan,
+])('retirement preview and idempotent apply via %s', (build) => {
+  const home = mkdtempSync(join(tmpdir(), 'codex-legacy-'));
   try {
-    const operationContext = context(dir, home);
+    const source = context(home, home);
+    const path = rolePath(home, 'worker');
+    const legacy = 'name = "worker"\nmodel = "old"\n';
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, legacy);
+    const key = 'thoth-agents-worker.toml';
     writeFileSync(
-      target,
-      'before\r\n<!-- thoth-agents:codex-root:start -->edited legacy<!-- thoth-agents:codex-root:end -->\r\nafter',
+      managedModelsPath(home),
+      JSON.stringify({
+        version: 1,
+        models: { [key]: 'old' },
+        roleDigests: {
+          [key]: createHash('sha256').update(legacy).digest('hex'),
+        },
+      }),
     );
-    const plan = buildCodexSyncPlan(operationContext);
+    const plan = build(source);
     expect(plan.canApply).toBe(true);
-    const result = applyCodexPlan(plan);
-    expect(result.applied).toBe(true);
-    expect(readFileSync(target, 'utf8')).toBe('before\r\n\r\nafter');
-    expect(result.warnings.map((w) => w.message).join('\n')).toContain(
-      `Removed legacy Codex root block from ${target}; backup: ${target}.bak`,
+    expect(plan.items.map((item) => item.title).join(' ')).toContain(
+      `${path}.bak`,
     );
-    const status = getCodexStatus(operationContext);
-    expect(status.targets.some((t) => t.path === target)).toBe(false);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('explicit legacy recovery permits only signature-matched role drift', async () => {
-  const { renderLegacyCodexAgentArtifacts } = await import(
-    '../../harness/adapters/codex'
-  );
-  const home = mkdtempSync(join(tmpdir(), 'codex-recovery-plan-'));
-  const agents = join(home, '.codex', 'agents');
-  mkdirSync(agents, { recursive: true });
-  const path = join(agents, 'thoth-agents-worker.toml');
-  const original = String(
-    renderLegacyCodexAgentArtifacts().find((a) =>
-      a.path.endsWith('worker.toml'),
-    )?.content,
-  ).replace('Be concise.', 'Historical revision. Be concise.');
-  writeFileSync(path, original);
-  const context = {
-    cwd: home,
-    homeDir: home,
-    packageRoot: PACKAGE_ROOT,
-    codexPluginCommandExecutor: installedCodexManagerExecutor,
-  };
-  try {
-    expect(buildCodexUpdatePlan(context).canApply).toBe(false);
-    expect(
-      buildCodexUpdatePlan({ ...context, replaceLegacyAgents: true }).canApply,
-    ).toBe(true);
-    writeFileSync(
-      path,
-      original.replace('You are worker.', 'Operator content.'),
-    );
-    expect(
-      buildCodexUpdatePlan({ ...context, replaceLegacyAgents: true }).canApply,
-    ).toBe(false);
+    expect(readFileSync(path, 'utf8')).toBe(legacy);
+    const applied = applyCodexPlan(plan);
+    expect(applied.applied).toBe(true);
+    expect(readFileSync(`${path}.bak`, 'utf8')).toBe(legacy);
+    expect(existsSync(path)).toBe(false);
+    expect(applyCodexPlan(build(source)).applied).toBe(true);
+    expect(existsSync(path)).toBe(false);
+    expect(existsSync(join(home, '.codex', 'config.toml'))).toBe(false);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
 });
 
-describe('released 0.7.0 migration through public operations', () => {
-  async function legacyInstall(home: string, overrides = false) {
-    const { LEGACY_CODEX_AGENT_ARTIFACTS } = await import(
-      '../../harness/adapters/codex-legacy-agents'
-    );
-    const models: Record<string, string> = {};
-    for (const artifact of LEGACY_CODEX_AGENT_ARTIFACTS) {
-      const path = join(home, artifact.path);
-      mkdirSync(join(path, '..'), { recursive: true });
-      const key = path.split(/[/]/).at(-1);
-      const model = roleModel(artifact.content);
-      if (!key || !model) throw new Error('Legacy role model is missing');
-      models[key] = model;
-      writeFileSync(
-        path,
-        overrides
-          ? artifact.content
-              .replace(/^model = .*$/m, 'model = "operator-model"')
-              .replace(
-                /^model_reasoning_effort = .*$/m,
-                'model_reasoning_effort = "high"',
-              )
-          : artifact.content,
-      );
-    }
-    writeFileSync(
-      managedModelsPath(home),
-      JSON.stringify({ version: 1, models }),
-    );
-    writeFileSync(
-      join(home, '.codex/AGENTS.md'),
-      'operator\n<!-- thoth-agents:codex-root:start -->released root<!-- thoth-agents:codex-root:end -->\n',
-    );
+test.each([
+  'skill error',
+  'provider error',
+  'thrown skill',
+  'thrown provider',
+])('restores local files after %s without claiming to revert native changes', (kind) => {
+  const home = mkdtempSync(join(tmpdir(), 'codex-rollback-'));
+  try {
+    const source = context(home, home);
+    const path = rolePath(home, 'designer');
+    const key = 'thoth-agents-designer.toml';
+    const legacy = 'name = "designer"\nmodel = "old"\n';
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, legacy);
+    const state = JSON.stringify({
+      version: 1,
+      models: { [key]: 'old' },
+      roleDigests: { [key]: createHash('sha256').update(legacy).digest('hex') },
+    });
+    writeFileSync(managedModelsPath(home), state);
+    if (kind === 'skill error')
+      installRequiredSkillMock.mockReturnValueOnce({ status: 'failed' });
+    if (kind === 'thrown skill')
+      installRequiredSkillMock.mockImplementationOnce(() => {
+        throw new Error('skill failed');
+      });
+    const plan = buildCodexUpdatePlan({
+      ...source,
+      trustHooks: true,
+      runThothMemSetup: () => {
+        if (kind === 'thrown provider') throw new Error('provider failed');
+        return {
+          ...codexProviderResult(),
+          success: false,
+          status: 'failed' as const,
+          error: 'provider failed',
+        };
+      },
+    });
+    const result = applyCodexPlan(plan);
+    expect(result.applied).toBe(false);
+    expect(result.warnings.map((w) => w.code)).toContain('codex-rollback');
+    expect(readFileSync(path, 'utf8')).toBe(legacy);
+    expect(existsSync(`${path}.bak`)).toBe(false);
+    expect(readFileSync(managedModelsPath(home), 'utf8')).toBe(state);
+    expect(existsSync(join(home, '.codex', 'config.toml'))).toBe(false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
-
-  test.each([
-    ['update', buildCodexUpdatePlan],
-    ['sync', buildCodexSyncPlan],
-  ] as const)('%s migrates released roles, state and root without opt-in', async (_action, buildPlan) => {
-    const dir = mkdtempSync(join(tmpdir(), 'codex-released-migrate-'));
-    const home = join(dir, 'home');
-    try {
-      await legacyInstall(home);
-      const operationContext = context(dir, home);
-      const plan = buildPlan(operationContext);
-      expect(plan.canApply).toBe(true);
-      expect(applyCodexPlan(plan).applied).toBe(true);
-      for (const role of ['explorer', 'oracle', 'designer', 'worker']) {
-        expect(readFileSync(rolePath(home, role), 'utf8')).not.toContain(
-          'developer_instructions = """',
-        );
-        expect(readFileSync(`${rolePath(home, role)}.bak`, 'utf8')).toContain(
-          'developer_instructions',
-        );
-      }
-      expect(readFileSync(join(home, '.codex/AGENTS.md'), 'utf8')).toBe(
-        'operator\n\n',
-      );
-      expect(
-        readFileSync(join(home, '.codex/AGENTS.md.bak'), 'utf8'),
-      ).toContain('released root');
-      const state = JSON.parse(readFileSync(managedModelsPath(home), 'utf8'));
-      expect(Object.keys(state.roleDigests)).toHaveLength(4);
-      expect(Object.keys(state.roleStructureDigests)).toHaveLength(4);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  test.each([
-    'exact-digest',
-    'structure-digest',
-    'invalid-state',
-  ] as const)('handles %s ownership during migration', async (kind) => {
-    const dir = mkdtempSync(join(tmpdir(), 'codex-owned-migration-'));
-    const home = join(dir, 'home');
-    try {
-      await legacyInstall(home);
-      const state = JSON.parse(readFileSync(managedModelsPath(home), 'utf8'));
-      if (kind === 'invalid-state')
-        state.models = { 'thoth-agents-worker.toml': 42 };
-      else {
-        const digests = Object.fromEntries(
-          ['explorer', 'oracle', 'designer', 'worker'].map((role) => {
-            const content = `${readFileSync(rolePath(home, role), 'utf8')}# prior owned rendering
-`;
-            writeFileSync(rolePath(home, role), content);
-            const bytes =
-              kind === 'structure-digest'
-                ? content.replace(
-                    /^model(?:_reasoning_effort)?\s*=.*(?:\r?\n|$)/gm,
-                    '',
-                  )
-                : content;
-            return [
-              `thoth-agents-${role}.toml`,
-              createHash('sha256').update(bytes).digest('hex'),
-            ];
-          }),
-        );
-        state[
-          kind === 'structure-digest' ? 'roleStructureDigests' : 'roleDigests'
-        ] = digests;
-      }
-      writeFileSync(managedModelsPath(home), JSON.stringify(state));
-      const plan = buildCodexUpdatePlan(context(dir, home));
-      expect(plan.canApply).toBe(kind !== 'invalid-state');
-      expect(applyCodexPlan(plan).applied).toBe(kind !== 'invalid-state');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  test('preserves operator model and effort selections during released migration', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'codex-released-models-'));
-    const home = join(dir, 'home');
-    try {
-      await legacyInstall(home, true);
-      const plan = buildCodexUpdatePlan(context(dir, home));
-      expect(plan.canApply).toBe(true);
-      expect(applyCodexPlan(plan).applied).toBe(true);
-      for (const role of ['explorer', 'oracle', 'designer', 'worker']) {
-        const content = readFileSync(rolePath(home, role), 'utf8');
-        expect(content).toContain(
-          'Role instructions are delivered as developer context',
-        );
-        expect(roleModel(content)).toBe('operator-model');
-        expect(content).toContain('model_reasoning_effort = "high"');
-        expect(content).not.toContain('developer_instructions = """');
-      }
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  test.each([
-    'edited',
-    'prerequisite',
-  ] as const)('rejects %s migration without changing released files', async (kind) => {
-    const dir = mkdtempSync(join(tmpdir(), 'codex-released-blocked-'));
-    const home = join(dir, 'home');
-    try {
-      await legacyInstall(home);
-      if (kind === 'edited')
-        writeFileSync(
-          rolePath(home, 'worker'),
-          readFileSync(rolePath(home, 'worker'), 'utf8').replace(
-            'You are worker.',
-            'Operator instructions.',
-          ),
-        );
-      const paths = [
-        managedModelsPath(home),
-        join(home, '.codex/AGENTS.md'),
-        ...['explorer', 'oracle', 'designer', 'worker'].map((role) =>
-          rolePath(home, role),
-        ),
-      ];
-      const before = paths.map((path) => readFileSync(path, 'utf8'));
-      const operationContext = context(dir, home, kind !== 'prerequisite');
-      const plan =
-        kind === 'edited'
-          ? buildCodexUpdatePlan(operationContext)
-          : buildCodexSyncPlan(operationContext);
-      expect(plan.canApply).toBe(false);
-      expect(applyCodexPlan(plan).applied).toBe(false);
-      expect(paths.map((path) => readFileSync(path, 'utf8'))).toEqual(before);
-      if (kind === 'edited')
-        expect(
-          getCodexStatus(operationContext)
-            .diagnostics.map((w) => w.message)
-            .join('\n'),
-        ).toContain('Preserved operator-edited or unattributed');
-      expect(existsSync(join(home, '.codex/AGENTS.md.bak'))).toBe(false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
-describe('current Codex state through public operations', () => {
-  test.each([
-    ['update', buildCodexUpdatePlan, false],
-    ['sync', buildCodexSyncPlan, false],
-    ['update with CLI override', buildCodexUpdatePlan, true],
-    ['sync with CLI override', buildCodexSyncPlan, true],
-  ] as const)('%s accepts semantic state and ownership-approved digest refreshes', (_action, buildPlan, cliOverride) => {
-    const dir = mkdtempSync(join(tmpdir(), 'codex-current-state-'));
-    const home = join(dir, 'home');
-    try {
-      const operationContext = { ...context(dir, home), trustHooks: true };
-      writeFileSync(
-        join(
-          home,
-          '.codex/plugins/cache/thoth-plugins/thoth-agents',
-          PACKAGE_VERSION,
-          'codex-hooks/hooks.json',
-        ),
-        readFileSync(join(PACKAGE_ROOT, 'plugin/codex-hooks/hooks.json')),
-      );
-      expect(
-        applyCodexPlan(buildCodexInstallPlan(operationContext)),
-      ).toMatchObject({ applied: true });
-      const assertCurrent = () => {
-        expect(getCodexStatus(operationContext).state).toBe('installed');
-        const plan = buildPlan(operationContext);
-        expect(plan.canApply).toBe(true);
-        expect(applyCodexPlan(plan).applied).toBe(true);
-      };
-      assertCurrent();
-      if (cliOverride) {
-        const modelPlan = buildCodexModelPlan(
-          {
-            harness: 'codex',
-            dryRun: false,
-            roles: [
-              {
-                role: 'worker',
-                model: 'operator-cli-model',
-                catalogId: 'openai/operator-cli-model',
-                availableEfforts: ['high'],
-                effort: { kind: 'effort', value: 'high' },
-              },
-            ],
-          },
-          operationContext,
-        );
-        expect(applyCodexPlan(modelPlan).applied).toBe(true);
-        assertCurrent();
-      }
-      const statePath = managedModelsPath(home);
-      const state = JSON.parse(readFileSync(statePath, 'utf8'));
-      state.ownedHookTrustKeys = [...state.ownedHookTrustKeys].reverse();
-      state.models = Object.fromEntries(Object.entries(state.models).reverse());
-      writeFileSync(
-        statePath,
-        JSON.stringify(Object.fromEntries(Object.entries(state).reverse())),
-      );
-      assertCurrent();
-      const path = rolePath(home, 'worker');
-      for (const [field, value] of [
-        ['model', 'operator-toml-model'],
-        ['model_reasoning_effort', 'low'],
-      ]) {
-        const beforeState = JSON.parse(readFileSync(statePath, 'utf8'));
-        const edited = readFileSync(path, 'utf8').replace(
-          new RegExp(`^${field} = .*`, 'm'),
-          `${field} = "${value}"`,
-        );
-        writeFileSync(path, edited);
-        assertCurrent();
-        expect(readFileSync(path, 'utf8')).toBe(edited);
-        const afterState = JSON.parse(readFileSync(statePath, 'utf8'));
-        expect(afterState.roleDigests['thoth-agents-worker.toml']).not.toBe(
-          beforeState.roleDigests['thoth-agents-worker.toml'],
-        );
-        expect(afterState.roleDigests['thoth-agents-worker.toml']).toBe(
-          createHash('sha256').update(edited).digest('hex'),
-        );
-        assertCurrent();
-      }
-      const edited = readFileSync(path, 'utf8').replace(
-        /^description = .*$/m,
-        'description = "Operator description"',
-      );
-      writeFileSync(path, edited);
-      expect(getCodexStatus(operationContext).state).toBe('drift');
-      const blocked = buildPlan(operationContext);
-      expect(blocked.canApply).toBe(false);
-      expect(applyCodexPlan(blocked).applied).toBe(false);
-      expect(readFileSync(path, 'utf8')).toBe(edited);
-      expect(
-        getCodexStatus(operationContext)
-          .diagnostics.map((d) => d.message)
-          .join(String.fromCharCode(10)),
-      ).toContain('Preserved operator-edited or unattributed');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
 });

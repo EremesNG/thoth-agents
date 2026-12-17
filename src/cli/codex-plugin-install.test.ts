@@ -83,6 +83,22 @@ function seedLegacySnapshot(
   return root;
 }
 
+function seedNativeHooks(root: string) {
+  mkdirSync(join(root, 'payloads'), { recursive: true });
+  mkdirSync(join(root, '../thoth-hooks'), { recursive: true });
+  const files = [
+    'hooks.json',
+    'context.cjs',
+    '../thoth-hooks/gate-verdict.mjs',
+    ...['root', 'oracle', 'worker'].map((role) => `payloads/${role}.md`),
+  ];
+  for (const file of files)
+    writeFileSync(
+      join(root, file),
+      readFileSync(join('plugin', 'codex-hooks', file)),
+    );
+  return files;
+}
 function executor(state: ManagerState): CodexCommandExecutor {
   return (_command, args) => {
     const key = args.join(' ');
@@ -813,15 +829,7 @@ describe('installed Codex hook capability', () => {
       VERSION,
       'codex-hooks',
     );
-    mkdirSync(join(root, 'payloads'), { recursive: true });
-    for (const file of [
-      'hooks.json',
-      'context.cjs',
-      ...['root', 'designer', 'explorer', 'oracle', 'worker'].map(
-        (role) => `payloads/${role}.md`,
-      ),
-    ])
-      writeFileSync(join(root, file), 'fixture');
+    seedNativeHooks(root);
     const result = checkCodexHookCapability({
       ...config,
       pluginId: 'thoth-agents@personal',
@@ -834,7 +842,7 @@ describe('installed Codex hook capability', () => {
     ).toBe(false);
   });
 
-  test('requires an enabled plugin and all seven hook files in its reported version cache', () => {
+  test('requires an enabled plugin and all native hook files in its reported version cache', () => {
     const config = testConfig('hook-capability');
     const state: ManagerState = {
       marketplace: true,
@@ -851,28 +859,20 @@ describe('installed Codex hook capability', () => {
       VERSION,
       'codex-hooks',
     );
-    mkdirSync(join(root, 'payloads'), { recursive: true });
-    for (const path of [
-      'hooks.json',
-      'context.cjs',
-      ...['root', 'designer', 'explorer', 'oracle', 'worker'].map(
-        (role) => `payloads/${role}.md`,
-      ),
-    ]) {
-      writeFileSync(join(root, path), 'fixture');
-    }
+    const files = seedNativeHooks(root);
     expect(check().success).toBe(true);
-    for (const file of [
-      'hooks.json',
-      'context.cjs',
-      ...['root', 'designer', 'explorer', 'oracle', 'worker'].map(
-        (role) => `payloads/${role}.md`,
-      ),
-    ]) {
-      rmSync(join(root, file));
+    for (const file of files) {
+      const path = join(root, file);
+      const original = readFileSync(path);
+      rmSync(path);
       expect(check().success, `missing ${file}`).toBe(false);
-      writeFileSync(join(root, file), 'fixture');
+      writeFileSync(path, original);
     }
+    const path = join(root, 'hooks.json');
+    const legacy = JSON.parse(readFileSync(path, 'utf8'));
+    legacy.hooks.SubagentStart = legacy.hooks.SessionStart;
+    writeFileSync(path, JSON.stringify(legacy));
+    expect(check().success).toBe(false);
     state.enabled = false;
     expect(check().error).toContain('thoth-agents update --agent=codex');
     state.plugin = false;

@@ -7,6 +7,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
+import type { CodexHookDeclarations } from './codex-hook-trust';
 import { CODEX_ROLE_NAMES, getCodexHome } from './codex-paths';
 
 const PLUGIN_NAME = 'thoth-agents';
@@ -551,6 +552,29 @@ export interface CodexHookCapabilityResult {
   diagnostics: string[];
   error?: string;
   bundlePath?: string;
+  declarations?: CodexHookDeclarations;
+}
+
+function isNativeHookBundle(value: unknown): value is CodexHookDeclarations {
+  if (!isRecord(value) || !isRecord(value.hooks)) return false;
+  const { hooks } = value;
+  return (
+    Object.keys(hooks).length === 2 &&
+    ['SessionStart', 'PostToolUse'].every((event) => {
+      const groups = parseRecordArray(hooks[event]);
+      const handlers =
+        groups?.length === 1 ? parseRecordArray(groups[0].hooks) : null;
+      const handler = handlers?.length === 1 ? handlers[0] : undefined;
+      return (
+        handler?.type === 'command' &&
+        typeof handler.command === 'string' &&
+        handler.command.trim() !== '' &&
+        (handler.commandWindows === undefined ||
+          (typeof handler.commandWindows === 'string' &&
+            handler.commandWindows.trim() !== ''))
+      );
+    })
+  );
 }
 
 /** Shared migration prerequisite; hook trust is deliberately not inspected. */
@@ -606,12 +630,15 @@ export function checkCodexHookCapability(
       bundlePath = join(base, ...bundleParts);
     }
     const files = [
-      'hooks.json',
-      'context.cjs',
-      ...['root', ...CODEX_ROLE_NAMES].map((role) => `payloads/${role}.md`),
+      'codex-hooks/hooks.json',
+      'codex-hooks/context.cjs',
+      'thoth-hooks/gate-verdict.mjs',
+      ...['root', ...CODEX_ROLE_NAMES].map(
+        (role) => `codex-hooks/payloads/${role}.md`,
+      ),
     ];
     for (const file of files) {
-      const parts = [...bundleParts, 'codex-hooks', ...file.split('/')];
+      const parts = [...bundleParts, ...file.split('/')];
       let path = base;
       for (const [index, part] of parts.entries()) {
         path = join(path, part);
@@ -622,15 +649,24 @@ export function checkCodexHookCapability(
           (index === parts.length - 1 ? !stat.isFile() : !stat.isDirectory())
         )
           return failure(
-            `the installed plugin is not hook-capable (missing or unsafe codex-hooks/${file})`,
+            `the installed plugin is not hook-capable (missing or unsafe ${file})`,
           );
       }
     }
+    const declarations = parseObjectFile(
+      join(bundlePath, 'codex-hooks', 'hooks.json'),
+      'Codex hooks',
+    );
+    if (!isNativeHookBundle(declarations))
+      return failure(
+        'unsupported plugin hook declarations; expected only SessionStart and PostToolUse',
+      );
     return {
       success: true,
       bundlePath,
+      declarations,
       diagnostics: [
-        `Codex hook prerequisite passed: ${pluginId} ${config.localPluginBundlePath ? 'local bundle' : 'enabled installed bundle'} contains all ${files.length} codex-hooks artifacts; hook trust is a separate review.`,
+        `Codex hook prerequisite passed: ${pluginId} ${config.localPluginBundlePath ? 'local bundle' : 'enabled installed bundle'} contains all ${files.length} native hook artifacts; hook trust is a separate review.`,
       ],
     };
   } catch (error) {

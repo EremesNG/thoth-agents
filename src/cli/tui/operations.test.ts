@@ -341,7 +341,7 @@ describe('TUI operations', () => {
     });
   });
 
-  test('Codex current effort comes from installed artifacts, not stale sidecar state', async () => {
+  test('Codex legacy role artifacts and stale sidecar settings are not active editor values', async () => {
     const root = mkdtempSync(join(tmpdir(), 'tui-codex-current-'));
     const home = join(root, 'home');
     const agents = join(home, '.codex', 'agents');
@@ -374,14 +374,7 @@ describe('TUI operations', () => {
         scope: 'user',
       });
 
-      expect(roles.find((role) => role.role === 'worker')).toMatchObject({
-        model: 'gpt-5.6-terra',
-        effort: { kind: 'effort', value: 'high' },
-      });
-      expect(roles.find((role) => role.role === 'explorer')).toMatchObject({
-        model: 'gpt-5.6-luna',
-        effort: { kind: 'inherit' },
-      });
+      expect(roles).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -425,9 +418,7 @@ describe('TUI operations', () => {
       expect(
         roles.find((role) => role.role === 'worker')?.effort,
       ).toBeUndefined();
-      expect(roles.find((role) => role.role === 'explorer')).toMatchObject({
-        model: 'sonnet',
-      });
+      expect(roles.find((role) => role.role === 'explorer')).toBeUndefined();
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -452,10 +443,7 @@ describe('TUI operations', () => {
         scope: 'user',
       });
 
-      expect(codex.find((role) => role.role === 'worker')).toMatchObject({
-        model: 'gpt-6-luna',
-        effort: { kind: 'effort', value: 'max' },
-      });
+      expect(codex).toEqual([]);
       expect(claude.find((role) => role.role === 'worker')).toMatchObject({
         model: 'sonnet',
       });
@@ -477,12 +465,7 @@ describe('TUI operations', () => {
     expect(defaultTuiOperations.status('claude').harness).toBe('claude');
 
     const roles = getClaudeCodeModelRoles();
-    expect(roles.map((role) => role.role)).toEqual([
-      'explorer',
-      'oracle',
-      'designer',
-      'worker',
-    ]);
+    expect(roles.map((role) => role.role)).toEqual(['oracle', 'worker']);
     for (const role of roles) {
       expect(['sonnet', 'opus', 'haiku', 'inherit']).toContain(role.model);
     }
@@ -636,9 +619,7 @@ describe('shipped model restoration', () => {
   test('projects exact defaults for each harness independently of installed roles', async () => {
     const { getShippedModelRoles } = await import('../model-defaults');
     const expected = [
-      ['explorer', 'gpt-6-luna', 'max'],
       ['oracle', 'gpt-6.2-sol', 'xhigh'],
-      ['designer', 'gpt-6-luna', 'max'],
       ['worker', 'gpt-6-luna', 'max'],
     ];
     const compact = (harness: HarnessId) =>
@@ -647,7 +628,7 @@ describe('shipped model restoration', () => {
         model,
         effort?.kind === 'effort' ? effort.value : 'inherit',
       ]);
-    expect(compact('codex')).toEqual(expected);
+    expect(compact('codex')).toEqual([]);
     expect(compact('pi')).toEqual(
       expected.map(([role, model, effort]) => [
         role,
@@ -664,21 +645,19 @@ describe('shipped model restoration', () => {
       ]),
     ]);
     expect(compact('claude')).toEqual([
-      ['explorer', 'sonnet', 'medium'],
       ['oracle', 'opus', 'high'],
-      ['designer', 'sonnet', 'medium'],
       ['worker', 'sonnet', 'medium'],
     ]);
-    const mutated = getShippedModelRoles('codex');
+    const mutated = getShippedModelRoles('pi');
     const first = mutated[0];
     if (!first) throw new Error('Missing first default role');
     first.model = 'custom';
     if (first.effort?.kind === 'effort') first.effort.value = 'max';
-    expect(compact('codex')).toEqual(expected);
+    expect(getShippedModelRoles('pi')[0]?.model).not.toBe('custom');
   });
 });
 
-test('restore plans retain missing or unsupported Codex effort diagnostics', async () => {
+test('restore plans explain native Codex model selection and Claude cache ownership', async () => {
   const { buildRestoreModelPlan } = await import('./operations');
   const root = mkdtempSync(join(tmpdir(), 'restore-model-plan-'));
   try {
@@ -690,39 +669,11 @@ test('restore plans retain missing or unsupported Codex effort diagnostics', asy
     };
     const missing = buildRestoreModelPlan('codex', [], source);
     expect(missing.canApply).toBe(false);
-    expect(
-      missing.warnings.some(
-        ({ code }) => code === 'codex-effort-model-unsupported',
-      ),
-    ).toBe(true);
-    const catalog = ['gpt-6-luna', 'gpt-6.2-sol'].map((model) => ({
-      id: model,
-      catalogId: `openai/${model}`,
-      label: model,
-      provider: 'openai',
-      efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-      source: 'remote' as const,
-    }));
-    const ready = buildRestoreModelPlan('codex', catalog, source);
-    expect(ready.canApply).toBe(true);
-    expect(
-      ready.items.map(({ preview }) => JSON.parse(preview ?? '{}')),
-    ).toEqual([
-      { role: 'explorer', model: 'gpt-6-luna', effort: 'max' },
-      { role: 'oracle', model: 'gpt-6.2-sol', effort: 'xhigh' },
-      { role: 'designer', model: 'gpt-6-luna', effort: 'max' },
-      { role: 'worker', model: 'gpt-6-luna', effort: 'max' },
-    ]);
+    expect(missing.summary).toContain('native Codex');
     expect(existsSync(join(root, '.codex'))).toBe(false);
-    const unsupported = buildRestoreModelPlan(
-      'codex',
-      catalog.map((option) => ({ ...option, efforts: ['low'] })),
-      source,
-    );
-    expect(unsupported.canApply).toBe(false);
     const claude = buildRestoreModelPlan('claude', [], source);
     expect(claude.canApply).toBe(false);
-    expect(claude.items).toHaveLength(4);
+    expect(claude.items).toHaveLength(2);
     expect(
       claude.warnings.some(
         ({ code }) => code === 'claude-code-model-cache-owned',

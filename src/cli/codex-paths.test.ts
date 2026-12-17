@@ -18,6 +18,11 @@ describe('Codex path resolution', () => {
     expect(targets.roleAgentPaths.map((target) => target.role)).toEqual([
       'oracle',
       'worker',
+      'librarian',
+      'explorer',
+      'designer',
+      'quick',
+      'deep',
     ]);
     expect(targets.roleAgentPaths.map((target) => target.path)).not.toContain(
       join('/custom/.codex', 'agents', 'thoth-agents-orchestrator.toml'),

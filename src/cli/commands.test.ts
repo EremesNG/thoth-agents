@@ -502,7 +502,6 @@ describe('explicit operation commands', () => {
   });
 
   test.each([
-    ['codex', 'gpt-5.6-sol', 'openai/gpt-5.6-sol'],
     ['opencode', 'openai/gpt-5.6-sol', 'openai/gpt-5.6-sol'],
     ['claude', 'anthropic/claude-opus-4.6', 'anthropic/claude-opus-4.6'],
   ] as const)('effort-only %s command preserves current model and attaches exact catalog metadata', async (harness, model, catalogId) => {
@@ -655,6 +654,11 @@ describe('explicit operation commands', () => {
           },
           homeDir: join(isolatedRoot, 'home'),
           packageRoot: process.cwd(),
+          codexPluginCommandExecutor: () => ({
+            exitCode: 1,
+            stdout: '',
+            stderr: 'offline',
+          }),
           commandExecutor: () => ({
             exitCode: 0,
             stdout: '[]',
@@ -890,7 +894,21 @@ describe('explicit operation commands', () => {
   });
 
   test('sync renders a dry-run plan for an explicit harness', async () => {
-    const result = await captureCommand(['sync', '--harness=codex']);
+    const home = mkdtempSync(join(tmpdir(), 'codex-sync-cli-'));
+    const result = await captureCommand(['sync', '--harness=codex'], {
+      operationContext: () => ({
+        cwd: home,
+        homeDir: home,
+        codexHome: home,
+        codexPluginCommandExecutor: () => ({
+          exitCode: 1,
+          stdout: '',
+          stderr: 'offline',
+        }),
+      }),
+      modelRoles: () => [],
+      modelOptions: async () => [],
+    }).finally(() => rmSync(home, { recursive: true, force: true }));
 
     expect(result.code).toBe(0);
     expect(result.output).toContain('Target harness: Codex (codex)');
@@ -911,21 +929,24 @@ describe('explicit operation commands', () => {
     expectNoPlaceholder(result.output);
   });
 
-  test('model with parsed role input renders a model operation plan', async () => {
-    const result = await captureCommand([
-      'model',
-      '--harness=codex',
-      '--role=worker',
-      '--model=openai/gpt-5.4-mini',
-    ]);
-
-    expect(result.code).toBe(0);
-    expect(result.output).toContain('Target harness: Codex (codex)');
-    expect(result.output).toContain('Action: model-config');
-    expect(result.output).toContain('Set worker Codex subagent model line');
-    expectNoPlaceholder(result.output);
+  test.each([
+    ['model', '--harness=codex', '--role=worker', '--model=mine', '--apply'],
+    ['update', '--agent=codex', '--replace-legacy-agents', '--apply'],
+    ['install', '--agent=codex', '--replace-legacy-agents'],
+  ])('rejects obsolete Codex %s before discovery or mutation', async (...args) => {
+    const services = {
+      operationContext: vi.fn(),
+      modelRoles: vi.fn(),
+      modelOptions: vi.fn(),
+      applyOperationPlan: vi.fn(),
+    };
+    const result = await captureCommand(args, services);
+    expect(result.code).toBe(1);
+    expect(result.errors).toContain('retired');
+    expect(result.errors).toContain('native Codex');
+    for (const spy of Object.values(services))
+      expect(spy).not.toHaveBeenCalled();
   });
-
   test('Pi model apply rejects an unsupported effort even when catalog metadata exposes it', async () => {
     const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-cli-effort-'));
     const model = 'openai/gpt-5.6-sol';

@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline/promises';
 import { detectRuntimeContext, isInteractiveRuntime } from './runtime';
 
 export const CODEX_HOOK_CONSENT_PROMPT =
-  'Trust thoth-agents SessionStart and SubagentStart hooks? Trusted hooks can run outside the sandbox. [y/N] ';
+  'Trust thoth-agents SessionStart and PostToolUse hooks? Trusted hooks can run outside the sandbox. [y/N] ';
 
 export async function requestCodexHookConsent(options: {
   trustHooks?: boolean;

@@ -31,7 +31,7 @@ export function ModelScreen({
     <Box flexDirection="column">
       <Text color={theme.dim}>
         {harness === 'codex'
-          ? 'Codex writes generated subagent model lines only.'
+          ? 'Choose model and effort in a native Codex session or assignment where supported.'
           : harness === 'claude'
             ? 'Claude Code writes subagent frontmatter model lines (sonnet, opus, haiku, inherit).'
             : harness === 'pi'

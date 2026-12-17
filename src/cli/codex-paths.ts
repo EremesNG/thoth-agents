@@ -4,7 +4,17 @@ import { SUBAGENT_NAMES } from '../config/role-names';
 
 export type CodexInstallScope = 'project' | 'user';
 export const CODEX_ROLE_NAMES = SUBAGENT_NAMES;
-export type CodexRoleName = (typeof CODEX_ROLE_NAMES)[number];
+// Cleanup is a closed historical allowlist, never expanded by a future roster.
+const LEGACY_ROLE_NAMES = [
+  'oracle',
+  'worker',
+  'librarian',
+  'explorer',
+  'designer',
+  'quick',
+  'deep',
+] as const;
+export type CodexRoleName = (typeof LEGACY_ROLE_NAMES)[number];
 
 export interface CodexTargetResolverOptions {
   scope: CodexInstallScope;
@@ -45,7 +55,7 @@ export function resolveCodexTargets(
     codexHome,
     configPath: join(codexHome, 'config.toml'),
     rootInstructionsPath: join(codexHome, 'AGENTS.md'),
-    roleAgentPaths: CODEX_ROLE_NAMES.map((role) => ({
+    roleAgentPaths: LEGACY_ROLE_NAMES.map((role) => ({
       role,
       path: join(agentsDir, `thoth-agents-${role}.toml`),
     })),

@@ -339,9 +339,7 @@ export function syncCodexLocalSetup(
 
     const applied = applyCodexSetup(plan);
     if (!applied.success) {
-      throw new Error(
-        applied.error ?? 'Codex agent-pack synchronization failed.',
-      );
+      throw new Error(applied.error ?? 'Codex local migration failed.');
     }
     if (movedExistingTarget) {
       rmSync(backupRoot, { recursive: true, force: false });
@@ -386,7 +384,7 @@ if (isMain) {
       process.stderr.write(`Warning: ${warning}\n`);
     }
     process.stdout.write(
-      `Synced ${result.version} to ${result.pluginTarget} and refreshed ${result.changed.length - 1} Codex agent-pack targets.\n`,
+      `Synced ${result.version} to ${result.pluginTarget}; local migration changes: ${result.changed.length - 1}.\n`,
     );
   } catch (error) {
     process.stderr.write(

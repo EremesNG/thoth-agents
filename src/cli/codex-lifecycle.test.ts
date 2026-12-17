@@ -28,7 +28,7 @@ function fixture() {
     state,
     JSON.stringify({
       version: 1,
-      models: {},
+      models: { 'thoth-agents-worker.toml': 'gpt-5' },
       roleDigests: {
         'thoth-agents-worker.toml': createHash('sha256')
           .update(text)
@@ -124,13 +124,15 @@ function hookFixture(pluginId = 'thoth-agents@thoth-plugins') {
     'codex-hooks',
   );
   mkdirSync(join(bundle, 'payloads'), { recursive: true });
+  mkdirSync(join(bundle, '../thoth-hooks'), { recursive: true });
+  writeFileSync(join(bundle, '../thoth-hooks/gate-verdict.mjs'), 'fixture');
   for (const role of ['root', 'worker', 'oracle', 'designer', 'explorer'])
     writeFileSync(join(bundle, 'payloads', `${role}.md`), 'context');
   writeFileSync(join(bundle, 'context.cjs'), '');
   const declarations = {
     hooks: {
       SessionStart: [{ hooks: [{ type: 'command', command: 'node test' }] }],
-      SubagentStart: [{ hooks: [{ type: 'command', command: 'node role' }] }],
+
       PostToolUse: [
         {
           matcher: '^(multi_agent_v1)?wait_agent$',
@@ -202,8 +204,8 @@ it('doctor diagnoses untrusted, modified, trusted hooks and missing Node without
   result = doctorCodex(f.context);
   expect(result.messages.join('\n')).toContain(': modified');
   expect(result.messages.join('\n')).toContain(': trusted');
-  expect(result.messages.join('\n')).toContain('post_tool_use:0:0: untrusted');
-  expect(result.messages.join('\n')).toContain('Agent worker: owned');
+  expect(result.messages.join('\n')).toContain('post_tool_use:0:0: trusted');
+  expect(result.messages.join('\n')).toContain('Legacy role:');
   expect(result.messages.join('\n')).toContain('Threads: managed');
 });
 it.each([
@@ -234,23 +236,15 @@ it.each([
   expect(config).toContain('"unrelated"');
   expect(result.messages.join('\n')).toContain('Preserve hook trust');
 });
-it('classifies model-only edits separately, reports legacy block with backup removal, and retains state on native failure', async () => {
+it('preserves model edits and marked root even after native removal', () => {
   const f = fixture();
-  const { roleStructureFingerprint } = await import('./codex-install');
-  const state = JSON.parse(readFileSync(f.state, 'utf8'));
-  state.roleStructureDigests = {
-    'thoth-agents-worker.toml': roleStructureFingerprint(
-      readFileSync(f.role, 'utf8'),
-    ),
-  };
-  writeFileSync(f.state, JSON.stringify(state));
   writeFileSync(f.role, 'name = "worker"\nmodel = "operator-model"\n');
   const root = join(f.context.codexHome, 'AGENTS.md');
   const original =
     'before\r\n<!-- thoth-agents:codex-root:start -->old<!-- thoth-agents:codex-root:end -->\r\nafter';
   writeFileSync(root, original);
   expect(uninstallCodex(f.context, true).messages.join('\n')).toContain(
-    '(model-edited)',
+    'Preserved retired Codex role',
   );
   const result = uninstallCodex(
     {
@@ -267,25 +261,15 @@ it('classifies model-only edits separately, reports legacy block with backup rem
   expect(existsSync(f.state)).toBe(true);
   expect(readFileSync(root, 'utf8')).toBe(original);
   expect(uninstallCodex(f.context, false).success).toBe(true);
-  expect(readFileSync(root, 'utf8')).toBe('before\r\n\r\nafter');
-  expect(readFileSync(`${root}.bak`, 'utf8')).toBe(original);
+  expect(readFileSync(root, 'utf8')).toBe(original);
+  expect(readFileSync(f.role, 'utf8')).toContain('operator-model');
 });
-it('doctor succeeds only when plugin, trust, Node, all roles, capacity and root migration are healthy', async () => {
+it('doctor accepts trusted native hooks, no role files and native capacity', async () => {
   const f = hookFixture();
+  rmSync(f.state);
+  rmSync(f.role);
+  writeFileSync(f.config, '');
   const { codexHookTrustEntries } = await import('./codex-hook-trust');
-  const { roleStructureFingerprint } = await import('./codex-install');
-  const state = JSON.parse(readFileSync(f.state, 'utf8'));
-  state.roleStructureDigests = {};
-  for (const role of ['worker', 'designer', 'oracle', 'explorer']) {
-    const name = `thoth-agents-${role}.toml`;
-    const content = `name = "${role}"\nmodel = "gpt-5"\n`;
-    writeFileSync(join(f.context.codexHome, 'agents', name), content);
-    state.roleDigests[name] = createHash('sha256')
-      .update(content)
-      .digest('hex');
-    state.roleStructureDigests[name] = roleStructureFingerprint(content);
-  }
-  writeFileSync(f.state, JSON.stringify(state));
   const entries = codexHookTrustEntries(
     f.declarations,
     'thoth-agents@thoth-plugins:codex-hooks/hooks.json',
@@ -304,16 +288,9 @@ it('doctor succeeds only when plugin, trust, Node, all roles, capacity and root 
   const healthy = doctorCodex(f.context);
   expect(healthy.success).toBe(true);
   expect(healthy.messages.join('\n')).not.toContain('Fix:');
-  writeFileSync(f.role, 'name = "worker"\nmodel = "custom"\n');
-  expect(doctorCodex(f.context).success).toBe(true);
-  expect(doctorCodex(f.context).messages.join('\n')).toContain(
-    'Agent worker: model-edited',
-  );
-  writeFileSync(f.role, 'name = "modified-role"\n');
+  expect(healthy.messages.join(' ')).toContain('Threads: native');
+  writeFileSync(f.role, '# custom');
   expect(doctorCodex(f.context).success).toBe(false);
-  expect(doctorCodex(f.context).messages.join('\n')).toContain(
-    'Agent worker: drifted',
-  );
 });
 it.each([
   [
@@ -423,7 +400,7 @@ it('doctor and uninstall accept native hook headers and preserve unrelated struc
   expect(result.messages.join('\n')).not.toContain('Error:');
   expect(
     result.messages.filter((message) => message.includes(': trusted')),
-  ).toHaveLength(3);
+  ).toHaveLength(2);
   expect(result.messages.join('\n')).toContain('post_tool_use:0:0: trusted');
   expect(readFileSync(f.config, 'utf8')).toBe(before);
   const state = JSON.parse(readFileSync(f.state, 'utf8'));
@@ -437,7 +414,7 @@ it('doctor and uninstall accept native hook headers and preserve unrelated struc
       .replace(
         '[features] # retained\nother = true',
         '[features] # retained\nother = true\ndefault_mode_request_user_input = true',
-      )}\n\n\n\n\n\n`,
+      )}\n\n\n\n`,
   );
   expect(after).not.toContain('sha256:');
 });
@@ -525,7 +502,6 @@ it('preserves targets replaced during native removal, including ownership state 
 
 it.each([
   'role',
-  'root',
   'recovery',
   'state',
 ])('independently preserves a %s replacement during native removal', (target) => {
@@ -555,7 +531,6 @@ it.each([
   );
 });
 it.each([
-  'AGENTS.md',
   'config.toml',
 ])('refuses an unsafe uninstall %s backup before native removal', (relative) => {
   const f = fixture();
@@ -651,7 +626,7 @@ it('preserves config bytes when native removal introduces invalid UTF-8 during s
       return { exitCode: 0, stdout: '{}', stderr: '' };
     },
   });
-  expect(result.success).toBe(true);
+  expect(result.success).toBe(false);
   expect(readFileSync(f.config)).toEqual(changed);
   expect(result.messages.join('\n')).toContain(
     `Preserve concurrently changed ${f.config}`,
@@ -683,62 +658,29 @@ it.each([
 });
 
 it.each([
-  'root',
   'role',
   'state',
   'recovery',
-])('preserves raw %s bytes changed during native removal despite identical UTF-8 decoding', (target) => {
+  'root',
+])('preserves invalid UTF-8 bytes in %s', (target) => {
   const f = fixture();
-  const root = join(f.context.codexHome, 'AGENTS.md');
-  const recovery = join(
-    f.context.codexHome,
-    'agents/.thoth-agents-install-recovery.json',
-  );
-  // Invalid UTF-8 outside managed root markers (or within a TOML comment / JSON string).
-  const invalid = (text: string) =>
-    Buffer.concat([
-      Buffer.from(text),
-      Buffer.from([0x80]),
-      Buffer.from(
-        target === 'root'
-          ? '\n<!-- thoth-agents:codex-root:start -->old<!-- thoth-agents:codex-root:end -->\n'
-          : target === 'role'
-            ? '\n'
-            : '"}',
-      ),
-    ]);
-  const path = { root, role: f.role, state: f.state, recovery }[target];
-  let original: Buffer;
-  if (target === 'root') original = invalid('operator ');
-  else if (target === 'role')
-    original = invalid(`${readFileSync(f.role, 'utf8')}# operator `);
-  else if (target === 'state')
-    original = invalid('{"version":1,"models":{},"extension":"');
-  else original = invalid('{"version":1,"roles":{},"extension":"');
-  mkdirSync(join(path, '..'), { recursive: true });
-  writeFileSync(path, original);
-  if (target === 'role') {
-    const state = JSON.parse(readFileSync(f.state, 'utf8'));
-    state.roleDigests['thoth-agents-worker.toml'] = createHash('sha256')
-      .update(original)
-      .digest('hex');
-    writeFileSync(f.state, JSON.stringify(state));
+  const path = {
+    role: f.role,
+    state: f.state,
+    recovery: join(
+      f.context.codexHome,
+      'agents/.thoth-agents-install-recovery.json',
+    ),
+    root: join(f.context.codexHome, 'AGENTS.md'),
+  }[target];
+  const bytes = Buffer.from([0x80]);
+  writeFileSync(path, bytes);
+  const result = uninstallCodex(f.context);
+  if (target === 'state' || target === 'recovery') {
+    expect(result.success).toBe(false);
+    expect(f.calls).toEqual([]);
   }
-  const changed = Buffer.from(original);
-  changed[changed.indexOf(0x80)] = 0x81;
-  expect(changed.toString('utf8')).toBe(original.toString('utf8'));
-  const result = uninstallCodex({
-    ...f.context,
-    codexPluginCommandExecutor: () => {
-      writeFileSync(path, changed);
-      return { exitCode: 0, stdout: '{}', stderr: '' };
-    },
-  });
-  expect(result.success).toBe(true);
-  expect(readFileSync(path)).toEqual(changed);
-  expect(result.messages.join('\n')).toContain(
-    `Preserve concurrently changed ${path}`,
-  );
+  expect(readFileSync(path)).toEqual(bytes);
 });
 
 it('rejects project scope for doctor and uninstall before any native call', () => {
@@ -756,4 +698,65 @@ it('rejects project scope for doctor and uninstall before any native call', () =
   }
   expect(f.calls).toEqual([]);
   expect(existsSync(f.role)).toBe(true);
+});
+it('uninstall preserves customized model settings and role bytes even with a matching digest', () => {
+  const f = fixture();
+  const prior = JSON.parse(readFileSync(f.state, 'utf8'));
+  const preferences = {
+    'thoth-agents-worker.toml': 'gpt-5',
+    'private.toml': 'custom',
+  };
+  writeFileSync(
+    f.state,
+    JSON.stringify({ ...prior, configuredModels: preferences }),
+  );
+  const result = uninstallCodex(f.context);
+  expect(result.success).toBe(true);
+  expect(result.messages.join(' ')).toContain('not transferred');
+  expect(JSON.parse(readFileSync(f.state, 'utf8')).configuredModels).toEqual(
+    preferences,
+  );
+  expect(existsSync(f.role)).toBe(true);
+  expect(existsSync(`${f.role}.bak`)).toBe(false);
+});
+it('repeat uninstall accepts confirmed native absence without reapplying cleanup', () => {
+  const f = fixture();
+  expect(uninstallCodex(f.context).success).toBe(true);
+  const config = readFileSync(f.config);
+  const backup = readFileSync(`${f.role}.bak`);
+  const result = uninstallCodex({
+    ...f.context,
+    codexPluginCommandExecutor: (_cmd, args) =>
+      args.includes('remove')
+        ? { exitCode: 1, stderr: 'plugin is not installed', stdout: '' }
+        : { exitCode: 0, stdout: '{"installed":[]}', stderr: '' },
+  });
+  expect(result.success).toBe(true);
+  expect(readFileSync(f.config)).toEqual(config);
+  expect(readFileSync(`${f.role}.bak`)).toEqual(backup);
+});
+it('does not remove a newer operator-approved hash merely because its hook slot was previously owned', async () => {
+  const f = hookFixture();
+  const { codexHookTrustEntries } = await import('./codex-hook-trust');
+  const entries = codexHookTrustEntries(
+    f.declarations,
+    'thoth-agents@thoth-plugins:codex-hooks/hooks.json',
+    process.platform,
+  );
+  const [key, hash] = Object.entries(entries)[0];
+  const prior = JSON.parse(readFileSync(f.state, 'utf8'));
+  writeFileSync(
+    f.state,
+    JSON.stringify({
+      ...prior,
+      ownedHookTrustKeys: [key],
+      ownedHookTrustHashes: { [key]: `sha256:${'0'.repeat(64)}` },
+    }),
+  );
+  writeFileSync(
+    f.config,
+    `[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = ${JSON.stringify(hash)}\n`,
+  );
+  expect(uninstallCodex(f.context).success).toBe(true);
+  expect(readFileSync(f.config, 'utf8')).toContain(hash);
 });

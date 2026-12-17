@@ -731,45 +731,53 @@ export async function install(
     }
 
     const trustHooks = await requestCodexHookConsent(args);
-    const plan = buildCodexSetupPlan({
-      trustHooks,
-      dryRun: config.dryRun,
-      reset: config.reset,
-      scope: 'user',
-      projectRoot,
-      homeDir: dependencies.homeDir ?? homedir(),
-    });
-    console.log(formatCodexSetupPlan(plan));
-    const result = applyCodexSetup(plan);
-    for (const diagnostic of result.diagnostics) printInfo(diagnostic);
-    if (!result.success) {
-      printError(`Codex install failed: ${result.error}`);
+    try {
+      const plan = buildCodexSetupPlan({
+        trustHooks,
+        dryRun: config.dryRun,
+        reset: config.reset,
+        scope: 'user',
+        projectRoot,
+        homeDir: dependencies.homeDir ?? homedir(),
+      });
+      console.log(formatCodexSetupPlan(plan));
+      const result = applyCodexSetup(plan);
+      for (const diagnostic of result.diagnostics) printInfo(diagnostic);
+      if (!result.success) {
+        printError(`Codex install failed: ${result.error}`);
+        return 1;
+      }
+      try {
+        if (
+          !installRequiredSkillsForHarness(
+            'codex',
+            config.dryRun,
+            dependencies.homeDir ?? homedir(),
+          ) ||
+          !finalizeInstallForHarness(
+            'codex',
+            config.dryRun,
+            packageVersion.version,
+            dependencies,
+          )
+        )
+          throw new Error('Required skills or provider setup failed.');
+      } catch (error) {
+        for (const message of result.rollback?.() ?? []) printError(message);
+        throw error;
+      }
+      printSuccess(
+        config.dryRun
+          ? 'Codex dry-run complete; no files written'
+          : 'Codex plugin installed as thoth-agents@thoth-plugins (restart Codex and review /hooks)',
+      );
+      return 0;
+    } catch (error) {
+      printError(
+        `Codex assistance failed: ${error}. Native plugin management is independent.`,
+      );
       return 1;
     }
-    if (
-      !installRequiredSkillsForHarness(
-        'codex',
-        config.dryRun,
-        dependencies.homeDir ?? homedir(),
-      )
-    )
-      return 1;
-    if (
-      !finalizeInstallForHarness(
-        'codex',
-        config.dryRun,
-        packageVersion.version,
-        dependencies,
-      )
-    ) {
-      return 1;
-    }
-    printSuccess(
-      config.dryRun
-        ? 'Codex dry-run complete; no files written'
-        : 'Codex plugin installed as thoth-agents@thoth-plugins and agent-pack setup complete (restart Codex to activate)',
-    );
-    return 0;
   }
   if (config.agent === 'claude') {
     const plan = buildClaudeCodeSetupPlan({

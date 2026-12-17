@@ -14,7 +14,7 @@ import {
   applyClaudeCodeSetup,
   buildClaudeCodeSetupPlan,
 } from './claude-code-install';
-import { buildCodexSetupPlan } from './codex-install';
+import { applyCodexSetup, buildCodexSetupPlan } from './codex-install';
 import {
   applyCodexPluginSetup,
   buildCodexPluginSetupPlan,
@@ -945,6 +945,13 @@ describe('install', () => {
 
   test('provider failure does not advance an explicit install record', async () => {
     vi.clearAllMocks();
+    const rollback = vi.fn(() => []);
+    vi.mocked(applyCodexSetup).mockReturnValueOnce({
+      success: true,
+      changed: [],
+      diagnostics: [],
+      rollback,
+    });
     const configRoot = mkdtempSync(join(tmpdir(), 'thoth-provider-ledger-'));
     expect(
       recordCompletedInstall({
@@ -977,6 +984,7 @@ describe('install', () => {
       );
 
       expect(code).toBe(1);
+      expect(rollback).toHaveBeenCalledOnce();
       expect(readInstallLedger({ configRoot })).toMatchObject({
         status: 'valid',
         ledger: { harnesses: { codex: { version: '0.4.7' } } },

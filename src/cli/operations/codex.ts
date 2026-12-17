@@ -1,20 +1,17 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { ProviderEvidenceInput } from '../../harness/types';
 import {
-  applyCodexManagedModelOverrides,
   applyCodexSetup,
   buildCodexSetupPlan,
-  CODEX_ROLE_NAMES,
+  CODEX_MODEL_GUIDANCE,
   type CodexInstallConfig,
   type CodexSetupPlan,
   type CodexSetupPlanItem,
-  isMigratableLegacyRole,
-  MANAGED_MODEL_STATE_VERSION,
-  normalizeCodexRuntimeModel,
-  parseRoleTomlModel,
+  installedHookEntries,
+  storedHash,
 } from '../codex-install';
-import type { CodexInstallScope, CodexRoleName } from '../codex-paths';
+import type { CodexInstallScope } from '../codex-paths';
 import {
   applyCodexPluginSetup,
   buildCodexPluginSetupPlan,
@@ -30,11 +27,6 @@ import {
   getInstallLedgerPath,
   type InstallLedgerOptions,
 } from '../install-ledger';
-import {
-  isLegacyManagedModelState,
-  managedModelStatesEqual,
-  readManagedModelState,
-} from '../managed-state-io';
 import {
   type ExecutingPackageVersionResult,
   resolveExecutingPackageVersion,
@@ -55,7 +47,6 @@ import type {
   ManagedSurface,
   ManagedTarget,
   ModelConfigInput,
-  ModelRoleInput,
   OperationApplyResult,
   OperationContext,
   OperationPlan,
@@ -100,19 +91,6 @@ const codexPlanSources = new WeakMap<
     version?: string;
   }
 >();
-const codexModelSources = new WeakMap<
-  OperationPlan,
-  {
-    config: CodexInstallConfig;
-    roles: {
-      role: CodexRoleName;
-      model: string;
-      effort?: string;
-      clearEffort?: boolean;
-    }[];
-  }
->();
-
 const codexActions: HarnessAction[] = [
   {
     id: 'codex-doctor',
@@ -155,7 +133,7 @@ const codexActions: HarnessAction[] = [
     id: 'codex-install',
     kind: 'install',
     label: 'Install',
-    description: 'Preview Codex agent-pack setup install',
+    description: 'Preview native plugin installation and assisted setup',
     dryRun: true,
     requiresConfirmation: true,
     supported: true,
@@ -173,7 +151,7 @@ const codexActions: HarnessAction[] = [
     id: 'codex-sync',
     kind: 'sync',
     label: 'Sync',
-    description: 'Preview Codex managed configuration sync',
+    description: 'Verify native delivery and preview legacy cleanup',
     dryRun: true,
     requiresConfirmation: true,
     supported: true,
@@ -181,11 +159,12 @@ const codexActions: HarnessAction[] = [
   {
     id: 'codex-model-config',
     kind: 'model-config',
-    label: 'Model',
-    description: 'Preview supported Codex subagent model line changes',
-    dryRun: true,
-    requiresConfirmation: true,
-    supported: true,
+    label: 'Model (native only)',
+    description: CODEX_MODEL_GUIDANCE,
+    disabledReason: CODEX_MODEL_GUIDANCE,
+    dryRun: false,
+    requiresConfirmation: false,
+    supported: false,
   },
 ];
 
@@ -193,7 +172,7 @@ export const codexOperationAdapter = {
   id: 'codex',
   displayName: CODEX_DISPLAY_NAME,
   available: true,
-  description: 'Codex agent-pack and managed subagent surfaces.',
+  description: 'Native Codex plugin and legacy cleanup.',
   actions: codexActions,
 } as const satisfies HarnessOperationAdapter;
 
@@ -247,7 +226,7 @@ function targetForItem(
         : 'generated-artifact',
     path: item.targetPath,
     label: item.role
-      ? `Codex ${item.role} subagent`
+      ? `Legacy Codex ${item.role} TOML`
       : item.kind.replaceAll('-', ' '),
     state,
     expected: item.action,
@@ -260,7 +239,7 @@ function surfaceForItem(item: CodexSetupPlanItem): ManagedSurface {
   return {
     id: `${item.kind}:${item.role ?? basename(item.targetPath)}`,
     label: item.role
-      ? `Codex ${item.role} subagent TOML`
+      ? `Legacy Codex ${item.role} TOML`
       : item.kind.replaceAll('-', ' '),
     path: item.targetPath,
     description: item.description,
@@ -272,134 +251,14 @@ function backupForItem(item: CodexSetupPlanItem): BackupExpectation {
     required: item.requiresBackup,
     strategy: item.requiresBackup ? 'managed-backup-file' : 'none',
     destinations: item.requiresBackup
-      ? [{ path: `${item.targetPath}.bak`, label: 'managed backup' }]
+      ? [
+          {
+            path: item.backup ?? `${item.targetPath}.bak`,
+            label: 'managed backup',
+          },
+        ]
       : [],
   };
-}
-
-function managedModelState(
-  item: CodexSetupPlanItem,
-  setupItems: CodexSetupPlanItem[],
-): {
-  state: ManagedState;
-  observed: string;
-} {
-  if (!existsSync(item.targetPath))
-    return { state: 'missing', observed: 'absent' };
-  try {
-    const parsed = JSON.parse(readFileSync(item.targetPath, 'utf8')) as {
-      version?: unknown;
-      models?: unknown;
-    };
-    if (
-      parsed.version !== MANAGED_MODEL_STATE_VERSION ||
-      !parsed.models ||
-      typeof parsed.models !== 'object' ||
-      Array.isArray(parsed.models) ||
-      !Object.values(parsed.models).every((model) => typeof model === 'string')
-    ) {
-      return { state: 'unknown', observed: 'invalid managed model state' };
-    }
-    const refreshedRoleKeys = setupItems
-      .filter((role) => role.action === 'write-role-toml')
-      .map((role) => basename(role.targetPath));
-    if (
-      managedModelStatesEqual(
-        readFileSync(item.targetPath, 'utf8'),
-        item.content ?? '',
-        MANAGED_MODEL_STATE_VERSION,
-        refreshedRoleKeys,
-      )
-    )
-      return { state: 'installed', observed: 'managed model state current' };
-    if (isLegacyManagedModelState(parsed, MANAGED_MODEL_STATE_VERSION))
-      return {
-        state: 'outdated',
-        observed: 'legacy managed model state; digest migration planned',
-      };
-    return { state: 'drift', observed: 'managed model state differs' };
-  } catch {
-    return { state: 'unknown', observed: 'unparseable managed model state' };
-  }
-}
-
-function userConfigState(item: CodexSetupPlanItem): {
-  state: ManagedState;
-  observed: string;
-} {
-  if (!existsSync(item.targetPath))
-    return { state: 'missing', observed: 'absent' };
-  const content = readFileSync(item.targetPath, 'utf8');
-  if (/^\s*default_mode_request_user_input\s*=\s*true\b/m.test(content)) {
-    return {
-      state: 'installed',
-      observed: 'default mode request input enabled',
-    };
-  }
-  if (/^\s*default_mode_request_user_input\s*=\s*false\b/m.test(content)) {
-    return { state: 'drift', observed: 'default mode request input disabled' };
-  }
-  return { state: 'missing', observed: 'managed feature flag absent' };
-}
-
-function contentState(item: CodexSetupPlanItem): {
-  state: ManagedState;
-  observed: string;
-} {
-  if (!existsSync(item.targetPath))
-    return { state: 'missing', observed: 'absent' };
-  const observed = readFileSync(item.targetPath, 'utf8');
-  if (item.content === observed)
-    return { state: 'installed', observed: 'current' };
-  // The setup planner already proved ownership (or explicit legacy consent).
-  // Preserved/unattributed roles must continue to report drift below.
-  if (item.action === 'write-role-toml')
-    return {
-      state: 'outdated',
-      observed: 'owned role content; migration planned',
-    };
-  if (item.role) {
-    const currentModel = parseRoleTomlModel(observed);
-    const expectedModel = parseRoleTomlModel(item.content ?? '');
-    if (currentModel && expectedModel && currentModel !== expectedModel) {
-      return {
-        state: 'drift',
-        observed: `model ${currentModel}; expected ${expectedModel}`,
-      };
-    }
-  }
-  return { state: 'drift', observed: 'content differs' };
-}
-
-function classifyItem(
-  item: CodexSetupPlanItem,
-  setupItems: CodexSetupPlanItem[] = [],
-): {
-  state: ManagedState;
-  observed: string;
-} {
-  if (item.action === 'diagnose-only') {
-    return { state: 'unknown', observed: 'diagnostic guidance only' };
-  }
-  if (item.action === 'remove-legacy-root-block')
-    return {
-      state: 'outdated',
-      observed:
-        'legacy root block present; removal planned after hook prerequisite',
-    };
-  if (item.action === 'write-managed-model-state') {
-    return managedModelState(item, setupItems);
-  }
-  if (item.action === 'write-install-recovery') {
-    if (!existsSync(item.targetPath))
-      return { state: 'installed', observed: 'no interrupted install' };
-    return {
-      state: 'drift',
-      observed: 'recoverable interrupted install journal present',
-    };
-  }
-  if (item.action === 'merge-toml') return userConfigState(item);
-  return contentState(item);
 }
 
 function aggregateState(states: ManagedState[]): ManagedState {
@@ -479,6 +338,13 @@ export function getCodexStatus(
   context: CodexOperationContext = { cwd: process.cwd() },
   evidence: ProviderEvidenceInput = {},
 ): HarnessStatusReport {
+  return inspectStatus(context, evidence);
+}
+function inspectStatus(
+  context: CodexOperationContext,
+  evidence: ProviderEvidenceInput,
+  preview?: CodexSetupPlan,
+): HarnessStatusReport {
   const providerCapability = classifyProviderCapabilityEvidence(evidence);
   const installVersionTarget = getCliManagedInstallVersionTarget('codex', {
     env: context.env,
@@ -486,7 +352,7 @@ export function getCodexStatus(
   });
   let plan: CodexSetupPlan;
   try {
-    plan = buildCodexSetupPlan(codexConfig(context, true));
+    plan = preview ?? buildCodexSetupPlan(codexConfig(context, true));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
@@ -508,42 +374,79 @@ export function getCodexStatus(
     };
   }
 
-  const classified = plan.items
-    .filter((item) => item.action !== 'diagnose-only')
-    .map((item) => ({ item, ...classifyItem(item, plan.items) }));
+  const capability = checkCodexHookCapability(plan.hookCapabilityConfig);
+  const native: ManagedTarget = {
+    kind: 'package',
+    label: 'Native Codex plugin',
+    state: capability.success ? 'installed' : 'missing',
+    observed:
+      capability.error ??
+      'Hook-capable bundle present (trust reviewed separately)',
+  };
+  const legacy = plan.items.filter(
+    (item) => item.action !== 'diagnose-only' && item.action !== 'trust-hooks',
+  );
+  const { conflicts } = plan;
   const requiredSkills = codexRequiredSkillStatus(context);
   const state = aggregateState([
-    ...classified.map((item) => item.state),
+    native.state ?? 'unknown',
+    conflicts.length ? 'drift' : legacy.length ? 'outdated' : 'installed',
     ...requiredSkills.targets.map((target) => target.state ?? 'unknown'),
   ]);
   const diagnostics: OperationWarning[] = plan.diagnostics.map((message) => ({
-    severity: 'minor' as const,
+    severity: conflicts.includes(message)
+      ? ('important' as const)
+      : ('minor' as const),
     message,
-    code: 'codex-diagnostic',
+    code: conflicts.includes(message)
+      ? 'codex-preserved-legacy'
+      : 'codex-diagnostic',
   }));
   diagnostics.push(...requiredSkills.diagnostics);
-  if (
-    classified.some(
-      ({ item, state }) =>
-        item.action === 'write-install-recovery' && state === 'drift',
-    )
-  )
-    diagnostics.push({
-      severity: 'important',
-      code: 'codex-interrupted-install-recoverable',
-      message:
-        'An exact thoth-agents recovery journal indicates an interrupted Codex install; run sync or update to resume safely.',
-    });
-
+  if (capability.error)
+    diagnostics.push(
+      warning(capability.error, 'codex-hook-prerequisite-failed'),
+    );
+  if (capability.declarations) {
+    diagnostics.push(
+      ...capability.diagnostics.map((message) => ({
+        severity: 'minor' as const,
+        message,
+        code: 'codex-hook-prerequisite-passed',
+      })),
+    );
+    try {
+      for (const [key, hash] of Object.entries(
+        installedHookEntries(capability.declarations, context.pluginId),
+      )) {
+        if (storedHash(plan.snapshot.config, key) !== hash)
+          diagnostics.push(
+            warning(
+              `Hook ${key} untrusted or modified; delivery unavailable until reviewed in /hooks.`,
+              'codex-hook-untrusted',
+            ),
+          );
+      }
+    } catch (error) {
+      diagnostics.push(warning(String(error), 'codex-hook-inspection-failed'));
+    }
+  }
   return {
     harness: 'codex',
     displayName: CODEX_DISPLAY_NAME,
     state,
-    summary: statusSummary(state),
+    summary:
+      statusSummary(state) +
+      (diagnostics.some(
+        (item) =>
+          item.code === 'codex-hook-untrusted' ||
+          item.code === 'codex-hook-inspection-failed',
+      )
+        ? ' Hook delivery is not verified; review /hooks.'
+        : ''),
     targets: [
-      ...classified.map(({ item, state, observed }) =>
-        targetForItem(item, state, observed),
-      ),
+      native,
+      ...legacy.map((item) => targetForItem(item, 'outdated')),
       ...requiredSkills.targets,
       installVersionTarget,
     ],
@@ -561,7 +464,6 @@ function planItemFromSetup(item: CodexSetupPlanItem): OperationPlanItem {
   return {
     title: item.description,
     target: targetForItem(item),
-    preview: item.content,
     backup: backupForItem(item),
   };
 }
@@ -594,14 +496,6 @@ function codexLedgerOptions(
   );
 }
 
-function hasRecordedRoleOwnership(path: string): boolean {
-  const state = readManagedModelState(path, MANAGED_MODEL_STATE_VERSION);
-  return (
-    Object.keys(state.roleDigests ?? {}).length > 0 ||
-    Object.keys(state.roleStructureDigests ?? {}).length > 0
-  );
-}
-
 function planFromSetup(
   id: string,
   action: OperationPlan['action'],
@@ -611,48 +505,15 @@ function planFromSetup(
   context: CodexOperationContext,
   completion?: { pluginPlan: CodexPluginSetupPlan; version: string },
 ): OperationPlan {
-  const status = getCodexStatus(context);
-  // Opt-in authorizes only the legacy recovery transition, not arbitrary drift.
-  const recoverableLegacyDrift =
-    context.replaceLegacyAgents === true &&
-    status.state === 'drift' &&
-    setupPlan.items.some(
-      (item) =>
-        item.action === 'write-role-toml' &&
-        item.role &&
-        isMigratableLegacyRole(item.expectedContent ?? '', item.role),
-    ) &&
-    setupPlan.items.every(
-      (item) =>
-        classifyItem(item).state !== 'drift' ||
-        item.action === 'write-managed-model-state' ||
-        (item.action === 'write-role-toml' &&
-          item.role &&
-          isMigratableLegacyRole(item.expectedContent ?? '', item.role)),
-    );
-  // Digest changes are expected when all role writes are ownership-approved.
-  // Do not waive genuine role/config drift or malformed state.
-  const ownedRoleMigration =
-    status.state === 'drift' &&
-    setupPlan.items.some(
-      (item) =>
-        item.action === 'write-role-toml' &&
-        classifyItem(item).state === 'outdated',
-    ) &&
-    setupPlan.items.every(
-      (item) =>
-        item.action !== 'preserve-role-toml' &&
-        (classifyItem(item).state !== 'drift' ||
-          (item.action === 'write-managed-model-state' &&
-            hasRecordedRoleOwnership(item.targetPath))),
-    );
+  const status = inspectStatus(context, {}, setupPlan);
+  const hookUnavailable = status.diagnostics.some(
+    (diagnostic) => diagnostic.code === 'codex-hook-prerequisite-failed',
+  );
+  // Preserved legacy conflicts do not authorize replacement or block unrelated safe setup.
   const canApply =
-    (status.state === 'installed' ||
-      status.state === 'missing' ||
-      status.state === 'outdated' ||
-      ownedRoleMigration ||
-      recoverableLegacyDrift) &&
-    (completion?.pluginPlan.ready ?? true);
+    status.state !== 'unknown' &&
+    (completion?.pluginPlan.ready ?? true) &&
+    !(action === 'sync' && hookUnavailable);
   const providerCommand = getThothMemSetupCommand('codex', true);
   const nativePluginItems: OperationPlanItem[] = completion
     ? completion.pluginPlan.items.length > 0
@@ -720,7 +581,15 @@ function planFromSetup(
       ...completionItems,
     ],
     warnings: [
-      ...status.diagnostics,
+      ...status.diagnostics.map((diagnostic) =>
+        action !== 'sync' &&
+        diagnostic.code === 'codex-hook-prerequisite-failed'
+          ? warning(
+              `${diagnostic.message} Planned migration is conditional on the plugin step passing this prerequisite.`,
+              'codex-hook-prerequisite-preview',
+            )
+          : diagnostic,
+      ),
       ...(canApply
         ? []
         : [
@@ -800,7 +669,7 @@ function buildCompleteCodexPlan(
     `codex-${action}-preview`,
     action,
     `${action === 'install' ? 'Install' : 'Update'} complete Codex setup`,
-    `Preview Codex native plugin, global agent pack, required skills, provider setup, and CLI ledger ${action}.`,
+    `Preview Codex native plugin, legacy cleanup, required skills, provider setup, and CLI ledger ${action}.`,
     setupPlan,
     context,
     packageVersion.ok
@@ -813,15 +682,6 @@ function buildCompleteCodexPlan(
       warning(packageVersion.error.message, 'codex-package-version-unresolved'),
     );
   }
-  const capability = checkCodexHookCapability(setupPlan.hookCapabilityConfig);
-  plan.warnings.push(
-    ...(capability.success
-      ? capability.diagnostics
-      : [
-          `${capability.error} Planned migration is conditional on the plugin step passing this prerequisite.`,
-        ]
-    ).map((message) => warning(message, 'codex-hook-prerequisite-preview')),
-  );
   if (!pluginPlan.ready) {
     plan.canApply = false;
     plan.warnings.push(
@@ -845,31 +705,14 @@ export function buildCodexSyncPlan(
 ): OperationPlan {
   const setupPlan = previewSetup(context, 'sync');
   if ('canApply' in setupPlan) return setupPlan;
-  const plan = planFromSetup(
+  return planFromSetup(
     'codex-sync-preview',
     'sync',
-    'Sync Codex managed configuration',
-    'Preview legacy Codex root-block removal, subagents, feature gates, and native marketplace guidance.',
+    'Sync Codex plugin assistance',
+    'Verify native plugin delivery and preview attributable legacy cleanup.',
     setupPlan,
     context,
   );
-  const capability = checkCodexHookCapability(setupPlan.hookCapabilityConfig);
-  if (!capability.success) {
-    plan.canApply = false;
-    plan.warnings.push(
-      warning(
-        capability.error ?? 'Codex hook prerequisite failed.',
-        'codex-hook-prerequisite-failed',
-      ),
-    );
-  } else {
-    plan.warnings.push(
-      ...capability.diagnostics.map((message) =>
-        warning(message, 'codex-hook-prerequisite-passed'),
-      ),
-    );
-  }
-  return plan;
 }
 
 export function buildCodexInstallPlan(
@@ -878,175 +721,25 @@ export function buildCodexInstallPlan(
   return buildCompleteCodexPlan('install', context);
 }
 
-function normalizeCodexModel(input: ModelRoleInput): string {
-  return normalizeCodexRuntimeModel(input.model);
-}
-
-const CODEX_DOCUMENTED_EFFORTS = new Set([
-  'none',
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-  'max',
-  'ultra',
-]);
-
-export function resolveCodexEffort(
-  input: ModelRoleInput,
-):
-  | { ok: true; value: string | undefined }
-  | { ok: false; code: string; message: string } {
-  if (!input.effort || input.effort.kind === 'inherit') {
-    return { ok: true, value: undefined };
-  }
-  const value = input.effort.value;
-  if (!CODEX_DOCUMENTED_EFFORTS.has(value)) {
-    return {
-      ok: false,
-      code: 'codex-effort-undocumented',
-      message: `Codex does not document reasoning effort "${value}".`,
-    };
-  }
-  if (
-    !input.catalogId?.startsWith('openai/') ||
-    !input.availableEfforts?.includes(value)
-  ) {
-    return {
-      ok: false,
-      code: 'codex-effort-model-unsupported',
-      message: `Model ${input.catalogId ?? input.model} does not publish Codex effort "${value}".`,
-    };
-  }
-  return { ok: true, value };
-}
-
-function isCodexRole(role: string): role is CodexRoleName {
-  return (CODEX_ROLE_NAMES as readonly string[]).includes(role);
-}
-
 export function buildCodexModelPlan(
-  input: ModelConfigInput,
-  context: CodexOperationContext = { cwd: process.cwd() },
+  _input: ModelConfigInput,
+  _context?: CodexOperationContext,
 ): OperationPlan {
-  const status = getCodexStatus(context);
-  const candidateRoles = input.roles
-    .filter((role) => isCodexRole(role.role))
-    .map((role) => ({
-      role: role.role as CodexRoleName,
-      model: normalizeCodexModel(role),
-      effort: resolveCodexEffort(role),
-      clearEffort: role.effort?.kind === 'inherit',
-    }));
-  const supportedRoles = candidateRoles
-    .filter((role) => role.effort.ok)
-    .map((role) => ({
-      role: role.role,
-      model: role.model,
-      ...((role.effort as { ok: true; value: string | undefined }).value
-        ? { effort: (role.effort as { ok: true; value: string }).value }
-        : {}),
-      ...(role.clearEffort ? { clearEffort: true } : {}),
-    }));
-  const effortErrors = candidateRoles.filter((role) => !role.effort.ok);
-  const unsupportedRoles = input.roles.filter(
-    (role) => !isCodexRole(role.role),
-  );
-  const warnings: OperationWarning[] = [
-    ...status.diagnostics,
-    ...(input.warnings ?? []),
-    ...unsupportedRoles.map((role) =>
-      warning(
-        `Codex does not expose a supported generated model surface for ${role.role}; this plan will not write that role.`,
-        'codex-unsupported-model-role',
-      ),
-    ),
-    ...effortErrors.map((role) =>
-      warning(
-        (role.effort as { ok: false; message: string }).message,
-        (role.effort as { ok: false; code: string }).code,
-      ),
-    ),
-  ];
-  if (input.harness !== 'codex') {
-    warnings.push(
-      warning(
-        'Model plan target harness must be codex.',
-        'codex-model-harness-mismatch',
-      ),
-    );
-  }
-
-  const targets = supportedRoles.map(({ role }) => {
-    const target = status.targets.find((candidate) =>
-      candidate.path?.endsWith(`thoth-agents-${role}.toml`),
-    );
-    return (
-      target ?? {
-        kind: 'generated-artifact' as const,
-        label: `Codex ${role} subagent`,
-        state: 'missing' as const,
-      }
-    );
-  });
-  const config = codexConfig(context, false);
-  const stateTarget = status.targets.find((target) =>
-    target.path?.endsWith('.thoth-agents-managed-models.json'),
-  );
-  const plan: OperationPlan = {
-    id: 'codex-model-config-preview',
+  return {
+    id: 'codex-native-model',
     harness: 'codex',
     action: 'model-config',
-    title: 'Configure Codex subagent model lines',
-    summary:
-      'Preview model changes for generated Codex subagent TOML files and .thoth-agents-managed-models.json only.',
+    title: 'Native Codex model selection',
+    summary: CODEX_MODEL_GUIDANCE,
     dryRun: true,
-    canApply:
-      input.harness === 'codex' &&
-      supportedRoles.length > 0 &&
-      effortErrors.length === 0 &&
-      status.state !== 'unknown',
-    targets: [...targets, ...(stateTarget ? [stateTarget] : [])],
-    surfaces: targets.map((target) => ({
-      id: `codex-model:${target.label}`,
-      label: target.label ?? 'Codex subagent TOML',
-      path: target.path,
-      state: target.state,
-    })),
-    backup: {
-      required: true,
-      strategy: 'managed-backup-file',
-      description:
-        'Existing subagent TOML and managed model state files are backed up by the managed write helper.',
-    },
-    items: supportedRoles.map(({ role, model, effort }) => ({
-      title: `Set ${role} Codex subagent model line`,
-      target: targets.find((target) =>
-        target.path?.endsWith(`thoth-agents-${role}.toml`),
-      ) ?? {
-        kind: 'generated-artifact',
-        label: `Codex ${role} subagent`,
-      },
-      preview: JSON.stringify({ role, model, effort }),
-      backup: {
-        required: true,
-        strategy: 'managed-backup-file',
-      },
-    })),
-    warnings,
-    disclaimers: [
-      ...codexDisclaimers(),
-      ...(input.disclaimers ?? []),
-      {
-        message:
-          'Codex model configuration writes only generated subagent TOML model lines and the managed model state JSON.',
-        code: 'codex-model-supported-surface',
-      },
-    ],
+    canApply: false,
+    targets: [],
+    surfaces: [],
+    items: [],
+    backup: { required: false, strategy: 'none' },
+    warnings: [warning(CODEX_MODEL_GUIDANCE, 'codex-model-retired')],
+    disclaimers: codexDisclaimers(),
   };
-  codexModelSources.set(plan, { config, roles: supportedRoles });
-  return plan;
 }
 
 function rejectPlan(
@@ -1076,7 +769,7 @@ function validateCodexPlan(plan: OperationPlan): OperationApplyResult | null {
       'Codex plan cannot be applied because canApply is false.',
     );
   }
-  if (!['install', 'update', 'sync', 'model-config'].includes(plan.action)) {
+  if (!['install', 'update', 'sync'].includes(plan.action)) {
     return rejectPlan(plan, `Unsupported Codex apply action: ${plan.action}.`);
   }
   if (plan.items.length === 0) {
@@ -1088,43 +781,6 @@ function validateCodexPlan(plan: OperationPlan): OperationApplyResult | null {
 export function applyCodexPlan(plan: OperationPlan): OperationApplyResult {
   const rejection = validateCodexPlan(plan);
   if (rejection) return rejection;
-
-  if (plan.action === 'model-config') {
-    const source = codexModelSources.get(plan);
-    if (!source) {
-      return rejectPlan(
-        plan,
-        'Codex model plan was not produced by buildCodexModelPlan in this process.',
-      );
-    }
-    const result = applyCodexManagedModelOverrides(source.config, source.roles);
-    return {
-      harness: 'codex',
-      action: 'model-config',
-      applied: result.success,
-      summary: result.success
-        ? 'Applied Codex subagent model overrides.'
-        : (result.error ?? 'Failed to apply Codex subagent model overrides.'),
-      changedTargets: result.changed.map((path) => ({
-        kind: path.endsWith('.json') ? 'memory-state' : 'generated-artifact',
-        path,
-        label: basename(path),
-        state: 'installed',
-      })),
-      backups: result.changed
-        .filter((path) => existsSync(`${path}.bak`))
-        .map((path) => ({ path: `${path}.bak`, label: 'managed backup' })),
-      warnings: result.success
-        ? []
-        : [
-            {
-              severity: 'critical',
-              message: result.error ?? 'Codex model apply failed.',
-            },
-          ],
-      disclaimers: codexDisclaimers(),
-    };
-  }
 
   const source = codexPlanSources.get(plan);
   if (!source) {
@@ -1201,90 +857,117 @@ export function applyCodexPlan(plan: OperationPlan): OperationApplyResult {
   );
   const requiredSkillWarnings: OperationWarning[] = [];
   const requiredSkillTargets: ManagedTarget[] = [];
-  if (result.success) {
-    const installSkill =
-      source.context.installRequiredSkill ?? installRequiredSkill;
-    for (const skill of REQUIRED_SKILLS) {
-      const installed = installSkill(skill, 'codex', {
-        homeDir: source.context.homeDir,
-      });
-      const success = installed.status !== 'failed';
-      requiredSkillTargets.push({
-        kind: 'skill',
-        path: installed.skillPath,
-        label: `Codex required skill: ${skill.name}`,
-        state: success ? 'installed' : 'drift',
-        observed: success ? installed.status : 'installation failed',
-      });
-      if (!success) {
-        requiredSkillWarnings.push({
-          severity: 'critical',
-          code: 'codex-required-skill-failed',
-          message: `Failed to install required Codex skill: ${skill.name}.`,
+  let success = false;
+  let summary: string;
+  try {
+    if (result.success) {
+      const installSkill =
+        source.context.installRequiredSkill ?? installRequiredSkill;
+      for (const skill of REQUIRED_SKILLS) {
+        const installed = installSkill(skill, 'codex', {
+          homeDir: source.context.homeDir,
         });
+        const success = installed.status !== 'failed';
+        requiredSkillTargets.push({
+          kind: 'skill',
+          path: installed.skillPath,
+          label: `Codex required skill: ${skill.name}`,
+          state: success ? 'installed' : 'drift',
+          observed: success ? installed.status : 'installation failed',
+        });
+        if (!success) {
+          requiredSkillWarnings.push({
+            severity: 'critical',
+            code: 'codex-required-skill-failed',
+            message: `Failed to install required Codex skill: ${skill.name}.`,
+          });
+        }
+      }
+    }
+    success = result.success && requiredSkillWarnings.length === 0;
+    summary = success
+      ? `Applied Codex managed ${plan.action} plan.`
+      : requiredSkillWarnings.length > 0
+        ? `Required Codex skills failed to install.`
+        : (result.error ?? `Failed to apply Codex ${plan.action} plan.`);
+    warnings.push(...requiredSkillWarnings);
+    if (!result.success) {
+      warnings.push({
+        severity: 'critical',
+        message: result.error ?? 'Codex setup apply failed.',
+      });
+    }
+    changedTargets.push(
+      ...result.changed.map((path) => ({
+        kind: path.endsWith('.json')
+          ? ('memory-state' as const)
+          : ('generated-artifact' as const),
+        path,
+        label: basename(path),
+        state: existsSync(path) ? ('installed' as const) : ('missing' as const),
+        observed: existsSync(path) ? 'Updated' : 'Retired legacy file',
+      })),
+      ...requiredSkillTargets,
+    );
+
+    if (success && source.version && plan.action !== 'sync') {
+      const finalize =
+        source.context.finalizeHarnessInstall ?? finalizeHarnessInstall;
+      const completion = finalize({
+        harness: 'codex',
+        version: source.version,
+        dryRun: false,
+        cwd: source.context.cwd,
+        runThothMemSetup: source.context.runThothMemSetup,
+        ledgerOptions: codexLedgerOptions(source.context),
+      });
+      const completionEvidence = getInstallCompletionEvidence(completion, {
+        codePrefix: 'codex',
+        version: source.version,
+        fallbackError: 'Codex install finalization failed.',
+      });
+      warnings.push(...completionEvidence.warnings);
+      changedTargets.push(...completionEvidence.targets);
+      if (completion.success) {
+        summary = `Applied complete Codex ${plan.action} plan.`;
+      } else {
+        success = false;
+        summary = completion.error ?? 'Codex install finalization failed.';
+      }
+    }
+  } catch (error) {
+    success = false;
+    summary = `Codex assistance failed: ${error}`;
+    warnings.push({ severity: 'critical', message: summary });
+  }
+  if (!success && result.rollback) {
+    const messages = result.rollback();
+    warnings.push(
+      warning(
+        messages.length
+          ? messages.join(' ')
+          : 'Rolled back local Codex setup. Native manager and external integrations are independent.',
+        'codex-rollback',
+      ),
+    );
+    if (!messages.length) {
+      for (const path of result.changed) {
+        const index = changedTargets.findIndex(
+          (target) => target.path === path,
+        );
+        if (index >= 0) changedTargets.splice(index, 1);
       }
     }
   }
-  let success = result.success && requiredSkillWarnings.length === 0;
-  let summary = success
-    ? `Applied Codex managed ${plan.action} plan.`
-    : requiredSkillWarnings.length > 0
-      ? `Codex setup was written, but required skills failed to install.`
-      : (result.error ?? `Failed to apply Codex ${plan.action} plan.`);
-  warnings.push(...requiredSkillWarnings);
-  if (!result.success) {
-    warnings.push({
-      severity: 'critical',
-      message: result.error ?? 'Codex setup apply failed.',
-    });
-  }
-  changedTargets.push(
-    ...result.changed.map((path) => ({
-      kind: path.endsWith('.json')
-        ? ('memory-state' as const)
-        : ('generated-artifact' as const),
-      path,
-      label: basename(path),
-      state: 'installed' as const,
-    })),
-    ...requiredSkillTargets,
-  );
-
-  if (success && source.version && plan.action !== 'sync') {
-    const finalize =
-      source.context.finalizeHarnessInstall ?? finalizeHarnessInstall;
-    const completion = finalize({
-      harness: 'codex',
-      version: source.version,
-      dryRun: false,
-      cwd: source.context.cwd,
-      runThothMemSetup: source.context.runThothMemSetup,
-      ledgerOptions: codexLedgerOptions(source.context),
-    });
-    const completionEvidence = getInstallCompletionEvidence(completion, {
-      codePrefix: 'codex',
-      version: source.version,
-      fallbackError: 'Codex install finalization failed.',
-    });
-    warnings.push(...completionEvidence.warnings);
-    changedTargets.push(...completionEvidence.targets);
-    if (completion.success) {
-      summary = `Applied complete Codex ${plan.action} plan.`;
-    } else {
-      success = false;
-      summary = completion.error ?? 'Codex install finalization failed.';
-    }
-  }
-
   return {
     harness: 'codex',
     action: plan.action,
     applied: success,
     summary,
     changedTargets,
-    backups: result.changed
-      .filter((path) => existsSync(`${path}.bak`))
-      .map((path) => ({ path: `${path}.bak`, label: 'managed backup' })),
+    backups: (result.backups ?? [])
+      .filter((path) => existsSync(path))
+      .map((path) => ({ path, label: 'managed backup' })),
     warnings,
     disclaimers: codexDisclaimers(),
   };

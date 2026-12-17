@@ -1,4 +1,5 @@
 import { isAbsolute, resolve } from 'node:path';
+import { CODEX_REPLACEMENT_RETIRED } from './codex-install';
 import {
   applyScopeArg,
   CODEX_GLOBAL_ONLY_MESSAGE,
@@ -142,7 +143,7 @@ export function parseOperationArgs(
     } else if (arg === '--apply') {
       result.apply = true;
     } else if (arg === '--replace-legacy-agents') {
-      result.replaceLegacyAgents = true;
+      throw new Error(CODEX_REPLACEMENT_RETIRED);
     } else if (arg === '--move-legacy-opencode-skills') {
       result.moveLegacyOpenCodeSkills = true;
     } else if (arg === '--trust-hooks') {
@@ -197,6 +198,8 @@ export function parseInstallArgs(args: string[]): InstallArgs {
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     if (arg === undefined) break;
+    if (arg === '--replace-legacy-agents')
+      throw new Error(CODEX_REPLACEMENT_RETIRED);
     if (arg === '--no-tui') {
       result.tui = false;
     } else if (arg === '--move-legacy-opencode-skills') {

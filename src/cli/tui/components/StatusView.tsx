@@ -305,7 +305,9 @@ export function StatusView({
       {report.actions.some((action) => action.supported === false) ? (
         <Box flexDirection="column">
           <Text color={theme.warning}>
-            Unavailable provider-dependent actions
+            {report.harness === 'codex'
+              ? 'Unavailable CLI actions'
+              : 'Unavailable provider-dependent actions'}
           </Text>
           {report.actions
             .filter((action) => action.supported === false)

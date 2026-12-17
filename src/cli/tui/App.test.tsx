@@ -1211,6 +1211,24 @@ describe('interactive TUI', () => {
     expect(lastFrame()).toContain('Applied test plan.');
   });
 
+  test('hides Codex model editing when the adapter reports it retired', async () => {
+    const { codexOperationAdapter } = await import('../operations/codex');
+    const ops = operations(undefined, {
+      codex: {
+        ...status(),
+        harness: 'codex',
+        displayName: 'Codex',
+        actions: codexOperationAdapter.actions,
+      },
+    });
+    const { lastFrame, stdin } = render(
+      <App operations={ops} exitOnQuit={false} />,
+    );
+    await openManageCodex(stdin);
+    expect(lastFrame()).not.toContain('Configure models');
+    expect(lastFrame()).toContain('native Codex');
+  });
+
   test('Configure Models -> Codex lists roles with current models', async () => {
     const { lastFrame, stdin } = render(
       <App operations={operations()} exitOnQuit={false} />,
@@ -1789,7 +1807,7 @@ async function chooseRestore(
 describe('restore defaults menu', () => {
   test.each([
     ['opencode', openOpenCodeModels],
-    ['codex', openCodexModels],
+
     ['claude', openClaudeModels],
     ['pi', openPiModels],
   ] as const)('%s previews all shipped roles and cancellation writes nothing', async (harness, openModels) => {
@@ -1831,14 +1849,14 @@ describe('restore defaults menu', () => {
     const { stdin, lastFrame } = render(
       <App operations={ops} exitOnQuit={false} />,
     );
-    await openCodexModels(stdin);
+    await openOpenCodeModels(stdin);
     await chooseRestore(stdin, lastFrame);
     expect(ops.applied).toEqual([]);
     await press(stdin, 'a');
     expect(ops.applied).toHaveLength(1);
-    expect(ops.applied[0]?.items).toHaveLength(4);
+    expect(ops.applied[0]?.items).toHaveLength(3);
     await press(stdin, 'c');
-    expect(lastFrame()).toContain('oracle: gpt-6.2-sol');
+    expect(lastFrame()).toContain('oracle: openai/gpt-6.2-sol');
     expect(lastFrame()).not.toContain('*oracle');
   });
 

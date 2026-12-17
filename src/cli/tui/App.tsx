@@ -423,8 +423,18 @@ export function App({
       }
     };
   }, [activeHarness, operations, reportVersion, view]);
+  const unavailableModel =
+    activeHarness === 'codex'
+      ? report?.actions.find(
+          (action) => action.kind === 'model-config' && !action.supported,
+        )
+      : undefined;
   const baseManageItems =
-    report?.state === 'missing' ? installManageItems : manageItems;
+    report?.state === 'missing'
+      ? installManageItems
+      : unavailableModel
+        ? manageItems.filter((item) => item.action !== 'models')
+        : manageItems;
   const currentManageItems =
     scope === 'project'
       ? baseManageItems.map((item) =>
@@ -1055,6 +1065,9 @@ export function App({
           Health: <Text color={stateColor(report.state)}>{report.state}</Text>
           <Text color={theme.dim}> - {report.summary}</Text>
         </Text>
+        {unavailableModel ? (
+          <Text color={theme.dim}>{unavailableModel.description}</Text>
+        ) : null}
         <Menu items={currentManageItems} selected={manageSelected} />
       </Box>
     );
@@ -1204,7 +1217,7 @@ export function App({
           title="Trust Codex hooks?"
           subtitle="Trusted hooks can run outside the sandbox."
         />
-        <Text>Trust thoth-agents SessionStart and SubagentStart hooks?</Text>
+        <Text>Trust thoth-agents SessionStart and PostToolUse hooks?</Text>
         <Menu
           items={[
             {

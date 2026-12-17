@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
 import {
   ALL_AGENT_NAMES,
   getDefaultOpenCodeModel,
@@ -9,11 +8,6 @@ import type {
   ProviderCapabilityEvidence,
   ProviderEvidenceInput,
 } from '../../harness/types';
-import {
-  buildCodexSetupPlan,
-  parseRoleTomlEffort,
-  parseRoleTomlModel,
-} from '../codex-install';
 import { parseConfig } from '../config-io';
 import type { InstallScope } from '../install-scope';
 import { getShippedModelRoles } from '../model-defaults';
@@ -130,52 +124,10 @@ export const opencodeModelRoles: ModelRoleInput[] = ALL_AGENT_NAMES.map(
   }),
 );
 
-export const codexModelRoles = getShippedModelRoles('codex');
-
-function codexInstallConfig(source: CodexOperationContext, dryRun: boolean) {
-  return {
-    dryRun,
-    reset: false,
-    scope: source.scope ?? 'user',
-    projectRoot: source.cwd,
-    homeDir: source.homeDir,
-    codexHome: source.codexHome,
-    packageRoot: source.packageRoot,
-    pluginId: source.pluginId,
-  };
-}
-
 export function getCodexModelRoles(
-  source: CodexOperationContext = codexContext,
+  _source?: CodexOperationContext,
 ): ModelRoleInput[] {
-  try {
-    const plan = buildCodexSetupPlan(codexInstallConfig(source, true));
-    return getShippedModelRoles('codex').map(
-      ({ role, model: defaultModel }) => {
-        const item = plan.items.find(
-          (candidate) =>
-            (candidate.action === 'write-role-toml' ||
-              candidate.action === 'preserve-role-toml') &&
-            candidate.role === role,
-        );
-        const content =
-          item && existsSync(item.targetPath)
-            ? readFileSync(item.targetPath, 'utf8')
-            : item?.content;
-        const effort = content ? parseRoleTomlEffort(content) : undefined;
-        return {
-          role,
-          model:
-            (content ? parseRoleTomlModel(content) : undefined) ?? defaultModel,
-          effort: effort
-            ? { kind: 'effort' as const, value: effort }
-            : { kind: 'inherit' as const },
-        };
-      },
-    );
-  } catch {
-    return getShippedModelRoles('codex');
-  }
+  return [];
 }
 
 export function getClaudeCodeModelRoles(
@@ -225,13 +177,12 @@ export function buildRestoreModelPlan(
   options: readonly ModelOption[],
   source: OperationContext = context,
 ): OperationPlan {
+  if (harness === 'codex') return buildTuiModelPlan(harness, [], source);
   const roles = getShippedModelRoles(harness).map((role) => {
     const catalogId =
-      harness === 'codex'
-        ? `openai/${role.model}`
-        : harness === 'pi'
-          ? role.model.replace(/^openai-codex\//, 'openai/')
-          : role.model;
+      harness === 'pi'
+        ? role.model.replace(/^openai-codex\//, 'openai/')
+        : role.model;
     const option =
       options.find((candidate) => candidate.id === role.model) ??
       options.find((candidate) => candidate.catalogId === catalogId);
@@ -273,6 +224,7 @@ export const defaultTuiOperations: TuiOperations = {
     return getCodexModelRoles(codexContext);
   },
   modelOptions(harness) {
+    if (harness === 'codex') return Promise.resolve([]);
     return getModelOptions(harness);
   },
   plan(harness, action, options) {

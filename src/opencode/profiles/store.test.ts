@@ -55,15 +55,15 @@ it('uses the active mixed legacy profile and warns without rewriting it', () => 
     active: 'mixed',
     profiles: {
       mixed: {
-        agents: { librarian: false, explorer: { model: 'custom/explorer' } },
+        agents: { librarian: false, worker: { model: 'custom/worker' } },
       },
     },
   };
   write('global', legacy);
   expect(store.resolve()).toMatchObject({
     name: 'mixed',
-    profile: { agents: { explorer: { model: 'custom/explorer' } } },
-    warnings: [expect.stringMatching(/librarian.*merged into explorer/)],
+    profile: { agents: { worker: { model: 'custom/worker' } } },
+    warnings: [expect.stringMatching(/librarian.*not transferred/)],
   });
   expect(store.read('global').profiles.mixed.agents).not.toHaveProperty(
     'librarian',
@@ -78,7 +78,9 @@ it('keeps retired overrides only in their original scope through save, rename an
   write('global', {
     version: 1,
     profiles: {
-      mixed: { agents: { librarian } },
+      mixed: {
+        agents: { librarian, explorer: false, designer: { variant: 'medium' } },
+      },
       other: { agents: { librarian: false } },
     },
   });
@@ -95,7 +97,14 @@ it('keeps retired overrides only in their original scope through save, rename an
   expect(
     JSON.parse(fs.readFileSync(store.paths.global, 'utf8')).profiles,
   ).toEqual({
-    renamed: { agents: { worker, librarian } },
+    renamed: {
+      agents: {
+        worker,
+        librarian,
+        explorer: false,
+        designer: { variant: 'medium' },
+      },
+    },
     other: { agents: { librarian: false } },
   });
 });

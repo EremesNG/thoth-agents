@@ -32,7 +32,7 @@ export function createWorkerAgent(
   return {
     name: 'worker',
     description:
-      'Implements and verifies bounded engineering and authoritative rules, even in UI code; returns presentation or design judgment to root.',
+      'Handles bounded discovery, research, design, implementation, tests and visual QA.',
     config: {
       model,
       temperature: 0.1,

@@ -30,7 +30,7 @@ const ROUTING_CASES: RoutingCase[] = [
   {
     id: 'direct-root-reviewed-commits',
     expectedOwner: 'orchestrator',
-    forbiddenOwners: ['worker', 'explorer'],
+    forbiddenOwners: ['worker', 'oracle'],
     ownerTrigger: /keep reviewed commits with root/i,
     classification: 'small',
     phase: 'implement',
@@ -38,22 +38,22 @@ const ROUTING_CASES: RoutingCase[] = [
   {
     id: 'direct-root-explicit-request',
     expectedOwner: 'orchestrator',
-    forbiddenOwners: ['worker', 'explorer', 'oracle'],
+    forbiddenOwners: ['worker', 'oracle'],
     ownerTrigger: /honor explicit direct-work or no-delegation instructions/i,
   },
   {
-    id: 'writer-designer-ui',
-    expectedOwner: 'designer',
-    forbiddenOwners: ['worker'],
+    id: 'writer-worker-ui',
+    expectedOwner: 'worker',
+    forbiddenOwners: ['oracle'],
     ownerTrigger:
-      /user-facing.*UI\/UX.*motion.*layout.*assets.*copy.*narrative/i,
+      /user-facing.*UI\/UX.*layout.*motion.*assets.*copy.*narrative/i,
     classification: 'small',
     phase: 'implement',
   },
   {
     id: 'writer-worker-correctness',
     expectedOwner: 'worker',
-    forbiddenOwners: ['designer'],
+    forbiddenOwners: ['oracle'],
     ownerTrigger: /engineering.*correctness-critical/i,
     classification: 'substantial',
     phase: 'implement',
@@ -61,65 +61,65 @@ const ROUTING_CASES: RoutingCase[] = [
   {
     id: 'writer-worker-independent',
     expectedOwner: 'worker',
-    forbiddenOwners: ['designer'],
+    forbiddenOwners: ['oracle'],
     ownerTrigger: /known bounded engineering of any size/i,
     classification: 'small',
     phase: 'implement',
   },
   {
     id: 'drag-ordering-feel',
-    expectedOwner: 'designer',
-    forbiddenOwners: ['worker'],
+    expectedOwner: 'worker',
+    forbiddenOwners: ['oracle'],
     ownerTrigger: /drag ordering.*feel/i,
   },
   {
     id: 'drag-bounds-on-screen',
-    expectedOwner: 'designer',
-    forbiddenOwners: ['worker'],
+    expectedOwner: 'worker',
+    forbiddenOwners: ['oracle'],
     ownerTrigger: /on-screen clamping/i,
   },
   {
     id: 'drag-bounds-authoritative',
     expectedOwner: 'worker',
-    forbiddenOwners: ['designer'],
+    forbiddenOwners: ['oracle'],
     ownerTrigger: /even in UI code.*authoritative.*allowed ranges/i,
   },
   {
     id: 'game-feel',
-    expectedOwner: 'designer',
-    forbiddenOwners: ['worker'],
+    expectedOwner: 'worker',
+    forbiddenOwners: ['oracle'],
     ownerTrigger: /game feel/i,
   },
   {
     id: 'tui-layout',
-    expectedOwner: 'designer',
-    forbiddenOwners: ['worker'],
+    expectedOwner: 'worker',
+    forbiddenOwners: ['oracle'],
     ownerTrigger: /TUI\/CLI.*layouts/i,
   },
   {
     id: 'direct-root-known',
     expectedOwner: 'orchestrator',
-    forbiddenOwners: ['designer', 'worker'],
+    forbiddenOwners: ['worker', 'oracle'],
     ownerTrigger: /quick lookup or known small edit/i,
     classification: 'small',
     phase: 'implement',
   },
   {
-    id: 'read-explorer-discovery',
-    expectedOwner: 'explorer',
-    forbiddenOwners: ['designer', 'worker'],
+    id: 'read-worker-discovery',
+    expectedOwner: 'worker',
+    forbiddenOwners: ['oracle'],
     ownerTrigger: /read-heavy.*repository source.*flow.*ownership.*behavior/i,
   },
   {
-    id: 'read-explorer-external',
-    expectedOwner: 'explorer',
-    forbiddenOwners: ['worker'],
+    id: 'read-worker-external',
+    expectedOwner: 'worker',
+    forbiddenOwners: ['oracle'],
     ownerTrigger: /assigned web or external research/i,
   },
   {
     id: 'read-oracle-verification',
     expectedOwner: 'oracle',
-    forbiddenOwners: ['orchestrator', 'designer', 'worker'],
+    forbiddenOwners: ['orchestrator', 'worker'],
     ownerTrigger: /gates, persistent bugs, architecture\/security risks/i,
     classification: 'substantial',
     phase: 'verify',
@@ -251,18 +251,16 @@ describe('canonical agent routing', () => {
   test.each([
     {
       id: 'drag-bounds-mixed',
-      expected: 'one-owner-by-decisive-difficulty',
-      ready: [
-        'designer: on-screen clamp using the existing allowed-range rule',
-      ],
+      expected: 'one-owner-for-cohesive-work',
+      ready: ['worker: on-screen clamp using the existing allowed-range rule'],
       blocked: ['forced split for a small existing rule'],
-      guidance: /decisive difficulty[^\n]*\n[^\n]*mixed work: one owner/i,
+      guidance: /mixed work: one owner/i,
     },
     {
       id: 'sprite-and-movement-independent',
       expected: 'split-at-agreed-interface',
       ready: [
-        'designer: sizeable sprite and animation set',
+        'worker: sizeable sprite and animation set',
         'worker: independent sizeable movement mechanic',
       ],
       blocked: ['overlapping writes or no agreed interface'],
@@ -272,12 +270,13 @@ describe('canonical agent routing', () => {
     {
       id: 'login-hang-unknown-cause',
       expected: 'locate-cause-before-writer',
-      ready: ['root or Explorer: locate cause'],
+      ready: ['root or Worker: locate cause'],
       blocked: [
-        'worker until an engineering cause is located',
-        'designer based on visible symptom alone',
+        'implementation until the cause is located',
+        'routing by visible symptom alone',
       ],
-      guidance: /find unknown causes first.*not symptom\/file/i,
+      guidance:
+        /find unknown causes first.*specify read-only research or authorized writes/i,
     },
   ])('$id follows task-shaping prerequisites in every harness', ({
     id,
@@ -343,10 +342,10 @@ describe('canonical agent routing', () => {
     expect(
       behavioral.filter(
         ({ id, expected_owner }) =>
-          expected_owner === 'explorer' && /external|version-policy/.test(id),
+          expected_owner === 'worker' && /external|version-policy/.test(id),
       ),
     ).toHaveLength(2);
-    expect(ownerCount('designer')).toBeGreaterThanOrEqual(2);
+    expect(ownerCount('worker')).toBeGreaterThanOrEqual(2);
     expect(
       behavioral
         .filter(({ decision }) => decision?.kind === 'task-shaping')
@@ -380,8 +379,9 @@ describe('canonical agent routing', () => {
     expect(ROUTING_CASES).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
+          id: 'writer-worker-ui',
           classification: 'small',
-          expectedOwner: 'designer',
+          expectedOwner: 'worker',
         }),
         expect.objectContaining({
           classification: 'substantial',
@@ -395,7 +395,10 @@ describe('canonical agent routing', () => {
           classification: 'small',
           expectedOwner: 'worker',
         }),
-        expect.objectContaining({ expectedOwner: 'explorer' }),
+        expect.objectContaining({
+          id: 'read-worker-external',
+          expectedOwner: 'worker',
+        }),
         expect.objectContaining({
           classification: 'substantial',
           expectedOwner: 'oracle',
@@ -412,17 +415,10 @@ describe('canonical agent routing', () => {
 
   test.each([
     {
-      name: 'designer',
-      use: /producing or judging visual quality.*user-facing.*UI\/UX/i,
-      nonUse: /decisive difficulty.*logic or correctness/i,
-      escalate:
-        /return.*engineering correctness.*coupled contracts.*migrations.*high-risk engineering.*to root/i,
-    },
-    {
       name: 'worker',
-      use: /decisive difficulty.*logic or correctness.*even in UI code/i,
-      nonUse: /decisive difficulty.*visual quality/i,
-      escalate: /return.*visual quality.*to root for Designer/i,
+      use: /external research.*visual quality.*engineering/i,
+      nonUse: /not for independent review/i,
+      escalate: /return product or architecture choices.*root/i,
     },
   ] as const)('$name publishes positive, negative and escalation triggers', ({
     name,
@@ -444,14 +440,12 @@ describe('canonical agent routing', () => {
     const policy = getAgentPackContract().orchestrationPolicy;
     expect(policy.implementationOwnership.eligibleOwners).toEqual([
       'orchestrator',
-      'designer',
       'worker',
     ]);
     expect(policy.implementationOwnership.workflowIndependent).toBe(true);
   });
 
   test.each([
-    'explorer',
     'oracle',
   ] as const)('%s rejects mutation and names escalation', (name) => {
     const role = getAgentRole(name);
@@ -462,14 +456,7 @@ describe('canonical agent routing', () => {
 
   test('preserves one-writer ownership and compact child results', () => {
     expect(getAgentPackContract().orchestrationPolicy.singleWriter).toBe(true);
-    for (const role of ['explorer'] as const) {
-      const description = renderAgentRoutingDescription(getAgentRole(role));
-      expect(description).toContain(
-        'Return: compact markdown fields: conclusion, evidence, verification?, risks?, openQuestions?',
-      );
-      expect(description).not.toContain('nextAction');
-    }
-    for (const role of ['oracle', 'worker', 'designer'] as const) {
+    for (const role of ['oracle', 'worker'] as const) {
       const description = renderAgentRoutingDescription(getAgentRole(role));
       if (role === 'oracle') {
         expect(description).toContain(
@@ -497,7 +484,7 @@ describe('canonical agent routing', () => {
         /artifact-backed implementation always selects/i,
       );
       expect(root, harness).not.toMatch(
-        /all work goes through (?:the )?designer/i,
+        /all work goes through (?:the )?worker/i,
       );
       expect(root, harness).not.toMatch(/delegate only for net\s+gain/i);
       expect(root, harness).not.toMatch(/prefer root continuity/i);

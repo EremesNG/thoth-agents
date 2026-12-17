@@ -1,17 +1,7 @@
 import { z } from 'zod';
-import { omitRetiredResearchRole } from './retired-role';
+import { omitRetiredRoles } from './retired-role';
 
-const AGENT_NAMES = [
-  'orchestrator',
-  'oracle',
-  'designer',
-  'explorer',
-  'worker',
-] as const;
-
-const FALLBACK_AGENT_NAMES = [...AGENT_NAMES] as const;
-
-const MANUAL_AGENT_NAMES = [...AGENT_NAMES] as const;
+import { ALL_AGENT_NAMES, type BuiltinAgentName } from './role-names';
 
 const ProviderModelIdSchema = z
   .string()
@@ -43,17 +33,15 @@ export const ManualAgentPlanSchema = z
   });
 
 export const ManualPlanSchema = z.preprocess(
-  omitRetiredResearchRole,
+  omitRetiredRoles,
   z.strictObject({
     orchestrator: ManualAgentPlanSchema,
     oracle: ManualAgentPlanSchema,
-    designer: ManualAgentPlanSchema,
-    explorer: ManualAgentPlanSchema,
     worker: ManualAgentPlanSchema,
   }),
 );
 
-export type ManualAgentName = (typeof MANUAL_AGENT_NAMES)[number];
+export type ManualAgentName = BuiltinAgentName;
 export type ManualAgentPlan = z.infer<typeof ManualAgentPlanSchema>;
 export type ManualPlan = z.infer<typeof ManualPlanSchema>;
 
@@ -63,11 +51,11 @@ const SupportedAgentRecordKeySchema = z
   .regex(/^(?!quick$|deep$).+$/, 'Unsupported removed agent role');
 
 const FallbackChainsSchema = z.preprocess(
-  omitRetiredResearchRole,
+  omitRetiredRoles,
   z.record(SupportedAgentRecordKeySchema, AgentModelChainSchema),
 );
 
-export type FallbackAgentName = (typeof FALLBACK_AGENT_NAMES)[number];
+export type FallbackAgentName = BuiltinAgentName;
 
 // Agent override configuration (distinct from SDK's AgentConfig)
 export const AgentOverrideConfigSchema = z.object({
@@ -98,7 +86,7 @@ export type AgentOverrideConfig = z.infer<typeof AgentOverrideConfigSchema>;
 export type ModelEntry = { id: string; variant?: string };
 
 // MCP names
-export const AgentNameSchema = z.enum(AGENT_NAMES);
+export const AgentNameSchema = z.enum(ALL_AGENT_NAMES);
 export const McpNameSchema = z.enum(['exa', 'context7', 'grep_app']);
 export type McpName = string;
 
@@ -138,7 +126,7 @@ export const PluginConfigSchema = z.object({
   manualPlan: ManualPlanSchema.optional(),
   agents: z
     .preprocess(
-      omitRetiredResearchRole,
+      omitRetiredRoles,
       z.record(SupportedAgentRecordKeySchema, AgentOverrideConfigSchema),
     )
     .optional(),

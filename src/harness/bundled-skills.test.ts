@@ -640,6 +640,10 @@ Check the expected line in the source fixture.
       /isolate large\/noisy context/i,
     ])
       expect.soft(explore).toMatch(rule);
+    expect(explore).toMatch(/Worker.*read-only/i);
+    expect([sdd, explore, implement].join(' ')).not.toMatch(
+      /\b(?:Explorer|Designer)\b/i,
+    );
     expect(explore).not.toMatch(
       /specific discovery ownership|known-source question|unlocated discovery path/i,
     );
@@ -658,14 +662,12 @@ Check the expected line in the source fixture.
         /substantial work[^.]*record and ready decision/i,
       ])
         expect.soft(guidance).toMatch(rule);
+      expect(guidance).toMatch(/locate unknown causes first/i);
       expect(guidance).toMatch(
-        /route by decisive difficulty, not symptom or file location/i,
+        /Worker.*visual quality.*logic or correctness.*authoritative rules in UI code/i,
       );
       expect(guidance).toMatch(
-        /Designer when the hard part is producing or judging visual quality.*Worker when it is logic or correctness, including authoritative rules in UI code/i,
-      );
-      expect(guidance).toMatch(
-        /give (?:mixed work|a mixed unit) one owner by its decisive difficulty[.;] split at an agreed interface only if both parts are sizeable and independent/i,
+        /give (?:mixed work|a mixed unit) one owner[.;] split at an agreed interface only if both parts are sizeable and independent/i,
       );
       expect(guidance).toMatch(
         /explicit direct-work or no-delegation instructions win/i,

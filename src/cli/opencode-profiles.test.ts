@@ -28,20 +28,15 @@ it('matches runtime scalar and array pairs through root and profile inheritance'
         variant: 'high',
       },
       oracle: { model: [{ id: 'p/oracle', variant: 'low' }], variant: 'high' },
-      explorer: { model: 'p/explorer' },
-      designer: { variant: 'low' },
+      orchestrator: { variant: 'low' },
     },
   };
   expect(effectiveOpenCodeProfile(config).agents).toMatchObject({
     worker: { model: 'p/base' },
     oracle: { model: 'p/oracle', variant: 'low' },
-    explorer: { model: 'p/explorer' },
-    designer: { model: 'openai/gpt-6-luna', variant: 'low' },
+    orchestrator: { model: 'openai/gpt-6.2-sol', variant: 'low' },
   });
   expect(effectiveOpenCodeProfile(config).agents.worker).not.toHaveProperty(
-    'variant',
-  );
-  expect(effectiveOpenCodeProfile(config).agents.explorer).not.toHaveProperty(
     'variant',
   );
   const store = openCodeProfileStore();
@@ -61,7 +56,7 @@ it('matches runtime scalar and array pairs through root and profile inheritance'
   });
 });
 
-it('warns when reading a mixed legacy profile and root config without changing Explorer choices', () => {
+it('warns when reading a mixed legacy profile and root config without changing Worker choices', () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   try {
     const store = openCodeProfileStore();
@@ -73,29 +68,39 @@ it('warns when reading a mixed legacy profile and root config without changing E
         version: 1,
         active: 'mixed',
         profiles: {
-          mixed: { agents: { librarian: null, explorer: { variant: 'high' } } },
+          mixed: {
+            agents: {
+              librarian: null,
+              explorer: { variant: 'max' },
+              designer: false,
+              worker: { variant: 'high' },
+            },
+          },
         },
       }),
     );
     const profile = effectiveOpenCodeProfile({
       agents: {
         librarian: { model: 'ignored/model' },
-        explorer: { model: 'custom/explorer' },
+        explorer: { model: 'retired/explorer' },
+        designer: false,
+        worker: { model: 'custom/worker' },
       },
     });
-    expect(profile.agents).not.toHaveProperty('librarian');
-    expect(profile.agents.explorer).toEqual({
-      model: 'custom/explorer',
+    expect(profile.agents.worker).toEqual({
+      model: 'custom/worker',
       variant: 'high',
     });
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringMatching(/librarian.*merged into explorer.*profiles[.]json/),
-    );
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringMatching(
-        /librarian.*merged into explorer.*thoth-agents[.]json/,
-      ),
-    );
+    for (const role of ['librarian', 'explorer', 'designer']) {
+      expect(profile.agents).not.toHaveProperty(role);
+      for (const file of ['profiles[.]json', 'thoth-agents[.]json']) {
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(
+            new RegExp(`${role}.*not transferred.*${file}`),
+          ),
+        );
+      }
+    }
   } finally {
     warn.mockRestore();
   }
@@ -116,7 +121,7 @@ it('advances previous shipped pairs in openai and the active agents roster, pres
   applied.agents.oracle = { model: 'openai/gpt-6.1-sol', variant: 'xhigh' };
   applied.agents.worker = { model: 'custom/worker', variant: 'high' };
   // Same legacy model, different effort is also an operator override.
-  applied.agents.designer.variant = 'low';
+  applied.agents.orchestrator.variant = 'low';
   store.save('global', 'agents', applied);
   store.save('global', 'personal', previous);
   store.setGlobalActive('agents');
@@ -132,8 +137,8 @@ it('advances previous shipped pairs in openai and the active agents roster, pres
     model: 'custom/worker',
     variant: 'high',
   });
-  expect(document.profiles.agents.agents.designer).toEqual(
-    applied.agents.designer,
+  expect(document.profiles.agents.agents.orchestrator).toEqual(
+    applied.agents.orchestrator,
   );
   expect(document.profiles.personal).toEqual(previous);
 });

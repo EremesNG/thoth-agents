@@ -124,13 +124,7 @@ describe('generateIntegrationPackages', () => {
       );
       expect(
         readdirSync(join(pluginRoot, 'codex-hooks', 'payloads')).sort(),
-      ).toEqual([
-        'designer.md',
-        'explorer.md',
-        'oracle.md',
-        'root.md',
-        'worker.md',
-      ]);
+      ).toEqual(['oracle.md', 'root.md', 'worker.md']);
       expect(claudeManifest).toMatchObject({
         name: 'thoth-agents',
         version: packageVersion,
@@ -138,7 +132,7 @@ describe('generateIntegrationPackages', () => {
       expect(existsSync(join(pluginRoot, 'agents', 'orchestrator.md'))).toBe(
         true,
       );
-      expect(canonicalClaudeAgents).toHaveLength(5);
+      expect(canonicalClaudeAgents).toHaveLength(3);
       for (const artifact of canonicalClaudeAgents) {
         expect(readFileSync(join(pluginRoot, artifact.path), 'utf8')).toBe(
           artifact.content,

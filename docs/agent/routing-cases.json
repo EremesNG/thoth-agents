@@ -11,7 +11,7 @@
       "classification": "small",
       "phase": "implement",
       "expected_owner": "orchestrator",
-      "forbidden_owners": ["worker", "explorer"],
+      "forbidden_owners": ["worker", "oracle"],
       "decision": { "kind": "direct-retention", "expected": "orchestrator" },
       "notes": "Inspect the relevant index/diff, perform Git safety checks and commit. No new plan, full-suite rerun or specialist. Operator effort remains unchanged."
     },
@@ -23,7 +23,7 @@
       "expected_overlays": ["harness-packaging"],
       "expected_code_roots": ["src/agents/", "src/harness/core/agent-pack.ts"],
       "expected_owner": "orchestrator",
-      "forbidden_owners": ["worker", "explorer", "oracle"],
+      "forbidden_owners": ["worker", "oracle"],
       "decision": { "kind": "direct-retention", "expected": "orchestrator" },
       "notes": "Honor explicit ownership, preserve configured max effort, run applicable checks directly and disclose that independent review/archive remain unavailable."
     },
@@ -98,18 +98,18 @@
       "notes": "The explicit path activates .agents/skills/zod/AGENTS.md; do not create a global route for a local overlay."
     },
     {
-      "id": "read-explorer-discovery",
+      "id": "read-worker-discovery",
       "task": "Find where an unfamiliar requested behavior is implemented when locating it requires inspecting several noisy candidate subsystems and call paths.",
       "expected_primary": "fallback",
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "explorer",
-      "forbidden_owners": ["designer", "worker"],
-      "ownership_rationale": "Delegate the broad read-heavy investigation to Explorer so raw source and logs do not crowd root context.",
+      "expected_owner": "worker",
+      "forbidden_owners": ["oracle"],
+      "ownership_rationale": "Delegate the broad read-heavy investigation to Worker so raw source and logs do not crowd root context.",
       "decision": {
         "kind": "role-selection",
-        "expected": "explorer"
+        "expected": "worker"
       },
       "notes": "Ask for a short summary with source anchors. Root does not repeat discovery; it requests targeted support for remaining gaps."
     },
@@ -122,7 +122,7 @@
       "expected_code_roots": [],
       "phase": "implement",
       "expected_owner": "orchestrator",
-      "forbidden_owners": ["designer", "worker"],
+      "forbidden_owners": ["worker", "oracle"],
       "ownership_rationale": "Source, scope, and verification are known; the authorized minimal low-risk edit requires no discovery or independent judgment.",
       "decision": {
         "kind": "direct-retention",
@@ -139,7 +139,7 @@
       "expected_overlays": [],
       "expected_code_roots": [],
       "expected_owner": "orchestrator",
-      "forbidden_owners": ["designer", "worker", "explorer"],
+      "forbidden_owners": ["worker", "oracle"],
       "decision": { "kind": "direct-retention", "expected": "orchestrator" },
       "notes": "Apply the supplied replacement and verify it without more discovery."
     },
@@ -175,9 +175,9 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "designer",
-      "forbidden_owners": ["worker"],
-      "decision": { "kind": "role-selection", "expected": "designer" }
+      "expected_owner": "worker",
+      "forbidden_owners": ["oracle"],
+      "decision": { "kind": "role-selection", "expected": "worker" }
     },
     {
       "id": "direct-trace-one-dependency",
@@ -209,22 +209,22 @@
       "notes": "Root targets only missing support or bounded identified evidence; it does not reread every file. Mandatory independent verification remains separate."
     },
     {
-      "id": "writer-designer-ui",
+      "id": "writer-worker-ui",
       "task": "Improve the responsive settings panel interaction and visually verify keyboard and mobile states.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": ["public-compatibility"],
       "expected_code_roots": ["src/agents/"],
       "phase": "implement",
-      "expected_owner": "designer",
-      "forbidden_owners": ["worker"],
-      "ownership_rationale": "The interaction and visual verification benefit from Designer’s presentation specialization.",
+      "expected_owner": "worker",
+      "forbidden_owners": ["oracle"],
+      "ownership_rationale": "The interaction and visual verification benefit from Worker’s design skills.",
       "decision": {
         "kind": "role-selection",
-        "expected": "designer"
+        "expected": "worker"
       },
       "classification": "small",
-      "notes": "Select Designer; visual QA does not replace any independent verification required by material risk."
+      "notes": "Select Worker; visual QA does not replace any independent verification required by material risk."
     },
     {
       "id": "drag-ordering-feel",
@@ -233,12 +233,12 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "designer",
-      "forbidden_owners": ["worker"],
+      "expected_owner": "worker",
+      "forbidden_owners": ["oracle"],
       "ownership_rationale": "Gesture and interaction state are presentation even when the request calls it a bug.",
       "decision": {
         "kind": "role-selection",
-        "expected": "designer"
+        "expected": "worker"
       }
     },
     {
@@ -248,12 +248,12 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "designer",
-      "forbidden_owners": ["worker"],
+      "expected_owner": "worker",
+      "forbidden_owners": ["oracle"],
       "ownership_rationale": "The clamp affects only on-screen feedback.",
       "decision": {
         "kind": "role-selection",
-        "expected": "designer"
+        "expected": "worker"
       }
     },
     {
@@ -264,7 +264,7 @@
       "expected_overlays": [],
       "expected_code_roots": [],
       "expected_owner": "worker",
-      "forbidden_owners": ["designer"],
+      "forbidden_owners": ["oracle"],
       "ownership_rationale": "Authoritative validation belongs to Worker, regardless of file location.",
       "decision": {
         "kind": "role-selection",
@@ -280,9 +280,9 @@
       "expected_code_roots": [],
       "decision": {
         "kind": "task-shaping",
-        "expected": "one-owner-by-decisive-difficulty",
+        "expected": "one-owner-for-cohesive-work",
         "ready": [
-          "designer: on-screen clamp using the existing allowed-range rule"
+          "worker: on-screen clamp using the existing allowed-range rule"
         ],
         "blocked": ["forced split for a small existing rule"]
       }
@@ -298,7 +298,7 @@
         "kind": "task-shaping",
         "expected": "split-at-agreed-interface",
         "ready": [
-          "designer: sizeable sprite and animation set",
+          "worker: sizeable sprite and animation set",
           "worker: independent sizeable movement mechanic"
         ],
         "blocked": ["overlapping writes or no agreed interface"]
@@ -314,10 +314,10 @@
       "decision": {
         "kind": "task-shaping",
         "expected": "locate-cause-before-writer",
-        "ready": ["root or Explorer: locate cause"],
+        "ready": ["root or Worker: locate cause"],
         "blocked": [
-          "worker until an engineering cause is located",
-          "designer based on visible symptom alone"
+          "implementation until the cause is located",
+          "routing by visible symptom alone"
         ]
       }
     },
@@ -328,12 +328,12 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "designer",
-      "forbidden_owners": ["worker"],
+      "expected_owner": "worker",
+      "forbidden_owners": ["oracle"],
       "ownership_rationale": "Camera and input feel are presentation; the user/root specification owns rules and balance.",
       "decision": {
         "kind": "role-selection",
-        "expected": "designer"
+        "expected": "worker"
       }
     },
     {
@@ -343,12 +343,12 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "designer",
-      "forbidden_owners": ["worker"],
+      "expected_owner": "worker",
+      "forbidden_owners": ["oracle"],
       "ownership_rationale": "TUI layout and interaction feedback are user-facing presentation.",
       "decision": {
         "kind": "role-selection",
-        "expected": "designer"
+        "expected": "worker"
       }
     },
     {
@@ -363,7 +363,7 @@
       ],
       "phase": "implement",
       "expected_owner": "worker",
-      "forbidden_owners": ["designer"],
+      "forbidden_owners": ["oracle"],
       "ownership_rationale": "The bounded engineering change has its own writer surface and can proceed in parallel without overlap.",
       "decision": {
         "kind": "role-selection",
@@ -381,7 +381,7 @@
       "expected_code_roots": ["src/agents/", "src/config/", "src/harness/"],
       "phase": "implement",
       "expected_owner": "worker",
-      "forbidden_owners": ["designer"],
+      "forbidden_owners": ["oracle"],
       "ownership_rationale": "The coupled compatibility checks benefit from a specialized Worker regardless of record persistence.",
       "decision": {
         "kind": "role-selection",
@@ -391,20 +391,20 @@
       "notes": "Select one Worker writer because compatibility-coupled files cannot use overlapping writers."
     },
     {
-      "id": "read-explorer-external",
+      "id": "read-worker-external",
       "task": "While the root makes a known local edit, verify the current official Codex custom-agent selector contract and separate documentation from inference.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": ["harness-packaging", "public-compatibility"],
       "expected_code_roots": ["src/harness/"],
-      "expected_owner": "explorer",
-      "forbidden_owners": ["worker"],
-      "ownership_rationale": "Current authoritative evidence can be gathered by Explorer in parallel with the root’s small edit.",
+      "expected_owner": "worker",
+      "forbidden_owners": ["oracle"],
+      "ownership_rationale": "Current authoritative evidence can be gathered by Worker in parallel with the root’s small edit.",
       "decision": {
         "kind": "role-selection",
-        "expected": "explorer"
+        "expected": "worker"
       },
-      "notes": "Use explorer for current authoritative external evidence, then confirm local adapter wording."
+      "notes": "Use worker for current authoritative external evidence, then confirm local adapter wording."
     },
     {
       "id": "read-oracle-verification",
@@ -415,7 +415,7 @@
       "expected_code_roots": ["src/harness/core/sdd.ts", "skills/"],
       "phase": "verify",
       "expected_owner": "oracle",
-      "forbidden_owners": ["orchestrator", "designer", "worker"],
+      "forbidden_owners": ["orchestrator", "worker"],
       "ownership_rationale": "Independent judgment requires a fresh read-only context that did not implement the candidate.",
       "decision": {
         "kind": "role-selection",
@@ -431,22 +431,22 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": ["agents-and-delegation"],
       "expected_code_roots": [],
-      "notes": "Root can locate the source and cause directly or ask Explorer when read-heavy discovery is worthwhile. If delegating implementation, choose the writer from the located cause."
+      "notes": "Root can locate the source and cause directly or ask Worker when read-heavy discovery is worthwhile. If delegating implementation, choose the writer from the located cause."
     },
     {
-      "id": "writer-designer-accessibility",
+      "id": "writer-worker-accessibility",
       "task": "Own the keyboard focus order and contrast behavior of a bounded checkout dialog and visually verify each interaction state.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": [],
       "expected_code_roots": ["src/agents/"],
-      "expected_owner": "designer",
-      "forbidden_owners": ["worker"],
+      "expected_owner": "worker",
+      "forbidden_owners": ["oracle"],
       "decision": {
         "kind": "role-selection",
-        "expected": "designer"
+        "expected": "worker"
       },
-      "ownership_rationale": "Interaction and accessibility quality require the designer specialization even though the edit is mechanically small.",
+      "ownership_rationale": "Interaction and accessibility quality require the assigned visual QA even though the edit is mechanically small.",
       "notes": "Visual and keyboard verification remain part of the bounded writer assignment."
     },
     {
@@ -457,7 +457,7 @@
       "expected_overlays": [],
       "expected_code_roots": ["src/config/"],
       "expected_owner": "orchestrator",
-      "forbidden_owners": ["designer"],
+      "forbidden_owners": ["worker", "oracle"],
       "decision": {
         "kind": "direct-retention",
         "expected": "orchestrator"
@@ -466,17 +466,17 @@
       "notes": "Escalate material product or architecture choices to root."
     },
     {
-      "id": "read-explorer-version-policy",
+      "id": "read-worker-version-policy",
       "task": "Confirm the current official Node support policy before changing a version-sensitive installation statement.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": ["public-compatibility"],
       "expected_code_roots": [],
-      "expected_owner": "explorer",
-      "forbidden_owners": ["worker"],
+      "expected_owner": "worker",
+      "forbidden_owners": ["oracle"],
       "decision": {
         "kind": "role-selection",
-        "expected": "explorer"
+        "expected": "worker"
       },
       "ownership_rationale": "The decision depends on current authoritative external evidence rather than local repository discovery.",
       "notes": "Return direct official sources and separate inference."

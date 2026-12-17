@@ -643,6 +643,7 @@ Keep this exact file on conflict.
       agents: {
         'thoth-librarian': { model: 'ignored/model', tools: ['read'] },
         'thoth-explorer': { tools: ['grep'] },
+        'thoth-designer': { tools: ['*'] },
       },
     });
     writeFileSync(overlay, content);
@@ -652,7 +653,7 @@ Keep this exact file on conflict.
     });
     expect(result.success).toBe(true);
     expect(result.diagnostics).toEqual([
-      expect.stringMatching(/librarian.*merged into explorer/),
+      expect.stringMatching(/librarian.*explorer.*designer.*not transferred/),
     ]);
     expect(readFileSync(overlay, 'utf8')).toBe(content);
   });

@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { SUBAGENT_NAMES } from '../config/role-names';
 
 /** Native Claude Code writes user settings in this directory. */
 export function getClaudeUserSettingsDir(
@@ -11,11 +12,5 @@ export function getClaudeUserSettingsDir(
 
 export type ClaudeCodeInstallScope = 'project' | 'user';
 
-export type ClaudeCodeRoleName = 'explorer' | 'oracle' | 'designer' | 'worker';
-
-export const CLAUDE_CODE_ROLE_NAMES = [
-  'explorer',
-  'oracle',
-  'designer',
-  'worker',
-] as const satisfies readonly ClaudeCodeRoleName[];
+export const CLAUDE_CODE_ROLE_NAMES = SUBAGENT_NAMES;
+export type ClaudeCodeRoleName = (typeof CLAUDE_CODE_ROLE_NAMES)[number];

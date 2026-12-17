@@ -2,10 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { stripJsonComments } from '../cli/config-io';
 import { getConfigDir } from '../cli/paths';
-import {
-  configHasRetiredResearchRole,
-  RETIRED_RESEARCH_ROLE_WARNING,
-} from './retired-role';
+import { configRetiredRoles, retiredRoleWarning } from './retired-role';
 import { type PluginConfig, PluginConfigSchema } from './schema';
 
 const PROMPTS_DIR_NAME = 'thoth-agents';
@@ -60,9 +57,9 @@ function loadConfigFromPath(
     ) {
       unsupportedKeyPaths.add(configPath);
     }
-    if (configHasRetiredResearchRole(rawConfig)) {
+    for (const role of configRetiredRoles(rawConfig)) {
       console.warn(
-        `[thoth-agents] ${RETIRED_RESEARCH_ROLE_WARNING} (${configPath})`,
+        `[thoth-agents] ${retiredRoleWarning(role)} (${configPath})`,
       );
     }
     const result = PluginConfigSchema.safeParse(rawConfig);
@@ -223,7 +220,7 @@ export function loadPluginConfig(directory: string): PluginConfig {
  * Load custom prompt for an agent from the prompts directory.
  * Checks for {agent}.md (replaces default) and {agent}_append.md (appends to default).
  *
- * @param agentName - Name of the agent (e.g., "orchestrator", "explorer")
+ * @param agentName - Name of the agent (e.g., "orchestrator", "worker")
  * @returns Object with prompt and/or appendPrompt if files exist
  */
 export function loadAgentPrompt(agentName: string): {

@@ -7,7 +7,7 @@ import { inspectPiProjectScope } from './cli/pi-project-scope';
 import { retiredOverlayWarning, syncPiSpecialists } from './cli/pi-resources';
 import { PI_RETIRED_MIGRATION_SKIPPED } from './cli/pi-retired-tools';
 import { createPiToolsPanelAdapter } from './cli/pi-tool-config';
-import { RETIRED_RESEARCH_ROLE_WARNING } from './config/retired-role';
+import { RETIRED_ROLE_WARNING_PREFIX } from './config/retired-role';
 import { renderPiRootInstructions } from './harness/adapters/pi';
 import { PI_ROOT_END, PI_ROOT_START } from './harness/writers/pi-agent';
 import {
@@ -236,7 +236,7 @@ export default function thothAgentsPiExtension(
         const warnings =
           sync?.diagnostics.filter(
             (message) =>
-              message.startsWith(RETIRED_RESEARCH_ROLE_WARNING) ||
+              message.startsWith(RETIRED_ROLE_WARNING_PREFIX) ||
               message.startsWith(PI_RETIRED_MIGRATION_SKIPPED),
           ) ?? [];
         if (sync?.error)

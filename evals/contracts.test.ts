@@ -83,7 +83,7 @@ describe('versioned behavioral contracts', () => {
       orchestration: productText.orchestration,
     })) {
       expect(guidance, name).not.toMatch(
-        /Explorer at any size|handful of tool calls|explain keeping larger work|default owner: decisive-difficulty specialist|literal edit: user-supplied|one literal old-text search|consultation budget/i,
+        /Worker at any size|handful of tool calls|explain keeping larger work|default owner: decisive-difficulty specialist|literal edit: user-supplied|one literal old-text search|consultation budget/i,
       );
     }
   });
@@ -128,16 +128,20 @@ describe('versioned behavioral contracts', () => {
     }
   });
 
-  test('delegated memory cases reject retired role names', () => {
-    const explorer = fixture.cases.find(
+  test.each([
+    'librarian',
+    'explorer',
+    'designer',
+  ])('delegated memory cases reject retired role %s', (role) => {
+    const worker = fixture.cases.find(
       (item) =>
-        item.contract === 'delegated-memory' && item.input.role === 'explorer',
+        item.contract === 'delegated-memory' && item.input.role === 'worker',
     );
-    if (explorer?.contract !== 'delegated-memory')
-      throw new Error('Missing Explorer delegated-memory case');
+    if (worker?.contract !== 'delegated-memory')
+      throw new Error('Missing Worker delegated-memory case');
     const retired = {
-      ...explorer,
-      input: { ...explorer.input, role: 'librarian' },
+      ...worker,
+      input: { ...worker.input, role },
     };
     expect(
       contractCaseFileSchema.safeParse({ version: 1, cases: [retired] })

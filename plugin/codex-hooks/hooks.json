@@ -39,7 +39,7 @@
             "type": "command"
           }
         ],
-        "matcher": "^(explorer|oracle|designer|worker)$"
+        "matcher": "^(oracle|worker)$"
       }
     ]
   }

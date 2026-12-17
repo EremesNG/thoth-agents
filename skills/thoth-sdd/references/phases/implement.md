@@ -53,17 +53,12 @@ fresh final judgment.
   interfaces and disjoint edits.
   Root may implement directly or delegate when worthwhile: parallel independent work,
   context isolation, independent judgment or a unique capability.
-- Before choosing a writer, locate any unknown cause. If delegating, route by decisive
-  difficulty, not symptom or file location: Designer when the hard part is
-  producing or judging visual quality (UI/UX, interaction feel, motion, game
-  feel, 3D scenes/assets, levels, creative work in any medium); Worker when it
-  is logic or correctness, including authoritative rules in UI code. The
-  user/root specification owns system rules and balance.
-- Give a mixed unit one owner by its decisive difficulty. Split at an agreed
-  interface only if both parts are sizeable and independent. Designer returns
-  engineering correctness (e.g. coupled contracts, migrations, high-risk
-  engineering) to root when it is decisive; Worker returns work to root when
-  visual quality is decisive.
+- Locate unknown causes first. When delegation helps, give Worker the relevant
+  skills for the bounded outcome: research, design, visual quality, logic or
+  correctness (including authoritative rules in UI code), implementation and tests.
+  The user/root specification owns system rules and balance.
+- Give a mixed unit one owner. Split at an agreed interface only if both parts
+  are sizeable and independent. Never use Oracle as a fallback writer.
 - Preserve operator-selected model and effort, including max. Efficiency comes
   from bounded work and supervision, not changing those settings.
 - Each assignment delivers one independently acceptable outcome. Start from its

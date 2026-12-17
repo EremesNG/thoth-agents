@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
-  RETIRED_RESEARCH_ROLE,
-  RETIRED_RESEARCH_ROLE_WARNING,
+  isRetiredRole,
+  retiredRoleWarning,
 } from '../../config/retired-role.js';
 import { checkEditorNumbers, replaceScopedJson } from '../scoped-json.js';
 import { defaultModelProfile } from './resolver.js';
@@ -94,8 +94,8 @@ export function parseNamedModelProfile(
     throw new Error('Profile must contain an agents object');
   const agents: NamedModelProfile['agents'] = {};
   for (const [role, override] of Object.entries(value.agents)) {
-    if (role === RETIRED_RESEARCH_ROLE) {
-      warn?.(RETIRED_RESEARCH_ROLE_WARNING);
+    if (isRetiredRole(role)) {
+      warn?.(retiredRoleWarning(role));
       continue;
     }
     const canonical = PROFILE_ROLES.find((name) => name === role);
@@ -184,10 +184,13 @@ export class ModelProfileStore {
       if (edit)
         for (const name of Object.keys(raw.profiles)) {
           const { agents } = raw.profiles[name];
-          if (Object.hasOwn(agents, RETIRED_RESEARCH_ROLE))
+          const inactive = Object.entries(agents).filter(([role]) =>
+            isRetiredRole(role),
+          );
+          if (inactive.length)
             edit.retired.set(
               validateProfileName(name, true),
-              agents[RETIRED_RESEARCH_ROLE],
+              Object.fromEntries(inactive),
             );
         }
       return document;
@@ -244,8 +247,7 @@ export class ModelProfileStore {
     const validated = parseModelProfilesDocument(document);
     for (const [name, value] of retired) {
       const profile = validated.profiles[name];
-      if (profile)
-        Object.assign(profile.agents, { [RETIRED_RESEARCH_ROLE]: value });
+      if (profile) Object.assign(profile.agents, value);
     }
     const file = this.paths[scope];
     const root =

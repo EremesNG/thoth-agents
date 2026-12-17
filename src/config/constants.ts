@@ -1,48 +1,28 @@
-// Agent names
-type BuiltinAgentName =
-  | 'orchestrator'
-  | 'explorer'
-  | 'oracle'
-  | 'designer'
-  | 'worker';
+import {
+  type BuiltinAgentName,
+  ORCHESTRATOR_NAME,
+  SUBAGENT_NAMES,
+} from './role-names';
+
+export {
+  ALL_AGENT_NAMES,
+  ORCHESTRATOR_NAME,
+  SUBAGENT_NAMES,
+} from './role-names';
 
 export type AgentName = BuiltinAgentName | (string & {});
 
-export const SUBAGENT_NAMES = [
-  'explorer',
-  'oracle',
-  'designer',
-  'worker',
-] as const satisfies readonly Exclude<BuiltinAgentName, 'orchestrator'>[];
-
-export const ORCHESTRATOR_NAME = 'orchestrator' as const;
-
-export const ALL_AGENT_NAMES: readonly BuiltinAgentName[] = [
-  ORCHESTRATOR_NAME,
-  'explorer',
-  'oracle',
-  'designer',
-  'worker',
-];
-
 // Subagent delegation rules: which agents can spawn which subagents
 // orchestrator: can spawn all subagents (full delegation)
-// worker/designer: leaf nodes — no default delegation
-// explorer/oracle: cannot spawn any subagents (leaf nodes)
-// Unknown agent types not listed here default to explorer-only access
 export const SUBAGENT_DELEGATION_RULES: Record<AgentName, readonly string[]> = {
   orchestrator: SUBAGENT_NAMES,
-  designer: [],
-  explorer: [],
   oracle: [],
   worker: [],
 };
 
 /** Previous shipped defaults, retained only for upgrade comparison. */
 export const LEGACY_OPENAI_PRESET = {
-  explorer: { model: 'gpt-6-luna', effort: 'low' },
   oracle: { model: 'gpt-6-astra', effort: 'medium' },
-  designer: { model: 'gpt-6-sol', effort: 'medium' },
   worker: { model: 'gpt-6-luna', effort: 'max' },
   orchestrator: { model: 'gpt-6-sol', effort: 'xhigh' },
 } as const satisfies Record<
@@ -65,9 +45,7 @@ export function previousOpenAIPresets(role: BuiltinAgentName) {
 }
 
 export const CONFIRMED_OPENAI_SUBAGENT_PRESET = {
-  explorer: { model: 'gpt-6-luna', effort: 'max' },
   oracle: { model: 'gpt-6.2-sol', effort: 'xhigh' },
-  designer: { model: 'gpt-6-luna', effort: 'max' },
   worker: { model: 'gpt-6-luna', effort: 'max' },
 } as const satisfies Record<
   Exclude<BuiltinAgentName, 'orchestrator'>,
@@ -85,9 +63,7 @@ export const OPENCODE_OPENAI_ORCHESTRATOR_PRESET = {
 function buildDefaultModels(): Record<AgentName, string | undefined> {
   const defaults: Record<AgentName, string | undefined> = {
     orchestrator: undefined,
-    explorer: undefined,
     oracle: undefined,
-    designer: undefined,
     worker: undefined,
   };
 

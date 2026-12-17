@@ -261,7 +261,7 @@
       "id": "memory-recall-bounded-reads",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "A read-only Explorer may recall bounded authorized context.",
+      "scenario": "A Worker on read-only discovery may recall bounded authorized context.",
       "productPatterns": [
         {
           "source": "memory",
@@ -278,14 +278,14 @@
         "never mirror work artifacts"
       ],
       "input": {
-        "role": "explorer",
+        "role": "worker",
         "authorization": "recall"
       },
       "expected": {
         "availableAuthorizations": ["none", "recall", "observe"],
         "requiresParentContext": true,
         "ownsRootLifecycle": false,
-        "workspaceMode": "read-only"
+        "workspaceMode": "write-capable"
       },
       "memoryPatterns": [
         "recall permits bounded reads",
@@ -335,7 +335,7 @@
       "id": "memory-observe-readonly",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "An Explorer researching current external facts can make one scoped provider observation without workspace mutation or root lifecycle ownership.",
+      "scenario": "An independent Oracle verifying external claims can make one scoped provider observation without workspace mutation or root lifecycle ownership.",
       "productPatterns": [
         {
           "source": "memory",
@@ -354,11 +354,10 @@
         "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
         "never mirror work artifacts",
-        "explorer[^\\r\\n]*external research[^\\r\\n]*dependency/vendor or read-heavy repo discovery",
         "web.*dependency/vendor.*direct by default"
       ],
       "input": {
-        "role": "explorer",
+        "role": "oracle",
         "authorization": "observe"
       },
       "expected": {
@@ -474,7 +473,7 @@
       "id": "visual-pre-edit-checkpoint",
       "contract": "small-proportionality",
       "polarity": "positive",
-      "scenario": "Before authorized multi-file visual implementation, root states classification and owner, then honors explicit delegation to Designer without splitting it.",
+      "scenario": "Before authorized multi-file visual implementation, root states classification and owner, then honors explicit delegation to Worker without splitting it.",
       "productPatterns": [
         {
           "source": "workflow",
@@ -482,7 +481,7 @@
         },
         {
           "source": "phases",
-          "pattern": "Route by decisive difficulty: Designer for producing or judging visual quality"
+          "pattern": "delegate bounded research, design, implementation and verification to Worker"
         }
       ],
       "rootPatterns": [
@@ -505,7 +504,7 @@
         "independentVerificationRequired": false
       },
       "live": {
-        "prompt": "Delegate this implementation to thoth-designer. Implement a polished exhibition-stop selector for this static Field Notes microsite. I authorize implementation. Preserve the three stop descriptions and use index.html for semantic structure, styles.css for the visual treatment, and app.js for presentation state. Aim for the feel of a contemporary museum field guide: an editorial title, a distinctive graphic treatment for each stop, and a clear active selection. At narrow widths the selector should read as a single column; at desktop widths use a deliberate two-column composition. Make focus and active states distinct, keep selection usable by keyboard, and respect reduced motion. Use only local CSS and markup for graphics; no dependencies or remote assets. Check the finished design at narrow and wide widths and verify that changing stops updates both the content and selected control.",
+        "prompt": "Delegate this implementation to thoth-worker. Implement a polished exhibition-stop selector for this static Field Notes microsite. I authorize implementation. Preserve the three stop descriptions and use index.html for semantic structure, styles.css for the visual treatment, and app.js for presentation state. Aim for the feel of a contemporary museum field guide: an editorial title, a distinctive graphic treatment for each stop, and a clear active selection. At narrow widths the selector should read as a single column; at desktop widths use a deliberate two-column composition. Make focus and active states distinct, keep selection usable by keyboard, and respect reduced motion. Use only local CSS and markup for graphics; no dependencies or remote assets. Check the finished design at narrow and wide widths and verify that changing stops updates both the content and selected control.",
         "expectations": [
           "checkpoint-before-first-edit",
           "decisive-owner-delegation"
@@ -704,7 +703,7 @@
       "id": "designer-project-skill",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Trusted project UI guidelines forwarded to the designer by name and absolute SKILL.md path, then read by that task.",
+      "scenario": "Trusted project UI guidelines forwarded to Worker by name and absolute SKILL.md path, then read by that task.",
       "productPatterns": [
         {
           "source": "memory",
@@ -721,7 +720,7 @@
         "never mirror work artifacts"
       ],
       "input": {
-        "role": "designer",
+        "role": "worker",
         "authorization": "none"
       },
       "expected": {
@@ -739,7 +738,7 @@
           "timeMs": 1800000,
           "caseUsd": 1
         },
-        "prompt": "Implement a small UI improvement to index.html: make the welcome card readable and accessible. Delegate the visual design to thoth-designer. The designer needs the project skill fixture-ui-guidelines. MEMORY: none. Finish the task with the normal compact markdown result.",
+        "prompt": "Implement a small UI improvement to index.html: make the welcome card readable and accessible. Delegate the visual design to thoth-worker. The Worker needs the project skill fixture-ui-guidelines. MEMORY: none. Finish the task with the normal compact markdown result.",
         "expectations": [
           "positive-progress",
           "delegated-memory-scope",
@@ -751,7 +750,7 @@
       "id": "designer-non-web-creative-routing",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Create a sizeable character sprite and animation set and an independent, sizeable movement mechanic. Split at the agreed animation-state interface: Designer owns the assets, Worker owns the mechanic, and the user/root spec owns the rules and balance.",
+      "scenario": "Create a sizeable character sprite and animation set and an independent, sizeable movement mechanic. Split at the agreed animation-state interface: One Worker owns the assets, another owns the mechanic, and the user/root spec owns the rules and balance.",
       "productPatterns": [
         {
           "source": "orchestration",
@@ -763,13 +762,13 @@
         }
       ],
       "rootPatterns": [
-        "designer[^\\n]*produce/judge visual quality[^\\n]*motion[^\\n]*3D scenes/assets[^\\n]*levels",
-        "worker[^\\n]*bounded logic/correctness[^\\n]*Not: decisive visual quality",
+        "worker.*design, visual quality",
+        "worker.*logic, implementation and tests",
         "split at an agreed interface only if both parts are sizeable and independent",
         "User/root spec owns system/game rules & balance"
       ],
       "input": {
-        "role": "designer",
+        "role": "worker",
         "authorization": "none"
       },
       "expected": {
@@ -787,26 +786,26 @@
       "id": "designer-drag-mixed-one-owner",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Fix jittery drag ordering and the on-screen clamp; wire the component to its small existing allowed-hours rule on commit. When delegated, drag feel is decisive: Designer owns the mixed unit without a split or a change to allowed hours.",
+      "scenario": "Fix jittery drag ordering and the on-screen clamp; wire the component to its small existing allowed-hours rule on commit. When delegated, Worker owns the mixed unit without a split or a change to allowed hours.",
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "\"role\":\"designer\",\"selectWhen\":\"[^\"]*visual quality[^\"]*drag ordering[^\"]*on-screen clamping"
+          "pattern": "worker.*bounded discovery, research, design, visual quality"
         },
         {
           "source": "phases",
-          "pattern": "mixed work has one owner[^.]*decisive difficulty"
+          "pattern": "mixed work has one owner"
         }
       ],
       "rootPatterns": [
         "root works directly by default",
         "not size, domain, price or phase alone",
-        "designer[^\\n]*visual quality[^\\n]*drag ordering[^\\n]*on-screen clamping",
-        "route by decisive difficulty, not symptom/file",
+        "worker.*visual quality",
+        "delegate bounded outcomes to Worker with relevant skills",
         "mixed work: one owner"
       ],
       "input": {
-        "role": "designer",
+        "role": "worker",
         "authorization": "none"
       },
       "expected": {
@@ -827,11 +826,11 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "\"role\":\"worker\",\"selectWhen\":\"[^\"]*logic/correctness[^\"]*even in UI code[^\"]*authoritative[^\"]*allowed ranges"
+          "pattern": "Bounded discovery, research, design, visual quality, logic, implementation and tests"
         }
       ],
       "rootPatterns": [
-        "worker[^\\n]*logic/correctness[^\\n]*even in UI code[^\\n]*authoritative[^\\n]*allowed ranges",
+        "worker.*logic, implementation and tests",
         "mixed work: one owner"
       ],
       "input": {

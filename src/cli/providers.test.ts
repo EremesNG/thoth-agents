@@ -37,14 +37,6 @@ describe('providers', () => {
       model: 'openai/gpt-6.2-sol',
       variant: 'xhigh',
     });
-    expect(agents.explorer).toEqual({
-      model: 'openai/gpt-6-luna',
-      variant: 'max',
-    });
-    expect(agents.designer).toEqual({
-      model: 'openai/gpt-6-luna',
-      variant: 'max',
-    });
     expect(agents.worker).toEqual({
       model: 'openai/gpt-6-luna',
       variant: 'max',
@@ -68,22 +60,16 @@ describe('providers', () => {
     expect(
       (agents.orchestrator as Record<string, unknown>).skills,
     ).toBeUndefined();
-    expect((agents.designer as Record<string, unknown>).skills).toBeUndefined();
+    expect((agents.worker as Record<string, unknown>).skills).toBeUndefined();
     expect(
       (agents.orchestrator as Record<string, unknown>).mcps,
     ).toBeUndefined();
-    expect((agents.explorer as Record<string, unknown>).mcps).toBeUndefined();
+    expect((agents.oracle as Record<string, unknown>).mcps).toBeUndefined();
   });
 
-  test('OpenAI profile includes the canonical five-role roster', () => {
+  test('OpenAI profile includes the canonical three-role roster', () => {
     const agents = Object.keys(MODEL_MAPPINGS.openai).sort();
-    expect(agents).toEqual([
-      'designer',
-      'explorer',
-      'oracle',
-      'orchestrator',
-      'worker',
-    ]);
+    expect(agents).toEqual(['oracle', 'orchestrator', 'worker']);
   });
 
   test('every maintained provider mapping covers the canonical roster', () => {

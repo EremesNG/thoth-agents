@@ -15,19 +15,15 @@ const plan = {
 };
 
 describe('v0.3 agent configuration schema', () => {
-  test('accepts only the five active built-in roles', () => {
-    for (const name of [
-      'orchestrator',
-      'explorer',
-      'oracle',
-      'designer',
-      'worker',
-    ]) {
+  test('accepts only the three active built-in roles', () => {
+    for (const name of ['orchestrator', 'oracle', 'worker']) {
       expect(AgentNameSchema.safeParse(name).success, name).toBe(true);
     }
 
     for (const removed of [
       'librarian',
+      'explorer',
+      'designer',
       'quick',
       'deep',
       'sdd-specify',
@@ -61,21 +57,19 @@ describe('v0.3 agent configuration schema', () => {
     expect(z.fromJSONSchema(published).safeParse(config).success).toBe(true);
   });
 
-  test('models manual plans for the five active roles', () => {
+  test('models manual plans for the three active roles', () => {
     expect(
       ManualPlanSchema.parse({
         orchestrator: plan,
-        explorer: plan,
         librarian: false,
+        designer: false,
+        explorer: false,
         oracle: plan,
-        designer: plan,
         worker: plan,
       }),
     ).toEqual({
       orchestrator: plan,
-      explorer: plan,
       oracle: plan,
-      designer: plan,
       worker: plan,
     });
   });

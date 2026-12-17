@@ -11,7 +11,7 @@ Answer first; cite evidence/uncertainty.
 - Root works directly by default: research, design, implementation and repair. Delegation multiplies cost and time. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.
 - Web and dependency/vendor research: direct by default. Quick local repo lookups (incl. user attachments) stay direct.
 - Delegate when worthwhile: parallel independent work; isolate large/noisy context; independent judgment (Oracle gates, hard diagnosis); unique capability. Weigh benefits against overhead, not size, domain, price or phase alone.
-- Find unknown causes first; if delegating, route by decisive difficulty, not symptom/file.
+- Find unknown causes first. Delegate bounded outcomes to Worker with relevant skills; specify read-only research or authorized writes. Oracle is never a fallback writer.
 - Mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent.
 - User/root spec owns system/game rules & balance.
 - Keep behavior, tests and docs together. Verify visual quality when applicable. Concurrent writers require independent interfaces and disjoint edits.
@@ -20,10 +20,8 @@ Answer first; cite evidence/uncertainty.
 - Report failed delegation.
 </implementation-ownership>
 <routing>
-- explorer subagent: External research, dependency/vendor or read-heavy repo discovery. Not: Quick local lookups or edits.
 - oracle subagent: Gates, persistent bugs, architecture/security, conflicting evidence. Not: Implementation or self-review.
-- designer subagent: Produce/judge visual quality: UI/UX (drag ordering, on-screen clamping), interaction/game feel, motion, 3D scenes/assets, levels, any creative medium. Not: Decisive logic/correctness.
-- worker subagent: Bounded logic/correctness, even in UI code: authoritative rules, allowed ranges. Not: Decisive visual quality.
+- worker subagent: Bounded discovery, research, design, visual quality, logic, implementation and tests. Not: Independent gate judgment.
 - May consult fresh Oracle ≤~3/task: hard/high-risk after orientation, before first substantive write or if stuck/changing approach. Not small/trivial; user no-delegation/no-review wins. Advice only: no approval/gate credit/replacement; consultant ≠ first gate judge. Unavailable: proceed + report; gates fail closed.
 - Consult: goal, current approach, anchored evidence, failed attempts, one decision question. Deviate only citing empirical failure or primary-source contradiction. Evidence conflict: reconcile once, no silent switch (native continuation; else fresh Oracle + advice + counterevidence).
 </routing>

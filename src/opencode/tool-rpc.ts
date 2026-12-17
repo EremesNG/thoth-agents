@@ -1,12 +1,8 @@
 /** Portable server/TUI contract: Zod only, no host or filesystem dependencies. */
 import { z } from 'zod';
+import { SUBAGENT_NAMES } from '../config/role-names.js';
 
-export const ToolRoleSchema = z.enum([
-  'explorer',
-  'oracle',
-  'designer',
-  'worker',
-]);
+export const ToolRoleSchema = z.enum(SUBAGENT_NAMES);
 export const ToolScopeSchema = z.enum(['global', 'project']);
 export const ToolEffectSchema = z.enum(['allow', 'ask', 'deny']);
 export const ToolOriginSchema = z.enum(['default', 'global', 'project']);

@@ -1,6 +1,6 @@
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const roles = ["explorer","oracle","designer","worker"];
+const roles = ["oracle","worker"];
 
 try {
   const input = JSON.parse(readFileSync(0, 'utf8'));

@@ -14,7 +14,7 @@ export function buildRetryGuidance(errorInfo: DetectedError): string {
     errorInfo.errorType !== 'permission_denied'
   ) {
     lines.push(
-      'Example: subagent({agent:"explorer", description:"Locate entrypoint", prompt:"Find the bounded entrypoint"})',
+      'Example: subagent({agent:"worker", description:"Locate entrypoint", prompt:"Find the bounded entrypoint"})',
       'Use background:true for independent work; completion arrives automatically. Use sessionID to clarify or continue the same child, including while running. Do not poll.',
     );
   }

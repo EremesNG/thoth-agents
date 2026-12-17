@@ -101,14 +101,13 @@ double-check your work; required Oracle gates apply. Root keeps reviewed commits
 Preserve operator-selected model and effort, including max. Keep one writer per
 mutable surface.
 
-For implementation, locate unknown causes first. If delegating, route by decisive
-difficulty, not symptom or file location. Choose Designer when the hard part is
-producing or judging visual quality (UI/UX, interaction feel, motion, game feel,
-3D scenes/assets, levels, creative work in any medium). Choose Worker when it is
-logic or correctness, including authoritative rules in UI code. Give mixed work
-one owner by its decisive difficulty; split at an agreed interface only if both
-parts are sizeable and independent. The user/root specification owns system
-rules and balance.
+For implementation, locate unknown causes first. When delegation helps, give
+Worker a bounded assignment and the relevant skills. Worker can research,
+produce and check visual quality (UI/UX, motion, game feel, 3D scenes/assets and
+other creative work), and handle logic or correctness, including authoritative
+rules in UI code. Give mixed work one owner; split at an agreed interface only
+if both parts are sizeable and independent. The user/root specification owns
+system rules and balance. Oracle never substitutes for a writer.
 
 Every orchestrator choice with a meaningful recommended action states that
 recommendation. When a question is unanswered (empty, unavailable, or timed out),
@@ -191,7 +190,7 @@ concrete accepted inputs and dependencies, its produced result, owned writes and
 interface boundaries, focused checks with pass evidence, and a meaningful return
 milestone and stop condition. A task row names one outcome and may repeat an
 `S-n` when useful; split phases with separately acceptable outcomes and keep
-tiny cohesive mechanical edits together. Independent, precise Explorer questions
+tiny cohesive mechanical edits together. Independent, precise research questions
 may run in parallel within native capacity; dependent questions wait until root
 accepts the named upstream output. Do not duplicate discovery. Missing inputs or
 interfaces, conflicting ownership, a new independent outcome, or material scope

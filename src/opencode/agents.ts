@@ -6,9 +6,7 @@ import { appendOverrideRules, type SpecialistRole } from './tool-overrides';
 // v2 colors are literal hex values, not the v1 theme token names.
 const ROLE_COLORS: Record<string, string> = {
   orchestrator: '#7c3aed',
-  explorer: '#0ea5e9',
   oracle: '#f59e0b',
-  designer: '#ec4899',
   worker: '#10b981',
 };
 

@@ -1,8 +1,5 @@
 import { previousOpenAIPresets } from '../config/constants';
-import {
-  configHasRetiredResearchRole,
-  RETIRED_RESEARCH_ROLE_WARNING,
-} from '../config/retired-role';
+import { configRetiredRoles, retiredRoleWarning } from '../config/retired-role';
 import {
   DEFAULT_PROFILE,
   type EffectiveRoster,
@@ -61,9 +58,9 @@ export function effectiveOpenCodeProfile(
   config: Record<string, unknown> | null,
   target: OpenCodePathScope = {},
 ): NamedModelProfile {
-  if (configHasRetiredResearchRole(config)) {
+  for (const role of configRetiredRoles(config)) {
     console.warn(
-      `[thoth-agents] ${RETIRED_RESEARCH_ROLE_WARNING} (thoth-agents.json configuration)`,
+      `[thoth-agents] ${retiredRoleWarning(role)} (thoth-agents.json configuration)`,
     );
   }
   const root = (config?.agents ?? {}) as EffectiveRoster;

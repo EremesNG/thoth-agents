@@ -9,12 +9,11 @@ import {
   SUBAGENT_NAMES,
 } from '../config';
 import {
+  type AgentRoleName,
   getAgentRole,
   renderAgentRoutingDescription,
 } from '../harness/core/agent-pack';
 import type { AgentConfig as SDKAgentConfig } from './agent-config';
-import { createDesignerAgent } from './designer';
-import { createExplorerAgent } from './explorer';
 import { createOracleAgent } from './oracle';
 import { type AgentDefinition, createOrchestratorAgent } from './orchestrator';
 import {
@@ -38,12 +37,7 @@ type PermissionConfigObject = Exclude<
 
 type BuiltinPermissionPreset = NonNullable<SDKAgentConfig['permission']>;
 
-type BuiltinPermissionPresetName =
-  | 'orchestrator'
-  | 'explorer'
-  | 'oracle'
-  | 'designer'
-  | 'worker';
+type BuiltinPermissionPresetName = AgentRoleName;
 
 type AgentOverrideWithPermission = AgentOverrideConfig & {
   permission?: SDKAgentConfig['permission'];
@@ -68,24 +62,6 @@ const BUILTIN_PERMISSION_PRESETS = {
     task: 'allow',
     external_directory: 'allow',
   },
-  explorer: {
-    read: 'allow',
-    glob: 'allow',
-    grep: 'allow',
-    list: 'allow',
-    codesearch: 'allow',
-    lsp: 'allow',
-    external_directory: 'allow',
-    bash: 'allow',
-    question: 'allow',
-    skill: 'allow',
-    webfetch: 'allow',
-    websearch: 'allow',
-    exa: 'allow',
-    edit: 'deny',
-    todowrite: 'deny',
-    task: 'deny',
-  },
   oracle: {
     read: 'allow',
     glob: 'allow',
@@ -102,23 +78,6 @@ const BUILTIN_PERMISSION_PRESETS = {
     edit: 'deny',
     todowrite: 'deny',
     task: 'deny',
-  },
-  designer: {
-    read: 'allow',
-    edit: 'allow',
-    glob: 'allow',
-    grep: 'allow',
-    list: 'allow',
-    bash: 'allow',
-    codesearch: 'allow',
-    lsp: 'allow',
-    skill: 'allow',
-    question: 'allow',
-    todowrite: 'deny',
-    task: 'deny',
-    external_directory: {
-      '~/.config/opencode/skills/**': 'allow',
-    },
   },
   worker: {
     read: 'allow',
@@ -247,9 +206,7 @@ export function isSubagent(name: string): name is SubagentName {
 }
 
 const SUBAGENT_FACTORIES: Record<CanonicalOpenAISubagentName, AgentFactory> = {
-  explorer: createExplorerAgent,
   oracle: createOracleAgent,
-  designer: createDesignerAgent,
   worker: createWorkerAgent,
 };
 
@@ -313,7 +270,7 @@ export function getAgentConfigs(
       };
 
       const builtinPermission = isSubagent(agent.name)
-        ? getBuiltinPermissionPreset(agent.name as BuiltinPermissionPresetName)
+        ? getBuiltinPermissionPreset(agent.name)
         : agent.name === 'orchestrator'
           ? getBuiltinPermissionPreset('orchestrator')
           : undefined;

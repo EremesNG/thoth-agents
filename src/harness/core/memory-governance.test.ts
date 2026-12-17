@@ -75,31 +75,31 @@ describe('memory governance contract', () => {
   });
 
   test('keeps role permissions intact while delegated provider use requires parent authorization', () => {
-    const explorer = getRoleMemoryGovernance(getAgentRole('explorer'));
+    const oracle = getRoleMemoryGovernance(getAgentRole('oracle'));
     const worker = getRoleMemoryGovernance(getAgentRole('worker'));
 
-    expect(explorer.role).toBe('explorer');
-    expect(explorer.requiresParentContext).toBe(true);
-    expect(explorer.workspaceMode).toBe('read-only');
-    expect(explorer.availableAuthorizations).toEqual([
+    expect(oracle.role).toBe('oracle');
+    expect(oracle.requiresParentContext).toBe(true);
+    expect(oracle.workspaceMode).toBe('read-only');
+    expect(oracle.availableAuthorizations).toEqual([
       'none',
       'recall',
       'observe',
     ]);
-    expect(explorer.ownsRootLifecycle).toBe(false);
+    expect(oracle.ownsRootLifecycle).toBe(false);
     expect(worker.role).toBe('worker');
     expect(worker.requiresParentContext).toBe(true);
     expect(worker.workspaceMode).toBe('write-capable');
     expect(worker.availableAuthorizations).toEqual(
-      explorer.availableAuthorizations,
+      oracle.availableAuthorizations,
     );
     expect(worker.ownsRootLifecycle).toBe(false);
-    expect(explorer.rules.join('\n')).toContain('parent-scoped authorization');
-    expect(explorer.rules.join('\n')).toContain(
+    expect(oracle.rules.join('\n')).toContain('parent-scoped authorization');
+    expect(oracle.rules.join('\n')).toContain(
       'does not authorize workspace mutation',
     );
     expect(worker.rules.join('\n')).toContain('authorized context');
-    expect([...explorer.rules, ...worker.rules].join('\n')).not.toMatch(
+    expect([...oracle.rules, ...worker.rules].join('\n')).not.toMatch(
       PROVIDER_OPERATION_PATTERN,
     );
   });

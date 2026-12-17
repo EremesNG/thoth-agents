@@ -7,16 +7,6 @@
       "sha256": "sha256:fb7f49a386b6a88e5ead1134a8c57401751610ce9c4d078c7d76364c5225fbd2"
     },
     {
-      "path": "agents/designer.md",
-      "kind": "agent-config",
-      "sha256": "sha256:67732d28498a9c10dd89a9dcad80e51681755be49a5ec90bf464ed2d66857a6d"
-    },
-    {
-      "path": "agents/explorer.md",
-      "kind": "agent-config",
-      "sha256": "sha256:0923bafb7301263f2193852a9f2acebd14e13e6f09fa1090aa162c6f315312ce"
-    },
-    {
       "path": "agents/oracle.md",
       "kind": "agent-config",
       "sha256": "sha256:81dcd4621f87b84f0e40688df85bd5dfa27c5d8cf5517eda9f0dc3b521e021e3"
@@ -24,12 +14,12 @@
     {
       "path": "agents/orchestrator.md",
       "kind": "agent-config",
-      "sha256": "sha256:021f86cbe23acd8e594b824ec8613c068eb52b7ec0478f6f9eb85e4df01ddf03"
+      "sha256": "sha256:6bf96357c3aa950f4af4d08e37a77d38a4cdb57bbfd529b7ed9dfeb2317238b2"
     },
     {
       "path": "agents/worker.md",
       "kind": "agent-config",
-      "sha256": "sha256:59afd866761fa5f37576b72171e53180a63b89e098fa337f4e711f4fe3fd167b"
+      "sha256": "sha256:0c251192f3af273e635a36928ac879b9b736da439626b38ee2ed3588e6dcad07"
     },
     {
       "path": "claude-hooks/hooks.json",

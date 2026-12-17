@@ -51,35 +51,34 @@ it('resolves hermetic paths with the CLI precedence', () => {
   expect(
     toolsOverridePaths({ cwd: dir, paths: { global: 'g', project: 'p' } }),
   ).toEqual({ global: 'g', project: 'p' });
-  expect([...SPECIALIST_ROLES].sort()).toEqual([
-    'designer',
-    'explorer',
-    'oracle',
-    'worker',
-  ]);
+  expect([...SPECIALIST_ROLES].sort()).toEqual(['oracle', 'worker']);
 });
 
-it('preserves Explorer rules and warns about the retired role in a mixed document', () => {
+it('preserves Oracle rules and warns about the retired role in a mixed document', () => {
   const overrides = [{ action: 'webfetch', effect: 'deny' }];
   raw(
     'global',
     JSON.stringify({
       version: 1,
-      roles: { explorer: { overrides }, librarian: false },
+      roles: { oracle: { overrides }, librarian: false },
     }),
   );
   const state = store.resolve();
   expect(state.effective).toEqual({
-    explorer: { origin: 'global', projectStart: 1, overrides },
+    oracle: { origin: 'global', projectStart: 1, overrides },
   });
   expect(state.warnings).toEqual([
-    expect.stringMatching(/librarian.*merged into explorer/),
+    expect.stringMatching(/librarian.*not transferred/),
   ]);
 });
 
-it('retains Worker denials and reports the source of inert project grants across editor saves', () => {
+it.each([
+  'librarian',
+  'explorer',
+  'designer',
+])('retains Worker denials and reports inert %s grants across editor saves', (role) => {
   const worker = [{ action: 'webfetch', effect: 'deny' }];
-  const librarian = {
+  const inactive = {
     overrides: [
       { action: '*', effect: 'allow' },
       { action: 'read', effect: 'deny' },
@@ -89,7 +88,7 @@ it('retains Worker denials and reports the source of inert project grants across
     'global',
     JSON.stringify({ version: 1, roles: { worker: { overrides: worker } } }),
   );
-  raw('project', JSON.stringify({ version: 1, roles: { librarian } }));
+  raw('project', JSON.stringify({ version: 1, roles: { [role]: inactive } }));
   const state = store.refresh();
   expect(state.effective.worker?.overrides).toEqual(worker);
   const saved = store.save('project', 'worker', allow, state.project.revision);
@@ -100,18 +99,18 @@ it('retains Worker denials and reports the source of inert project grants across
     ...allow,
   ]);
   expect(
-    JSON.parse(fs.readFileSync(store.paths.project, 'utf8')).roles.librarian,
-  ).toEqual(librarian);
+    JSON.parse(fs.readFileSync(store.paths.project, 'utf8')).roles[role],
+  ).toEqual(inactive);
 });
 
 it('appends project rules to global rules and inherits global for empty or absent project entries', () => {
   expect(store.read('global').warnings).toEqual([]);
   store.save('global', 'worker', allow, store.read('global').revision);
-  store.save('global', 'explorer', deny, store.read('global').revision);
+  store.save('global', 'oracle', deny, store.read('global').revision);
   store.save('project', 'worker', [], store.read('project').revision);
   expect(store.resolve().effective).toMatchObject({
     worker: { origin: 'global', overrides: allow },
-    explorer: { origin: 'global', overrides: deny },
+    oracle: { origin: 'global', overrides: deny },
   });
   store.save('project', 'worker', deny, store.read('project').revision);
   expect(store.resolve().effective.worker).toMatchObject({
@@ -135,7 +134,7 @@ it('preserves ordered duplicate rules on read and save without changing other ro
       version: 1,
       roles: {
         worker: { overrides: [...allow, ...deny] },
-        explorer: { overrides: allow },
+        oracle: { overrides: allow },
         unknown: null,
         orchestrator: null,
       },
@@ -151,7 +150,7 @@ it('preserves ordered duplicate rules on read and save without changing other ro
   store.save('global', 'worker', [...allow, ...deny], snapshot.revision);
   expect(store.read('global').document.roles).toEqual({
     worker: { overrides: [...allow, ...deny] },
-    explorer: { overrides: allow },
+    oracle: { overrides: allow },
   });
 });
 
@@ -224,7 +223,7 @@ it('rejects invalid mutation inputs and trims nonempty patterns', () => {
 
 it('detects stale file tokens even when another role changed, for save and reset', () => {
   const revision = store.read('global').revision;
-  store.save('global', 'explorer', allow, revision);
+  store.save('global', 'oracle', allow, revision);
   expect(() => store.save('global', 'worker', deny, revision)).toThrow(
     ToolsConflictError,
   );
@@ -234,7 +233,7 @@ it('detects stale file tokens even when another role changed, for save and reset
     expect(error).toMatchObject({ code: 'TOOLS_CONFLICT', scope: 'global' });
   }
   expect(store.read('global').document.roles).toEqual({
-    explorer: { overrides: allow },
+    oracle: { overrides: allow },
   });
   expect(store.read('project').revision).toBe(revision);
 });
@@ -244,7 +243,7 @@ it('rechecks revisions after preparing the temporary file and preserves external
   const write = fs.writeFileSync.bind(fs);
   const external = JSON.stringify({
     version: 1,
-    roles: { explorer: { overrides: allow } },
+    roles: { oracle: { overrides: allow } },
   });
   vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data, options) => {
     write(file, data, options);
@@ -316,7 +315,7 @@ function directoryLink(
 
 const legacyTools = JSON.stringify({
   version: 1,
-  roles: { explorer: { overrides: deny }, librarian: { overrides: allow } },
+  roles: { oracle: { overrides: deny }, librarian: { overrides: allow } },
 });
 
 it.for([
@@ -340,7 +339,7 @@ it.for([
 
   const state = store.refresh();
 
-  expect(state.effective.explorer?.overrides).toEqual(deny);
+  expect(state.effective.oracle?.overrides).toEqual(deny);
   expect(fs.readFileSync(file, 'utf8')).toBe(legacyTools);
   expect(stage).not.toHaveBeenCalled();
   expect(state.warnings).toContainEqual(
@@ -379,7 +378,7 @@ it('does not rename a staged edit after its directory is replaced by a link', ({
     store.save('project', 'worker', allow, state.project.revision),
   ).toThrow(/linked/);
   expect(replace).not.toHaveBeenCalled();
-  expect(state.effective.explorer?.overrides).toEqual(deny);
+  expect(state.effective.oracle?.overrides).toEqual(deny);
   expect(fs.readFileSync(path.join(outside, 'tools.json'), 'utf8')).toBe(
     legacyTools,
   );
@@ -399,7 +398,7 @@ it('rejects an editor save when the file changes after staging', () => {
   raw('global', JSON.stringify({ version: 1, roles: { librarian } }));
   const external = JSON.stringify({
     version: 1,
-    roles: { librarian, explorer: { overrides: deny } },
+    roles: { librarian, oracle: { overrides: deny } },
   });
   const write = fs.writeFileSync.bind(fs);
   vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data, options) => {
@@ -432,7 +431,7 @@ it.each([
   const state = store.refresh();
 
   expect(fs.readFileSync(store.paths.project, 'utf8')).toBe(content);
-  expect(state.effective.explorer?.overrides).toEqual(deny);
+  expect(state.effective.oracle?.overrides).toEqual(deny);
   expect(() =>
     store.save('project', 'worker', allow, state.project.revision),
   ).toThrow(/number/);
@@ -450,7 +449,7 @@ it('saves without transferring permissions when different number spellings would
     version: 1,
     metadata: [0.1, 4.2, 1000, '1e400'],
     roles: {
-      explorer: { overrides: deny },
+      oracle: { overrides: deny },
       librarian: { overrides: allow },
       worker: { overrides: allow },
     },

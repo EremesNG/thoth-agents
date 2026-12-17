@@ -1,32 +1,45 @@
 export const RETIRED_RESEARCH_ROLE = 'librarian';
-export const RETIRED_RESEARCH_ROLE_WARNING =
-  'Ignored retired role librarian: librarian was merged into explorer.';
+export const RETIRED_ROLES = [
+  RETIRED_RESEARCH_ROLE,
+  'explorer',
+  'designer',
+] as const;
+export type RetiredRole = (typeof RETIRED_ROLES)[number];
+export const RETIRED_ROLE_WARNING_PREFIX = 'Ignored retired role ';
 
-export function hasRetiredResearchRole(
-  value: unknown,
-): value is Record<string, unknown> {
-  return (
-    value !== null &&
-    typeof value === 'object' &&
-    Object.hasOwn(value, RETIRED_RESEARCH_ROLE)
+export function isRetiredRole(role: string): role is RetiredRole {
+  return RETIRED_ROLES.some((candidate) => role === candidate);
+}
+
+export function retiredRoleWarning(role: RetiredRole): string {
+  return `${RETIRED_ROLE_WARNING_PREFIX}${role}: settings are inactive and not transferred.`;
+}
+
+export function retiredRolesIn(value: unknown): RetiredRole[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  return RETIRED_ROLES.filter((role) => Object.hasOwn(value, role));
+}
+
+export function omitRetiredRoles(value: unknown): unknown {
+  if (!retiredRolesIn(value).length) return value;
+  return Object.fromEntries(
+    Object.entries(value as object).filter(([role]) => !isRetiredRole(role)),
   );
 }
 
-export function omitRetiredResearchRole(value: unknown): unknown {
-  if (!hasRetiredResearchRole(value)) return value;
-  const { [RETIRED_RESEARCH_ROLE]: _, ...active } = value;
-  return active;
-}
-
-export function configHasRetiredResearchRole(
+export function configRetiredRoles(
   config: Record<string, unknown> | null | undefined,
-): boolean {
+): RetiredRole[] {
   const fallback = config?.fallback;
   return [
-    config?.agents,
-    config?.manualPlan,
-    fallback && typeof fallback === 'object' && 'chains' in fallback
-      ? fallback.chains
-      : undefined,
-  ].some(hasRetiredResearchRole);
+    ...new Set(
+      [
+        config?.agents,
+        config?.manualPlan,
+        fallback && typeof fallback === 'object' && 'chains' in fallback
+          ? fallback.chains
+          : undefined,
+      ].flatMap(retiredRolesIn),
+    ),
+  ];
 }

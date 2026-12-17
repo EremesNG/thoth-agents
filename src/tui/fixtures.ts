@@ -8,7 +8,7 @@ export function makeState(overrides: Partial<ProfileState> = {}): ProfileState {
         name: 'fast',
         source: 'global',
         shadowed: true,
-        profile: { agents: { explorer: { model: 'openai/gpt-5-mini' } } },
+        profile: { agents: { oracle: { model: 'openai/gpt-5-mini' } } },
         revision: 'g1',
       },
       {
@@ -31,9 +31,9 @@ export function makeState(overrides: Partial<ProfileState> = {}): ProfileState {
       },
     ],
     defaultProfile: {
-      agents: { designer: { model: 'openai/gpt-5-mini', variant: 'low' } },
+      agents: { worker: { model: 'openai/gpt-5-mini', variant: 'low' } },
     },
-    roles: ['orchestrator', 'explorer', 'oracle', 'designer', 'worker'],
+    roles: ['orchestrator', 'oracle', 'worker'],
     selections: { global: 'deep', project: 'fast' },
     effective: {
       name: 'fast',

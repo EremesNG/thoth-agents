@@ -16,9 +16,7 @@ describe('Codex path resolution', () => {
       join('/custom/.codex', 'AGENTS.md'),
     );
     expect(targets.roleAgentPaths.map((target) => target.role)).toEqual([
-      'explorer',
       'oracle',
-      'designer',
       'worker',
     ]);
     expect(targets.roleAgentPaths.map((target) => target.path)).not.toContain(
@@ -39,7 +37,7 @@ describe('Codex path resolution', () => {
     });
 
     expect(targets.roleAgentPaths[0].path).toBe(
-      join('/repo', '.codex', 'agents', 'thoth-agents-explorer.toml'),
+      join('/repo', '.codex', 'agents', 'thoth-agents-oracle.toml'),
     );
     expect(targets.managedModelsPath).toBe(
       join(

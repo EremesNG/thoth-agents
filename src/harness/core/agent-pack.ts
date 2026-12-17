@@ -1,4 +1,8 @@
 import {
+  ALL_AGENT_NAMES,
+  type BuiltinAgentName,
+} from '../../config/role-names';
+import {
   getSpecialistResultFields,
   SPECIALIST_RESULT_CONTRACT,
 } from './result-contract';
@@ -15,12 +19,7 @@ export {
   SPECIALIST_RESULT_CONTRACT,
 } from './result-contract';
 
-export type AgentRoleName =
-  | 'orchestrator'
-  | 'explorer'
-  | 'oracle'
-  | 'designer'
-  | 'worker';
+export type AgentRoleName = BuiltinAgentName;
 
 export type AgentMutationMode = 'adaptive-root' | 'read-only' | 'write-capable';
 
@@ -67,7 +66,7 @@ export interface SpecialistDecision {
   rejectWhen: string;
 }
 
-export type ImplementationOwner = 'orchestrator' | 'designer' | 'worker';
+export type ImplementationOwner = 'orchestrator' | 'worker';
 
 export interface ImplementationOwnershipPolicy {
   eligibleOwners: ImplementationOwner[];
@@ -91,13 +90,7 @@ export interface AgentPackContract {
   verificationProtocol: string[];
 }
 
-export const AGENT_ROLE_NAMES = [
-  'orchestrator',
-  'explorer',
-  'oracle',
-  'designer',
-  'worker',
-] as const satisfies readonly AgentRoleName[];
+export const AGENT_ROLE_NAMES = ALL_AGENT_NAMES;
 
 export const AGENT_ROLES = [
   {
@@ -134,27 +127,6 @@ export const AGENT_ROLES = [
     ],
   },
   {
-    name: 'explorer',
-    mode: 'read-only',
-    dispatch: 'task',
-    canMutateWorkspace: false,
-    scope: 'repository discovery and external research',
-    responsibility:
-      'Resolve uncertain local or external facts with distilled evidence.',
-    useWhen: [
-      'Assigned web or external research and dependency/vendor code discovery; read-heavy discovery of repository source, flow, ownership or behavior.',
-    ],
-    doNotUseWhen: ['Not for implementation, edits or quick local lookups.'],
-    escalateWhen: [
-      'Report contradictory or insufficient evidence or mutation scope to root.',
-    ],
-    toolGovernance: [
-      'uses read-only repository and research tools',
-      'does not mutate files or delegate further',
-    ],
-    verification: ['reports inspected sources, confidence, and remaining gaps'],
-  },
-  {
     name: 'oracle',
     mode: 'read-only',
     dispatch: 'task',
@@ -173,54 +145,34 @@ export const AGENT_ROLES = [
     verification: ['separates observations, risks, and recommendations'],
   },
   {
-    name: 'designer',
-    mode: 'write-capable',
-    dispatch: 'task',
-    canMutateWorkspace: true,
-    scope:
-      'visual quality, creative implementation across media, and verification',
-    responsibility:
-      'Own implementation when its decisive difficulty is producing or judging visual quality, in any creative medium.',
-    useWhen: [
-      'The decisive difficulty is producing or judging visual quality: user-facing UI/UX (web/mobile/desktop, TUI/CLI), interaction state (drag ordering, snapping, on-screen clamping, visual feedback), accessibility, motion, visual style/layouts, input/camera/game feel, levels/maps, 3D scenes/assets, audio, characters, branding, interface copy, narrative.',
-    ],
-    doNotUseWhen: [
-      'The decisive difficulty is logic or correctness, including authoritative rules.',
-    ],
-    escalateWhen: [
-      'Return work whose decisive difficulty is engineering correctness (e.g. coupled contracts, migrations, high-risk engineering) to root for Worker.',
-    ],
-    toolGovernance: [
-      'may edit assigned presentation and creative work across media',
-      'owns visual and creative QA, including screenshots',
-      'does not delegate further',
-    ],
-    verification: ['includes visual and creative verification when applicable'],
-  },
-  {
     name: 'worker',
     mode: 'write-capable',
     dispatch: 'task',
     canMutateWorkspace: true,
-    scope:
-      'bounded engineering for logic or correctness: implementation and verification',
+    scope: 'bounded research, design, implementation, testing and verification',
     responsibility:
-      'Own bounded engineering when logic or correctness is decisive (business logic, backend, systems, mechanic scripts, calculations, AI). Use full local context for exact low-risk edits through correctness-critical work (multi-file, edge-case-heavy, migration, concurrency, shared-contract, or high-risk).',
+      'Own a bounded outcome across discovery, evidence, visual quality and engineering correctness. Use the relevant skills and verify the result.',
     useWhen: [
-      'Known bounded engineering of any size when the decisive difficulty is logic or correctness, even in UI code: authoritative domain/game rules, validation, allowed ranges, data/state, persistence, network/build; correctness-critical too.',
+      'Assigned web or external research and dependency/vendor code discovery; read-heavy repository source, flow, ownership or behavior.',
+      'Producing or judging visual quality: user-facing UI/UX, drag ordering, on-screen clamping, game feel, TUI/CLI layouts, motion, 3D scenes/assets, audio, copy and narrative.',
+      'Known bounded engineering of any size, even in UI code: authoritative rules, allowed ranges, business logic, backend, systems, mechanic scripts, calculations, AI. Low-risk edits through correctness-critical work (multi-file, edge-case-heavy, migration, concurrency, shared-contract, high-risk).',
     ],
     doNotUseWhen: [
-      'The decisive difficulty is producing or judging visual quality. Not for reviewed commits or user-retained root work.',
+      'Not for independent review, reviewed commits or user-retained root work.',
     ],
     escalateWhen: [
-      'Return work whose decisive difficulty is visual quality to root for Designer; return product or architecture choices to root.',
+      'Return product or architecture choices, missing evidence and scope conflicts to root.',
     ],
     toolGovernance: [
+      'research-only assignments never mutate the workspace',
+      'owns visual quality and creative verification when applicable',
       'may edit implementation and tests within the assigned surface',
       'validates shared behavior against related code and call sites',
       'does not delegate further',
     ],
-    verification: ['reports focused checks and relevant edge-case evidence'],
+    verification: [
+      'reports sources, gaps, focused checks, visual QA and relevant edge-case evidence',
+    ],
   },
 ] as const satisfies readonly AgentRoleContract[];
 
@@ -237,7 +189,7 @@ export const USER_OWNERSHIP_DIRECTION_RULE =
   'Honor explicit delegation requests. User-directed direct work/no delegation wins.';
 
 const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
-  eligibleOwners: ['orchestrator', 'designer', 'worker'],
+  eligibleOwners: ['orchestrator', 'worker'],
   workflowIndependent: true,
   delegationPosture: 'offered',
   rootIdentity: 'Root: own intent, decisions, acceptance and synthesis.',
@@ -251,7 +203,7 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   ],
   directWork: DELEGATION_COST_RULE,
   writerRouting: [
-    'Find unknown causes first; if delegating, route by decisive difficulty, not symptom/file.',
+    'Find unknown causes first. Delegate bounded outcomes to Worker with relevant skills; specify read-only research or authorized writes. Oracle is never a fallback writer.',
     'Mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent.',
     'User/root spec owns system/game rules & balance.',
     COHESIVE_WORK_RULE,
@@ -298,28 +250,16 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
   },
   specialistDirectory: [
     {
-      role: 'explorer',
-      selectWhen:
-        'External research, dependency/vendor or read-heavy repo discovery.',
-      rejectWhen: 'Quick local lookups or edits.',
-    },
-    {
       role: 'oracle',
       selectWhen:
         'Gates, persistent bugs, architecture/security, conflicting evidence.',
       rejectWhen: 'Implementation or self-review.',
     },
     {
-      role: 'designer',
-      selectWhen:
-        'Produce/judge visual quality: UI/UX (drag ordering, on-screen clamping), interaction/game feel, motion, 3D scenes/assets, levels, any creative medium.',
-      rejectWhen: 'Decisive logic/correctness.',
-    },
-    {
       role: 'worker',
       selectWhen:
-        'Bounded logic/correctness, even in UI code: authoritative rules, allowed ranges.',
-      rejectWhen: 'Decisive visual quality.',
+        'Bounded discovery, research, design, visual quality, logic, implementation and tests.',
+      rejectWhen: 'Independent gate judgment.',
     },
   ],
   rules: [
@@ -382,9 +322,7 @@ const WRITER_RETURN_FIELDS = [
 
 export const AGENT_RETURN_CONTRACT = {
   orchestrator: HANDOFF_RETURN_FIELDS,
-  explorer: DISCOVERY_RETURN_FIELDS,
   oracle: [...DISCOVERY_RETURN_FIELDS, 'nextAction?'],
-  designer: WRITER_RETURN_FIELDS,
   worker: WRITER_RETURN_FIELDS,
 } as const satisfies Record<AgentRoleName, readonly string[]>;
 
@@ -461,9 +399,7 @@ export function renderSpecialistResultContract(
     'Omit empty ?; absent≠safe/none: not supplied. Note unknowns/unrun checks';
   const markdown = `${role === 'oracle' ? 'Markdown; no approval' : 'Markdown'}: ${AGENT_RETURN_CONTRACT[role].join(', ')}. ${optionality}`;
   if (role !== 'oracle') {
-    return role === 'worker' || role === 'designer'
-      ? `${markdown}. List changes by file. Give each check’s command or method (including visual/manual) and result; give reasons for skipped checks.`
-      : markdown;
+    return `${markdown}. List changes by file. Give each check’s command or method (including visual/manual) and result; give reasons for skipped checks.`;
   }
   const contract = SPECIALIST_RESULT_CONTRACT;
   const properties: Record<string, ResultFieldSchema> = {

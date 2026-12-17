@@ -1,15 +1,10 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { SUBAGENT_NAMES } from '../config/role-names';
 
 export type CodexInstallScope = 'project' | 'user';
-export type CodexRoleName = 'explorer' | 'oracle' | 'designer' | 'worker';
-
-export const CODEX_ROLE_NAMES = [
-  'explorer',
-  'oracle',
-  'designer',
-  'worker',
-] as const satisfies readonly CodexRoleName[];
+export const CODEX_ROLE_NAMES = SUBAGENT_NAMES;
+export type CodexRoleName = (typeof CODEX_ROLE_NAMES)[number];
 
 export interface CodexTargetResolverOptions {
   scope: CodexInstallScope;

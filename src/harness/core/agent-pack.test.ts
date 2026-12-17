@@ -18,15 +18,16 @@ describe('agent-pack contract', () => {
     );
   });
 
-  test('exposes the five-role adaptive roster', () => {
+  test('exposes the three-role adaptive roster', () => {
     expect(getAgentPackContract().roles.map(({ name }) => name)).toEqual([
       'orchestrator',
-      'explorer',
       'oracle',
-      'designer',
       'worker',
     ]);
-    expect(AGENT_ROLE_NAMES).toHaveLength(5);
+    expect(AGENT_ROLE_NAMES).toHaveLength(3);
+    expect(getAgentRole('worker').scope).toMatch(
+      /research.*design.*implementation.*test/i,
+    );
   });
 
   test('models every specialist dispatch as a native task', () => {
@@ -49,7 +50,7 @@ describe('agent-pack contract', () => {
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
     expect(ownership).toMatchObject({
-      eligibleOwners: ['orchestrator', 'designer', 'worker'],
+      eligibleOwners: ['orchestrator', 'worker'],
       workflowIndependent: true,
       delegationPosture: 'offered',
     });
@@ -95,14 +96,14 @@ describe('agent-pack contract', () => {
     );
   });
 
-  test('preserves Worker engineering depth and Designer visual QA', () => {
+  test('preserves Worker engineering depth and visual QA', () => {
     const worker = getAgentRole('worker');
     const contract = JSON.stringify(worker);
     expect(contract).not.toContain('regardless of complexity');
     expect(worker.useWhen.join(' ')).toContain(
       'Known bounded engineering of any size',
     );
-    expect(worker.responsibility).toMatch(
+    expect(contract).toMatch(
       /multi-file.*edge-case-heavy.*migration.*concurrency.*shared-contract.*high-risk/i,
     );
     expect(contract).not.toContain('narrow known low-risk edits');
@@ -110,10 +111,8 @@ describe('agent-pack contract', () => {
     expect(contract).toContain(
       'business logic, backend, systems, mechanic scripts, calculations, AI',
     );
-    const designer = getAgentRole('designer');
-    expect(designer.scope).toMatch(/visual quality.*implementation/i);
-    expect(designer.toolGovernance.join(' ')).toContain(
-      'visual and creative QA',
+    expect(worker.toolGovernance.join(' ')).toContain(
+      'visual quality and creative verification',
     );
     expect(getAgentPackContract().verificationProtocol.join(' ')).toContain(
       'Visual and creative output',
@@ -122,18 +121,14 @@ describe('agent-pack contract', () => {
 
   test('keeps one writer and read-only judgment boundaries', () => {
     expect(getAgentPackContract().orchestrationPolicy.singleWriter).toBe(true);
-    for (const name of ['explorer', 'oracle'] as const) {
-      expect(getAgentRole(name)).toMatchObject({
-        mode: 'read-only',
-        canMutateWorkspace: false,
-      });
-    }
-    for (const name of ['designer', 'worker'] as const) {
-      expect(getAgentRole(name)).toMatchObject({
-        mode: 'write-capable',
-        canMutateWorkspace: true,
-      });
-    }
+    expect(getAgentRole('oracle')).toMatchObject({
+      mode: 'read-only',
+      canMutateWorkspace: false,
+    });
+    expect(getAgentRole('worker')).toMatchObject({
+      mode: 'write-capable',
+      canMutateWorkspace: true,
+    });
   });
 
   test('preserves fresh specialist and fresh Oracle lifecycle policy', () => {
@@ -160,17 +155,8 @@ describe('agent-pack contract', () => {
       expect(serialized).not.toContain(forbidden);
   });
 
-  test('defines evidence-only discovery returns and preserves judgment and writer handoffs', () => {
+  test('preserves judgment and writer handoffs', () => {
     const contract = getAgentPackContract().returnContract;
-    for (const role of ['explorer'] as const) {
-      expect(contract[role]).toEqual([
-        'conclusion',
-        'evidence',
-        'verification?',
-        'risks?',
-        'openQuestions?',
-      ]);
-    }
     expect(contract.oracle).toEqual([
       'conclusion',
       'evidence',
@@ -179,28 +165,24 @@ describe('agent-pack contract', () => {
       'openQuestions?',
       'nextAction?',
     ]);
-    for (const role of ['designer', 'worker'] as const) {
-      expect(contract[role]).toEqual([
-        'conclusion',
-        'changedFiles?',
-        'verification?',
-        'evidence?',
-        'risks?',
-        'openQuestions?',
-        'nextAction?',
-      ]);
-    }
+    expect(contract.worker).toEqual([
+      'conclusion',
+      'changedFiles?',
+      'verification?',
+      'evidence?',
+      'risks?',
+      'openQuestions?',
+      'nextAction?',
+    ]);
     const anotherContract = getAgentPackContract().returnContract;
     for (const role of AGENT_ROLE_NAMES) {
       expect(contract[role]).not.toBe(anotherContract[role]);
     }
   });
   test('keeps all role renderers loadable without non-gate envelope schemas', () => {
-    for (const role of ['explorer', 'designer', 'worker'] as const) {
-      expect(renderSpecialistResultContract(role)).toBe(
-        `Markdown: ${getAgentPackContract().returnContract[role].join(', ')}. Omit empty ?; absent≠safe/none: not supplied. Note unknowns/unrun checks${role === 'worker' || role === 'designer' ? '. List changes by file. Give each check’s command or method (including visual/manual) and result; give reasons for skipped checks.' : ''}`,
-      );
-    }
+    expect(renderSpecialistResultContract('worker')).toBe(
+      `Markdown: ${getAgentPackContract().returnContract.worker.join(', ')}. Omit empty ?; absent≠safe/none: not supplied. Note unknowns/unrun checks. List changes by file. Give each check’s command or method (including visual/manual) and result; give reasons for skipped checks.`,
+    );
     expect(renderSpecialistResultContract('oracle')).toContain(
       'plan-review: OKAY|REJECT',
     );

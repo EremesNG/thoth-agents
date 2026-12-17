@@ -1,13 +1,8 @@
 /** Portable server/TUI contract. No server, filesystem or profile-core runtime imports. */
 import { z } from 'zod';
+import { ALL_AGENT_NAMES } from '../config/role-names.js';
 
-export const ProfileRoleSchema = z.enum([
-  'orchestrator',
-  'explorer',
-  'oracle',
-  'designer',
-  'worker',
-]);
+export const ProfileRoleSchema = z.enum(ALL_AGENT_NAMES);
 export const ProfileScopeSchema = z.enum(['global', 'project']);
 export const SelectionScopeSchema = z.enum([
   'session',

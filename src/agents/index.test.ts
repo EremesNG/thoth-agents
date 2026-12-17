@@ -9,16 +9,10 @@ type PermissionRecord = Exclude<
   'allow' | 'ask' | 'deny'
 >;
 
-const ROLE_NAMES = [
-  'orchestrator',
-  'explorer',
-  'oracle',
-  'designer',
-  'worker',
-] as const;
+const ROLE_NAMES = ['orchestrator', 'oracle', 'worker'] as const;
 
-const READ_ONLY_ROLES = ['explorer', 'oracle'] as const;
-const WRITER_ROLES = ['designer', 'worker'] as const;
+const READ_ONLY_ROLES = ['oracle'] as const;
+const WRITER_ROLES = ['worker'] as const;
 
 function getAgent(name: string, config?: PluginConfig) {
   return createAgents(config).find((agent) => agent.name === name);
@@ -32,7 +26,7 @@ function permission(name: string, config?: PluginConfig): PermissionRecord {
 }
 
 describe('OpenCode v0.3 agent roster', () => {
-  test('creates the five-role adaptive roster', () => {
+  test('creates the three-role adaptive roster', () => {
     expect(createAgents().map((agent) => agent.name)).toEqual(ROLE_NAMES);
     expect(SUBAGENT_NAMES).toEqual(ROLE_NAMES.slice(1));
   });
@@ -47,7 +41,10 @@ describe('OpenCode v0.3 agent roster', () => {
     }
     expect(isSubagent('orchestrator')).toBe(false);
     expect(isSubagent('fixer')).toBe(false);
-    expect(isSubagent('explore')).toBe(false);
+    for (const role of ['explore', 'explorer', 'designer', 'librarian']) {
+      expect(isSubagent(role)).toBe(false);
+      expect(configs).not.toHaveProperty(role);
+    }
   });
 
   test('gives the adaptive root direct-work and delegation permissions', () => {
@@ -88,9 +85,7 @@ describe('OpenCode v0.3 defaults', () => {
   test('preserves the established specialist and root defaults', () => {
     expect(getAgentConfigs()).toMatchObject({
       orchestrator: { model: 'openai/gpt-6.2-sol', variant: 'high' },
-      explorer: { model: 'openai/gpt-6-luna', variant: 'max' },
       oracle: { model: 'openai/gpt-6.2-sol', variant: 'xhigh' },
-      designer: { model: 'openai/gpt-6-luna', variant: 'max' },
       worker: { model: 'openai/gpt-6-luna', variant: 'max' },
     });
   });
@@ -214,7 +209,9 @@ describe('OpenCode v0.3 prompt boundaries', () => {
         expect(length, agent.name).toBeLessThanOrEqual(rootCap);
       } else {
         // Configured OpenCode prompts include the model profile and shared specialist rules.
-        expect(length, agent.name).toBeLessThan(5_550);
+        expect(length, agent.name).toBeLessThan(
+          agent.name === 'worker' ? 6_250 : 5_550,
+        );
       }
     }
   });

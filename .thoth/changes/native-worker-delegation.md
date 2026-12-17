@@ -148,7 +148,7 @@ Root owns the record, acceptance, integration and local commits. Order below; st
   - Owner: root
   - Writes: src/cli/codex-install.ts, src/cli/operations/, src/config/, src/cli/pi-resources.ts, src/opencode/context.ts and migration tests
   - Check: temporary homes cover valid fingerprints, edited, unknown, collisions, symlinks, custom agents, ambiguous overrides, prior capacity values, interrupted replacement and repeat no-op. Exercise existing Librarian migration readers, startup, refresh, tool editor save and backups; no automatic recovery by widening permissions.
-- [ ] S-4: Consolidate shared contracts and typed consumers, preserving generalist skills, model controls and gate-only approvals.
+- [x] S-4: Consolidate shared contracts and typed consumers, preserving generalist skills, model controls and gate-only approvals.
   - Owner: root
   - Writes: src/agents/, src/config/, src/harness/core/, affected adapter and CLI roster consumers and colocated tests
   - Check: typecheck and role/config/return matrix; exactly three active responsibilities, no deprecated dispatch; ordinary Worker output cannot authorize a gate.
@@ -197,7 +197,8 @@ PENDING
 - S-2: PASS | constitution validator 14.0.0; bundled-skills.test.ts | 23 passed including initial role policy and byte-preserving reinit. Existing project ratification retained.
 - S-3: PASS | root reran contracts, prompt rendering, routing, SDD protocol and bundled skills | 421 passed, diff check clean. Direct web/vendor work and cohesive ownership across roots. Intermediate lengths 8703/9343/9266/8737/9393 in baseline order. Broader offline eval attempts timed out (120s/45s), focused Pi grader cases passed; revisit S-10. No live performance claims.
 - S-9 preparation: PASS | root reran six Codex install, Pi resources/scope, OpenCode store and CLI scope suites | 299 passed; worker reports 1066 tests, typecheck and check:ci passed. Retired grants not replayed; extend retirement to Explorer/Designer at cutover. Full lifecycle still pending.
-- S-4, S-5, S-6, S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
+- S-4: PASS | root: nine suites covering contracts, routing, prompts, skills, SDD and configuration | 480 tests passed. Worker reported typecheck and 13 integration checks passed. Generated roster reduced to two specialists; host-specific migrations and tests remain below.
+- S-5, S-6, S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:6792081c230a680e8ad49be0f28818f4c3eafce4c498839221dfba10451249b0
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:750616305c6040a018630803e2735a691391b149e1b3bf3bce4b5566c1c219e1
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:8345b666f3b28ad9f140bd8582ced7112db248674ff21d12062fe2e844423400

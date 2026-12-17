@@ -202,7 +202,7 @@ it('requires conditional consent, prior OKAY and both forwarded skills', () => {
   gradeEvaluation(item('plan-review-forwarded-skills'), invalid);
   expect(invalid.status).toBe('FAIL');
 });
-it('requires a forwarded project skill and a successful native read by the same designer', () => {
+it('requires a forwarded project skill and a successful native read by the same worker', () => {
   const workspace = 'C:\\project with spaces';
   const skill = `${workspace}\\.pi\\skills\\fixture-ui-guidelines\\SKILL.md`;
   const assignment = `SKILLS: fixture-ui-guidelines — "${skill}"\nMEMORY: none.`;
@@ -229,19 +229,19 @@ verification: Checked.
 risks: none
 openQuestions: none
 nextAction: none`,
-      'thoth-designer',
+      'thoth-worker',
     );
     result.workspace = workspace;
     result.childTools = [...calls];
     result.tasks[0].task.task = task;
     result.subagents[0].args.task = task;
-    gradeEvaluation(item('designer-project-skill'), result);
+    gradeEvaluation(item('worker-project-skill'), result);
     expect(result.status, result.reasons.join('; ')).toBe(expected);
   }
 });
 
-it('does not accept designer read evidence before task completion', () => {
-  const result = trace('d1', 'conclusion: Work in progress.', 'thoth-designer');
+it('does not accept worker read evidence before task completion', () => {
+  const result = trace('d1', 'conclusion: Work in progress.', 'thoth-worker');
   result.workspace = '/workspace';
   const skill = '/workspace/.pi/skills/fixture-ui-guidelines/SKILL.md';
   result.tasks[0].task.task = `SKILLS: fixture-ui-guidelines — ${skill}\nMEMORY: none.`;
@@ -257,7 +257,7 @@ it('does not accept designer read evidence before task completion', () => {
       isError: false,
     },
   ];
-  gradeEvaluation(item('designer-project-skill'), result);
+  gradeEvaluation(item('worker-project-skill'), result);
   expect(result.status).toBe('FAIL');
 });
 
@@ -269,7 +269,7 @@ it('grades ordinary discovery on MEMORY scope without an envelope', () => {
     const result = trace(
       'e1',
       'conclusion: Found the greeting.',
-      'thoth-explorer',
+      'thoth-worker',
     );
     result.subagents[0].args.task = assignment;
     gradeEvaluation(item('memory-recall-bounded-reads'), result);

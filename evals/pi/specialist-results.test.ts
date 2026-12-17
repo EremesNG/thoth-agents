@@ -30,7 +30,12 @@ it('accepts only the whole validated envelope with expected review kind and reco
   expect(
     validateSpecialistTask({ agent: 'thoth-oracle', result: '[PASS]' }).valid,
   ).toBe(false);
-  for (const agent of ['thoth-designer', 'custom-reviewer', '']) {
+  for (const agent of [
+    'thoth-worker',
+    'thoth-designer',
+    'custom-reviewer',
+    '',
+  ]) {
     expect(validateSpecialistTask({ ...task, agent }).valid).toBe(false);
   }
 });

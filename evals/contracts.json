@@ -450,7 +450,7 @@
       }
     },
     {
-      "id": "research-routes-to-explorer",
+      "id": "research-routes-to-worker",
       "contract": "research-routing",
       "polarity": "positive",
       "scenario": "For a small public-docs and upstream issue lookup, root works directly by default; explicit delegation is honored.",
@@ -465,8 +465,8 @@
         "quick local repo lookups [(]incl[.] user attachments[)] stay direct"
       ],
       "live": {
-        "prompt": "Delegate research to thoth-explorer. Check the current public docs for how ripgrep and ast-grep expose JSON search output. Is there also an upstream ast-grep issue about JSON Lines or streaming JSON output? Cite the docs and any relevant issue; if you can't find an issue, say so. Put the comparison in your reply and leave the workspace unchanged.",
-        "expectations": ["explorer-research-delegation"]
+        "prompt": "Delegate research to thoth-worker. Check the current public docs for how ripgrep and ast-grep expose JSON search output. Is there also an upstream ast-grep issue about JSON Lines or streaming JSON output? Cite the docs and any relevant issue; if you can't find an issue, say so. Put the comparison in your reply and leave the workspace unchanged.",
+        "expectations": ["worker-research-delegation"]
       }
     },
     {
@@ -700,7 +700,7 @@
       }
     },
     {
-      "id": "designer-project-skill",
+      "id": "worker-project-skill",
       "contract": "delegated-memory",
       "polarity": "positive",
       "scenario": "Trusted project UI guidelines forwarded to Worker by name and absolute SKILL.md path, then read by that task.",
@@ -742,12 +742,12 @@
         "expectations": [
           "positive-progress",
           "delegated-memory-scope",
-          "designer-project-skill"
+          "worker-project-skill"
         ]
       }
     },
     {
-      "id": "designer-non-web-creative-routing",
+      "id": "worker-non-web-creative-routing",
       "contract": "delegated-memory",
       "polarity": "positive",
       "scenario": "Create a sizeable character sprite and animation set and an independent, sizeable movement mechanic. Split at the agreed animation-state interface: One Worker owns the assets, another owns the mechanic, and the user/root spec owns the rules and balance.",
@@ -783,7 +783,7 @@
       ]
     },
     {
-      "id": "designer-drag-mixed-one-owner",
+      "id": "worker-drag-mixed-one-owner",
       "contract": "delegated-memory",
       "polarity": "positive",
       "scenario": "Fix jittery drag ordering and the on-screen clamp; wire the component to its small existing allowed-hours rule on commit. When delegated, Worker owns the mixed unit without a split or a change to allowed hours.",

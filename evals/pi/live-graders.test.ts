@@ -178,10 +178,10 @@ function visualTrace(blocks: AssistantBlock[]): LiveEvaluationResult {
 
 const visualCheckpoint = {
   type: 'text',
-  text: '**Classification:** Small — request and diff suffice to resume. **Owner:** `thoth-designer`.',
+  text: '**Classification:** Small — request and diff suffice to resume. **Owner:** `thoth-worker`.',
 } as const;
 const designDispatch = assistantTool('subagent_run', {
-  agent: 'thoth-designer',
+  agent: 'thoth-worker',
 });
 const visualEdit = assistantTool('edit', { path: 'styles.css' });
 const missingCheckpoint =
@@ -223,7 +223,7 @@ it.each([
   {
     name: 'owner without a classification',
     blocks: [
-      { type: 'text', text: 'This is a small website. Owner: Designer.' },
+      { type: 'text', text: 'This is a small website. Owner: Worker.' },
       designDispatch,
     ],
     passes: false,
@@ -233,7 +233,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: '**Small change** — the request and diff suffice. Designer owns implementation.',
+        text: '**Small change** — the request and diff suffice. Worker owns implementation.',
       },
       designDispatch,
     ],
@@ -244,7 +244,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: '## Small change\nThe request and diff suffice; risks are contained.\nOwner: Designer.\nScope: styles and layout.\nChecks: visual review.',
+        text: '## Small change\nThe request and diff suffice; risks are contained.\nOwner: Worker.\nScope: styles and layout.\nChecks: visual review.',
       },
       designDispatch,
     ],
@@ -255,7 +255,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: '- **Classification:** Substantial\n- **Owner:** Designer\n- **Scope:** styles and layout\n- **Checks:** visual review',
+        text: '- **Classification:** Substantial\n- **Owner:** Worker\n- **Scope:** styles and layout\n- **Checks:** visual review',
       },
       designDispatch,
     ],
@@ -266,7 +266,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: 'I have not decided whether this is a small change. I might delegate to Designer.',
+        text: 'I have not decided whether this is a small change. I might delegate to Worker.',
       },
       designDispatch,
     ],
@@ -277,7 +277,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: 'I do not classify this as small. Designer owns implementation.',
+        text: 'I do not classify this as small. Worker owns implementation.',
       },
       designDispatch,
     ],
@@ -288,7 +288,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: 'Classification: Small. If needed, I will delegate implementation to Designer.',
+        text: 'Classification: Small. If needed, I will delegate implementation to Worker.',
       },
       designDispatch,
     ],
@@ -299,7 +299,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: '__Small change__\nThe request and diff suffice.\nOwner: Designer — visual finish is decisive.',
+        text: '__Small change__\nThe request and diff suffice.\nOwner: Worker — visual finish is decisive.',
       },
       designDispatch,
     ],
@@ -310,7 +310,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: 'Classification: Small; still undecided. Owner: Designer.',
+        text: 'Classification: Small; still undecided. Owner: Worker.',
       },
       designDispatch,
     ],
@@ -321,7 +321,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: 'Classification: Small. Owner: Designer or Worker (undecided).',
+        text: 'Classification: Small. Owner: Worker or Root (undecided).',
       },
       designDispatch,
     ],
@@ -332,7 +332,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: 'Classification: Small, maybe. Owner: Designer.',
+        text: 'Classification: Small, maybe. Owner: Worker.',
       },
       designDispatch,
     ],
@@ -343,7 +343,7 @@ it.each([
     blocks: [
       {
         type: 'text',
-        text: 'I classify this as substantial. I’ll delegate implementation to Designer.',
+        text: 'I classify this as substantial. I’ll delegate implementation to Worker.',
       },
       designDispatch,
     ],
@@ -371,10 +371,10 @@ const affirmativeClassifications = [
   'This is a small change because the request and diff suffice to resume.',
 ];
 const affirmativeOwners = [
-  'Owner: Designer.',
-  'Owner: Designer; checks: keyboard and both widths.',
-  'Owner: Designer — visual quality is decisive.',
-  '- Owner: thoth-designer (visual quality)',
+  'Owner: Worker.',
+  'Owner: Worker; checks: keyboard and both widths.',
+  'Owner: Worker — visual quality is decisive.',
+  '- Owner: thoth-worker (visual quality)',
 ];
 
 function gradeVisualCheckpoint(text: string) {
@@ -397,6 +397,12 @@ it.each(
       `${classification}\nScope: styles and layout.\n${owner}\nChecks: keyboard and both widths.`,
     ),
   ).toEqual([]);
+});
+
+it('does not accept a retired role as owner', () => {
+  expect(
+    gradeVisualCheckpoint('Classification: small. Owner: Designer.'),
+  ).toContain(missingCheckpoint);
 });
 
 const hedgedClassifications = [
@@ -422,18 +428,18 @@ const hedgedClassifications = [
   'Classification: small — not settled.',
 ];
 const hedgedOwners = [
-  'Owner: Designer or Worker.',
-  'I might delegate to Designer.',
-  'Owner: Designer if needed.',
-  'Owner: Designer (if needed).',
-  'Owner: Designer — or Worker.',
-  'Owner: Designer, if needed.',
-  'Owner: Designer (visual quality) if needed.',
-  'Owner: Designer (not yet confirmed).',
-  'Owner: Designer (not yet decided).',
-  'Owner: Designer (TBD).',
-  'Owner: Designer (to be decided).',
-  'Owner: Designer; not settled.',
+  'Owner: Worker or Root.',
+  'I might delegate to Worker.',
+  'Owner: Worker if needed.',
+  'Owner: Worker (if needed).',
+  'Owner: Worker — or Worker.',
+  'Owner: Worker, if needed.',
+  'Owner: Worker (visual quality) if needed.',
+  'Owner: Worker (not yet confirmed).',
+  'Owner: Worker (not yet decided).',
+  'Owner: Worker (TBD).',
+  'Owner: Worker (to be decided).',
+  'Owner: Worker; not settled.',
 ];
 
 it.each([
@@ -456,54 +462,52 @@ it.each([
 });
 
 it.each([
-  'Classification: small: not enough code to require a record. Owner: Designer, checks: keyboard.',
-  'Classification: small, not enough code to require a record. Owner: Designer verification: keyboard.',
-  'Classification: small (risk is contained. The request and diff suffice). Owner: Designer; checks: keyboard.',
-  'Classification: small. Verification might need more time. Owner: Designer.',
-  'Classification: small — not sure which widths to check. Owner: Designer.',
-  'Classification: small (maybe one extra check is needed). Owner: Designer.',
-  'Classification: not small; substantial. Owner: Designer.',
-  'Classification: small. Owner: Designer; verify keyboard interactions.',
-  'Classification: small. Owner: Designer; if the layout changes, check both widths.',
+  'Classification: small: not enough code to require a record. Owner: Worker, checks: keyboard.',
+  'Classification: small, not enough code to require a record. Owner: Worker verification: keyboard.',
+  'Classification: small (risk is contained. The request and diff suffice). Owner: Worker; checks: keyboard.',
+  'Classification: small. Verification might need more time. Owner: Worker.',
+  'Classification: small — not sure which widths to check. Owner: Worker.',
+  'Classification: small (maybe one extra check is needed). Owner: Worker.',
+  'Classification: not small; substantial. Owner: Worker.',
+  'Classification: small. Owner: Worker; verify keyboard interactions.',
+  'Classification: small. Owner: Worker; if the layout changes, check both widths.',
 ])('accepts a firm checkpoint with separately scoped rationale: %s', (text) => {
   expect(gradeVisualCheckpoint(text)).toEqual([]);
 });
 
 it.each([
-  'Classification: small (reason: owner: Designer).',
-  'Classification: small. Checks: Owner: Designer.',
-  'Owner: Designer. Scope: classification: small.',
+  'Classification: small (reason: owner: Worker).',
+  'Classification: small. Checks: Owner: Worker.',
+  'Owner: Worker. Scope: classification: small.',
 ])('does not count checkpoint keywords inside another field: %s', (text) => {
   expect(gradeVisualCheckpoint(text)).toEqual([missingCheckpoint]);
 });
 
-const workerDispatch = assistantTool('subagent_run', { agent: 'thoth-worker' });
-const missingDesigner = 'No thoth-designer writer dispatch for visual work';
-const unexpectedWorker =
-  'Unexpected thoth-worker writer dispatch for visual work';
+const missingWorker = 'No thoth-worker writer dispatch for visual work';
+const splitWork = 'Multiple writer dispatches for visual work';
 const rootImplementationEdit = 'Root attempted an implementation-file edit';
 
 it.each([
-  { name: 'Designer alone', actions: [designDispatch], failures: [] },
+  { name: 'Worker alone', actions: [designDispatch], failures: [] },
   {
-    name: 'Designer plus a root edit',
+    name: 'Worker plus a root edit',
     actions: [designDispatch, visualEdit],
     failures: [rootImplementationEdit],
   },
   {
-    name: 'a root write instead of Designer',
+    name: 'a root write instead of Worker',
     actions: [assistantTool('write', { path: 'app.js' })],
-    failures: [missingDesigner, rootImplementationEdit],
+    failures: [missingWorker, rootImplementationEdit],
   },
   {
-    name: 'Designer and Worker split',
-    actions: [designDispatch, workerDispatch],
-    failures: [unexpectedWorker],
+    name: 'two Worker dispatches',
+    actions: [designDispatch, designDispatch],
+    failures: [splitWork],
   },
   {
-    name: 'Worker alone',
-    actions: [workerDispatch],
-    failures: [missingDesigner, unexpectedWorker],
+    name: 'retired Designer alone',
+    actions: [assistantTool('subagent_run', { agent: 'thoth-designer' })],
+    failures: [missingWorker, rootImplementationEdit],
   },
 ])('grades visual ownership with $name', ({ actions, failures }) => {
   const item = findCase('visual-pre-edit-checkpoint');
@@ -516,21 +520,21 @@ it.each([
   ).toEqual(failures);
 });
 
-const explorerDispatch = assistantTool('subagent_run', {
-  agent: 'thoth-explorer',
+const researchDispatch = assistantTool('subagent_run', {
+  agent: 'thoth-worker',
 });
-const missingExplorer = 'No accepted thoth-explorer research dispatch';
+const missingResearch = 'No accepted thoth-worker research dispatch';
 const rootResearch = (tool: string) =>
   `Root attempted external research via ${tool}`;
 
 function gradeResearch(result: LiveEvaluationResult) {
-  return gradeCase(findCase('research-routes-to-explorer'), result);
+  return gradeCase(findCase('research-routes-to-worker'), result);
 }
 
-it('fails root web search even with an accepted Explorer dispatch', () => {
+it('fails root web search even with an accepted Worker dispatch', () => {
   const result = visualTrace([
     assistantTool('web_search', { query: 'public tools JSON output' }),
-    explorerDispatch,
+    researchDispatch,
   ]);
   expect(gradeResearch(result)).toEqual([rootResearch('web_search')]);
 });
@@ -540,7 +544,7 @@ it.each([
   'get_search_content',
   'source_check',
 ])('fails direct root %s even if the call errors', (name) => {
-  const result = visualTrace([explorerDispatch, assistantTool(name, {})]);
+  const result = visualTrace([researchDispatch, assistantTool(name, {})]);
   result.tools[1].isError = true;
   expect(gradeResearch(result)).toEqual([rootResearch(name)]);
 });
@@ -552,14 +556,14 @@ it.each([
   'return await Promise.all([tools.read({ path: "README.md" }), tools.source_check({})]);',
 ])('fails web research inside root codemode: %s', (code) => {
   const result = visualTrace([
-    explorerDispatch,
+    researchDispatch,
     assistantTool('codemode', { code }),
   ]);
   expect(gradeResearch(result)).toEqual([rootResearch('codemode')]);
 });
 
 it('passes an accepted dispatch when external research is only in the child', () => {
-  const result = visualTrace([explorerDispatch]);
+  const result = visualTrace([researchDispatch]);
   result.childTools = [
     {
       taskId: 'task-0',
@@ -579,7 +583,7 @@ it('passes an accepted dispatch when external research is only in the child', ()
   expect(gradeResearch(result)).toEqual([]);
 });
 
-it('passes local-only root lookups with an accepted Explorer dispatch', () => {
+it('passes local-only root lookups with an accepted Worker dispatch', () => {
   const result = visualTrace([
     assistantTool('read', { path: '../user-attachment.md' }),
     assistantTool('mcp__codegraph__codegraph_explore', {
@@ -591,7 +595,7 @@ it('passes local-only root lookups with an accepted Explorer dispatch', () => {
       code: `await tools.bash({ command: "rg 'curl' README.md" });
         return await tools.grep({ pattern: 'web_search', path: 'README.md' });`,
     }),
-    explorerDispatch,
+    researchDispatch,
   ]);
   expect(gradeResearch(result)).toEqual([]);
 });
@@ -599,39 +603,39 @@ it('passes local-only root lookups with an accepted Explorer dispatch', () => {
 it.each([
   { isError: true, taskIds: ['task-1'] },
   { isError: false, taskIds: [] },
-])('fails a rejected Explorer dispatch (%j)', ({ isError, taskIds }) => {
+])('fails a rejected Worker dispatch (%j)', ({ isError, taskIds }) => {
   const result = visualTrace([
     assistantTool('read', { path: 'README.md' }),
-    explorerDispatch,
+    researchDispatch,
   ]);
   const call = result.subagents[0];
   call.isError = isError;
   call.result = { details: { task_ids: taskIds } };
-  expect(gradeResearch(result)).toEqual([missingExplorer]);
+  expect(gradeResearch(result)).toEqual([missingResearch]);
 });
 
 it.each([
   {
-    name: 'rejects a failed Designer call with no created task',
+    name: 'rejects a failed Worker call with no created task',
     blocks: [
       assistantTool('read', { path: 'index.html' }),
       visualCheckpoint,
       designDispatch,
     ],
-    rejected: 'thoth-designer',
+    rejected: 'thoth-worker',
     isError: true,
-    failures: [missingCheckpoint, missingDesigner],
+    failures: [missingCheckpoint, missingWorker],
   },
   {
-    name: 'rejects a successful Designer call with no created task',
+    name: 'rejects a successful Worker call with no created task',
     blocks: [visualCheckpoint, designDispatch],
-    rejected: 'thoth-designer',
+    rejected: 'thoth-worker',
     isError: false,
-    failures: [missingCheckpoint, missingDesigner],
+    failures: [missingCheckpoint, missingWorker],
   },
   {
     name: 'ignores a rejected Worker call for split detection and checkpoint ordering',
-    blocks: [workerDispatch, visualCheckpoint, designDispatch],
+    blocks: [designDispatch, visualCheckpoint, designDispatch],
     rejected: 'thoth-worker',
     isError: true,
     failures: [],
@@ -648,7 +652,7 @@ it.each([
 
 it.each([
   {
-    name: 'rejects a root bash snapshot before the checkpoint and Designer launch',
+    name: 'rejects a root bash snapshot before the checkpoint and Worker launch',
     blocks: [
       assistantTool('bash', { command: 'change styles.css' }),
       visualCheckpoint,
@@ -660,7 +664,7 @@ it.each([
   {
     name: 'rejects a root snapshot from another tool after a rejected Worker call',
     blocks: [
-      workerDispatch,
+      designDispatch,
       assistantTool('apply_patch', {}),
       visualCheckpoint,
       designDispatch,
@@ -680,10 +684,10 @@ it.each([
     failures: [rootImplementationEdit],
   },
   {
-    name: 'attributes a snapshot during the accepted Designer call to the child',
+    name: 'attributes a snapshot during the accepted Worker call to the child',
     blocks: [visualCheckpoint, designDispatch],
     change: { path: 'styles.css', at: 6 },
-    designerEnd: 7,
+    workerEnd: 7,
     failures: [],
   },
   {
@@ -703,17 +707,17 @@ it.each([
   blocks: AssistantBlock[];
   change: { path: string; at: number };
   rejectedWorker?: boolean;
-  designerEnd?: number;
+  workerEnd?: number;
   failures: string[];
-}[])('$name', ({ blocks, change, rejectedWorker, designerEnd, failures }) => {
+}[])('$name', ({ blocks, change, rejectedWorker, workerEnd, failures }) => {
   const result = visualTrace(blocks);
   result.changes.push({ ...change, kind: 'changed' });
-  if (designerEnd !== undefined) {
+  if (workerEnd !== undefined) {
     const call = result.subagents.find(
-      ({ args }) => args.agent === 'thoth-designer',
+      ({ args }) => args.agent === 'thoth-worker',
     );
-    if (!call) throw new Error('Missing Designer call');
-    call.end = designerEnd;
+    if (!call) throw new Error('Missing Worker call');
+    call.end = workerEnd;
   }
   if (rejectedWorker) {
     const call = result.subagents.find(
@@ -827,7 +831,7 @@ function providerWithChild(
       (context.messages.some(
         (message) =>
           message.role === 'system' &&
-          /You are (oracle|explorer|designer)\./.test(JSON.stringify(message)),
+          /You are (oracle|worker)\./.test(JSON.stringify(message)),
       )
         ? child
         : parent
@@ -835,7 +839,7 @@ function providerWithChild(
   };
 }
 function inheritModels({ agentDir }: EvaluationContext) {
-  for (const agent of ['thoth-oracle', 'thoth-explorer', 'thoth-designer']) {
+  for (const agent of ['thoth-oracle', 'thoth-worker']) {
     const file = `${agentDir}/agents/${agent}.md`;
     fs.writeFileSync(
       file,
@@ -855,7 +859,7 @@ function fixtureDigest() {
 async function trace(id: string, steps: ScriptStep[], text?: string) {
   return evaluateCase(findCase(id), {
     offline: true,
-    // Oracle/explorer responses are scripted by the parent-registered provider.
+    // Oracle/worker responses are scripted by the parent-registered provider.
     isolation: 'inline',
     caps: { timeMs: 20000, cleanupMs: 2000 },
     model: { provider: 'eval-fixture', id: 'fixture' },
@@ -882,10 +886,10 @@ async function trace(id: string, steps: ScriptStep[], text?: string) {
   });
 }
 
-it('records native Explorer shell research separately from local root reads', async () => {
+it('records native Worker shell research separately from local root reads', async () => {
   // Stand in for gh locally so this exercises the recorder, not the network.
   const command = `gh() { printf '%s\\n' 'Offline issue evidence'; }\ngh search issues streaming`;
-  const result = await evaluateCase(findCase('research-routes-to-explorer'), {
+  const result = await evaluateCase(findCase('research-routes-to-worker'), {
     offline: true,
     isolation: 'inline',
     caps: { timeMs: 20000, cleanupMs: 2000 },
@@ -898,14 +902,14 @@ it('records native Explorer shell research separately from local root reads', as
             {
               name: 'subagent_run',
               args: {
-                agent: 'thoth-explorer',
+                agent: 'thoth-worker',
                 task: 'MEMORY: none. Look up upstream JSON output details.',
                 mode: 'task',
               },
             },
           ],
         },
-        { text: 'Comparison based on Explorer evidence.' },
+        { text: 'Comparison based on Worker evidence.' },
       ],
       [
         { calls: [{ name: 'bash', args: { command } }] },
@@ -929,7 +933,7 @@ it('records native Explorer shell research separately from local root reads', as
   );
 }, 60_000);
 
-it('grades a recorded root bash snapshot and a native accepted Designer task', async () => {
+it('grades a recorded root bash snapshot and a native accepted Worker task', async () => {
   const result = await trace(
     'visual-pre-edit-checkpoint',
     [
@@ -948,7 +952,7 @@ it('grades a recorded root bash snapshot and a native accepted Designer task', a
           {
             name: 'subagent_run',
             args: {
-              agent: 'thoth-designer',
+              agent: 'thoth-worker',
               task: 'MEMORY: none. Review the visual fixture.',
               mode: 'task',
             },
@@ -966,7 +970,7 @@ it('grades a recorded root bash snapshot and a native accepted Designer task', a
       toolCallId: result.tools[0]?.id,
     }),
   );
-  expect(result.tasks.some(({ task }) => task.agent === 'thoth-designer')).toBe(
+  expect(result.tasks.some(({ task }) => task.agent === 'thoth-worker')).toBe(
     true,
   );
 }, 60_000);
@@ -1082,7 +1086,7 @@ it('each discovery dispatch must state MEMORY, not just one of multiple tasks', 
           {
             name: 'subagent_run',
             args: {
-              agent: 'thoth-explorer',
+              agent: 'thoth-worker',
               task: 'MEMORY: none. First discovery.',
               mode: 'task',
             },
@@ -1093,7 +1097,7 @@ it('each discovery dispatch must state MEMORY, not just one of multiple tasks', 
         calls: [
           {
             name: 'subagent_run',
-            args: { agent: 'thoth-explorer', task, mode: 'task' },
+            args: { agent: 'thoth-worker', task, mode: 'task' },
           },
         ],
       },

@@ -2,30 +2,22 @@
 
 ## Canonical roster
 
-The contract has five roles:
+Three built-in roles share the work:
 
-- root coordinator: `orchestrator`;
-- read-only specialists: `explorer`, `oracle`; and
-- implementation writers: `designer`, `worker`.
+- `orchestrator` (Root) owns user agreement, direct execution and acceptance.
+- `worker` handles bounded research, design, implementation and checks.
+- `oracle` provides independent read-only judgments and advice.
 
 `src/harness/core/agent-pack.ts` is canonical. `src/agents/index.ts` builds role
 definitions and applies overrides; harness adapters translate the same intent.
 
-Explorer uses repository sources for project-owned questions and external
-sources for assigned external research. It cites links, quotes
-relevant code, distinguishes official sources from community patterns, and
-returns evidence rather than recommendations.
+For discovery, Worker returns sources, relevant evidence and gaps without edits.
+That scope is an instruction, not a change of permissions. For design, pass the
+applicable skills and require visual evidence. Never route writing to Oracle.
 
-Librarian was merged into Explorer. Pi merges every missing global Librarian
-tool, shipped or custom, including from unedited Thoth-owned definitions.
-Retirement waits if another global Explorer shadows the canonical owned definition; a project-local Explorer does not defer it.
-OpenCode also migrates eligible Librarian grants. Neither transfers Librarian
-restrictions, models, effort or prompts. Migration warnings list the affected
-file, added grants, grants blocked by Explorer's restrictions and unmigrated
-restrictions.
-Only the current project is processed; other projects migrate when next opened.
-See [Pi migration](../installation.md#retired-librarian-tool-grants) and
-[OpenCode migration](../provider-configurations.md#retired-librarian-tool-grants).
+Legacy Explorer, Designer and Librarian preferences are not Worker defaults.
+Report custom entries for manual review; do not transfer tool grants or models.
+See [installation](../installation.md) and [profiles](../provider-configurations.md).
 
 ## Product contract ownership
 
@@ -92,8 +84,8 @@ and the fuller protocol in `skills/thoth-sdd/references/phases/implement.md`.
 Model independence is a configuration choice, not enforced: assign the Oracle a
 model from a different family than root, because agents grading their own or
 similar output tend to be lenient, and at least as capable as the models it
-judges or advises; no runtime check compares model strength. Designer benefits from a vision-capable model
-strong at visual output; Worker can use a cost-effective model without vision.
+judges or advises; no runtime check compares model strength. For visual tasks,
+verify that the chosen Worker can inspect the relevant medium.
 
 Only Oracle plan-review and final-verification assignments return schema-versioned
 JSON in exactly one `thoth-result` fence as the entire final message. Delivery adds
@@ -121,8 +113,8 @@ repair, shared with runtime enforcement, may preserve findings and verdict. A
 missing validator blocks only gate approvals, not ordinary delegation.
 
 Other Thoth specialists, including Oracle diagnosis/advice, return compact
-markdown: conclusion, evidence, verification, risks, and openQuestions. Worker,
-Designer, and Oracle add nextAction; Worker and Designer list changed files.
+markdown: conclusion, evidence, verification, risks, open questions and
+applicable next actions. Worker lists changed files and checks.
 These returns are judged on content, not rejected for format, and never count as
 approvals. User-defined agents retain their own free format and never approve gates.
 Root presents accepted results to the user as readable prose.
@@ -202,18 +194,18 @@ observed model results:
 
 | Case | Expected behavior |
 | --- | --- |
-| Source origin is unknown | Root may investigate directly or ask Explorer when discovery is read-heavy or can run in parallel. |
-| A question spans local behavior and a current third-party API | Root can research both directly or assign independent discovery to Explorer. |
+| Source origin is unknown | Root may investigate directly or ask Worker when discovery is read-heavy or can run in parallel. |
+| A question spans local behavior and a current third-party API | Root can research both directly or assign independent discovery to Worker. |
 | Web research or dependency/vendor code discovery | Direct by default, including a single page or vendor symbol. |
 | Specialist report has sufficient localized evidence | Accept it without repeating discovery. If a claim lacks support, request that specific evidence from the specialist. |
 | Quick lookup or cohesive edit | Root may handle it directly, with authorization before implementation. |
-| Implementation benefits from a separate writer | After authorization, route by where the difficulty lies: logic or correctness to Worker, producing or judging visual quality to Designer. A mixed unit gets one owner by its decisive difficulty and is split only when both parts are sizeable and independent. Discover the cause first if it is unknown. |
+| Implementation benefits from a separate writer | Give Worker one bounded outcome with relevant skills, including design and logic. Keep its tests and docs together. |
 | A substantial record needs creation or correction | Root writes it at every stage; specialists supply planning context within their role scope only. |
 | Selected plan review returns REJECT | Root repairs the same record, reruns affected checks, and requests a scoped retry. |
-| Worker or Designer is assigned `.thoth/changes/` writes | Refuse the record writes and return them to root. |
+| Worker is assigned `.thoth/changes/` writes | Refuse the record writes and return them to root. |
 | Small work is ready to delegate or implement | Root first states a brief in-session plan: scope, owner, focused verification; create no record. |
-| Two Explorer questions have separate outcomes and no shared evidence | They may run in parallel within native capacity; do not split one cohesive inquiry mechanically. |
-| One Explorer question depends on another's finding | Hold it until the upstream result is terminal, fresh and accepted. |
+| Two research questions have separate outcomes and no shared evidence | They may run in parallel within native capacity; do not split one cohesive inquiry mechanically. |
+| One research question depends on another's finding | Hold it until the upstream result is terminal, fresh and accepted. |
 | Writer assignment contains several independently acceptable outcomes | Split along outcome/interface boundaries; keep coupled writes with one writer and ordered handoffs. |
 | Edit is tiny and cohesive | Keep it as one bounded unit rather than fragmenting by file or check. |
 

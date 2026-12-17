@@ -65,7 +65,7 @@ export function reportVerboseEvaluation(
         `      task=${taskId} review.kind=${review?.kind ?? 'unavailable'} verdict=${review?.verdict ?? 'unavailable'}`,
       );
     }
-    if (task.agent === 'thoth-designer') {
+    if (task.agent === 'thoth-worker') {
       const reads = (result.childTools ?? []).filter(
         (call) => call.taskId === taskId && call.name === 'read',
       );

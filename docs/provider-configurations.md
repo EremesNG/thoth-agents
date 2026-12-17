@@ -9,21 +9,18 @@ you can create your own profiles using models available to your account.
 | Role | Model | Effort/variant |
 | --- | --- | --- |
 | `orchestrator` | `openai/gpt-6.2-sol` | `high` |
-| `explorer` | `openai/gpt-6-luna` | `max` |
 | `oracle` | `openai/gpt-6.2-sol` | `xhigh` |
-| `designer` | `openai/gpt-6-luna` | `max` |
 | `worker` | `openai/gpt-6-luna` | `max` |
 
 Model IDs and supported variants depend on the active harness catalog.
 These are reasoning-effort defaults, not measured task price, latency, token,
 or quality guarantees. `quick` and `deep` are not accepted effort aliases.
-Other harnesses retain their native model configuration: valid explicit role
-variants win, and model-only Codex overrides do not invent effort for an unknown
-custom model.
+Other harnesses retain their native model configuration: see [native Codex
+settings](codex-model-customization.md) for session and assignment controls.
 
 ## OpenCode profile files and selection
 
-Profiles store only model and variant assignments for the five roles, including
+Profiles store only model and variant assignments for the three roles, including
 `orchestrator`. They do not contain prompts, tools, or permissions.
 
 | Scope | File |
@@ -110,7 +107,7 @@ entry loads automatically; this is not a headless/server command.
 
 - Overview markers: `●` effective, `S` session selection, `P` project pin,
   `G` global active, `~` shadowed global profile.
-- Open a profile to inspect all five role rows and edit models (provider → model)
+- Open a profile to inspect all three role rows and edit models (provider → model)
   and variants. Create from `default`, clone, rename, or delete saved profiles.
   Clone `default` to customize it; it cannot be edited directly.
 - Capture the current session model into the orchestrator row when needed.
@@ -125,7 +122,7 @@ entry loads automatically; this is not a headless/server command.
 
 Run **`/subagents-tools`** in OpenCode's interactive TUI, beside
 `/subagents-model`. It works on the home route without a session and edits the
-four specialists: `explorer`, `oracle`, `designer`, and `worker`.
+two child roles: `worker` and `oracle`.
 The orchestrator is not editable. This is an OpenCode permission editor, not
 Pi's tool allowlist.
 
@@ -158,7 +155,7 @@ files use this schema; omitted roles inherit:
 {
   "version": 1,
   "roles": {
-    "explorer": {
+    "worker": {
       "overrides": [
         { "action": "github_*", "effect": "ask" },
         { "action": "webfetch", "effect": "deny" }
@@ -179,8 +176,10 @@ case-insensitive on Windows.
 
 With no effective overrides, shipped permissions stay unchanged. Otherwise,
 rules are shipped role permissions → ordered overrides with `resource: "*"`
-→ final locked `subagent` deny. Specialists cannot delegate, even through an
-`*` allow pattern; the permission-evaluation hook also keeps that restriction.
+→ final locked denials. Both children are denied `subagent`. Oracle also has
+locked denials for `edit` (including native write and patch), `todowrite`,
+`ast_grep_replace` and `lsp_rename`. Even a wildcard allow cannot unlock them.
+These locks do not prevent arbitrary shell or MCP side effects.
 A `deny` at resource `*` hides the tool from the model; `ask` prompts for approval.
 These are host permissions, not an OS sandbox.
 
@@ -189,16 +188,13 @@ entry for the role after confirmation. After a project reset, global rules
 still apply; to change a global effect in one project, add a matching project
 rule with the intended effect.
 
-### Retired Librarian tool grants
+### Retired role settings
 
-On context initialization or refresh, OpenCode migrates retired `librarian`
-entries in the global and current project's `tools.json`. It prepends eligible
-`allow` rules to Explorer's list in the same file, so Explorer's existing
-rules in that scope still win. Grants that overlap an Explorer `deny` or `ask`
-pattern in either scope are blocked. The migration removes the retired entry
-and warns with the file, added grants, blocked grants and unmigrated
-restrictions. Librarian `deny` and `ask` rules, models and other settings are
-not transferred. Other projects migrate when next opened.
+Review warnings for `librarian`, `explorer` or `designer` in global and project
+files. OpenCode preserves retired entries without applying their permissions or
+model preferences to active roles. Loading, refreshing or saving does not copy
+an old grant to Worker. Check each active role's effective rules and explicitly
+configure only the permissions you still need.
 
 ### Permission caveats and inventory limits
 
@@ -206,7 +202,7 @@ not transferred. Other projects migrate when next opened.
   `patch`, and `edit` share `edit`; `bash` uses `shell`. The panel groups member
   tools under each action. MCP tools use names such as `server_tool`.
 - Overrides always use resource `*`, not argument-level restrictions. A matching
-  `external_directory` override supersedes designer/worker's shipped
+  `external_directory` override supersedes Worker's shipped
   resource-specific allow: `ask` prompts, `deny` blocks, and `allow` broadens access.
 - Displayed effects are **role-level**. OpenCode session permissions can
   supersede them; the panel is not a session-specific policy editor.
@@ -222,13 +218,12 @@ not transferred. Other projects migrate when next opened.
 
 ```bash
 npx thoth-agents@latest model --harness=opencode --role=worker --model=openai/gpt-6-luna --effort=max
-npx thoth-agents@latest model --harness=codex --role=worker --model=gpt-6-luna --effort=max
 ```
 
 The OpenCode CLI manages **global profiles only**; use `/subagents-model` for
 project pins and session selection. Install/sync write the built-in `openai`
 profile and activate it only when there is no valid global selection. Applying
-from the CLI's Ink model editor materializes a complete five-role `agents`
+from the CLI's Ink model editor materializes a complete three-role `agents`
 profile and activates it globally, even if no role is dirty. Status and readback
 recognize that managed profile; update and shipped-default restore operate on
 profiles and preserve valid operator overrides during update. A project pin or
@@ -237,7 +232,8 @@ session selection still takes precedence over a CLI global activation.
 ## Policy
 
 - Root routing behavior is invariant across model overrides.
-- `oracle` remains read-only and owns every verification.
+- `oracle` remains non-writing and owns independent gates. Root and Worker
+  verify their own outcomes without self-approving a gate.
 - Model choice does not create permission or capability equivalence between
   harnesses.
 - Provider-owned memory is external and is never inferred from a model mapping.

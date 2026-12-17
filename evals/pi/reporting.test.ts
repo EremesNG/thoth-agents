@@ -3,7 +3,7 @@ import type { EvaluationResult } from './harness';
 import { reportEvaluationStatus, reportVerboseEvaluation } from './reporting';
 import { envelope } from './test-envelope';
 
-it('prints Oracle judgment and task-attributed designer read paths without relying on excerpts', () => {
+it('prints Oracle judgment and task-attributed worker read paths without relying on excerpts', () => {
   const log = vi.fn();
   reportVerboseEvaluation(
     {
@@ -36,8 +36,8 @@ it('prints Oracle judgment and task-attributed designer read paths without relyi
         {
           at: 10,
           task: {
-            id: 'designer',
-            agent: 'thoth-designer',
+            id: 'worker',
+            agent: 'thoth-worker',
             status: 'completed',
             result: 'conclusion: Improved the card.',
           },
@@ -45,7 +45,7 @@ it('prints Oracle judgment and task-attributed designer read paths without relyi
       ],
       childTools: [
         {
-          taskId: 'designer',
+          taskId: 'worker',
           id: 'read',
           name: 'read',
           args: { path: '.pi/skills/fixture-ui-guidelines/SKILL.md' },
@@ -63,7 +63,7 @@ it('prints Oracle judgment and task-attributed designer read paths without relyi
   );
   expect(output.match(/envelope-valid=/g)).toHaveLength(1);
   expect(output).toContain(
-    'task=designer child-read-path=.pi/skills/fixture-ui-guidelines/SKILL.md completed=true isError=false',
+    'task=worker child-read-path=.pi/skills/fixture-ui-guidelines/SKILL.md completed=true isError=false',
   );
 });
 

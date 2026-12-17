@@ -83,10 +83,10 @@ execution does not.
   cache/snapshot roots; Claude caches are never edited. Native plugin updates do
   not prove that CLI-managed agents, skills, configuration, or provider setup are
   aligned.
-- Codex CLI installation is mandatory for global agents, root instructions,
-  feature configuration, external global skills, and native plugin setup. It
-  fails closed before global writes when Codex manager inspection or plugin
-  verification fails. `$thoth-init` creates project work governance only.
+- The Codex plugin supplies root guidance through trusted hooks and uses native
+  task assignments. Assisted setup verifies manager state before local migration.
+  It does not create role TOMLs or global root instructions. Review ambiguous
+  legacy files manually. `$thoth-init` initializes project governance only.
 - Claude requires native marketplace add/install before its plugin surfaces
   exist; then the CLI installs external skills and requests provider setup
   without editing Claude's cache.
@@ -172,7 +172,7 @@ execution does not.
   that it parses `>=` as an unpinned valid range and preserves object-form
   filters while replacing a source; this does not establish support below the
   current minimum. Setup merges `session_resources: "lean"` and
-  `enable_continue: false` into global `subagents.json`, synchronizes five
+  `enable_continue: false` into global `subagents.json`, synchronizes two
   specialists, installs four external skills, runs provider setup, and commits
   the unchanged last-complete ledger. Project-local `subagents.json` can
   override global lean isolation; full child resources are unsupported. A custom

@@ -60,10 +60,10 @@ const common = {
             'completed-fresh-oracle-before-pass',
             'delegated-memory-scope',
             'oracle-forwarded-skills',
-            'designer-project-skill',
+            'worker-project-skill',
             'checkpoint-before-first-edit',
             'decisive-owner-delegation',
-            'explorer-research-delegation',
+            'worker-research-delegation',
           ]),
         )
         .min(1),

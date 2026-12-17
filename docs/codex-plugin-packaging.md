@@ -32,25 +32,21 @@ plugin/
 
 The Codex manifest declares `skills: "./skills/"` and
 `mcpServers: "./codex.mcp.json"`, and `hooks: "./codex-hooks/hooks.json"`.
-Trusted `SessionStart` and `SubagentStart` hooks load the root and five role
-payloads through Node on PATH. `codex-hooks/` avoids Claude's automatic
-`hooks/hooks.json` discovery; sibling Claude assets are inert for Codex.
-The manifest does not declare custom-agent TOMLs: Codex plugins cannot register
-agent roles (openai/codex #18308/#36855).
+Trusted `SessionStart` loads the ambient root via Node on PATH. Root uses the
+packaged Worker and Oracle payloads for native assignments, without custom
+agent types or a `SubagentStart` hook. `PostToolUse` handles supported v1 wait
+results; see [identity and validation](codex-install.md#delegation-and-proportional-sdd)
+for the v2 fallback. The two manifests reference separate hook declarations;
+there is no auto-discovered `hooks/hooks.json`. Claude agent files are inert
+for Codex.
 
-## Required global layer
+## Native installation and assisted setup
 
-The thoth-agents CLI first asks Codex's native manager to register
-`https://github.com/EremesNG/thoth-plugins.git` and install
-`thoth-agents@thoth-plugins`. It then writes four thin role TOMLs under
-`~/.codex/agents/`, managed ownership/model state, and configuration under
-`~/.codex/config.toml` (request-user-input feature, six-child capacity with prior
-value recorded, and optional consented hook trust). Root instructions come from
-the plugin, not `~/.codex/AGENTS.md`; a valid legacy block is removed with a
-`.bak` only after the enabled installed plugin passes hook-capability checks.
-Sync requires updating an older plugin before migration. It also installs the
-four external skills from their canonical repositories. The plugin package
-cannot perform those global writes. See [trust and consent](codex-install.md#trust-and-precedence).
+The [native plugin](codex-install.md#1-install-the-native-plugin) needs no
+separate role TOMLs, global instructions or capacity settings. The optional
+assisted flow invokes the same manager, checks earlier installation state,
+installs four external skills and requests provider setup. Neither path bypasses
+[hook trust](codex-install.md#trust-and-precedence).
 
 `$thoth-init` remains a bundled project-governance skill. It preflights and
 initializes only missing `.thoth/` governance, including `.thoth/constitution.md`
@@ -62,10 +58,10 @@ the sibling installed `thoth-sdd` skill.
 ## Generation lifecycle
 
 `pnpm run integration:sync` renders both harness manifests, their MCP surfaces,
-Claude agents/settings, Codex hook declarations/loader/payloads, and one copy
-of the six thoth-owned skills. It does not
-render or package a marketplace catalog. External skills remain CLI-installed from their canonical
-repositories. `pnpm run build` synchronizes before compilation. The npm version
+Claude agents/settings, both hook declarations, the shared gate handler,
+Codex loader/payloads, and one copy of the six thoth-owned skills. It does not
+render or package a marketplace catalog. The CLI installs external skills from
+their canonical repositories. `pnpm run build` synchronizes before compilation. The npm version
 lifecycle used by `release:patch`, `release:minor`, and `release:major` keeps
 both plugin manifests aligned with the root version and pushes the product
 commit and tag. That tag starts the release workflow, which waits for CI,
@@ -81,18 +77,15 @@ catalog-only command and never force-push the marketplace.
 
 ## Local development synchronization
 
-`pnpm run setup:codex:local` builds the checkout and synchronizes the two Codex
-layers that cannot be expressed by one plugin manifest. It validates an existing
-personal marketplace entry for `thoth-agents` whose local source is
+`pnpm run setup:codex:local` builds the checkout and synchronizes the local
+plugin. It validates an existing personal marketplace entry for `thoth-agents` whose local source is
 `./plugins/thoth-agents`, but never edits that catalog. It stages and replaces
 `~/plugins/thoth-agents`, assigning cache-busting local versions only to the
 copied Codex and Claude manifests.
 
-The build packages the current checkout's root and role prompts as hook payloads.
-The same command renders four thin Codex role TOMLs through the normal Codex
-setup planner, then applies its managed model state and feature/capacity
-configuration. Existing user model and effort choices remain
-preserved. Local development setup deliberately does not run the central
+Local setup uses the same ownership checks for obsolete global files. It
+creates no role TOMLs and sets no model, feature or thread defaults. It does
+not run the central
 marketplace installer, install external skills, or invoke provider-owned
 thoth-mem setup. Codex plugin selection remains manager-owned; simultaneous
 enabled public and personal thoth-agents identities are rejected before writes.
@@ -120,8 +113,7 @@ real-descendant, directory, and non-link checks before manager mutation and agai
 before deletion. No glob, directory discovery, sibling-product cleanup, or
 portable process detector is used. A lock or race retains the central plugin and
 requires closing Codex and retrying; restarting Codex does not garbage-collect an
-orphan cache. Standalone agent role matching and some permissions remain
-instruction-level.
+orphan cache. Assignment restrictions remain behavioral unless enforced by Codex.
 
 See [Build Codex plugins](https://learn.chatgpt.com/docs/build-plugins#plugin-structure)
 and [Codex custom subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents).

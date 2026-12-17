@@ -2,7 +2,7 @@
 
 ## Repository purpose
 
-**thoth-agents** is an adaptive multi-harness orchestration plugin with five roles,
+**thoth-agents** is an adaptive multi-harness orchestration plugin with three roles,
 native delegation, provider-neutral memory boundaries, and AI-first SDD governance.
 
 This repository is developed with thoth-agents installed: its workflow (SDD,
@@ -109,11 +109,9 @@ as change failures.
 - The PR template expects clear `Summary` and `Changes` sections.
 - Explain what changed, why, and any risks or follow-up.
 - The OpenCode plugin entrypoint is not a shell command.
-- Codex installation remains subject to native trust and policy. The CLI invokes
-  the official marketplace/plugin manager commands, then manages
-  `~/.codex/agents/`, `~/.codex/AGENTS.md`, and global config because the plugin
-  manifest cannot install those surfaces. `$thoth-init` initializes project work
-  governance only.
+- Codex uses the native plugin manager and trusted hooks. Assign Worker and
+  Oracle through native messages, not global role TOMLs or AGENTS.md. Preserve
+  unowned legacy files. `$thoth-init` initializes project governance only.
 - Do not assume capability or enforcement equivalence across harnesses.
 
 ## Definition of done

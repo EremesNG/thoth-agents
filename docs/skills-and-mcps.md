@@ -1,7 +1,7 @@
 # Skills and MCPs
 
 Thoth-owned workflow skills ship with the product; mandatory external skills
-are installed from their canonical repositories during setup. SDD execution
+are installed from their canonical repositories during assisted setup. SDD execution
 uses already installed local contracts and never invokes the CLI or a download.
 
 | Owned skill | Contract |
@@ -54,13 +54,14 @@ MCPs. OpenCode composes them at runtime; Codex reads `plugin/codex.mcp.json`
 and Claude `plugin/.mcp.json`. Pi uses the native `pi-web-access@0.27.0`
 extension, while `pi-mcp-adapter@2.32.1` exposes lazy global Context7 and
 grep.app servers. Context7 uses the optional `CONTEXT7_API_KEY` environment
-header and is available to Explorer through `mcp__context7`. Provider
+header. A fresh Worker list includes `mcp__context7`. Provider
 settings, tool aliases, disabled tools and credentials are operator-owned;
 installation does not prove live provider availability.
 
 Pi's default web tools are `web_search`, `fetch_content`,
-`get_search_content` and `source_check`; only root and Explorer receive their
-guidance. Delegated research uses `workflow: "none"` to avoid the interactive
+`get_search_content` and `source_check`; root and Worker receive their
+guidance. Existing explicit Worker tool lists are preserved, so check
+`/subagents-tools` and provider availability first. Delegated research uses `workflow: "none"` to avoid the interactive
 curator. Fetched content is untrusted and may create extension-owned caches
 outside the workspace. Pi's first-party `@thoth-agents/pi-questions-user`
 provides root-owned `ask_user_question`. Each question has a `header` and

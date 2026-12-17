@@ -4,8 +4,8 @@ Sync Impact Report
 - Modified principles: Principle 3 replaces mandatory domain routing and five roles with direct-first Root, generalist Worker and independent Oracle.
 - Added sections: None
 - Removed sections: None
-- Templates: updated skills/thoth-constitution/templates/constitution.md
-- Follow-up TODOs: propagate native-worker-delegation to prompts, skills, adapters, docs, bundles and declared specs.
+- Templates: updated skills/thoth-constitution/templates/constitution.md, SDD guidance, role prompts, adapters and generated bundles.
+- Follow-up TODOs: apply declared native-worker-delegation spec deltas at verified archive.
 -->
 # thoth-agents Project Constitution
 

@@ -13,7 +13,7 @@ Provider memory lifecycle remains external.
 The entry exports a plain object satisfying `Plugin.Plugin`; `@opencode/plugin`
 2.3.0 is a type-only devDependency, not a bundled runtime import. Setup composes
 agent, tool, MCP, command, skill, permission, delegation and session registrars.
-It registers five roles, defaults to `orchestrator`, and removes host `explore`
+It registers three roles, defaults to `orchestrator`, and removes host `explore`
 and `general`. Models use `{providerID,id,variant}`; only the `openai` built-in
 model profile ships.
 
@@ -46,7 +46,7 @@ validator fields.
   `<project>/.opencode/thoth/profiles.json`, both
   `{version:1, active?, profiles:{name:{agents:{role:{model?,variant?}}}}}`.
   Config directory: `OPENCODE_CONFIG_DIR` → `$XDG_CONFIG_HOME/opencode` →
-  `~/.config/opencode`. Five canonical roles include orchestrator.
+  `~/.config/opencode`. Three canonical roles include orchestrator.
 - Selection: session → project pin → global active → virtual read-only `default`
   (= effective `thoth-agents.json` roster). Project names shadow global names;
   missing pointers warn and fall through. `active` in the project/global file
@@ -80,26 +80,24 @@ validator fields.
   `<opencode-config-dir>/thoth/tools.json` and
   `<project>/.opencode/thoth/tools.json`, with the same config-dir resolution as
   profiles. Schema: `{version:1, roles:{<specialist>:{overrides:[{action,effect}]}}}`;
-  effects are `allow|ask|deny`. Only explorer/oracle/designer/worker
+  effects are `allow|ask|deny`. Only Oracle and Worker
   are editable. Ordered entries survive writes; invalid input loads with warnings,
   writes are atomic and whole-file revision conflicts return `TOOLS_CONFLICT`.
 - Per role, global rules precede project rules. An absent or empty project list
   inherits global rules; reset deletes only the selected scope's role entry.
   TUI and RPC previews evaluate the combined list while saves persist only the
-  edited scope. On initialization or refresh, non-conflicting retired Librarian
-  allows move to the start of Explorer's rules in the same file. Explorer
-  `deny`/`ask` patterns in either scope block overlapping grants; the migration
-  removes the retired entry and reports grants added or blocked and restrictions
-  not migrated.
+  edited scope. Preserve retired entries for manual review. Initialization and
+  refresh never transfer their grants or restrictions to active roles.
 - `context.ts` owns mutable `toolState`; `agents.ts` keeps shipped arrays exactly
   when there are no effective overrides. Otherwise it appends resource-`*`
-  overrides, then a final locked `subagent` deny. Orchestrator is unaffected and
+  overrides, then locked denials for nested delegation and Oracle writes.
+  Orchestrator is unaffected and
   the existing `permissions.ts` evaluation deny remains. Last match wins;
   wildcards match whole actions (`*` includes `/`, `?` one character,
   case-insensitive on Windows).
 - Actions group tools: write/patch/edit → `edit`, bash → `shell`; MCP actions
   appear as `server_tool`. Resource-`*` deny hides tools, ask prompts. Matching
-  `external_directory` overrides supersede designer/worker's shipped
+  `external_directory` overrides supersede Worker's shipped
   resource-specific allow; this is intentional, including broader access on allow.
 - `src/opencode/tool-rpc.ts` defines JSON-safe `thoth-tool-permissions`
   state/save/reset; `src/opencode/tool-rpc-handlers.ts` serializes operations,

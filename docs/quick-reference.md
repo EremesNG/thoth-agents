@@ -20,7 +20,7 @@ npx thoth-agents@latest install --agent=codex
 ```
 
 ```text
-# Restart Codex, then initialize each repository
+# Restart Codex, check /plugins and /hooks, then initialize each repository
 $thoth-init
 ```
 
@@ -37,7 +37,13 @@ npx thoth-agents@latest install --agent=claude
 /thoth-agents:thoth-init
 ```
 
-Every installation uses the thoth-agents CLI to install external skills through
+```bash
+# Pi, in a terminal; restart and ask Pi to use the thoth-init skill
+npx thoth-agents@latest install --agent=pi --dry-run
+npx thoth-agents@latest install --agent=pi
+```
+
+Assisted installation uses the thoth-agents CLI to install external skills through
 `npx skills add`; published installs then invoke provider-owned thoth-mem setup.
 An explicit local Pi package install omits the provider step and directs the
 operator to install local thoth-mem separately. OpenCode >=2.3.0 registers six
@@ -47,24 +53,21 @@ it warns. See [legacy skill recovery](installation.md#opencode-legacy-skill-copi
 Provider success requires exit 0 with `planned` for dry-run or `complete` when
 applied. Provider actions, warnings, diagnostics, receipt path and restart
 requirement (when present) are shown; see [provider outcomes](installation.md#thoth-mem-companion-setup).
-Codex also needs the CLI for thin global role TOMLs and config;
-trusted plugin hooks deliver root/role prompts instead of a global `AGENTS.md`
-block. Work execution never calls either CLI.
+For [native Codex setup](codex-install.md), the plugin and trusted hooks supply
+orchestration without a CLI bootstrap. Use native model and effort controls.
 
 ## Roles
 
 | Role | Mode | Use |
 | --- | --- | --- |
-| `orchestrator` | adaptive root | Agreement, dependency shaping, acceptance, recovery and final synthesis |
-| `explorer` | read-only | Uncertain repository behavior and third-party or current API/version facts |
-| `oracle` | read-only | Optional plan review and independent, risk-scoped final judgment for substantial work; rechecks decisive evidence itself |
-| `designer` | writer | Work whose difficulty is producing or judging visual quality: UI/UX, interaction, accessibility, motion, 3D/assets, creative work |
-| `worker` | writer | Work whose difficulty is logic or correctness, including coupled, edge-case-heavy, or high-risk changes |
+| `orchestrator` | root | Works directly by default; owns intent, decisions, acceptance and synthesis |
+| `worker` | bounded assignment | Discovery, research, design, implementation and checks, including visual QA |
+| `oracle` | non-writing | Independent advice, optional plan review and mandatory substantial final judgment |
 
-A mixed unit gets one owner by its decisive difficulty; split it only when both
-parts are sizeable and independent. Suggested models: Oracle from a different
-family than the orchestrator, a vision-capable visually strong model for Designer,
-and a cost-effective model for Worker.
+Delegate when requested, worthwhile or required for independent judgment. Keep
+one behavior with its tests and docs. Parallel writers need independent interfaces
+and disjoint edits. Read-only instructions are not a sandbox; if enforced
+isolation is required, verify it first.
 
 ## Workflow
 
@@ -107,7 +110,7 @@ npx thoth-agents@latest update --harness=opencode
 npx thoth-agents@latest update --harness=opencode --apply
 npx thoth-agents@latest update --harness=codex --apply
 npx thoth-agents@latest update --harness=claude --apply
-npx thoth-agents@latest model --harness=codex --role=worker --model=gpt-6-luna --effort=max
+npx thoth-agents@latest doctor --agent=codex
 ```
 
 `@latest` selects the CLI release. OpenCode is configured with that release's
@@ -132,7 +135,7 @@ explicit compact-validator fallback only when no verdict was delivered. See
 ## OpenCode model profiles
 
 Run `/subagents-model` in OpenCode's TUI (auto-loaded package `./tui` entry).
-Native dialogs edit model/variant pairs for all five roles, including orchestrator.
+Native dialogs edit model/variant pairs for all three roles, including orchestrator.
 Use action rows to save drafts, activate/clear session or global selection, and
 pin/unpin the project. Markers: `●` effective, `S` session, `P` project, `G` global,
 `~` shadowed. Session-only actions require a session.
@@ -157,12 +160,13 @@ semantics.
 - Every `thoth-init` surface only initializes or synchronizes minimum `.thoth/`
   governance; installation owns skills, agents, plugins, harness configuration,
   and dependencies.
-- Codex requires the CLI for thin global role TOMLs and managed config, not root
-  instructions in `~/.codex/AGENTS.md`. Root/role hooks require Node on PATH and
-  explicit trust; see [Codex installation](codex-install.md). `$thoth-init`
-  creates project work governance only.
-- Claude requires both native marketplace commands before its namespaced skill
-  exists.
+- Codex needs Node on PATH and trusted hooks. Native assignments require no
+  role TOMLs or global `AGENTS.md` edits. Check [terminal identity and gate
+  validation](codex-install.md#delegation-and-proportional-sdd) separately.
+- Claude Code discovers namespaced agents from the plugin. If the deprecated
+  `settings.json` agent setting is ignored, launch `claude --agent thoth-agents:orchestrator`.
+- A fresh Pi Worker has research and editing tools. Upgrades preserve explicit
+  lists. Check `/subagents-tools` before relying on a particular capability.
 - Codex and Claude native managers own plugin versions and normal cache
   lifecycle; the CLI ledger is the authority only for the separate complete
   CLI-managed setup. With Codex closed, installation removes only the selected

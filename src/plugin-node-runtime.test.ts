@@ -117,7 +117,7 @@ describe('plugin runtime compatibility', () => {
       expect(register).toHaveBeenCalledExactlyOnceWith(ctx, registration.deps);
     }
   });
-  test('publishes one native Pi extension, one skill root, and four specialist assets', () => {
+  test('publishes one native Pi extension, one skill root, and two specialist assets', () => {
     const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));
     expect(packageJson.keywords).toContain('pi-package');
     expect(packageJson.pi).toEqual({
@@ -128,12 +128,7 @@ describe('plugin runtime compatibility', () => {
     expect(readFileSync('tsup.config.ts', 'utf8')).toContain("pi: 'src/pi.ts'");
     expect(
       readdirSync('pi/agents').filter((name) => name.endsWith('.md')),
-    ).toEqual([
-      'thoth-designer.md',
-      'thoth-explorer.md',
-      'thoth-oracle.md',
-      'thoth-worker.md',
-    ]);
+    ).toEqual(['thoth-oracle.md', 'thoth-worker.md']);
   });
   test.skipIf(!existsSync('dist/pi.js'))(
     'loads the built Pi extension from an unrelated directory',

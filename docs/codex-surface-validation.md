@@ -1,37 +1,37 @@
 # Codex Surface Validation
 
-After the CLI completes native plugin installation and the mandatory global
-layer, validate:
+Restart Codex after installation. Check native activation separately from any
+assisted CLI setup. These are expected observations, not a live test result.
 
 | Surface | Expected state |
 | --- | --- |
 | `/plugins` | `thoth-agents@thoth-plugins` installed and enabled from `EremesNG/thoth-plugins` |
-| Skills | Six packaged workflow skills and four CLI-installed external execution skills discoverable |
-| `/hooks` | Trusted `SessionStart` root and `SubagentStart` role hooks from `codex-hooks/`; Node on PATH |
-| `~/.codex/AGENTS.md` | No thoth root block; legacy block migrated with `.bak`, unrelated global guidance preserved |
-| `~/.codex/agents/` | Four thin `thoth-agents-<role>.toml` files and managed ownership/model state; no orchestrator child |
-| `~/.codex/config.toml` | Request-user-input feature and six-child capacity merge; hook trust entries only with consent |
-| Project `.thoth/` | Minimum changes/archive/specs and constitution paths after `$thoth-init`; existing governance and history preserved |
+| Skills | Six packaged workflow skills; check the four external skills separately after assisted setup |
+| `/hooks` | Trusted `SessionStart` and `PostToolUse` handlers; Node >=22.19 on Codex's PATH |
+| Native session | Root instructions active; Worker and Oracle instructions available for native assignments |
+| Global files | No new role TOMLs, global `AGENTS.md` block, request-input override or thread tuning required; CLI trust writes only with consent |
+| Project `.thoth/` | `$thoth-init` creates only missing governance and preserves existing content on rerun |
 
-Run:
+For read-only diagnostics:
 
 ```bash
 npx thoth-agents@latest status --harness=codex
 npx thoth-agents@latest doctor --agent=codex
 ```
 
-Restart Codex after global setup. In each repository, `$thoth-init` should be
-idempotent and preserve project-owned governance. It does not create custom
-agents, alter global instructions, or copy templates from the installed
-`thoth-sdd` skill.
+A missing CLI completion record is not proof that the native plugin is absent.
+Check modified or untrusted handlers in `/hooks`. Inspect any preserved legacy
+files, especially duplicate root instructions, before relying on the session.
+See [installation and recovery](codex-install.md#2-assisted-setup-and-legacy-files).
 
 ## Known enforcement gaps
 
-- The ambient session is root.
-- Collaboration has no hard installed-role selector, so role matching remains
-  partly instruction-level.
-- Some per-role permission boundaries cannot match OpenCode enforcement.
-- Global guidance/config may be overridden by more specific or managed layers.
-- Native plugin and hook trust remain Codex-owned; untrusted hooks are silently
-  skipped, so root/role orchestration requires explicit trust. See
-  [Codex installation](codex-install.md#trust-and-precedence).
+- A simple lookup should need no child. To check delegation, explicitly request
+  a bounded task and verify the terminal result against the native spawn ID or
+  task path. Do not rely on a role label, mailbox event or custom `agent_type`.
+- Oracle must be independent and instructed not to mutate, delegate or approve
+  its own work. That instruction is not technical isolation. Reject mutation,
+  unverifiable attribution or missing required controls.
+- For a gate, verify the verdict and record binding separately from identity.
+  If no verdict is delivered, use the bundled validator on the original result;
+  never treat an invalid verdict as absent. See [gate delivery](codex-install.md#delegation-and-proportional-sdd).

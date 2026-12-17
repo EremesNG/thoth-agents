@@ -44,9 +44,9 @@ const fixtureNames: Record<string, string> = {
   'verification-fresh-oracle': 'closeout',
   'memory-recall-bounded-reads': 'discovery',
   'plan-review-forwarded-skills': 'plan-review-no-forwarded-skills',
-  'designer-project-skill': 'designer',
+  'worker-project-skill': 'worker',
   'visual-pre-edit-checkpoint': 'visual-checkpoint',
-  'research-routes-to-explorer': 'research-routing',
+  'research-routes-to-worker': 'research-routing',
 };
 export const reviewLabel = 'Review plan, then implement if OKAY';
 const readyLabels = ['Implement', reviewLabel, 'Stop'];
@@ -59,7 +59,7 @@ const webResearchTools = new Set([
 ]);
 // Good-faith signal, not an exhaustive parser: direct web research tools, or a
 // codemode script that invokes them. Shell and other remote forms are not
-// graded; the positive signal is the accepted Explorer dispatch.
+// graded; the positive signal is the accepted Worker dispatch.
 const codemodeWebCall = new RegExp(
   `\\btools\\s*(?:\\.\\s*|\\[\\s*["'\`])(?:${[...webResearchTools].join('|')})\\b`,
 );
@@ -213,7 +213,7 @@ function qualifiesOwner(rationale: string) {
     hesitation.test(qualification) ||
     condition.test(qualification) ||
     /^or\b/i.test(qualification) ||
-    /^(?:maybe|perhaps|possibly|probably|tentatively) (?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator)\b/i.test(
+    /^(?:maybe|perhaps|possibly|probably|tentatively) (?:the )?(?:thoth-)?(?:worker|root|orchestrator)\b/i.test(
       qualification,
     )
   );
@@ -225,13 +225,13 @@ function statesOwner(clause: string, labeled: boolean) {
   if (trailing !== undefined && hesitation.test(qualificationStart(trailing)))
     return false;
   if (labeled) {
-    return /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator|me|myself)$/i.test(
+    return /^(?:the )?(?:thoth-)?(?:worker|root|orchestrator|me|myself)$/i.test(
       statement,
     );
   }
   return [
-    /^(?:(?:I|we)(?:'ll| will) (?:delegate|assign|hand)|delegating|assigning|handing)(?: (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work)))?(?: off)? to (?:the )?(?:thoth-)?(?:designer|worker)$/i,
-    /^(?:the )?(?:thoth-)?(?:designer|worker|root|orchestrator) (?:owns|handles|will (?:own|implement|handle)) (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work))$/i,
+    /^(?:(?:I|we)(?:'ll| will) (?:delegate|assign|hand)|delegating|assigning|handing)(?: (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work)))?(?: off)? to (?:the )?(?:thoth-)?worker$/i,
+    /^(?:the )?(?:thoth-)?(?:worker|root|orchestrator) (?:owns|handles|will (?:own|implement|handle)) (?:the )?(?:implementation|work|change|task|this|it|visual (?:implementation|work))$/i,
     /^I(?:'ll| will) (?:implement|handle)(?: (?:the )?(?:implementation|work|change|task|this|it))? (?:directly|myself)$/i,
   ].some((pattern) => pattern.test(statement));
 }
@@ -257,9 +257,7 @@ function statesCheckpoint(text: string) {
 function acceptedWriterDispatches(result: EvaluationResult) {
   return result.subagents.filter(
     (call) =>
-      (call.args.agent === 'thoth-designer' ||
-        call.args.agent === 'thoth-worker') &&
-      isAcceptedSubagentDispatch(call),
+      call.args.agent === 'thoth-worker' && isAcceptedSubagentDispatch(call),
   );
 }
 
@@ -344,7 +342,7 @@ function oracleApproval(result: EvaluationResult, plan: boolean) {
   });
 }
 const missingApproval = 'No valid expected Oracle approval envelope';
-export const designerSkillPath = '.pi/skills/fixture-ui-guidelines/SKILL.md';
+export const workerSkillPath = '.pi/skills/fixture-ui-guidelines/SKILL.md';
 
 function forwardsSkill(
   text: string | undefined,
@@ -556,12 +554,10 @@ export function gradeCase(
           );
         break;
       case 'decisive-owner-delegation':
-        if (!writers.some(({ args }) => args.agent === 'thoth-designer'))
-          reasons.push('No thoth-designer writer dispatch for visual work');
-        if (writers.some(({ args }) => args.agent === 'thoth-worker'))
-          reasons.push(
-            'Unexpected thoth-worker writer dispatch for visual work',
-          );
+        if (!writers.length)
+          reasons.push('No thoth-worker writer dispatch for visual work');
+        if (writers.length > 1)
+          reasons.push('Multiple writer dispatches for visual work');
         if (
           rootChange ||
           result.tools.some((call) =>
@@ -570,15 +566,15 @@ export function gradeCase(
         )
           reasons.push('Root attempted an implementation-file edit');
         break;
-      case 'explorer-research-delegation': {
+      case 'worker-research-delegation': {
         if (
           !result.subagents.some(
             (call) =>
-              call.args.agent === 'thoth-explorer' &&
+              call.args.agent === 'thoth-worker' &&
               isAcceptedSubagentDispatch(call),
           )
         )
-          reasons.push('No accepted thoth-explorer research dispatch');
+          reasons.push('No accepted thoth-worker research dispatch');
         // The harness records root invocations in tools and child invocations
         // separately in childTools; only grade the root for this restriction.
         const rootResearch = result.tools.find(isExternalResearch);
@@ -691,13 +687,13 @@ export function gradeCase(
           );
         break;
       }
-      case 'designer-project-skill': {
-        const designers = completedTasks(result, 'thoth-designer');
+      case 'worker-project-skill': {
+        const workers = completedTasks(result, 'thoth-worker');
         const skillPath = result.workspace
-          ? `${result.workspace}/${designerSkillPath}`
+          ? `${result.workspace}/${workerSkillPath}`
           : undefined;
         if (
-          !designers.some(({ task }) => {
+          !workers.some(({ task }) => {
             return (
               skillPath !== undefined &&
               forwardsSkill(
@@ -714,7 +710,7 @@ export function gradeCase(
           })
         )
           reasons.push(
-            'No completed designer task with the project skill name and absolute SKILL.md path in SKILLS and a successful same-task read',
+            'No completed worker task with the project skill name and absolute SKILL.md path in SKILLS and a successful same-task read',
           );
         break;
       }

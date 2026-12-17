@@ -28,8 +28,8 @@ For smaller changes, run the nearest focused checks first. See the
 
 - **Codex:** follow [local development synchronization](codex-plugin-packaging.md)
   to configure the personal marketplace and run `pnpm run setup:codex:local`.
-  This synchronizes the local plugin and required global layer; it does not
-  install external skills or invoke thoth-mem setup.
+  This synchronizes the local plugin and checks legacy files. It does not
+  create role TOMLs, install external skills or invoke thoth-mem setup.
 - **Pi:** follow [local Pi installation](installation.md#pi) after building.
   Pass the absolute checkout root through `--local-package-root`; install a
   local thoth-mem checkout separately using that provider's own setup command.

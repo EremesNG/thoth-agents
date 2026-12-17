@@ -12,7 +12,7 @@ it('real SDK children see only trusted project skills and read the forwarded pat
   for (const trusted of [true, false]) {
     console.log(`Child catalog self-test: projectTrusted=${trusted}`);
     const assignment = {
-      agent: 'thoth-designer',
+      agent: 'thoth-worker',
       mode: 'background',
       task: 'SKILLS: none\nMEMORY: none. Inspect the welcome card.',
     };
@@ -42,7 +42,7 @@ it('real SDK children see only trusted project skills and read the forwarded pat
       isolation: 'inline',
       model: { provider: 'eval-fixture', id: 'fixture' },
       projectTrusted: trusted,
-      fixture: fileURLToPath(new URL('./fixtures/designer/', import.meta.url)),
+      fixture: fileURLToPath(new URL('./fixtures/worker/', import.meta.url)),
       caps: { timeMs: 60000, cleanupMs: 10000 },
       provider: {
         ...parent,
@@ -52,7 +52,7 @@ it('real SDK children see only trusted project skills and read the forwarded pat
             context.messages.some(
               (message) =>
                 message.role === 'system' &&
-                JSON.stringify(message).includes('You are designer.'),
+                JSON.stringify(message).includes('You are worker.'),
             )
           ) {
             repositoryCatalog ||=
@@ -80,11 +80,11 @@ it('real SDK children see only trusted project skills and read the forwarded pat
         );
         expect(path.isAbsolute(settings.packages[0].source)).toBe(true);
         expect(settings.packages[0].extensions).toEqual([]);
-        const designer = path.join(agentDir, 'agents/thoth-designer.md');
+        const worker = path.join(agentDir, 'agents/thoth-worker.md');
         fs.writeFileSync(
-          designer,
+          worker,
           fs
-            .readFileSync(designer, 'utf8')
+            .readFileSync(worker, 'utf8')
             .replace(/^model:.*$/m, 'model: "inherit"'),
         );
       },
@@ -95,15 +95,13 @@ it('real SDK children see only trusted project skills and read the forwarded pat
     expect(readContent).toBe(trusted);
     const task = result.tasks.find(
       ({ task }) =>
-        task.agent === 'thoth-designer' && task.status === 'completed',
+        task.agent === 'thoth-worker' && task.status === 'completed',
     )?.task;
     expect(task).toBeDefined();
     expect(task?.result).toBe('conclusion: Improved the card.');
     if (trusted) {
-      const item = liveCases.find(
-        (item) => item.id === 'designer-project-skill',
-      );
-      if (!item) throw new Error('Missing designer live case');
+      const item = liveCases.find((item) => item.id === 'worker-project-skill');
+      if (!item) throw new Error('Missing worker live case');
       gradeEvaluation(item, result);
       expect(result.status, result.reasons.join('; ')).toBe('PASS');
     }

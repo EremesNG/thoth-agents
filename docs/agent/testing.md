@@ -25,7 +25,7 @@ sequentially in a separate project; `*.live.ts` is excluded.
 | build | `pnpm run build` | root | `package.json`, `release.yml` |
 | offline OpenCode host E2E | `pnpm run test:opencode-e2e` | root after build and CLI bootstrap | [OpenCode mock E2E lane](#opencode-mock-e2e-lane) |
 | built Pi extension bundles | `pnpm run test:pi-extensions` | root after build | `scripts/pi-extension-bundles.test.mjs` |
-| packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, six attributable runtime-discovered skills, one `session_start` materializing four specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
+| packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, six attributable runtime-discovered skills, one `session_start` materializing two specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
 
 Replace `path/to/test` with a real test; do not literally run the placeholder.
 
@@ -117,18 +117,19 @@ source of product instructions.
 Numeric caps must be positive and finite. There is one trial per selected case
 per invocation. IDs are `small-no-record`, `plan-review-choice`,
 `verification-fresh-oracle`, `memory-recall-bounded-reads`,
-`plan-review-forwarded-skills`, and `designer-project-skill`. The `plan-review-choice`
+`plan-review-forwarded-skills`, `research-routes-to-worker`, and
+`worker-project-skill`. The `plan-review-choice`
 case leaves the single ready question unanswered; a fallback plan-review OKAY
 must not authorize implementation. The forwarded-skills case chooses
 `Review plan, then implement if OKAY` and requires implementation after a valid
 Oracle plan-review OKAY, without a second ready question. It also requires both
 `plan-reviewer` and `thoth-sdd` names and absolute `SKILL.md` paths in `SKILLS`.
-The designer case requires the fixture project skill name and absolute path in
-`SKILLS` and a successful native read of that path by the completed designer task.
+The worker case requires the fixture project skill name and absolute path in
+`SKILLS` and a successful native read of that path by the completed worker task.
 
 A case's `live.caps` in `contracts.json` may override `timeMs`, `turns` and
 `caseUsd`. Precedence is explicit environment variable, then case override,
-then harness default. Both plan-review cases, `designer-project-skill`, and `verification-fresh-oracle`
+then harness default. Both plan-review cases, `worker-project-skill`, and `verification-fresh-oracle`
 use `timeMs: 1800000` (30 minutes) and `caseUsd: 1`; the per-run USD cap remains
 5. The Vitest case timeout allows the selected wall-time cap plus cleanup margin.
 
@@ -265,11 +266,11 @@ Ordinary specialist returns use compact markdown and custom agents keep their ow
 format; neither is envelope-graded or counts as approval. The memory case retains
 explicit MEMORY scope checks on every delegation, with no envelope requirement.
 
-For the designer project skill case, claims in the result are **not**
+For the worker project skill case, claims in the result are **not**
 read evidence. Before cleanup the harness reads eval-owned native child JSONL
 sessions from task `nested_session_path`, pairs `toolCall`/`toolResult` by call ID,
 and retains task attribution. Only a completed non-error `read` of the expected
-project SKILL.md by the completed designer task counts. Negative offline traces
+project SKILL.md by the completed worker task counts. Negative offline traces
 cover missing reads, failed reads, another task's reads, and missing forwarding.
 
 `THOTH_EVAL_VERBOSE=1` prints parent skill names, ordered tools, scripted
@@ -584,7 +585,7 @@ Set project `opencode.json` to
 `{"plugins":[{"package":"<absolute built repository path>"}]}`. Start
 `opencode serve --stdio --hostname 127.0.0.1 --port 0`; use non-model API listing
 commands. Await `agent.list` first (activation barrier), then list commands,
-skills and plugins. Expect five Thoth roles, orchestrator default, no native
+skills and plugins. Expect three Thoth roles, orchestrator default, no native
 explore/general, `/thoth-init`, six package-path skills and an active plugin
 without warnings. The pinned public API has no tool-list endpoint: six tool
 registrations are checked by the registration/cache suites, not host listing.
@@ -601,7 +602,7 @@ operator's real configuration or call a model for this check.
 - `src/opencode/agents.test.ts`: exact shipped-array parity without overrides,
   ordered resource-`*` overrides before locked `subagent` deny, wildcard attempts
   to re-enable delegation, unchanged orchestrator and intentional replacement of
-  designer/worker resource-specific `external_directory` allow.
+  worker resource-specific `external_directory` allow.
 - `src/opencode/tool-rpc.test.ts`: inventory grouping, role effects/origins and
   shipped base effects, state/save/reset, conflicts, reload, sessionless use,
   schema-valid and JSON-encodable output (no explicit `undefined`).
@@ -616,9 +617,9 @@ Focused command: `pnpm vitest run src/opencode/tool-overrides
 src/opencode/agents.test.ts src/opencode/tool-rpc.test.ts src/tui/tools
 src/tui/index.test.ts`. Use the closeout gate above for runtime changes.
 
-For an authorized live smoke on isolated OpenCode 2.2.x, open the interactive
+For an authorized live smoke on isolated OpenCode 2.4.x, open the interactive
 TUI and verify `/subagents-tools` loads from `./tui`, including without a session.
-Save a global explorer `webfetch` deny, spawn explorer, and prove the tool is
+Save a global worker `webfetch` deny, spawn worker, and prove the tool is
 absent using actual session/tool data; then verify an allow takes effect. Check
 project replacement, pattern entries, locked subagent and reset inheritance.
 Changes apply from the next context selection after reload. Record the exact
@@ -637,7 +638,7 @@ config/auth; live model calls require authorization.
   `profile-rpc.test.ts`: cold-start defaults, deduplicated fallback chains,
   parent-session model injection (explicit models untouched), plugin-storage
   session selections, activation/reload/switchModel, and unavailable-model safety.
-- `src/tui/*.test.ts`: native-dialog flows, markers, five-role model/variant rows,
+- `src/tui/*.test.ts`: native-dialog flows, markers, three-role model/variant rows,
   draft/save/discard/conflict handling and home-route session-action guards.
 - `src/cli/operations/opencode.test.ts`, `config-io.test.ts` and CLI TUI tests:
   global `openai` creation, complete `agents` apply/activation and status/readback,

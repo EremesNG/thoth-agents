@@ -3,7 +3,7 @@
 ## System shape
 
 `src/index.ts` composes the OpenCode plugin. `src/harness/` owns the canonical
-five-role and SDD contracts plus OpenCode, Codex, Claude, and Pi adapters. `skills/`
+three-role and SDD contracts plus OpenCode, Codex, Claude, and Pi adapters. `skills/`
 is the canonical thoth-owned workflow bundle. `src/cli/` owns installation plus
 status, repair, model, and TUI operations.
 
@@ -34,19 +34,17 @@ persistence, receipts, state, and recovery remain outside this package.
 2. Integration generation renders Claude agents from canonical prompt source and
    assembles one shared `plugin/` bundle with a single copy of the five
    thoth-owned skills.
-3. Codex CLI setup invokes the native manager to install the plugin, whose
-   trusted `SessionStart`/`SubagentStart` hooks deliver root/role prompts. The CLI
-   writes thin global role TOMLs (plugins cannot register roles), managed state
-   and feature/capacity config, with hook trust only on consent. It migrates
-   legacy `~/.codex/AGENTS.md` root blocks away with a `.bak`, installs external
-   skills, and invokes provider-owned thoth-mem setup. `$thoth-init` creates
-   project governance only.
+3. Codex uses the native plugin manager. Trusted `SessionStart` injects Root;
+   task messages convey Worker and Oracle instructions to default children.
+   No global role TOMLs, root file or feature/capacity tuning are required.
+   Assisted setup handles legacy ownership, external skills and provider setup.
+   Hook trust needs consent; `$thoth-init` initializes governance only.
 4. Claude marketplace installation exposes its generated agents and owned
    skills; mandatory CLI setup installs external skills and invokes thoth-mem
    setup, while namespaced init creates project governance only.
 5. Pi CLI setup first installs the exact executing `thoth-agents` package. Its
    `before_agent_start` hook contributes the bounded ambient root and
-   `session_start` safely synchronizes four package-owned specialists. Pi loads
+   `session_start` safely synchronizes two package-owned specialists. Pi loads
    the six owned skills from the package manifest. The CLI then installs the
    nine selected packages, including
    `npm:@thoth-agents/pi-subagents@>=0.3.0`,

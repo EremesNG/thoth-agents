@@ -15,12 +15,13 @@ plugin/
 │   └── .thoth-agents-plugin-assets.json
 ├── .mcp.json
 ├── codex.mcp.json
+├── claude-hooks/hooks.json
+├── codex-hooks/
+├── thoth-hooks/gate-verdict.mjs
 ├── settings.json
 ├── agents/
 │   ├── orchestrator.md
-│   ├── explorer.md
 │   ├── oracle.md
-│   ├── designer.md
 │   └── worker.md
 └── skills/
     ├── thoth-init/
@@ -39,18 +40,21 @@ version and its immutable product tag.
 
 ## Runtime behavior
 
-`settings.json` activates the orchestrator in the main thread. Specialist
-delegation uses the `thoth-agents:<role>` namespace. Explorer and Oracle
-deny write/edit tools; implementation roles retain bounded write access.
-Root works directly or delegates when worthwhile. For parallel delegation,
-send independent ready units within native `Agent` capacity before waiting.
+Claude Code 2.1.348's validator warns that `agent` in plugin `settings.json`
+is deprecated. Verify activation and launch `claude --agent thoth-agents:orchestrator`
+if needed. The Claude manifest points to `claude-hooks/hooks.json` for
+`PostToolUse` on `Agent` and `UserPromptSubmit` gate handling.
+
+Root works directly by default. `thoth-agents:worker` handles bounded research,
+design, implementation and verification; `thoth-agents:oracle` gives independent
+judgment. Both deny `Agent`. Oracle also denies `Write`, `Edit` and `NotebookEdit`.
+For parallel delegation, send independent ready units within native `Agent`
+capacity before waiting.
 Keep one writer per mutable surface and accept only terminal native results.
 Plan review is optional; substantial final verification requires a fresh
 independent Oracle for its first judgment, even when root wrote the change.
 
-Use `explorer` for read-heavy discovery or current external facts, `designer`
-for presentation or creative work, and `worker` for engineering. Native Claude
-execution and lifecycle govern dispatch, status/wait, steering, cancellation,
+Native Claude execution and lifecycle govern dispatch, status/wait, steering, cancellation,
 and terminal results. Proceed sequentially when concurrency is unavailable;
 Thoth adds no scheduler.
 
@@ -67,7 +71,8 @@ bundle.
 ## Generation lifecycle
 
 `pnpm run integration:sync` regenerates both manifests, Claude agent
-files/settings, both MCP surfaces, both asset inventories, and one copy of the
+files/settings, hook declarations and shared gate handler, both MCP surfaces,
+both asset inventories, and one copy of the
 six thoth-owned skills. It does not generate a marketplace catalog. External
 skills remain CLI-installed from their canonical repositories. Build and npm
 version lifecycle commands run this synchronization, keeping release versions
@@ -78,8 +83,8 @@ thoth-agents pin to the central catalog.
 
 Claude owns marketplace snapshots, installed cache files, enablement, and
 packaged model defaults. thoth-agents never edits its cache. Native tool denials
-protect read-only roles, but path-pattern write restriction remains
-instruction-level. Background agents do not have the foreground session's full
+do not prevent all shell or MCP writes. Path restrictions remain behavioral.
+Background agents do not have the foreground session's full
 interactive behavior. thoth-mem independently owns its hooks, MCP, skill,
 lifecycle, persistence, receipts, and recovery even though thoth-agents
 orchestrates its setup during installation.

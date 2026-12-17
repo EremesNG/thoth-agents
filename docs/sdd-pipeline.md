@@ -57,12 +57,11 @@ original request and `git diff` alone and risk is contained. Otherwise the
 change is **substantial**. Any named high risk forces substantial; file count
 never classifies. Before the first implementation edit or writer dispatch, root
 states its classification with the resume-test reason and the plan (scope,
-owner, focused checks). The owner defaults to the specialist matching the
-decisive difficulty unless the remaining work fits a handful of tool calls or
-the user directs direct work; root explains when it keeps larger work. Small
-work keeps this brief plan in session, with no persistent record or separate
-plan or archive phase. Read-only answers and quick lookups need no checkpoint. Material changes in intent, scope, or
-risk reopen understanding, classification, and any necessary planning.
+owner, focused checks). Root is the default owner, regardless of task size or
+domain. Small work keeps this brief plan in session, with no persistent record
+or separate plan or archive phase. Read-only answers and quick lookups need no
+checkpoint. Material changes in intent, scope, or risk reopen understanding,
+classification, and any necessary planning.
 
 ## Plan in one substantial-change record
 
@@ -76,8 +75,8 @@ indenting only relevant details such as owner, writes, and focused checks.
 No aliases, sidecar specs, plans, reports, evidence directories, or execution
 wrappers, even temporarily.
 
-Root alone authors and validates the record. Specialists may provide planning
-context. Implementation starts only after authorization, and specialists never
+Root alone authors and validates the record. Children may provide planning
+context. Implementation starts only after authorization, and children never
 write `.thoth/changes/`.
 
 After `plan` validation, `ready` is a checkpoint, not a phase. Summarize the
@@ -141,11 +140,16 @@ unchanged. Unsafe IDs, collisions, and symlinked ancestors fail closed.
 ## Ownership and native execution
 
 Root owns user intent, classification, material decisions, acceptance, and
-synthesis. It may investigate, implement, or repair directly. Delegate when it
-helps: parallel independent work, isolating noisy discovery or research
-(Explorer), independent judgment such as gates or difficult diagnosis (Oracle),
-or a separate writer for a distinct surface (Designer for presentation and
-creative work, Worker for engineering).
+synthesis. It handles research, design, implementation and repair directly by
+default. Delegate when explicitly requested, when the benefit outweighs the
+handoff or when independent judgment is required. Worker can investigate,
+design, implement and verify one bounded outcome using relevant skills. Oracle
+provides non-writing advice or independent gate judgments, never repairs.
+
+Keep a behavior, its tests and documentation together. Parallel writers need
+independent interfaces and disjoint edits. A discovery-only assignment does
+not remove write capability; if technical isolation is required, confirm it
+before dispatch. Children do not delegate.
 
 Keep one writer per mutable surface. For parallel delegation, dispatch independent
 ready units within native capacity before waiting and accept only terminal native
@@ -181,7 +185,7 @@ CLI, or access the network.
 Plan review OKAY/REJECT judges the record; root repairs REJECT and reruns affected
 checks. Final PASS/FAIL judges implementation. On FAIL, root logs remaining
 acceptance-linked work in the record or small in-session plan, then repairs it
-directly or delegates to the owning Worker or Designer when worthwhile. No
+directly or delegates to the owning Worker when worthwhile. No
 writer self-approves.
 
 Each record-bound gate round allows at most three blockers, each citing S-n or

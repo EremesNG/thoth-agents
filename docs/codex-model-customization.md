@@ -1,35 +1,19 @@
 # Codex Model Customization
 
-The mandatory Codex CLI setup creates four user custom-agent TOMLs under
-`~/.codex/agents/`. Their generated defaults are:
+Choose the model and reasoning effort in **Codex**, not in the thoth-agents
+model editor. The ambient session is the root. Worker and Oracle are native
+assignments, not custom agents with generated model defaults.
 
-| Role | Model | Reasoning effort |
-| --- | --- | --- |
-| `explorer` | `gpt-6-luna` | `max` |
-| `oracle` | `gpt-6.2-sol` | `xhigh` |
-| `designer` | `gpt-6-luna` | `max` |
-| `worker` | `gpt-6-luna` | `max` |
+1. Select a model and effort available to your account in the native session.
+2. For a different assignment setting, specify the requested model and effort
+   and check that the active native tool supports those overrides. If it does
+   not, report the limitation rather than silently substituting another model
+   or reducing effort.
+3. Verify the effective settings in Codex. Host policy and model availability
+   still apply. A different model does not establish independent identity or
+   enforce read-only access.
 
-The ambient Codex session is root and has no child TOML.
-
-When the active `collaboration.spawn_agent` schema exposes `agent_type`, root
-sets it to the selected canonical role. Otherwise root uses a role-prefixed task
-name plus the bounded dispatch envelope; that fallback is instruction-only.
-Static generated packages do not claim universal structural named-role or
-permission enforcement.
-
-The CLI tracks its managed model state and preserves unrelated custom agents.
-Use its model operation to change or refresh managed defaults deliberately.
-
-The optional CLI can plan and apply model changes:
-
-```bash
-npx thoth-agents@latest model --harness=codex --role=worker --model=gpt-6-luna --effort=max
-```
-
-Codex ultimately validates model availability and reasoning effort. More
-specific project, profile, CLI, system, managed, or organization settings can
-override generated defaults. A model change does not strengthen role selection
-or permission enforcement. Re-run Codex setup after upgrading thoth-agents to
-refresh generated routing descriptions and built-in effort defaults; preserved
-explicit model/effort customizations retain their documented precedence.
+The CLI `model --harness=codex` operation and role-default restoration are no
+longer a configuration path. The installer does not transfer preferences from
+legacy role TOMLs. Review any preserved files before choosing native settings;
+see [assisted setup and legacy files](codex-install.md#2-assisted-setup-and-legacy-files).

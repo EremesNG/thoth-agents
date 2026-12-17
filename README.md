@@ -1,7 +1,7 @@
 <div align="center">
   <img src="img/thoth-agents-header.webp" alt="Cyber-Egyptian illustration with Thoth at the center" width="100%">
   <h1>Thoth-Agents</h1>
-  <p><b>One conversation. The right specialists. A workflow that fits the task.</b></p>
+  <p><b>One conversation. One owner per outcome. A workflow that fits the task.</b></p>
   <p>Adaptive agent orchestration for OpenCode, Codex, Claude Code, and Pi.</p>
   <p>
     <a href="https://www.npmjs.com/package/thoth-agents"><img src="https://img.shields.io/npm/v/thoth-agents?style=flat-square&amp;color=cb9b35&amp;label=npm" alt="npm version"></a>
@@ -30,22 +30,22 @@
 
 Describe what you want to build or fix. Thoth keeps your goals, constraints,
 decisions, acceptance, and final synthesis in one root thread. The Orchestrator
-works directly or delegates when it helps.
+works directly by default, including research, design, implementation and repair.
 
 Small changes stay small. Larger changes get a specification, a plan, and
 verification you can follow—without manually coordinating every agent.
 
-- **One conversation, four specialists.** The Orchestrator coordinates any
-  specialists it calls and brings the results back to you.
+- **One conversation, two delegated roles.** Worker owns a bounded outcome;
+  Oracle gives an independent judgment.
 - **Proportional process.** Small, clear, low-risk work stays artifact-free;
   substantial work uses one ID-named record and proportionate verification.
 - **Delegation when it helps.** Run independent work in parallel, isolate
   noisy discovery or research, get independent judgment, or give a distinct
-  surface to a specialist. Substantial work always needs independent Oracle
+  outcome to Worker. Substantial work always needs independent Oracle
   verification, even when the Orchestrator wrote it.
-- **Models you can tune.** Configure models per role to suit your workflow and
-  the providers available in your harness.
-- **Continuity between sessions.** Published installs include setup of
+- **Models you can tune.** Use the model and effort controls your harness
+  supports.
+- **Continuity between sessions.** Published CLI installs include setup of
   [thoth-mem](https://github.com/EremesNG/thoth-mem), the independent memory
   companion for reusable decisions and project knowledge. thoth-mem owns its own
   memory lifecycle, persistence, and storage; thoth-agents only invokes
@@ -68,11 +68,13 @@ The commands below install at **global/user scope**.
 | Harness | What you get | Install command |
 | --- | --- | --- |
 | <a href="https://github.com/anomalyco/opencode"><picture><source media="(prefers-color-scheme: dark)" srcset="https://svgl.app/library/opencode-dark.svg"><img src="https://svgl.app/library/opencode.svg" alt="OpenCode logo" width="48" height="48"></picture></a><br>**OpenCode** | OpenCode >=2.3.0 native v2 plugin, package skills, agent team, and memory setup. | `npx thoth-agents@latest install --agent=opencode` |
-| <a href="https://github.com/openai/codex"><img src="https://github.com/openai.png?size=120" alt="OpenAI logo — Codex" width="48" height="48"></a><br>**Codex** | Native plugin plus the required global agent and instruction setup. **Close Codex first.** | `npx thoth-agents@latest install --agent=codex` |
+| <a href="https://github.com/openai/codex"><img src="https://github.com/openai.png?size=120" alt="OpenAI logo — Codex" width="48" height="48"></a><br>**Codex** | Native plugin with trusted hooks. The CLI adds external skills and memory setup. **Close Codex first.** | `npx thoth-agents@latest install --agent=codex` |
 | <a href="https://claude.com/product/claude-code"><img src="https://github.com/anthropics.png?size=120" alt="Anthropic logo — Claude Code" width="48" height="48"></a><br>**Claude Code** | Marketplace agents and skills, completed by the CLI's external skills and memory setup. | `npx thoth-agents@latest install --agent=claude` |
-| <a href="https://github.com/earendil-works/pi"><img src="https://raw.githubusercontent.com/EremesNG/thoth-mem/master/img/pi.svg" alt="Pi logo" width="48" height="48"></a><br>**Pi** | Native package, four specialists, delegation, research, theme, sidebar and background-task extensions, workflow skills, and memory setup. | `npx thoth-agents@latest install --agent=pi` |
+| <a href="https://github.com/earendil-works/pi"><img src="https://raw.githubusercontent.com/EremesNG/thoth-mem/master/img/pi.svg" alt="Pi logo" width="48" height="48"></a><br>**Pi** | Native package, Worker and Oracle, delegation, research, theme, sidebar and background-task extensions, workflow skills, and memory setup. | `npx thoth-agents@latest install --agent=pi` |
 
-Codex hooks require your trust; installation does not silently grant it. Consent
+For [native Codex setup](docs/codex-install.md), no CLI bootstrap, role TOMLs,
+global `AGENTS.md` edits or capacity tuning are required. Codex hooks require
+your trust; installation does not silently grant it. Consent
 during setup, or review and trust them in Codex via `/hooks` or the startup
 **Trust all and continue** prompt. Trusted hooks can run outside the sandbox.
 
@@ -86,11 +88,19 @@ claude plugin marketplace add https://github.com/EremesNG/thoth-plugins.git --sc
 claude plugin install thoth-agents@thoth-plugins --scope user
 ```
 
+Claude Code's validator warns that the plugin `settings.json` `agent` setting
+is deprecated. If the orchestrator is not active, launch
+`claude --agent thoth-agents:orchestrator`.
+
 > [!TIP]
 > Add `--dry-run` to any `npx thoth-agents ... install` command to preview setup
 > without writing changes. After installation, restart your harness; Claude Code
 > also supports `/reload-plugins`.
 
+### Pi model and tool settings
+
+A fresh Pi Worker has both research and editing tools. Existing explicit tool
+lists survive updates; review `/subagents-tools` before expecting new tools.
 Inside Pi, use `/subagents-model` to edit named model and effort profiles for
 subagents and the orchestrator, stored separately from definitions at global or
 project scope. See [subagent profile configuration](docs/installation.md#configure-subagent-model-profiles-inside-pi).
@@ -110,7 +120,7 @@ remove-pattern, `e` edits an overlay entry, `d`/Delete deletes it, and `r` clear
 Global `a`/`e`/`d` add/edit/delete manual entries. The edit input is prefilled;
 Enter commits, Esc cancels, and Ctrl+U clears (empty edits require `d`/Delete instead).
 Picker Enter still goes back, and Project base entries remain read-only; Thoth supplies optional reset defaults and
-managed-specialist validation. `s` saves from the overview. Writes are atomic,
+managed-agent validation. `s` saves from the overview. Writes are atomic,
 stale-checked and backed up. Project `c` converts a shadowing copy after summarizing
 candidate add/remove entries and naming lost non-tools aspects (not their content),
 with a warning about future global-glob matches: `d`
@@ -121,11 +131,12 @@ retire reports selection-equivalent partial state. See the
 [overlay reference](pi-packages/pi-subagents/README.md#subagents-tools).
 For Blender only here, add `mcp__blender*` in this project's overlay and configure
 the server only here, not globally; a glob alone cannot scope a globally configured
-server. Never grant the generic `mcp` gateway as a substitute.
+server. Check the generic `mcp` gateway separately: it can expose other servers.
+Do not use it as a substitute for a scoped grant.
 Manual rows show session match counts and case hints.
 Globs (including `*`) remain advanced, case-sensitive selections over all registered
 root tools; unmatched globs contribute nothing when a tool/server is not registered. Edit `disallowed_tools` manually for injected tools and trimming
-globs; only Oracle denies `ask_orchestrator` by default, while all four specialists keep
+globs; only Oracle denies `ask_orchestrator` by default, while both children keep
 `notify_orchestrator`. Child `ask_orchestrator({ message })` carries blocking
 questions only; `notify_orchestrator({ message })` records one-way progress or
 checkpoints and returns immediately without a root turn; `kind: "problem"` reports a task or environment problem and wakes the root once per task without blocking the child. Both are `model-only`
@@ -242,7 +253,8 @@ the isolation boundary are in [Installation](docs/installation.md#project-scope)
 
 ### 1. Check your installation
 
-After setup completes, inspect the installed state:
+After assisted setup, inspect the installed state. For a native-only Codex
+install, check [plugin activation](docs/codex-surface-validation.md) instead.
 
 ```bash
 npx thoth-agents@latest status
@@ -304,46 +316,23 @@ optional; substantial final verification is mandatory. After a gate repair,
 an independent Oracle rechecks the prior findings and regressions in the repair
 diff. Writers never approve their own work.
 
-### Research and review
+### Worker and Oracle
 
-| Explorer | Oracle |
+| Worker | Oracle |
 | :---: | :---: |
-| <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
-| **Finds the relevant evidence.** Uses the repository for project-owned facts and external sources for third-party or current API facts, distinguishing official guidance from community examples. | **Challenges the result.** Independently reviews plans and verifies changes when the workflow or risk requires it, rerunning or inspecting the decisive checks instead of trusting reported results. Also gives advisory second opinions on hard decisions. |
+| <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
+| **Owns one outcome.** Investigates local and external sources, designs, implements, tests and checks visual quality using relevant skills. | **Challenges the result.** Gives independent advice or reviews a plan or change against decisive evidence. Never implements repairs or approves its own work. |
 
-The Oracle works in two modes. A **gate** (plan review or final verification)
-returns a validated verdict and is the only way to approve. A **consult** is
-advice only: the Orchestrator asks it on hard or high-risk work before the first
-substantive change, or when stuck or changing approach, at most about three
-times per task. Each consult sends the goal, current approach, evidence, failed
-attempts, and one decision question; the Oracle answers with a recommendation,
-the decisive risks, and what would change its mind. The Orchestrator follows the
-advice unless a test or primary source contradicts it, and settles a conflict
-with one reconciliation round instead of switching silently. A consult never
-replaces a gate, and if the Oracle is unavailable the work continues and the
-Orchestrator says so.
+Keep a behavior, its tests and its documentation together. For example, one
+owner can refine drag feedback, enforce the allowed range and check both.
+Delegate when requested, when the benefit outweighs the handoff, or for a
+required independent review. Parallel writers need independent interfaces and
+disjoint edits. Only the root delegates and accepts terminal results.
 
-### Design and implementation
-
-| Designer | Worker |
-| :---: | :---: |
-| <img src="img/agents/designer.webp" width="150" alt="Hathor as the Designer"> | <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> |
-| **Takes work whose difficulty is visual quality.** Produces or judges UI/UX, TUI/CLI presentation, interaction and game feel, 3D, assets, audio, and interface copy. | **Takes work whose difficulty is logic or correctness.** Implements authoritative rules even in UI code, including validation, allowed ranges, data and state, persistence, networking, and builds. |
-
-When delegating, route by where the difficulty lies, not by the symptom or
-file: polishing on-screen drag feel goes to Designer; enforcing the
-authoritative allowed range goes to Worker. A mixed unit gets one owner chosen
-by its decisive difficulty; split it at an agreed interface only when both parts
-are sizeable and independent. Find the cause before assigning a writer.
-Delegation multiplies cost and time, so the Orchestrator does work it can finish
-in a handful of tool calls itself.
-
-Explorer and Oracle are read-only. Implementation work has one writer per area;
-independent areas can proceed in parallel when the harness supports it.
-The Orchestrator shares only the relevant, non-sensitive parts of your request
-with each specialist. Specialists report what is visible in images without
-filling in unclear details. Designer and Worker check targets before destructive
-commands and report what changed, how they verified it, and what they skipped.
+A consultation is advice, not a gate. If a required independent judgment is
+unavailable, report the gap rather than claiming a pass. Read-only instructions
+are not a sandbox: shell and MCP tools may still permit writes. If you require
+technical isolation, do not delegate without it.
 
 ## Proportional SDD
 
@@ -401,32 +390,27 @@ Other CLI commands (run with `npx thoth-agents@latest <command>`):
 
 - `list`: list managed surfaces and actions.
 - `sync`: preview managed configuration sync.
-- `model`: preview role model/provider settings.
+- `model`: preview supported role model/provider settings (not Codex).
 
 Add `--apply` to apply a reviewed `sync` or `model` plan.
 
 Choose models your harness and provider account can access. OpenCode ships the
 **`openai` model profile**. Run `/subagents-model` inside OpenCode to edit named
-model/variant profiles for all five roles, including orchestrator. Selection is
+model/variant profiles for all three roles, including orchestrator. Selection is
 session → project pin → global active → read-only `default`. Profiles live in
 `<opencode-config-dir>/thoth/profiles.json` and
 `<project>/.opencode/thoth/profiles.json`; the CLI manages global profiles only.
 Other harnesses use their own model configuration and capability rules. In
-Claude Code, Explorer defaults to `sonnet` with `medium` effort.
-
-When choosing role models, give the Oracle a model from a different family than
-the Orchestrator so independent review does not share the writer's blind spots,
-and at least as capable as the models it judges or advises: a weaker reviewer
-misses what a stronger writer gets wrong (thoth-agents does not check this for
-you). Give Designer a vision-capable model that is strong at visual output
-(frontend, 3D, assets), and give Worker a cost-effective model, which does not
-need vision.
+Claude Code, Worker defaults to `sonnet` with `medium` effort and Oracle to
+`opus` with `high` effort. Choose a vision-capable model when the assignment
+requires visual inspection. In Codex, use native session or assignment settings.
 
 In OpenCode, `/subagents-tools` edits global/project allow/ask/deny overrides for
-the four specialists, independently of model profiles. Project rules layer on
+Worker and Oracle, independently of model profiles. Project rules layer on
 top of global rules: the last matching rule wins, and an absent or empty project
 list inherits global rules. If a project relied on replacing the global list,
-review its effective permissions after upgrading. `subagent` stays locked. See
+review its effective permissions after upgrading. Delegation stays locked for both children,
+as do Oracle's protected write actions. See
 the [tool-permission guide and limits](docs/provider-configurations.md#manage-tool-permissions-inside-opencode).
 
 See [Provider Configuration](docs/provider-configurations.md) and
@@ -449,28 +433,15 @@ skills and provider setup—not just the plugin. Native marketplace updates alon
 do not prove those other pieces are current. Use `status` to inspect the last
 complete CLI-managed installation and follow any reported recovery actions.
 
-#### Upgrading from a release with Librarian
+#### Upgrading from earlier roles
 
-Explorer now handles both repository investigation and external research.
-Librarian is no longer a shipped role. Its models, effort and tool restrictions
-are not migrated.
-
-- **[Pi](docs/installation.md#retired-librarian-tool-grants):** The global Explorer
-  merges all missing allowed tools, shipped or custom, from Thoth-owned Librarian
-  files (including unedited files and retirement backups). A marker prevents
-  reapplying the merge. Pi removes an unedited definition or renames an edited
-  one to `.md.bak` without overwriting backups. A competing global Explorer
-  defers the merge and retirement; a project-local Explorer definition stays
-  unchanged and is noted in the warning. On startup, Pi also moves eligible
-  `tools.add` entries from the current project's `.pi/subagents.json` overlay to
-  Explorer and removes the retired overlay entry.
-- **[OpenCode](docs/provider-configurations.md#retired-librarian-tool-grants):**
-  On initialization or refresh, eligible `allow` rules move to Explorer in the
-  same global or project file, and the retired entry is removed. Rules that
-  overlap Explorer `deny` or `ask` restrictions do not migrate.
-- **Codex and Claude Code:** No tool migration. Codex removes only an unedited
-  Thoth-owned Librarian TOML and reports edited or unowned copies it preserves.
-  Claude Code replaces its agent set through the native plugin manager.
+Explorer, Designer and Librarian are retired, not aliases. Review the preview
+and warnings for each scope. Neither [Pi](docs/installation.md#retired-role-settings)
+nor [OpenCode](docs/provider-configurations.md#retired-role-settings) transfers
+retired preferences or tool grants to Worker. Check custom definitions manually;
+they may still be discoverable. [Codex](docs/codex-install.md#2-assisted-setup-and-legacy-files)
+backs up unchanged, attributable role files before removal and reports uncertain
+files for manual review. Do not force replacement.
 
 #### Harness-specific maintenance
 
@@ -562,7 +533,7 @@ visible foreign-overlay focus. See [question controls](pi-packages/pi-questions-
 | [Skills and MCPs](docs/skills-and-mcps.md) | See the included workflows, research tools, and memory boundaries. |
 | [Provider Configuration](docs/provider-configurations.md) | Configure models and providers. |
 | [Codex Install](docs/codex-install.md) | Follow Codex-specific setup, activation, and trust requirements. |
-| [Codex Model Customization](docs/codex-model-customization.md) | Adjust Codex specialist models. |
+| [Codex Model Customization](docs/codex-model-customization.md) | Choose native Codex model and effort settings. |
 | [Claude Code Install](docs/claude-code-install.md) | Follow marketplace setup and activation. |
 | [Pi Setup](docs/installation.md#pi) | Check Pi dependencies, permissions, and recovery steps. |
 
@@ -575,7 +546,7 @@ Use **`pnpm@11.2.2`** for local development.
 | --- | --- |
 | [Development](docs/development.md) | Local build, verification, and harness development setup. |
 | [Architecture](docs/agent/architecture.md) | Repository structure and component responsibilities. |
-| [Codex Plugin Packaging](docs/codex-plugin-packaging.md) | Plugin contents, the global layer, and local synchronization. |
+| [Codex Plugin Packaging](docs/codex-plugin-packaging.md) | Plugin contents, native hooks, and local synchronization. |
 | [Claude Code Plugin Packaging](docs/claude-code-plugin-packaging.md) | Native discovery, packaging, and ownership boundaries. |
 | [Codex Surface Validation](docs/codex-surface-validation.md) | Harness-specific validation evidence and limitations. |
 | [Agent Context Index](docs/agent/index.md) | Task-specific engineering and testing guidance. |

@@ -1,36 +1,39 @@
 # Codex Install
 
-Codex installation has two required layers. The native plugin contributes
-skills, MCP configuration, and trusted hooks that inject root and role prompts.
-The thoth-agents CLI installs thin global agent definitions and configuration
-that the plugin cannot supply. Node.js >=22.19 must be on PATH for both the CLI
-and hooks, including in Codex Desktop's environment. The hook/trust contract is
-verified against Codex 0.162.1; older versions are unsupported.
+The native plugin supplies orchestration. No thoth-agents CLI bootstrap, global
+role TOMLs, `AGENTS.md` edits or thread tuning are required. You need Node.js
+>=22.19 on Codex's PATH (including Desktop), trusted plugin hooks and supported
+native delegation tools. Installation alone does not prove activation.
 
-## 1. Run the combined installer
+## 1. Install the native plugin
 
-Preview, then apply:
-
-```bash
-npx thoth-agents@latest install --agent=codex --dry-run
-npx thoth-agents@latest install --agent=codex
-```
-
-Close every Codex process before applying the installer. The CLI inspects
-`codex plugin marketplace list --json` and `codex plugin list --available
---json`. When needed, it runs the native unattended commands:
+Use Codex's manager directly, or use the assisted installer below. For a new
+native installation:
 
 ```bash
 codex plugin marketplace add https://github.com/EremesNG/thoth-plugins.git --json
 codex plugin add thoth-agents@thoth-plugins --json
 ```
 
-A same-named marketplace from another source, unreadable manager state,
-command failure, or failed post-install verification stops setup before the
-global files are changed. Dry-run prints the complete native and fixed-root
-cleanup plan without mutation. The separate `EremesNG/thoth-plugins`
-repository owns the catalog; its marketplace name is `thoth-plugins` and its
-pinned entry resolves to the executing version of the shared `plugin/` bundle.
+[Review hook trust](#trust-and-precedence), restart and proceed to
+[project initialization](#3-restart-and-initialize-each-repository). The native
+commands do not install external execution skills, set up thoth-mem or clean
+up earlier CLI-managed files.
+
+For those steps, preview the assisted installation and close all Codex
+processes before applying it:
+
+```bash
+npx thoth-agents@latest install --agent=codex --dry-run
+npx thoth-agents@latest install --agent=codex
+```
+
+The CLI inspects `codex plugin marketplace list --json` and
+`codex plugin list --available --json`, using the native commands as needed.
+A source mismatch, unreadable manager state, command failure or failed
+verification stops migration. Dry-run previews manager and local operations
+without mutation. The separate `EremesNG/thoth-plugins` catalog pins the shared
+`plugin/` bundle.
 
 Only after that central plugin is installed, enabled, and version-exact does the
 installer retire owned Codex legacy state. It removes
@@ -52,71 +55,30 @@ central plugin installed and returns close-Codex-and-retry guidance. No
 cross-platform process-name check is claimed, and a restart activates the new
 state but does not garbage-collect orphan caches.
 
-The plugin contains the six thoth-owned workflow skills, including
-`plan-reviewer` and `final-verifier`, packaged MCP configuration, and `codex-hooks/`:
+## 2. Assisted setup and legacy files
 
-- `hooks.json`: `SessionStart` injects the ambient root prompt on startup,
-  resume, clear and compact; `SubagentStart` injects one of the four role prompts
-  by `agent_type` (`explorer`, `oracle`, `designer`, `worker`).
-- `context.cjs` and `payloads/`: a portable Node loader and five canonical prompt
-  payloads, delivered as developer context without the default context limit.
+The CLI installs four external skills via `npx skills add` and requests
+provider-owned setup with `npx -y "thoth-mem@>=0.7.0" setup codex --json`.
+It records completed setup separately from native plugin state. Sync does not
+upgrade the plugin: follow update guidance if hook resources are missing.
 
-The Codex manifest explicitly references `./codex-hooks/hooks.json`. The shared
-bundle is also a Claude Code plugin, so Codex hooks stay outside Claude's
-auto-discovered `hooks/hooks.json` path. External execution skills are not
-vendored. Codex plugins cannot ship agent roles ([#18308](https://github.com/openai/codex/issues/18308),
-[#36855](https://github.com/openai/codex/issues/36855)), so global TOMLs remain
-necessary to register roles and their sandbox settings.
+Review the preview and diagnostics before upgrading:
 
-## 2. Mandatory global layer
+- Only unchanged role TOMLs proven to be managed are backed up and removed.
+  Edited, customized, unattributed or conflicting files stay in place. Model
+  and effort choices are not transferred. `--replace-legacy-agents` is retired;
+  back up and inspect preserved files manually. A journal alone is not proof.
+- Legacy `~/.codex/AGENTS.md` markers may duplicate root instructions. The CLI
+  warns but does not rewrite the file. Review the block and surrounding guidance.
+- Native capacity applies. Only a recorded previous thread limit and an unchanged
+  managed value (`6`) permit restoring that limit or removing a formerly absent
+  key. No new request-input feature or thread limit is set. Hook trust requires
+  [explicit consent](#trust-and-precedence).
+- Keep backups until you verify the result. Local rollback does not undo native
+  manager or provider operations. Resolve reported conflicts and preview again;
+  do not delete unknown state to make the check pass.
 
-User-scope setup manages:
-
-- four thin `~/.codex/agents/thoth-agents-<role>.toml` files for `explorer`,
-  `oracle`, `designer`, and `worker`: name, description, a pointer
-  to hook-delivered instructions, model, optional effort, and sandbox mode;
-- `~/.codex/agents/.thoth-agents-managed-models.json` for model/effort ownership,
-  role fingerprints, prior capacity and consented trust ownership, plus the
-  Codex install-ledger entry;
-- a backed-up merge in `~/.codex/config.toml` setting
-  `features.default_mode_request_user_input = true` and
-  `agents.max_concurrent_threads_per_session = 6` (six children, plus root).
-  The prior capacity value is recorded once for uninstall; later operator
-  changes are preserved and reported. Capacity changes require a restart;
-- optional consented thoth-agents `[hooks.state]` trust entries; and
-- mandatory external skills in Codex's user skill root, `~/.agents/skills/`,
-  via `npx skills add`;
-- provider-owned thoth-mem setup through
-  `npx -y "thoth-mem@>=0.7.0" setup codex --json`.
-
-The CLI no longer writes root instructions to `~/.codex/AGENTS.md`.
-Install/update/sync remove a well-formed legacy `thoth-agents:codex-root` block
-with a `.bak`, preserving surrounding bytes (and deleting a whitespace-only
-result). Ambiguous markers are preserved and reported. Before migrating that
-block or full-prompt TOMLs, the installed plugin must be enabled and contain
-`codex-hooks` declarations, loader and all five payloads. Install/update perform
-the plugin step first; sync does not update the plugin and fails with update
-guidance if this prerequisite is missing. Trust consent is not a migration
-prerequisite, so review hooks before relying on the migrated setup.
-
-The role transition is preflighted before global writes. An edited or unattributed
-role TOML is preserved and reported. Direct install/local setup proceeds for the
-other managed surfaces; public update/sync block the whole operation and report
-the edited role. Model-only or effort-only edits to an owned role are preserved
-and its ownership digests are refreshed by update/sync. Known legacy roles may
-be migrated without model-ownership state.
-Obsolete Quick or Deep TOMLs are retired only when that ownership state proves
-they are managed; their model and effort customizations are not copied to
-Worker. Backup destinations must be absent or regular non-symlink files; unsafe
-`.bak` destinations fail closed before global migration writes. Remove or relocate
-the unsafe destination and retry. Local plugin directory backups require an absent
-destination.
-
-The ambient session is the orchestrator, so no orchestrator child TOML is
-generated. The CLI obtains external skills from their canonical repositories;
-Codex remains the owner of current marketplace snapshots and normal plugin
-cache lifecycle; the fixed legacy cleanup above is the only filesystem
-exception. Dry-run delegates to thoth-mem's `--plan` mode. Provider success
+Dry-run requests thoth-mem's `--plan` mode. Provider success
 requires exit 0 with `planned` for dry-run or `complete` for apply. Codex may
 instead report `unsupported` or `requires-user-action` with exit 1; both keep the
 combined installation incomplete. Provider actions, warnings, diagnostics,
@@ -125,7 +87,7 @@ for stderr-only failures, invalid options and evidence validation.
 
 ## 3. Restart and initialize each repository
 
-Restart Codex so global agents, capacity and plugin hooks load. Review:
+Restart Codex and confirm the plugin is enabled and hooks are trusted:
 
 ```text
 /plugins
@@ -142,8 +104,8 @@ This final skill step is offline and idempotent. It creates only missing
 `.thoth/` governance, including `.thoth/constitution.md` and `.thoth/specs/`,
 preserving existing project-owned content. It refuses a legacy active OpenSpec
 tree rather than creating a duplicate store. Phase references and validators
-stay in the installed `thoth-sdd` plugin skill. Agent/global installation
-remains CLI-owned.
+stay in the installed `thoth-sdd` plugin skill. Init does not install agents
+or change global settings.
 
 ## Delegation and proportional SDD
 
@@ -165,36 +127,35 @@ verification, which is mandatory for substantial work even when root wrote the
 change. Each gate starts with a fresh independent Oracle. See the
 [SDD guide](sdd-pipeline.md) for unanswered decisions and closeout.
 
-Codex is explicitly instructed to spawn subagents for parallel independent
-work, noisy discovery or research, independent judgment, or a separate writer
-for a distinct surface. Otherwise root works directly. For parallel delegation,
-dispatch independent ready units within native capacity before waiting and
-accept only terminal native results. Spawn with `fork_turns: "none"` so
-children receive role context from hooks, not inherited root history. A
-completed child may receive `followup_task` only for the same role, objective,
-phase, and surface (or read-only work) with no new independent judgment. Only
-a same-gate retry may use `followup_task` for an Oracle, scoped to prior
-findings and repair-diff regressions. Never `send_message` to a completed child.
-On `agent thread limit reached`, inspect `list_agents`, reconcile running and
-terminal children, and report the native limit truthfully rather than looping
-spawns or inventing cleanup tools. The six-child setting does not fix upstream
-slot leaks or change capacity in an already-running session.
+The ambient session works directly by default. For a bounded assignment it
+passes the packaged Worker or Oracle instructions in the native task. No custom
+`agent_type` or named `SubagentStart` match is needed. Use fresh context
+(`fork_context: false` on v1, `fork_turns: "none"` on v2). Keep one writer per
+surface. Use `followup_task` only where supported for the same role, objective,
+phase and write scope; Oracle reuse is limited to a same-gate retry on prior
+findings and repair regressions. If capacity is exhausted, reconcile native
+child state rather than repeatedly spawning or starting another Codex process.
 
-Resume reads the compact record and current owned files,
-then reconciles native liveness before assigning another writer. Substantial
-final Oracle verification covers only named risks and regressions in what they
-touch; root checks other outcomes. See [SDD](sdd-pipeline.md) for validator stages,
-the three-round escalation rule, and archive.
+For a gate, assign a fresh reviewer distinct from the author. Explicitly forbid
+edits, mutating commands, further delegation and self-approval in the message.
+Inherited write capability does not by itself bar review. This is a behavioral
+limit, not a sandbox. Block review on observed mutation, unavailable required
+isolation, missing instructions or unverified identity.
 
-Standalone TOMLs are native Codex configuration layers, but role selection and
-some permission constraints remain instruction-level in the collaboration
-runtime. An implementation writer cannot substitute for required Oracle
-verification; Codex remains the sole collaboration authority.
+Match the terminal sender to the native spawn result **before** accepting a
+verdict. On v1, match the `completed` key to the thread ID or its verified
+one-to-one native path. On v2, match the `FINAL_ANSWER` sender to the returned
+task path. Mailbox activity, claimed identity and a valid envelope alone are
+insufficient. The trusted `PostToolUse` hook can deliver a verdict after v1
+`wait_agent`. When no verdict arrives (including v2), use the bundled
+`validate-result.mjs` on the unchanged result. Reject duplicate, invalid, stale
+or mismatched verdicts; require the assigned gate and current record binding
+for substantial final verification. Missing validation blocks approval.
 
 ## Trust and precedence
 
-Untrusted plugin hooks are skipped silently: thoth's root/role orchestration
-does nothing until the hooks are trusted, even when the plugin is installed.
+Untrusted hooks can be skipped silently. `SessionStart` loads the root on
+startup, resume, clear and compact. Without it, do not assume Thoth is active.
 Trusted hooks can run outside the sandbox. Consent is explicit: pass
 `--trust-hooks` on install/update, answer the CLI's default-No `[y/N]` prompt,
 or accept the TUI trust step. Non-interactive runs without the flag write no
@@ -202,7 +163,7 @@ trust; dry-run reports the plan without mutation. Alternatively, review and
 trust in Codex via `/hooks` or the startup **Trust all and continue** option.
 
 Trust covers normalized hook declarations only, not prompt payload contents or
-plugin version. Prompt-only updates therefore do not require re-trust. The CLI's
+plugin version. Review changed declarations again after upgrades. The CLI's
 trust hash is coupled to Codex 0.162.1; a mismatch is reported by doctor as
 `modified` and should be reviewed in Codex's native hook UI.
 
@@ -213,35 +174,29 @@ trust hash is coupled to Codex 0.162.1; a mismatch is reported by doctor as
 - Profile, CLI, system, managed, and organization configuration retains its
   documented precedence.
 - Project `.codex/` surfaces load only in trusted repositories.
-- `--reset` repairs managed blocks/files only; it does not broaden or trigger
+- `--reset` cannot force replacement of preserved files or broaden
   plugin cleanup. Only the verified install/update migration may retire the
   four fixed thoth-agents legacy roots and manager identities described above.
 
 ## Diagnose or uninstall
 
 ```bash
-thoth-agents doctor --agent=codex
-thoth-agents uninstall --agent=codex --dry-run
-thoth-agents uninstall --agent=codex
+npx thoth-agents@latest doctor --agent=codex
+npx thoth-agents@latest uninstall --agent=codex --dry-run
+npx thoth-agents@latest uninstall --agent=codex
 ```
 
-Doctor is read-only. It reports plugin presence, enablement and version, hook
-capability and trust (`trusted`, `untrusted`, `modified`), Node on PATH, each
-role TOML's ownership/drift, the threads setting and legacy `AGENTS.md` blocks,
-with actionable fixes.
+Doctor is read-only. Check plugin version and enablement, hook capability and
+trust (`trusted`, `untrusted`, `modified`), Node on PATH, native capacity and
+legacy-file diagnostics. See [surface validation](codex-surface-validation.md)
+for runtime checks.
 
-Uninstall removes the plugin through the native manager, fingerprinted owned
-TOMLs (including model/effort-only edits), managed/recovery state and the Codex
-ledger entry, a valid legacy root block, and recorded hook trust entries whose
-hashes still match. It restores the recorded prior threads value, or removes
-the key if previously absent, only while the current value is still managed
-(`6`). Edited/unattributed TOMLs, changed or unverifiable trust, operator-changed
-capacity, unrelated config and ambiguous legacy blocks are preserved and
-reported. Root/config edits are backed up to `.bak`. Dry-run only reports.
-
-Uninstall intentionally retains `features.default_mode_request_user_input`,
-provider-owned thoth-mem surfaces, external skills, and the `thoth-plugins`
-marketplace registration (other consumers/registration ownership are unknown).
+Uninstall uses the native plugin manager, removes the Codex install-ledger
+entry and applies the same ownership checks to local cleanup. It removes only
+verifiably owned, unchanged trust entries and preserves changed or uncertain
+state. It retains unrelated settings, the legacy request-input feature,
+provider-owned thoth-mem surfaces, external skills and the `thoth-plugins`
+marketplace registration. Preview first; inspect warnings and backup paths.
 
 ## Scope
 

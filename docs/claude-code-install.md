@@ -1,10 +1,14 @@
 # Claude Code Install
 
-Claude Code receives a native plugin containing the orchestrator, four namespaced
-specialists, MCP configuration, and the six workflow skills owned by
+Claude Code receives a native plugin containing the orchestrator, two namespaced
+children, MCP configuration, and the six workflow skills owned by
 thoth-agents. The CLI remains a required installation step for the four external
 skills and provider-owned thoth-mem setup, but agents do not consume either CLI
 during work execution.
+
+The assisted installer handles missing marketplace and plugin registration.
+To use it directly, [skip to step 3](#3-install-the-external-skills-and-thoth-mem).
+Steps 1 and 2 show the equivalent manual native setup.
 
 ## Requirements
 
@@ -43,7 +47,7 @@ legacy entry without updating, uninstalling, or directly rewriting its cache.
 
 ## 3. Install the external skills and thoth-mem
 
-After the two native commands succeed, preview and run the CLI layer:
+Preview and run the complete assisted setup:
 
 ```bash
 npx thoth-agents@latest install --agent=claude --dry-run
@@ -63,8 +67,15 @@ for stderr-only failures, invalid options and evidence validation.
 
 ## 4. Reload and initialize the project
 
-Restart Claude Code or run `/reload-plugins`, then open the target repository and
-invoke:
+Restart Claude Code or run `/reload-plugins`. Confirm the active main agent:
+Claude Code 2.1.348's validator warns that `agent` in plugin `settings.json` is
+deprecated. If the orchestrator is not active, launch it explicitly:
+
+```bash
+claude --agent thoth-agents:orchestrator
+```
+
+In the target repository invoke:
 
 ```text
 /thoth-agents:thoth-init
@@ -81,21 +92,21 @@ initialization is offline and idempotent and preserves existing constitutions.
 
 | Surface | Contents |
 | --- | --- |
-| `agents/` | Main `orchestrator` plus `explorer`, `oracle`, `designer`, and `worker` generated from canonical source |
+| `agents/` | Main `orchestrator` plus `worker` and `oracle` generated from canonical source |
+| `claude-hooks/hooks.json` | Native gate handlers for `PostToolUse` and `UserPromptSubmit` |
 | `skills/` | Six owned workflow skills, including `final-verifier` |
 | `.mcp.json` | Packaged thoth-agents research MCP configuration |
-| `settings.json` | Activates the orchestrator as the main plugin agent |
+| `settings.json` | Requests the orchestrator as the main plugin agent (deprecated setting) |
 
 Namespaced delegation uses `thoth-agents:<role>`. Worker defaults to Claude's
-`sonnet` model with medium effort; the other Claude role defaults remain
-unchanged. Children never delegate. Plan review is optional, and substantial
+`sonnet` model with medium effort; Oracle uses `opus` with high effort.
+Plan review is optional, and substantial
 final verification is mandatory even when root wrote the change. Each gate's
 first judgment uses a fresh independent Oracle.
 
-Root can investigate, implement, and repair directly. Delegate for independent
-work that can run in parallel, noisy discovery or research (`explorer`),
-independent judgment (`oracle`), or a separate writer for a distinct surface
-(`designer` for presentation or creative work; `worker` for engineering).
+Root works directly by default. Use `thoth-agents:worker` for a bounded
+assignment spanning discovery, design, implementation and testing, or
+`thoth-agents:oracle` for independent advice or a gate. Neither delegates.
 For parallel delegation, send independent ready units within native `Agent`
 capacity before waiting. Keep one writer per mutable surface and accept only
 terminal native results. Use Claude's native lifecycle; proceed sequentially
@@ -120,9 +131,9 @@ npx thoth-agents@latest status --harness=claude
 
 - Claude owns marketplace snapshots, cache files, and packaged model defaults;
   publish a new plugin version to change them.
-- Explorer and Oracle deny `Write` and `Edit`. Fine-grained
-  project path restrictions are instruction-level because Claude's plugin
-  permission map is not a path-pattern sandbox.
+- Both children deny `Agent`. Oracle also denies `Write`, `Edit` and
+  `NotebookEdit`. Non-mutation through shell or MCP and fine-grained path
+  limits remain instructions, not a sandbox.
 - Background agents cannot surface interactive permission or clarification
   prompts like the foreground session.
 - Organization `strictKnownMarketplaces` policy can block registration or

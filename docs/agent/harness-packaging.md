@@ -3,7 +3,7 @@
 ## Entrypoints
 
 - `src/harness/registry.ts`: supported/default harnesses
-- `src/harness/core/agent-pack.ts`: five-role contract
+- `src/harness/core/agent-pack.ts`: three-role contract
 - `src/harness/core/sdd.ts`: route, phase and artifact contract
 - `src/harness/adapters/`: native translation
 - `src/harness/generate-integration-packages.ts`: shared Codex/Claude plugin
@@ -17,7 +17,7 @@
 - OpenCode remains default and requires >=2.3.0. `package.json#exports["."]`
   points to `dist/index.js`: the host prefers `server`, then the root export
   for both local directories and npm packages. The v2 domain plugin registers
-  five roles, six tools, MCPs, `/thoth-init` and six owned skills directly
+  three roles, six tools, MCPs, `/thoth-init` and six owned skills directly
   from absolute package paths. OpenCode config-discovered same-ID copies
   shadow them. Installation offers a confirmed backup move of legacy copies,
   never deletion; otherwise it warns. See [CLI installation](cli-installation.md)
@@ -28,26 +28,15 @@
   use `pi install -l --approve` and put the research MCP in `<root>/.mcp.json`,
   which other hosts also read. See [CLI installation](cli-installation.md) and
   [Installation](../installation.md#project-scope).
-- Codex uses plugin-hook developer context: `SessionStart` injects the ambient
-  root on startup/resume/clear/compact; `SubagentStart` selects four role prompts
-  by `agent_type`. The manifest explicitly references `codex-hooks/hooks.json`;
-  `codex-hooks/context.cjs` loads five generated `codex-hooks/payloads/*.md`
-  files with no default context-size limit. This path avoids Claude Code's
-  automatic `hooks/hooks.json` discovery in the shared bundle. Node >=22.19 on
-  PATH is required, including for Desktop hooks.
-- Codex plugins carry skills/MCP/hooks but cannot register agent roles
-  (openai/codex #18308/#36855). The mandatory CLI therefore writes four thin
-  global TOMLs with name, description, hook-context pointer, model/effort and
-  sandbox. It preserves operator model/effort and records ownership digests in
-  managed state. No root is written to `~/.codex/AGENTS.md`; a valid legacy
-  managed block is removed with a `.bak` and surrounding bytes preserved.
-  Migration requires an enabled installed plugin with declarations, loader and
-  all five payloads; install/update do the plugin step first, while sync fails
-  and asks for update if the bundle is not hook-capable. `$thoth-init` creates
-  project governance only.
-- Codex global config merges set `features.default_mode_request_user_input`
-  and `agents.max_concurrent_threads_per_session = 6` (six children plus root),
-  recording prior capacity once and preserving later operator changes.
+- Codex uses trusted plugin `SessionStart` on startup/resume/clear/compact.
+  The manifest references `codex-hooks/hooks.json` to avoid cross-discovery
+  by Claude. Node >=22.19 must be on PATH. Root passes instructions to default
+  native children; packaged Worker and Oracle resources do not register roles.
+  No named child hook, role TOML, global root file or automatic capacity/feature
+  tuning is needed. Legacy markers alone do not prove ownership. Preserve
+  edited or ambiguous files and report them for manual review.
+  Reviewers inherit permissions: include explicit no-mutation instructions and
+  block when a required technical boundary cannot be enforced.
   Optional `[hooks.state]` entries require `--trust-hooks`, the CLI default-No
   y/N prompt or TUI consent, disclosing that hooks can run outside the sandbox.
   Without trust, Codex silently skips hooks: thoth root/role orchestration does
@@ -55,23 +44,24 @@
   cover declarations, not payloads/version, so prompt updates need no re-trust.
   Hashing is version-coupled to Codex 0.162.1; doctor reports mismatches as
   `modified` and directs native review.
-- Codex delegates with `fork_turns: "none"`, bounds spawns by observed free
+- Codex uses v1 `fork_context: false` or v2 `fork_turns: "none"`, bounds spawns by observed free
   capacity, and permits completed-child `followup_task` reuse only for the same
   role, objective and SDD phase, unchanged mutable surface (or read-only work),
-  and no independent judgment. Oracle plan reviews and verifications are always
-  fresh; never `send_message` to completed children. On `agent thread limit
+  and no independent judgment. First Oracle judgments are fresh; retries may
+  continue the same gate. Never `send_message` to completed children. On `agent thread limit
   reached`, inspect `list_agents`, reconcile native liveness and report the
   limit truthfully. Capacity is fixed per session; restart after config changes.
 - `thoth-agents doctor --agent=codex` is read-only: plugin presence/enablement/
-  version, hook capability/trust, Node, TOML drift, threads and legacy root
-  leftovers, with fixes. `thoth-agents uninstall --agent=codex [--dry-run]`
-  uses the native plugin manager and removes attributable TOMLs, managed/
-  recovery state, the Codex ledger entry, valid legacy blocks and recorded
+  version, hook capability/trust, Node and legacy state. Assisted uninstall
+  uses the native manager and retires only verified unchanged artifacts and
+  attributable state including recorded
   hash-matching trust. It restores prior capacity only if still managed, and
   preserves/reports operator changes or unverifiable ownership. It retains the
   request-user-input feature, provider thoth-mem surfaces, external skills and
   marketplace registration. See [Codex installation](../codex-install.md).
-- Claude packages root plus four generated namespaced subagents. Its manifest
+- Claude packages root plus two generated namespaced subagents. The settings
+  `agent` key is deprecated in Claude Code 2.1.348; select the root explicitly
+  with `--agent thoth-agents:orchestrator` if needed. Its manifest
   explicitly references `claude-hooks/hooks.json`; UserPromptSubmit validates
   Subagent hand-back reports (foreground or background; `agent` is the agent id,
   match it to the Agent result's `agentId`) and adds `thoth-gate-verdict` lines as
@@ -110,7 +100,7 @@
   package-owned `pi/agents/*.md` assets plus `.thoth-agents-assets.json`; no
   orchestrator child or external implementation tree is packaged. Pi discovers
   the six owned skills from the manifest, while the shared synchronizer
-  materializes the four specialists for the separate
+  materializes the two specialists for the separate
   `@thoth-agents/pi-subagents` runtime from
   `npm:@thoth-agents/pi-subagents@>=0.3.0`.
   The root package and `pi-packages/*` members declare package-specific Pi SDK
@@ -261,36 +251,22 @@
   flags or edit denials.
   Generated defaults are explicit:
   `read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get`
-  for Oracle; Explorer adds
-  `codemode` and research tools (`mcp__context7`, `mcp`, `web_search`,
-  `fetch_content`, `get_search_content`, `source_check`); Designer and Worker
-  add `edit, write` before the search tools. All four roles grant only the
+  for Oracle; Worker adds `edit, write`, `codemode` and research tools
+  (`mcp__context7`, `mcp`, `web_search`, `fetch_content`,
+  `get_search_content`, `source_check`). Both roles grant only the
   namespaced thoth-mem tools. All omit `ask_user_question`, `todo` and
   third-party delegation tools. Every enabled child receives `ask_orchestrator`
   regardless of selection form unless denied. Only Oracle's generated definition
   declares `disallowed_tools`, denying `ask_orchestrator` for independent judgment
-  while keeping `notify_orchestrator`. All four specialists receive notify guidance.
+  while keeping `notify_orchestrator`. Both specialists receive notify guidance.
   Manual advanced globs, including `*`, expand against all registered root tools
   (active and inactive), minus native
   `subagent_*` exclusions and the definition's `disallowed_tools`.
-  Retired Librarian tool grants migrate additively to Explorer. Global sync
-  reads owned `thoth-librarian.md` definitions and their `.md.bak` or `.md.bak.N`
-  backups from both global discovery roots. It merges every missing tool,
-  shipped or custom, unless Explorer denies it. It records each source digest
-  in Explorer's `thoth-librarian-tool-migrations` frontmatter in the same write,
-  even when no tools are added, so later removals are not undone. Unedited
-  definitions are merged before removal; edited definitions are backed up.
-  When another global Explorer takes precedence over the canonical owned
-  definition, sync warns and leaves Librarian live until that shadow clears.
-  Project-local Explorer definitions do not defer the global merge; when one
-  exists, the warning names the unchanged project definition and clarifies
-  that added tools apply only to the global Explorer. Install, Update and Sync
-  preview global changes without writing. Only Pi startup
-  migrates the current project's `.pi/subagents.json`: it merges `tools.add`
-  from `thoth-librarian` or
-  `librarian` into `thoth-explorer`, then removes the retired entries in the
-  same write. Project Markdown is not migrated. Explorer's `disallowed_tools`
-  and applicable project `tools.remove` entries still win.
+  Preserve existing Worker tool lists on upgrade. Reset defaults explicitly
+  to opt into new research tools. Retired definitions qualify for removal only
+  with exact ownership evidence and a safe backup; edited definitions may
+  still be discoverable. Report retired overlays and profile entries for
+  manual resolution without transferring grants to active agents.
   `disallowed_tools` is a comma-separated string or YAML list of exact names,
   subtracted after resolution, including injected tools. Manual frontmatter
   editing covers injected tools absent from the panel and trimming glob results.
@@ -435,7 +411,7 @@ With theme tool rendering enabled, pi-thoth-theme renders the builtin codemode
 tool as a compact card of nested calls (name, status and duration; up to eight
 collapsed, plus a remaining count). Expansion shows the script, output and
 errors. The renderer does not replace or wrap Pi's builtin implementation.
-Explorer selects codemode by default; lean children with codemode
+Worker selects codemode by default; lean children with codemode
 selected load Pi's public codemode extension in mode `on`, scoped to their other
 selected tools.
 

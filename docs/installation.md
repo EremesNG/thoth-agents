@@ -1,9 +1,9 @@
 # Installation
 
-thoth-agents supports OpenCode, Codex, Claude Code, and Pi. The distributions share
-one five-role and AI-first execution contract. Installation uses the CLI
-for every harness, while Codex additionally requires a CLI-managed global
-orchestration layer that its plugin manifest cannot provide.
+Thoth supports OpenCode, Codex, Claude Code and Pi. The root works directly by
+default. It can assign one bounded outcome to Worker or request independent
+judgment from Oracle. These CLI flows include companion setup;
+[Codex also runs directly from its native plugin](codex-install.md).
 
 ## Requirements
 
@@ -17,7 +17,7 @@ The six thoth-owned workflow skills are packaged. Codex and Claude discover
 them through their native plugin managers; OpenCode >=2.3.0 registers them
 directly from the installed package. The installer obtains the four mandatory
 external skills from their canonical repositories with `npx skills add`, then
-published installs invoke thoth-mem's public setup command. An explicit local Pi
+published CLI installs invoke thoth-mem's public setup command. An explicit local Pi
 package install omits that provider step. Once installed, workflow operations load local
 contracts and provider guidance without consuming either CLI or the network.
 
@@ -29,12 +29,12 @@ npm's `codex.cmd` shim. Linux and macOS execute those commands directly.
 
 ## Supported flow
 
-| Harness | Native/plugin step | Required completion step |
+| Harness | Native/plugin step | Complete assisted setup |
 | --- | --- | --- |
 | OpenCode | `npx thoth-agents@latest install --agent=opencode` configures thoth-agents, registers package-owned skills and installs external skills, and sets up thoth-mem | Restart, then `/thoth-init` in each repository for minimum `.thoth/` governance |
-| Codex | `npx thoth-agents@latest install --agent=codex` registers the marketplace and installs the plugin through Codex's native manager | The same command applies the global layer, external skills, and thoth-mem; restart, then `$thoth-init` per repository |
+| Codex | `npx thoth-agents@latest install --agent=codex` registers the marketplace and installs the plugin through Codex's native manager | The CLI adds external skills and thoth-mem; review hook trust, restart, then `$thoth-init` per repository |
 | Claude Code | Add the central marketplace and install `thoth-agents@thoth-plugins` | `npx thoth-agents@latest install --agent=claude` installs external skills and thoth-mem; restart, then `/thoth-agents:thoth-init` per repository |
-| Pi | `npx thoth-agents@latest install --agent=pi` installs and proves the executing first-party package before `npm:@thoth-agents/pi-subagents@>=0.3.0`, the research/interaction and task-list packages, plus `npm:@thoth-agents/pi-thoth-theme@>=0.3.0`, `npm:@thoth-agents/pi-background-tasks@>=0.3.0`, `npm:@thoth-agents/pi-sidebar@>=0.3.0` and `npm:@thoth-agents/pi-contained-shell@>=0.1.0` | The package injects one bounded adaptive-root block, configures lean child resources with continuation disabled, synchronizes four Thoth specialist definitions, exposes its owned skills, and the CLI invokes provider-owned `thoth-mem setup pi` |
+| Pi | `npx thoth-agents@latest install --agent=pi` installs and proves the executing first-party package before `npm:@thoth-agents/pi-subagents@>=0.3.0`, the research/interaction and task-list packages, plus `npm:@thoth-agents/pi-thoth-theme@>=0.3.0`, `npm:@thoth-agents/pi-background-tasks@>=0.3.0`, `npm:@thoth-agents/pi-sidebar@>=0.3.0` and `npm:@thoth-agents/pi-contained-shell@>=0.1.0` | The package injects one bounded adaptive-root block, configures lean child resources with continuation disabled, synchronizes Worker and Oracle, exposes its owned skills, and the CLI invokes provider-owned `thoth-mem setup pi` |
 
 ## Common CLI options
 
@@ -71,7 +71,7 @@ from both `plugins` and legacy `plugin` converge to one exact entry; unrelated
 plugins retain relative order. It no longer writes `agent.*.disable`. If package identity or version cannot be verified, installation fails
 before changing configuration and never substitutes `latest`.
 
-The plugin registers five roles using the effective model profile, makes orchestrator default,
+The plugin registers three roles using the effective model profile, makes orchestrator default,
 removes native explore/general, and exposes `/thoth-init` plus six owned
 skills at package `skills/<name>/SKILL.md` paths. OpenCode applies
 config-discovered skills after external plugins, so same-ID copies shadow the
@@ -83,7 +83,10 @@ initialize missing `.thoth/` governance, preserving project content. SDD loads
 its references, templates and validators from the packaged skill.
 
 Delegation uses native `subagent` with host permissions; only orchestrator may
-delegate. Background Oracle gate completion reports receive a frozen compact
+delegate. `/subagents-tools` cannot unlock `subagent` for either child, or
+`edit`, `todowrite`, `ast_grep_replace` and `lsp_rename` for Oracle. These
+[permission rules](provider-configurations.md#manage-tool-permissions-inside-opencode)
+do not isolate arbitrary shell or MCP calls. Background Oracle gate completion reports receive a frozen compact
 verdict, stable across requests and plugin reloads. Use the explicit validator
 fallback only when no verdict was delivered. Retry fallback uses bounded
 `switchModel`; keyed instructions survive compaction without per-request
@@ -105,7 +108,7 @@ global selection exists. Project profiles live in
 `OPENCODE_CONFIG_DIR` → `$XDG_CONFIG_HOME/opencode` → `~/.config/opencode`.
 
 Run `/subagents-model` in the OpenCode TUI to create, clone, rename, delete,
-and edit named profiles for all five roles, including orchestrator. The package's
+and edit named profiles for all three roles, including orchestrator. The package's
 `./tui` entry loads automatically. Native dialogs provide model/variant editing,
 session-model capture for the orchestrator, draft-until-save editing, conflict
 reload, activation and clearing selections. Use action rows, not single-letter
@@ -130,8 +133,9 @@ for the schema, overview markers, resolution rules and editing workflow.
 
 ## Codex
 
-Close Codex, preview, then run the combined native-plugin and
-global-orchestration setup:
+Use the [native Codex plugin](codex-install.md#1-install-the-native-plugin)
+without a separate global agent pack. For assisted setup, close Codex, preview
+and apply:
 
 ```bash
 npx thoth-agents@latest install --agent=codex --dry-run
@@ -158,34 +162,21 @@ Sibling and unrelated paths remain untouched. A race or lock retains the
 central plugin and asks the operator to keep Codex closed and retry. Restart is
 needed for activation, not for cache garbage collection.
 
-The remaining CLI setup manages:
+The CLI also checks legacy files, installs external skills and invokes
+thoth-mem setup. No role TOMLs, global `AGENTS.md` edits or thread tuning are
+required. Preview backed-up removal of unchanged, attributable legacy roles;
+review preserved customizations and old root markers manually. Neither `--reset`
+nor the retired `--replace-legacy-agents` option authorizes replacement.
 
-- four thin `~/.codex/agents/thoth-agents-{explorer,oracle,designer,worker}.toml` role definitions;
-- `~/.codex/agents/.thoth-agents-managed-models.json` for ownership and model state;
-- `~/.codex/config.toml`: request-user-input feature, six-child capacity with
-  prior value recorded for uninstall, and optional consented hook trust; and
-- mandatory external skills in the Codex global skill root via `npx skills add`.
+Keep Node >=22.19 on Codex's PATH. Review hooks via `/hooks` or consent during
+setup (`--trust-hooks` explicitly opts in). Trusted hooks can run outside the
+sandbox. `SessionStart` supplies root instructions; native assignments carry
+Worker or Oracle instructions. `PostToolUse` handles supported wait results.
+Instructions alone do not prevent writes. Verify native reviewer identity and
+validate the result separately. See [Codex installation](codex-install.md) for
+trust, delivery limits, doctor and uninstall details.
 
-After those thoth-agents-owned operations, the CLI invokes thoth-mem's Codex
-setup and preserves its actions, warnings, diagnostics, receipt path and restart
-requirement.
-
-The plugin's `codex-hooks/` delivers root instructions via `SessionStart` and
-role prompts via `SubagentStart`; Node >=22.19 must be on Codex's PATH.
-Untrusted hooks are silently skipped: consent via `--trust-hooks`, the CLI y/N
-prompt or TUI step, or review in Codex via `/hooks` / **Trust all and continue**.
-Trusted hooks can run outside the sandbox. The CLI no longer writes root
-instructions to `~/.codex/AGENTS.md`; legacy blocks are removed with a `.bak`
-only after the enabled plugin passes hook-capability checks. Sync fails and
-asks for update if the installed plugin is too old. See
-[Codex installation](codex-install.md) for trust, doctor and uninstall details.
-
-The ambient Codex session is root, so no orchestrator child TOML exists. The CLI
-does not copy a plugin into a personal manager cache or bypass Codex trust; it
-delegates normal marketplace and plugin mutations to the native manager and
-owns only the bounded legacy-root fallback above.
-
-Restart Codex after the CLI step. In every target repository invoke
+Restart Codex after setup. In every target repository invoke
 `$thoth-init`; this preflights and creates only missing `.thoth/` governance,
 preserving existing project-owned content. It does not install agents, global
 instructions, or project template copies; the installed `thoth-sdd` skill
@@ -197,14 +188,15 @@ and organization controls.
 
 ## Claude Code
 
-Run both native commands in a terminal:
+The CLI can register the marketplace and install the plugin. To perform those
+steps manually first, run:
 
 ```bash
 claude plugin marketplace add https://github.com/EremesNG/thoth-plugins.git --scope user
 claude plugin install thoth-agents@thoth-plugins --scope user
 ```
 
-Only after those native steps, run:
+For complete assisted setup, run:
 
 ```bash
 npx thoth-agents@latest install --agent=claude --dry-run
@@ -213,13 +205,15 @@ npx thoth-agents@latest install --agent=claude
 
 Restart Claude Code or run `/reload-plugins`, then invoke
 `/thoth-agents:thoth-init` in each repository. Claude discovers the packaged
-orchestrator, four namespaced subagents, MCP configuration, and thoth-owned skill
+orchestrator, Worker and Oracle, MCP configuration, and thoth-owned skill
 tree natively. The CLI installs and verifies the external skills, then invokes
 thoth-mem's Claude setup. Init preflights and synchronizes only the minimum
 `.thoth/` governance; SDD templates remain in the installed plugin skill.
 
 Claude owns marketplace snapshots, cache files, enablement, and packaged model
-defaults; thoth-agents never edits that cache.
+defaults; thoth-agents never edits that cache. The Claude Code validator warns
+that `agent` in plugin `settings.json` is deprecated. If needed, launch
+`claude --agent thoth-agents:orchestrator` to select the root explicitly.
 
 ## Pi
 
@@ -524,7 +518,8 @@ Before external setup, the CLI rejects unowned or ambiguous first-party state,
 requires configured, loadable, and real-Pi observed evidence, and atomically
 commits `${XDG_CONFIG_HOME:-~/.config}/thoth-agents/pi-package.json`. The native
 extension supplies one bounded root block per turn; it and the CLI share one
-safe synchronizer for exactly four definitions under `~/.pi/agent/agents/`.
+safe synchronizer for Worker and Oracle under `~/.pi/agent/agents/` (user scope)
+or `.pi/agents/` (project scope).
 Pi discovers the six owned skills from the package manifest. The CLI installs
 only the four external skills with `--agent pi --global --yes --copy`. No
 orchestrator child is created. Status, previews, and applied results attribute
@@ -567,8 +562,8 @@ missing or version-drifted package evidence remains drifted. Context7, web
 access, and grep.app network/schema health is reported independently from
 package and managed-file health. Research output is untrusted data. Every Pi
 extension runs with the invoking user's system permissions and may access
-process credentials and the network; specialists inherit Pi's available tools,
-which is not an OS or credential sandbox. Project-local resources require an
+process credentials and the network; child tool selection is not an OS or
+credential sandbox. Project-local resources require an
 explicit Pi trust decision.
 
 The initial integration supports the default global Pi root only. If
@@ -592,22 +587,16 @@ children); that list is a trust list, not a sandbox. Full child
 resources are unsupported. A project-local `subagents.json` can override the
 global setting and invalidate lean isolation, so check project configuration
 separately.
-Definitions do not provide a `PI_SUBAGENT_CHILD` marker, enforced delegation
-depth, or tool allowlist; role boundaries remain instruction-level, and
-extensions still run with the invoking user's system permissions. For external research,
-verify the relevant Context7, web-access, or MCP provider and required tools
-before claiming research evidence.
 
-The four specialist definitions use `thoth-` names in both filenames and
-frontmatter: `thoth-explorer`, `thoth-oracle`,
-`thoth-designer`, and `thoth-worker`. For example,
-`~/.pi/agent/agents/thoth-explorer.md` declares `name: thoth-explorer`.
-Generic definitions such as `explorer.md` can coexist; an unowned definition
-using a reserved `thoth-` specialist name blocks installation. During explicit
-setup or synchronization, obsolete `thoth-quick` and `thoth-deep` definitions
-are retired only when their ownership and paths are proven safe. Unowned old
-role files and an unowned `thoth-worker` collision are preserved and reported;
-old role model or effort customizations are not copied to Worker.
+Pi filters child tools, not process permissions. Verify the relevant Context7,
+web-access or MCP provider and the child's effective tools before claiming
+research evidence.
+
+The two shipped definitions use `thoth-worker` and `thoth-oracle` in filenames
+and frontmatter. For example, `~/.pi/agent/agents/thoth-worker.md` declares
+`name: thoth-worker`. Custom agents can coexist. An unowned collision with a
+reserved active name blocks setup; resolve it manually rather than overwriting
+it. See [retired role settings](#retired-role-settings) for upgrades.
 
 Each fresh assignment uses one `subagent_run` call with a canonical specialist
 and a bounded task. Omit `mode` to follow the selected definition and
@@ -632,9 +621,7 @@ provider. The ambient root retains Pi's selected model and effort settings:
 
 | Specialist | Model | Effort |
 | --- | --- | --- |
-| explorer | `openai-codex/gpt-6-luna` | `max` |
 | oracle | `openai-codex/gpt-6.2-sol` | `xhigh` |
-| designer | `openai-codex/gpt-6-luna` | `max` |
 | worker | `openai-codex/gpt-6-luna` | `max` |
 
 Definitions use runtime-supported `model` and `effort` fields. Omitted invocation
@@ -687,7 +674,7 @@ the shared host restores regular-mode mouse reporting when the panel closes.
 
 Pi-subagents owns `/subagents-tools` from `0.3.0`; Thoth supplies an optional
 adapter, not the command. Run it in Pi's interactive TUI to configure the
-resolved global or project definitions, including the four Thoth specialists
+resolved global or project definitions, including Worker and Oracle
 unless shadowed by project definitions. It uses the same list-editor shell as
 `/subagents-model`, with a wide table at 84 columns. The panel discovers
 registered tools from your current Pi environment, including user extensions
@@ -706,14 +693,17 @@ and MCP integrations; Thoth does not maintain a fixed catalog of those tools.
   retries retain these entries unchanged unless defaults reset replaces the
   selection with exactly the role's packaged defaults; no `*` hotkey or dynamic
   mode is offered.
-- For Thoth-managed global specialists, press `r` to restore that role's
-  packaged explicit defaults: `read, bash, grep, find, ls, thoth_mem__mem_recall,
-  thoth_mem__mem_get` for Oracle; that list plus `codemode` and research tools
-  for Explorer; `read, bash, edit, write, grep, find, ls, thoth_mem__mem_recall,
-  thoth_mem__mem_get` for Designer and Worker. The only default memory tools
-  are `thoth_mem__mem_recall` and `thoth_mem__mem_get` (thoth-mem 0.9.2 or
-  later). Unregistered defaults are shown read-only.
-  Reset is unavailable when no adapter supplies defaults.
+- For a managed global role, `r` restores the packaged list. Oracle defaults
+  to `read`, `bash`, `grep`, `find`, `ls`, `thoth_mem__mem_recall` and
+  `thoth_mem__mem_get`. A **fresh Worker** also gets `edit`, `write`, `codemode`,
+  `mcp__context7`, `mcp`, `web_search`, `fetch_content`, `get_search_content`
+  and `source_check`. Memory tools require thoth-mem 0.9.2 or later.
+  Unregistered defaults are shown read-only. Reset requires an adapter.
+- **Upgrading?** Sync preserves explicit lists and denials. If Worker lacks a
+  research tool, review the active definition and project overlay before adding
+  it or deliberately resetting the list. Worker uses one selection for all
+  assignments. A research-only message does not disable writes. If enforced
+  read-only access is required, do not dispatch without that control.
 - Press `s` on the overview to save. Escape or Ctrl-C cancels, with confirmation
   before discarding a dirty draft. Draft edits do not write files.
 - Selections must contain at least one tool name or retained glob. `@active`
@@ -758,7 +748,7 @@ root-owned. Only Oracle's generated definition has this field, denying
 `ask_orchestrator` for independent judgment, while keeping `notify_orchestrator`.
 Other enabled children receive the question channel regardless of `tools`.
 `ask_orchestrator({ message })` carries questions only and waits for the root's
-`subagent_reply`. Independently, all four specialists receive
+`subagent_reply`. Independently, both children receive
 `notify_orchestrator({ message })` when enabled and not denied: it returns
 immediately, records progress/checkpoint updates (latest five) on the task, and
 triggers no root turn or reply; a `kind: "problem"` report also wakes the root once per task without blocking the child. Both flags default to true and follow the
@@ -788,29 +778,15 @@ This command requires Pi's interactive TUI and tool-discovery APIs; unsupported
 hosts receive a diagnostic without configuration writes. Reload Pi after updating
 the extension to register the command.
 
-### Retired Librarian tool grants
+### Retired role settings
 
-Pi merges all missing tools from Thoth-owned global `thoth-librarian.md`
-definitions and their retirement backups into Explorer, including shipped tools
-and custom grants. This also applies when Explorer is customized or Librarian
-is unedited. Pi records each source in Explorer's `thoth-librarian-tool-migrations`
-marker in the same write, even if no tools were added, so the same source cannot
-restore tools you later remove. Pi then removes the unedited Librarian file or
-backs up an edited one; existing backups are preserved. If another global
-Explorer definition shadows the managed one, Pi warns and leaves Librarian live
-until the shadow is removed. A project-local Explorer does not defer the global
-merge: it stays unchanged, and the warning notes that the added tools apply only
-to the global definition. Install, Update and Sync show planned global migrations
-in their previews without writing.
-
-At startup, Pi also merges the current project's Librarian `tools.add` entries
-into Explorer in `.pi/subagents.json` and removes the retired entries. Install,
-Update and Sync do not edit project overlays. Project Markdown definitions are
-not migrated. Other projects migrate when next opened.
-
-Explorer's denials and project removals still apply. Migration warnings name the
-file and list added tools, blocked grants and unmigrated restrictions. Librarian
-`disallowed_tools`, `tools.remove`, models, effort and prompts are not copied.
+Explorer, Designer and Librarian are no longer shipped. Review diagnostics for
+the selected scope, including custom definitions, backups, tool overlays and
+model profiles. Retired settings are not replayed or merged into Worker or
+Oracle. Only unchanged, attributable definitions qualify for backed-up removal.
+Custom copies may remain discoverable; inspect them before changing anything.
+Project setup does not clean up global files. Review active grants separately:
+removing a retired file does not revoke an existing active permission.
 
 ## OpenCode legacy skill copies
 
@@ -917,8 +893,8 @@ constitution; historical material remains preserved. Project work is not mirrore
 | Harness | Limitation |
 | --- | --- |
 | OpenCode | Requires OpenCode >=2.3.0; package-owned skills register at runtime. CLI installation supplies external skills and thoth-mem setup. Only the `openai` built-in model profile ships; `/subagents-model` manages profiles. Host LSP overrides must be configured separately. |
-| Codex | Plugins cannot register agent roles; the CLI supplies thin global TOMLs and config, while trusted plugin hooks supply root/role prompts. CLI and provider setup remain mandatory. Installed-role selection and some permissions remain instruction-level. |
-| Claude Code | Native marketplace/install steps must precede the CLI and provider setup. Native tool denials protect read-only roles, but fine-grained write-path restriction remains instruction-level. |
+| Codex | Trusted hooks and native tools are required for orchestration. Assignment restrictions are behavioral; unverified reviewer identity blocks approval. |
+| Claude Code | Verify the active orchestrator. Oracle denies native edit tools, not every possible shell or MCP write. |
 | Pi | Pi extensions execute with the invoking user's system permissions; tool allowlists are not an OS sandbox, project-local resources require trust, and continuation/live steering depend on the installed delegation runtime. |
 
 No distribution bundles thoth-mem or project QA executables. thoth-mem remains
@@ -996,9 +972,9 @@ Applied Update is installation-equivalent for the selected harness:
 | Harness | Complete refresh order |
 | --- | --- |
 | OpenCode | Exact `plugins` pin and managed configuration, package-provided owned skills, required external skills, provider setup, then the CLI record |
-| Codex | Native plugin-manager setup, global agent pack/configuration, required external skills, provider setup, then the CLI record |
+| Codex | Native plugin-manager setup, legacy checks and optional hook trust, required external skills, provider setup, then the CLI record |
 | Claude Code | Native marketplace/plugin refresh, required external skills, provider setup, then the CLI record |
-| Pi | Receipt-bound first-party package proof, four specialist synchronization, nine minimum-constrained selected packages (including task list, theme, background tasks, sidebar and Windows shell containment), exact Context7 and grep.app entries, required external skills, provider setup, then the CLI record |
+| Pi | Receipt-bound first-party package proof, Worker and Oracle synchronization, nine minimum-constrained selected packages (including task list, theme, background tasks, sidebar and Windows shell containment), exact Context7 and grep.app entries, required external skills, provider setup, then the CLI record |
 
 The versioned CLI-owned ledger is located at
 `${XDG_CONFIG_HOME:-~/.config}/thoth-agents/install-state.json`. It keeps
@@ -1031,7 +1007,7 @@ Codex and Claude marketplace managers continue to own native plugin versions,
 trust, snapshots, and normal cache lifecycle. The bounded Codex legacy cleanup
 does not change the ledger until every later CLI/provider step also succeeds. A
 native marketplace update neither changes this ledger nor proves that the
-CLI-managed global agents, skills, configuration, or provider setup were
+CLI-managed skills, configuration or provider setup were
 refreshed. Use `status` to compare the executing CLI version with the recorded
 complete-install version.
 
@@ -1047,33 +1023,34 @@ npx thoth-agents@latest status --harness=codex
 npx thoth-agents@latest update --harness=codex
 npx thoth-agents@latest update --harness=codex --apply
 npx thoth-agents@latest sync --harness=codex --apply
-npx thoth-agents@latest model --harness=codex --role=worker --model=gpt-6-luna --effort=max
+npx thoth-agents@latest doctor --agent=codex
 ```
 
-Install is required for every harness; the other operations are optional
-conveniences. `--reset` affects only bounded thoth-agents-managed targets; it
-does not rewrite marketplace snapshots, plugin caches, unrelated skills, or
+Use Install for complete assisted setup. `--reset` affects only bounded
+thoth-agents-managed targets; it does not rewrite marketplace snapshots, plugin caches, unrelated skills, or
 provider state.
 
 
 ## Restore model defaults
 
-In the interactive CLI, open a harness, choose **Configure models**, then
+In the interactive CLI, open OpenCode or Pi, choose **Configure models**, then
 **Restore defaults**. The preview lists every managed role's model and reasoning
 effort from the package you are running. Choose **Apply** to replace existing
 values. **Cancel** is selected initially; returning to the editor preserves any
 unapplied manual edits. A successful restore reloads saved values and clears
 those edits.
 
-OpenCode restores five roles, including its orchestrator. Codex and Pi restore
-four specialists; their ambient root model remains host-owned. Other settings,
+OpenCode restores all three roles. Pi restores Worker and Oracle; the ambient
+root remains host-owned. Codex has no managed role editor or defaults to
+restore. Use [native model controls](codex-model-customization.md). Other settings,
 prompts and permissions are preserved. Catalog and runtime validation still
 apply: resolve any reported blocker before applying.
 
 Claude Code also exposes the preview, but application remains blocked because
 its plugin cache and packaged defaults belong to the native plugin manager.
 
-Update and Sync preserve explicit model choices; they do not adopt new defaults.
+Update and Sync preserve explicit model choices. Earlier shipped defaults may
+advance where the installer can identify them.
 Restoration saves the current package's recommendations as explicit values and
 does not enable automatic adoption of future defaults.
 
@@ -1086,4 +1063,4 @@ node .\dist\cli\index.js
 
 Then use **Configure models → Restore defaults → Apply** for the intended
 harness. Check the target paths in the preview; an environment override such as
-`CODEX_HOME` can redirect where the CLI writes.
+`OPENCODE_CONFIG_DIR` can redirect where the CLI writes.

@@ -7,7 +7,7 @@ import {
 } from './constants';
 
 describe('OpenAI default model projection', () => {
-  test('defines the exact canonical model and effort for all four specialists', () => {
+  test('defines the exact canonical model and effort for both specialists', () => {
     expect(CONFIRMED_OPENAI_SUBAGENT_PRESET).toEqual({
       oracle: { model: 'gpt-6.2-sol', effort: 'xhigh' },
       worker: { model: 'gpt-6-luna', effort: 'max' },

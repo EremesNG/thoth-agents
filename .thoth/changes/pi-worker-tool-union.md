@@ -65,7 +65,7 @@ Root owns acceptance and local application. Test first with temporary fixtures. 
   - Owner: root
   - Writes: Pi migration helpers and tests, docs/installation.md and docs/agent/harness-packaging.md
   - Check: fault injection, collisions, concurrent writes, dry-run, reruns, typecheck, check:ci, build and verify:pi-package.
-- [ ] S-4: Apply verified migration to the two authorized scopes with backups.
+- [x] S-4: Apply verified migration to the two authorized scopes with backups.
   - Owner: root
   - Writes: global Pi Worker, Explorer and Designer definitions under ~/.pi/agent/agents, Build a Loot Store/.pi/subagents.json and dedicated backups only
   - Check: compare pre/post bytes and parsed selections to S-4, confirm recovery copies and no-op second pass. Do not claim current in-memory session reload.
@@ -84,7 +84,7 @@ PENDING
 ```
 
 - S-1, S-2, S-3: PASS | Pi resources, startup and project scope, typecheck, check:ci, build and verify:pi-package | 188 root tests passed including direct-first 8f8a853d Explorer body, 563 initial focused tests reported by Worker. Package materialized two children, six skills, one start. Failure, concurrency and no-replay fixtures passed.
-- S-4: PENDING | live checks | before changing files compare digests and preview.
+- S-4: PASS | selective product helpers on authorized scopes after preflight | 15 → 28 exact ordered unique global entries. Worker text outside tools and Oracle bytes unchanged, only two active definitions. Retired backups and new Worker and project backups compared equal to preimages. Project JSON equals prior object minus two retired keys, all three Worker patterns and unrelated settings intact. Both real second passes returned success and no changes or conflicts. No session reload claimed.
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:34cc8005488746cc78e80f58ae51219ed90b6ea4e2e7b3b587d11afff7034445
 - Source: .thoth/specs/cli-installation/spec.md | sha256:2dd611e2d6673ca94aada8dc544c73d2bebc15dd2f29e7652dd3073b3b5b1b22
 

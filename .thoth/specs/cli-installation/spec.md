@@ -72,13 +72,13 @@ Applying any valid OpenCode model configuration plan MUST materialize a complete
 
 ### Requirement: Materialize the complete effective roster
 
-Before activation, the system MUST derive all five effective role configurations (orchestrator, explorer, oracle, designer, worker) from the active profile, root configuration, and canonical defaults using field-level precedence, apply the requested role changes, and preserve unrelated profiles and configuration keys; applying with no dirty role MUST still materialize and activate the same complete `agents` profile, and a stale `librarian` entry MUST NOT be materialized.
+Activation MUST resolve orchestrator, Worker and Oracle by field precedence from the selected profile, config and defaults, preserving operator choices and not merging retired privileges.
 
 #### Scenario: Materialize the complete effective roster
 
-- **GIVEN** no role is dirty, the TUI sends every displayed role, and the active profile still contains a `librarian` entry
-- **WHEN** the user selects Apply
-- **THEN** the same complete five-role `agents` profile is materialized and activated without a librarian entry
+- **GIVEN** a retired Designer override
+- **WHEN** upgrading
+- **THEN** it is preserved for manual resolution, not applied to Worker
 
 ### Requirement: Recognize the managed agents profile
 
@@ -386,23 +386,23 @@ Complete Pi installation and applied Update MUST install and individually verify
 
 ### Requirement: Consent-gated Codex hook trust and capacity
 
-Codex install and update MUST write `agents.max_concurrent_threads_per_session` while recording its prior value, and MUST write Codex `hooks.state` trust entries for thoth-agents plugin hooks only after explicit operator consent through interactive confirmation or `--trust-hooks`; without consent no trust entry is written and the operator is directed to Codex's native hook review; dry-run reports both without mutation.
+Codex MUST use native capacity by default and write hook trust only with explicit consent; no global config edits are required by basic plugin use and dry-run never mutates.
 
 #### Scenario: Consent-gated Codex hook trust and capacity
 
-- **GIVEN** a Codex install without `--trust-hooks` in a non-interactive run
-- **WHEN** it completes
-- **THEN** `config.toml` contains the threads key but no thoth-agents `hooks.state` entry and the output names the hook review step
+- **GIVEN** no consent
+- **WHEN** installing
+- **THEN** trust and concurrency remain unchanged
 
 ### Requirement: Codex uninstall and doctor
 
-The CLI MUST provide Codex `uninstall`, removing only attributable thoth-agents surfaces (fingerprinted agent TOMLs, managed state, legacy root block, owned hook trust entries, the threads key restored to its prior value) and the plugin through the native manager while preserving unrelated content, and Codex `doctor`, reporting plugin, hook trust, Node availability, TOML drift, capacity setting and legacy root-block state with actionable remediation and no mutation.
+Doctor MUST inspect plugin, hook trust, Node, legacy state and capacity without mutation; uninstall MUST use native manager and remove or restore only verifiably owned unchanged settings and artifacts with recovery, preserving unrelated content.
 
 #### Scenario: Codex uninstall and doctor
 
-- **GIVEN** an operator-edited agent TOML and an unrelated hook trust entry
-- **WHEN** `uninstall --agent=codex` runs
-- **THEN** the edited TOML and the unrelated entry are preserved and reported, and every unmodified thoth-owned surface is removed
+- **GIVEN** an edited legacy role
+- **WHEN** uninstall runs
+- **THEN** it is preserved and reported
 
 ### Requirement: Require OpenCode 2.3.0 or later
 

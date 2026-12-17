@@ -58,13 +58,13 @@ The system MUST preserve supported manual model definitions and their explicitly
 
 ### Requirement: Apply role-specific specialist effort
 
-The built-in OpenAI defaults (for OpenCode, the built-in `openai` profile) MUST assign `explorer`, `designer` and `worker` `gpt-6-luna` with `max` effort and `oracle` `gpt-6.2-sol` with `xhigh` effort (provider-qualified where required), and the OpenCode managed orchestrator `gpt-6.2-sol` with `high` effort; other harness roots remain ambient. Claude Code keeps its own aliases with `explorer` on `sonnet` at `medium` effort. On update, a role whose installed model and effort equal the previous shipped default MUST advance to the new default, while valid operator overrides MUST remain effective, and every harness that supports effort metadata MUST render it without silently downgrading `max`.
+Built-in OpenAI defaults MUST retain Worker gpt-6-luna max and Oracle gpt-6.2-sol xhigh where supported, OpenCode root gpt-6.2-sol high, ambient roots elsewhere and native Claude aliases; advance only previous defaults, preserve operator overrides and never silently downgrade effort.
 
 #### Scenario: Apply role-specific specialist effort
 
-- **GIVEN** the built-in OpenAI profile, a Claude Code install, and an installed role still on the previous shipped default
-- **WHEN** the install is updated
-- **THEN** `worker` resolves to `gpt-6-luna` with `max`, `oracle` to `gpt-6.2-sol` with `xhigh`, Claude `explorer` to `sonnet` with `medium`, no `librarian` default exists, and customized roles keep their values
+- **GIVEN** an explicit effort
+- **WHEN** unsupported
+- **THEN** report the gap rather than silently substituting
 
 ### Requirement: Preview shipped model defaults
 

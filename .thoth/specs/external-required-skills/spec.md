@@ -4,13 +4,13 @@
 
 ### Requirement: Require the same four execution skills everywhere
 
-Pi installations MUST provide `simplify`, `tdd`, `progressive-context-router`, and `grill-me` from the same canonical repositories required by OpenCode, Codex, and Claude.
+Assisted Pi installations MUST provide simplify, tdd, progressive-context-router and grill-me from the same canonical repositories required by OpenCode, Codex and Claude.
 
 #### Scenario: Require the same four execution skills everywhere
 
-- **GIVEN** an empty isolated Pi home
-- **WHEN** `thoth-agents install --agent=pi` is applied
-- **THEN** `simplify`, `tdd`, `progressive-context-router` and `grill-me` are installed from their canonical repositories together with the four canonical specialist definitions
+- **GIVEN** an empty isolated home
+- **WHEN** applying Pi setup
+- **THEN** all four external skills and the two shipped specialists Worker and Oracle are available
 
 ### Requirement: Preserve one canonical source
 
@@ -30,23 +30,23 @@ For Pi, the installer MUST invoke the canonical `skills` CLI with the concrete `
 
 ### Requirement: Keep SDD runtime independent of the CLI
 
-Installation MAY invoke Pi, npm, the skills CLI, and provider setup, but after installation the native Pi package MUST supply its extension and thoth-owned SDD contracts without invoking the thoth-agents CLI, `npx skills add`, or a network fetch during an SDD phase.
+After setup the native Pi package MUST supply its extension and workflow contracts without invoking the Thoth CLI, npx skills add or network provisioning during SDD.
 
 #### Scenario: Keep SDD runtime independent of the CLI
 
-- **GIVEN** the native package is installed
-- **WHEN** Pi begins an agent turn and the package synchronizer runs
-- **THEN** exactly one adaptive-root contract is injected, the workflow skills resolve from the package manifest, and exactly four attributable specialist definitions are discoverable, all without invoking the thoth-agents CLI, `npx skills add` or the network
+- **GIVEN** an installed package
+- **WHEN** a turn starts offline
+- **THEN** one ambient root, manifest skills and two attributable specialists resolve without CLI provisioning
 
 ### Requirement: Preserve harness-native discovery
 
-Pi MUST discover the six thoth-owned workflow skills directly from the installed `thoth-agents` package manifest. Pi MUST discover exactly four package-owned specialist definitions (explorer, oracle, designer, worker) from the install scope's agent directory: Pi's global agent directory in user scope, `<root>/.pi/agents` in project scope. Exception: a thoth-owned librarian whose retirement is deferred by a noncanonical global Explorer shadow stays discoverable until it is retired, after which exactly four remain. Setup MUST remove only provably attributable legacy copied skill duplicates and a thoth-owned retired librarian definition. That removal is deferred with a diagnostic while a noncanonical global Explorer shadows the owned one, until its tools are merged into Explorer. Setup MUST install the four external skills from their canonical repositories, and MUST remain independent of CLI/network access during SDD execution. The extension MUST inject exactly one adaptive-root contract without a duplicate `APPEND_SYSTEM.md` block. Unowned canonical conflicts MUST be preserved and reported. A successful user-scope update MUST remove the attributable legacy root block and duplicate owned-skill copies while leaving unrelated operator content unchanged; project scope MUST NOT modify global legacy content. Diagnosis MUST report each layer independently without inferring the last-complete ledger, and MUST return a bounded repair or manual action without falling through to another harness. The packed package MUST contain only thoth-owned extension, agent, prompt, skill and diagnostic assets referencing external runtimes by pinned source. Pi discovery rules MUST NOT change OpenCode, Codex and Claude Code flows.
+Pi MUST discover six owned skills from the package, Worker and Oracle in the selected global or project agent scope, one injected root, and four required external skills from canonical sources in assisted setup; no runtime network/CLI, duplicate root or removal of uncertain legacy files.
 
 #### Scenario: Preserve harness-native discovery
 
-- **GIVEN** a built distribution
-- **WHEN** Pi discovers the manifest skills
-- **THEN** all six owned skills including final-verifier are available once without changing specialist counts
+- **GIVEN** a project install
+- **WHEN** opened
+- **THEN** project specialists and package skills resolve without global writes
 
 ### Requirement: Leave QA tooling to the project
 

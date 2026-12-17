@@ -36,13 +36,13 @@ Every canonical dispatch MUST support `none`, `recall`, or `observe` authorizati
 
 ### Requirement: Root delegates when worthwhile
 
-Shipped root instructions on every harness MUST present specialist delegation as available rather than mandatory except for Explorer's research categories below, MUST state when it is worthwhile (parallel independent work, isolating noisy or large context, independent judgment and gates, a separate writer for a distinct surface), MUST state that delegation multiplies cost and time so root does directly work it can finish in a handful of tool calls, prefers one subagent over several and never delegates merely to double-check its own work, MUST route web or external research and discovery in dependency or vendor code (such as node_modules or package stores) to Explorer by category regardless of expected size while quick lookups in the local repository stay direct, an explicit user direct-work or no-delegation instruction wins, and root reports and proceeds directly only when Explorer is unavailable, MUST prefer Explorer before discovery that would walk unfamiliar repository code beyond a handful of reads, MUST let root read, search, implement and repair directly otherwise, and MUST keep a fresh independent Oracle for each gate's first judgment, including mandatory substantial final verification even when root wrote the change, with repairs re-verified by an independent ledger-scoped retry under `Bound gate retries`; selected plan review remains optional.
+Root MUST work directly by default, including web/vendor discovery, delegating for useful parallelism, context isolation, necessary capability, independent judgment or user direction; required gates and explicit limits prevail.
 
 #### Scenario: Root delegates when worthwhile
 
-- **GIVEN** a user request to research a topic on the web or in remote repositories, with Explorer available and no direct-work instruction
-- **WHEN** root expects only a few searches
-- **THEN** root dispatches Explorer instead of calling web research tools itself
+- **GIVEN** one documentation lookup
+- **WHEN** root has access
+- **THEN** no child is required
 
 ### Requirement: Planning authorship stays with root on every harness
 
@@ -62,4 +62,4 @@ Shipped root instructions on every harness MUST offer an advisory Oracle consult
 
 - **GIVEN** a high-risk change after orientation with Oracle available and no no-delegation instruction
 - **WHEN** root is about to make its first substantive write
-- **THEN** it may consult a fresh Oracle with the consult packet, treats the answer as advice only, and still obtains a fresh Oracle for each gate's first judgment 
+- **THEN** it may consult a fresh Oracle with the consult packet, treats the answer as advice only, and still obtains a fresh Oracle for each gate's first judgment

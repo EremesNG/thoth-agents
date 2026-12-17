@@ -130,23 +130,23 @@ Root MUST be the sole author of the substantial change record through every stag
 
 ### Requirement: Decide classification and owner before the first edit
 
-Before the first implementation edit or writer dispatch, root MUST state its classification with the resume-test reason; for small work it MUST also state a brief in-session plan naming scope, owner and focused verification, without creating a persistent record, where the owner defaults to the specialist matching the decisive difficulty unless the remaining work fits a handful of tool calls or the user directs direct work or no delegation, and root states why when it keeps larger work; substantial work continues through its record and ready decision. Read-only answers and quick lookups need no checkpoint.
+Root MUST state classification, resume reason, scope, owner and checks before edits or dispatch, keeping small plans in-session and substantial plans in the sole record; read-only answers need no checkpoint.
 
 #### Scenario: Decide classification and owner before the first edit
 
-- **GIVEN** an authorized multi-file feature whose decisive difficulty is visual quality and that needs more than a handful of tool calls
-- **WHEN** root finishes understanding it and prepares to implement
-- **THEN** root first states the classification with its reason and a plan naming Designer as owner, and does not edit implementation files itself
+- **GIVEN** one cohesive visual change
+- **WHEN** planning
+- **THEN** root may own it regardless of size
 
 ### Requirement: Repair final-verification failures under independent re-verification
 
-Plan review and final verification MUST remain distinct gates. When final verification fails, root MUST record the remaining acceptance-linked work (in the substantial record when one exists, otherwise in the brief in-session small plan) and MAY apply repairs itself or route them to the Worker or Designer owning each affected surface when delegation is worthwhile; the writer MUST NOT approve its own repair, and independent verification MUST then be retried under `Bound gate retries`. When a failure reveals a material change in intent, scope or risk, root MUST reopen understanding and planning before further implementation.
+Root MUST log acceptance-linked final failures, keep repair with the owner when useful and require independent bounded re-verification, never treating plan review as final approval.
 
 #### Scenario: Repair final-verification failures under independent re-verification
 
-- **GIVEN** final verification of a substantial change returns FAIL with implementation findings
-- **WHEN** root processes the result
-- **THEN** it records remaining work, repairs directly or routes repairs to the owning Worker or Designer, and requests a scoped Oracle retry verification without self-approving
+- **GIVEN** a Worker-authored defect
+- **WHEN** repaired
+- **THEN** its author cannot approve it
 
 ### Requirement: Bound gate retries
 

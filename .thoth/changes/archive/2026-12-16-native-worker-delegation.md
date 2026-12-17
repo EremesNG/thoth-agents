@@ -191,18 +191,111 @@ The fresh independent review approved the amended S-8/R-3 under the user's condi
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. The frozen repair diff resolves all three prior blockers and the npm description caution. No blocking repair regressions were found.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "record",
+      "locator": ".thoth/changes/native-worker-delegation.md",
+      "claim": "Verified clean HEAD ecdfceb5bc5c90184d4028177aaf25d6b8b52218, warning-free verify validation, and matching record prefix hashes using the bundled helper and raw bytes.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "offline-probe",
+      "locator": "src/cli/pi-resources.ts:262-373; pi-packages/pi-subagents/src/config.ts:672-676,809-822",
+      "claim": "Both native definitions retained inherited read-only tools, bash denial, provider/id mappings and high effort across synchronization. The model editor recovered the same selections and repeat synchronization made no changes.",
+      "basis": "observed",
+      "uncertainty": "In-memory filesystem; no live model invocation."
+    },
+    {
+      "id": "E3",
+      "kind": "fault-injection",
+      "locator": "src/cli/pi-resources.ts:163-221,675-680",
+      "claim": "Injected EBUSY at the second removal. Original bytes were restored, new retirement backups removed, retry succeeded and the next synchronization was unchanged. Competing operator replacements were preserved and diagnosed.",
+      "basis": "observed",
+      "uncertainty": "Simulated filesystem failures rather than physical file locks."
+    },
+    {
+      "id": "E4",
+      "kind": "offline-probe",
+      "locator": "src/cli/codex-install.ts:455-479; src/cli/codex-lifecycle.test.ts:742-766",
+      "claim": "A changed personal SessionStart declaration retained its slot but changed its hash. Key-only and superseded receipts proposed no edits and reported unverifiable trust; an exact matching receipt permitted removal.",
+      "basis": "observed",
+      "uncertainty": "Local change planning only; no native manager execution."
+    },
+    {
+      "id": "E6",
+      "kind": "diff",
+      "locator": "package.json:4",
+      "claim": "The npm description now identifies direct execution, Worker and independent Oracle review without advertising five roles.",
+      "basis": "observed",
+      "uncertainty": ""
+    }
+  ],
+  "verification": [
+    {
+      "check": "Frozen repair scope and record binding",
+      "method": "Inspect 05b5a374..ecdfceb5, Git status and diff checks; run verify validator and independently calculate prefix digest.",
+      "outcome": "pass",
+      "evidenceIds": ["E1"],
+      "reason": "Frozen inputs matched; validator returned no errors or warnings."
+    },
+    {
+      "check": "R-2 / S-4 / S-5 Pi permission and preference preservation",
+      "method": "Inspect repair and regression tests; exercise native loader and model editor before and after in-memory synchronization.",
+      "outcome": "pass",
+      "evidenceIds": ["E2"],
+      "reason": "Prior permission widening and preference loss were not reproduced."
+    },
+    {
+      "check": "R-4 / S-9 Pi retirement compensation and retry",
+      "method": "Inject second-removal failure with and without competing edits; compare original and backup bytes and repeat synchronization.",
+      "outcome": "pass",
+      "evidenceIds": ["E3"],
+      "reason": "Rollback, operator edit protection and idempotent retry behaved as required."
+    },
+    {
+      "check": "R-4 / S-9 Codex trust ownership",
+      "method": "Compare key-only, superseded and matching ownership receipts against a changed personal hook declaration.",
+      "outcome": "pass",
+      "evidenceIds": ["E4"],
+      "reason": "Removal requires original hash evidence and matching current trust."
+    },
+    {
+      "check": "S-10 npm metadata caution",
+      "method": "Inspect package description diff.",
+      "outcome": "pass",
+      "evidenceIds": ["E6"],
+      "reason": "Stale role count removed."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root: validate the bound verdict and complete archive bookkeeping.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/native-worker-delegation.md",
+    "reviewedRecordSha256": "08fff31e300387c20f974aff25de1aa30fd05bcc0d331b7292fa5ef09411b79e"
+  }
+}
 ```
 
 - S-1: PASS | pnpm exec vitest run evals/contracts.test.ts | 77 passed. Eight routing cases × five renderings: local direct, web/vendor mandatory Explorer, cohesive mixed ownership, isolation, parallel independence, single writer, fresh Oracle. JS string lengths: OpenCode 8908, Codex 9532, Codex hook 9455, Claude 8942, Pi 9598. Static evidence only; actual duplicate reads, calls, cost, time and tokens unmeasured.
 - S-8: PASS | offline review contract, actual hook and unchanged-result validator fixtures, prompt rendering, bundled skills and baseline | 411 passed. Status keys preserved, structural validation does not identify authors. Native identity and no-mutation checks are Root obligations, not programmatic enforcement. No live delegation: S-7 must still check native v1 mapping and v2 sender availability or block ambiguous deliveries.
 - S-2: PASS | constitution validator 14.0.0; bundled-skills.test.ts | 23 passed including initial role policy and byte-preserving reinit. Existing project ratification retained.
 - S-3: PASS | root reran contracts, prompt rendering, routing, SDD protocol and bundled skills | 421 passed, diff check clean. Direct web/vendor work and cohesive ownership across roots. Intermediate lengths 8703/9343/9266/8737/9393 in baseline order. Broader offline eval attempts timed out (120s/45s), focused Pi grader cases passed; revisit S-10. No live performance claims.
-- S-9 preparation: PASS | root reran six Codex install, Pi resources/scope, OpenCode store and CLI scope suites | 299 passed; worker reports 1066 tests, typecheck and check:ci passed. Retired grants not replayed; extend retirement to Explorer/Designer at cutover. Full lifecycle still pending.
+- S-9: PASS | preparation: root reran six Codex install, Pi resources/scope, OpenCode store and CLI scope suites | 299 passed; worker reports 1066 tests, typecheck and check:ci passed. Retired grants not replayed; extend retirement to Explorer/Designer at cutover. Full lifecycle covered separately below.
 - S-4: PASS | root: nine suites covering contracts, routing, prompts, skills, SDD and configuration | 480 tests passed. Worker reported typecheck and 13 integration checks passed. Generated roster reduced to two specialists; host-specific migrations and tests remain below.
 - S-5: PASS | root reran Pi resources, installation, adapter, runtime and project scope | 412 passed; Worker reports 599 package tests, typecheck, check:ci and rendered byte parity passed. Existing explicit allowlists retained; customized retired definitions may remain discoverable with warnings. S-10 must update scripts/verify-pi-package.mjs.
-- S-6: PASS | Claude Code | root reran adapter, CLI operations, generation and gate hook tests | 83 passed. Isolated Claude Code 2.1.348 validator reported three agents, two hooks and six skills. No live activation test; S-10 document deprecated settings.json agent and explicit --agent thoth-agents:orchestrator fallback. Shell/MCP restrictions remain behavioral.
-- S-6: PASS | OpenCode | root reran isolated permissions, agents, override store and adapter | 67 passed. Worker reported 12/12 mock-provider E2E on isolated OpenCode 2.4.4 including Worker dispatch and Oracle verdicts, 467 focused checks and typecheck passed. Locked actions override user grants, not arbitrary shell/MCP isolation.
+- S-6: PASS | Claude Code: root reran adapter, CLI operations, generation and gate hook tests | 83 passed. Isolated Claude Code 2.1.348 validator reported three agents, two hooks and six skills. No live activation test; S-10 document deprecated settings.json agent and explicit --agent thoth-agents:orchestrator fallback. Shell/MCP restrictions remain behavioral.
+- S-6: PASS | OpenCode: root reran isolated permissions, agents, override store and adapter | 67 passed. Worker reported 12/12 mock-provider E2E on isolated OpenCode 2.4.4 including Worker dispatch and Oracle verdicts, 467 focused checks and typecheck passed. Locked actions override user grants, not arbitrary shell/MCP isolation.
 - S-7: PASS | root reran Codex adapter, gates, generation, prompts and contracts | 401 passed. Plugin-only path without agent TOMLs or named SubagentStart; fresh native attribution required by instructions, not tested live. S-9 must replace obsolete CLI role artifact consumer and trust expectations before installation is usable.
 - S-9: PASS | root reran ten CLI Codex and local setup suites | 180 passed after replacing stale local-dev expectations (2 red). Worker reported 358 focused tests and typecheck; broader CLI single timeout passed separately. Local rollback does not reverse third-party manager/provider operations. Preserve unverifiable legacy AGENTS.md and warn; no forced replacements.
 - S-10: PASS | pnpm run build, verify:pi-package, test:pi-extensions (20), typecheck, check:ci, integration:verify, contracts, routing, bundled skills and provider boundary | Pi observed one start, six skills and exactly thoth-worker and thoth-oracle, no orchestrator child. Offline evals 515 and packaging 125 passed in focused batches; prior timeouts resolved by allowing slow Windows SDK traces to finish. Final JS lengths in S-1 order: 8445/9424/9347/8529/9157, all smaller. Web/vendor checks now direct by default. No paid trials or full CI matrix; no claims about actual model routing, duplicated reads, speed or cost.
@@ -215,4 +308,4 @@ PENDING
 
 - S-4, S-5, S-9, S-10: PASS | repair checks | Native Pi loader regression tests cover inherited tools, model mappings and effort aliases. Failure injection covers second removal, competing edits and retry. Key-only Codex trust test reproduced deletion then preserved operator hash. Root reran 368 Pi and 181 Codex checks, then typecheck, check:ci, build, integration:verify, verify:pi-package, five focused suites and diff check successfully. Updated npm description; no package version change.
 
-**Archive**: PENDING
+**Archive**: READY

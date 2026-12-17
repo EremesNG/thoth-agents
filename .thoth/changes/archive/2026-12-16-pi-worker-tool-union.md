@@ -86,7 +86,63 @@ Root owns acceptance and local application. Test first with temporary fixtures. 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. E4b queda corregido en ambas rutas de migración. Las activaciones posteriores conservan los alias y las restricciones aplicables sin introducir el proxy Context7. No encontré regresiones bloqueantes en el diff revisado.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "frozen-inputs",
+      "locator": "f7b3fc10e7c78ce0d3621b700cadff7e2c8c2637..5daba399eed243a39c69e6e06e579f561939daff",
+      "claim": "HEAD confirmado, árbol limpio, diff check correcto y verify válido sin errores ni advertencias. Digest confirmado mediante el helper oficial y SHA-256 directo sobre los 7817 bytes del prefijo.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "inspection",
+      "locator": "src/cli/pi-resources.ts:640-695,915-920; src/cli/pi-resources.test.ts:290-371",
+      "claim": "refreshManagedRole comprueba las eliminaciones aplicables al Worker antes de convertir alias, incluso sin fuentes pendientes. El diff añade ocho casos de activaciones sucesivas y controles.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E3",
+      "kind": "native-regression",
+      "locator": "src/cli/pi-resources.ts; pi-packages/pi-subagents/src/config.ts; pi-packages/pi-subagents/src/tool-patterns.ts",
+      "claim": "Ejecuté 60 escenarios aislados con 120 refrescos posteriores, ambas rutas iniciales, ambos alias Context7 y ámbitos local y global. Pasaron 40 casos de restricciones de proyecto, 8 de denegaciones de definición y 12 controles de conversión permitida. Se conservaron los JSON y respaldos, las selecciones efectivas esperadas y la estabilidad del Worker en el segundo refresco.",
+      "basis": "observed",
+      "uncertainty": "Sistema de archivos virtual con escritura física deshabilitada. Sin acceso a configuraciones personales ni ejecución de servicios externos."
+    }
+  ],
+  "verification": [
+    {
+      "check": "Vigencia del registro y del diff",
+      "method": "Git, validate.mjs --through verify y doble cálculo independiente del digest",
+      "outcome": "pass",
+      "evidenceIds": ["E1"],
+      "reason": "Las entradas revisadas permanecieron estables."
+    },
+    {
+      "check": "E4b R-1/S-1/S-2: denegaciones durante activaciones sucesivas",
+      "method": "Inspección del diff y reproducción con migración real sobre datos virtuales y resolución nativa de permisos",
+      "outcome": "pass",
+      "evidenceIds": ["E2", "E3"],
+      "reason": "El contraejemplo anterior conserva [read] como selección efectiva tras ambos refrescos desde ambas rutas. Las conversiones sin conflicto siguen funcionando."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root: validar el resultado y proceder al cierre y archivo del registro.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/pi-worker-tool-union.md",
+    "reviewedRecordSha256": "f7976ac8c3bc6d6326a45667ed877299c373a1a4e131c15611a79393ffcd512c"
+  }
+}
 ```
 
 - S-1, S-2, S-3: PASS | Pi resources, startup and project scope, typecheck, check:ci, build and verify:pi-package | 188 root tests passed including direct-first 8f8a853d Explorer body, 563 initial focused tests reported by Worker. Package materialized two children, six skills, one start. Failure, concurrency and no-replay fixtures passed.
@@ -100,4 +156,4 @@ PENDING
 
 - E4b (R-1/S-1/S-2): Worker refresh checks applicable project removals before alias conversion even after retirement. Eight isolated regression cases cover repeated activations and controls. Worker reported 615 passing; Root repeated 239 on Windows. Typecheck, check:ci, build, verify:pi-package and diff check passed. No further personal writes.
 
-**Archive**: PENDING
+**Archive**: READY

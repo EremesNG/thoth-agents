@@ -72,13 +72,13 @@ Applying any valid OpenCode model configuration plan MUST materialize a complete
 
 ### Requirement: Materialize the complete effective roster
 
-Activation MUST resolve orchestrator, Worker and Oracle by field precedence from the selected profile, config and defaults, preserving operator choices and not merging retired privileges.
+Activation MUST resolve orchestrator, Worker and Oracle by field precedence from the selected profile, config and defaults, preserving operator choices without transferring retired privileges except the scoped additive Pi Explorer and Designer tool migration.
 
 #### Scenario: Materialize the complete effective roster
 
-- **GIVEN** a retired Designer override
+- **GIVEN** a retired Pi Designer model and tool selection
 - **WHEN** upgrading
-- **THEN** it is preserved for manual resolution, not applied to Worker
+- **THEN** only positive tools merge into Worker without changing its model or overriding denials
 
 ### Requirement: Recognize the managed agents profile
 

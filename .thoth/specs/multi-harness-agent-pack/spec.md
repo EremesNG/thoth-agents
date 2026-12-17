@@ -472,15 +472,15 @@ Default root and specialist instructions for every supported harness MUST state 
 - **WHEN** it is inspected
 - **THEN** it contains the same-message tool-call dependency guidance
 
-### Requirement: Preserve retired role settings without transferring permissions
+### Requirement: Merge retired Pi tool grants by scope
 
-Pi and OpenCode MUST tolerate retired librarian, explorer and designer settings in definitions, backups, overlays, profiles and permission files. Preserve and report custom settings by file and scope for manual resolution, never replay or union grants, restrictions or models into active roles at setup, startup, reload or save. Leave malformed or unowned files untouched with diagnostics; project operations MUST NOT mutate global state. Only unchanged attributable shipped artifacts qualify for backed-up removal.
+Pi MUST append unique positive tool entries of identifiable live Thoth Explorer and Designer definitions and overlays to Worker in their own scope, preserving Worker restrictions, backing up and verifying the result before retirement. Preserve unrelated settings, ambiguous or invalid inputs with diagnostics, avoid replay and recover from failed removal. No transfer of source denials, models, Librarian or OpenCode permissions. OpenCode MUST continue preserving and reporting retired settings without applying them.
 
-#### Scenario: Preserve retired role settings without transferring permissions
+#### Scenario: Merge retired Pi tool grants by scope
 
-- **GIVEN** retired custom grants in both scopes
-- **WHEN** project setup and refresh repeat
-- **THEN** global bytes stay unchanged, project preferences are preserved and reported, and Worker acquires no retired grants
+- **GIVEN** global and project-specific grants
+- **WHEN** a project is activated twice
+- **THEN** only its own grants extend the project Worker once without widening global access
 
 ### Requirement: Carry the user request to specialists
 

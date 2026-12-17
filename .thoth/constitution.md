@@ -1,17 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: 13.1.0 -> 14.0.0
-- Modified principles: Principle 3 replaces mandatory domain routing and five roles with direct-first Root, generalist Worker and independent Oracle.
+- Version change: 14.0.0 -> 14.1.0
+- Modified principles: Principle 3 adds a read-only Explorer shipped only on Pi; Claude Code, Codex and OpenCode use their native read-only explorers. Worker keeps design and implementation.
 - Added sections: None
 - Removed sections: None
-- Templates: updated skills/thoth-constitution/templates/constitution.md, SDD guidance, role prompts, adapters and generated bundles.
-- Follow-up TODOs: apply declared native-worker-delegation spec deltas at verified archive.
+- Templates: updated skills/thoth-constitution/templates/constitution.md, role prompts, adapters and generated bundles.
+- Follow-up TODOs: apply declared pi-explorer-native-discovery spec deltas at verified archive.
 -->
 # thoth-agents Project Constitution
 
-**Version**: 14.0.0<br>
+**Version**: 14.1.0<br>
 **Ratified**: 2026-06-16<br>
-**Last amended**: 2026-12-16
+**Last amended**: 2026-12-17
 
 ## Principles
 
@@ -62,7 +62,7 @@ auto-incremented as part of workflow execution.
 
 ### 3. Bounded roles and authorization
 
-The pack contains `orchestrator` (Root), `worker` and `oracle`. Use Worker for bounded assignments across research, design and implementation, and a fresh independent read-only Oracle for initial gate judgments.
+The pack contains `orchestrator` (Root), `worker` and `oracle` on every harness, plus a read-only `explorer` shipped only on Pi because Pi has no native explorer; Claude Code, Codex and OpenCode use their native read-only explorers. Use the read-only explorer for delegated discovery and research, Worker for bounded design and implementation, and a fresh independent read-only Oracle for initial gate judgments.
 
 Root works directly by default, including research, design and implementation.
 Delegate for useful parallelism, context isolation, independent judgment,

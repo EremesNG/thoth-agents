@@ -56,8 +56,10 @@ available restrictions; instructions alone are not a sandbox. If technical
 isolation is explicitly required but unavailable, report the gap and stop
 the affected work.
 
-With the full plugin, use Worker for bounded assignments across domains and
-a fresh independent read-only Oracle for initial gate judgments. In skills-only
+With the full plugin, use a read-only explorer for delegated discovery (Pi
+ships Explorer; other harnesses use their native explorer), Worker for bounded
+design and implementation, and a fresh independent read-only Oracle for
+initial gate judgments. In skills-only
 mode use capable native agents when appropriate. Root accepts terminal
 dependency results before releasing consumers.
 

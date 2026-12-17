@@ -454,7 +454,8 @@ export function localCodexChanges(
   }
   if (uninstall) {
     for (const key of state.ownedHookTrustKeys ?? []) {
-      const original = state.ownedHookTrustHashes?.[key] ?? entries[key];
+      // A slot can outlive its declaration. Its current hash is not proof of consent.
+      const original = state.ownedHookTrustHashes?.[key];
       if (
         !original ||
         entries[key] !== original ||

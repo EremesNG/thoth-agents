@@ -179,7 +179,7 @@ function hookFixture(pluginId = 'thoth-agents@thoth-plugins') {
       ),
     };
   };
-  return { ...f, declarations };
+  return { ...f, declarations, bundle };
 }
 it('doctor diagnoses untrusted, modified, trusted hooks and missing Node without writes', async () => {
   const f = hookFixture();
@@ -222,6 +222,7 @@ it.each([
   const [first, second] = Object.entries(entries);
   const state = JSON.parse(readFileSync(f.state, 'utf8'));
   state.ownedHookTrustKeys = Object.keys(entries);
+  state.ownedHookTrustHashes = entries;
   writeFileSync(f.state, JSON.stringify(state));
   writeFileSync(
     f.config,
@@ -405,6 +406,7 @@ it('doctor and uninstall accept native hook headers and preserve unrelated struc
   expect(readFileSync(f.config, 'utf8')).toBe(before);
   const state = JSON.parse(readFileSync(f.state, 'utf8'));
   state.ownedHookTrustKeys = Object.keys(entries);
+  state.ownedHookTrustHashes = entries;
   writeFileSync(f.state, JSON.stringify(state));
   expect(uninstallCodex(f.context, false).success).toBe(true);
   const after = readFileSync(f.config, 'utf8');
@@ -557,6 +559,7 @@ it('preserves a hook hash changed during native removal while rebasing other own
   );
   const state = JSON.parse(readFileSync(f.state, 'utf8'));
   state.ownedHookTrustKeys = Object.keys(entries);
+  state.ownedHookTrustHashes = entries;
   writeFileSync(f.state, JSON.stringify(state));
   const [key, hash] = Object.entries(entries)[0];
   writeFileSync(
@@ -600,6 +603,7 @@ it.each([
   )[0];
   const state = JSON.parse(readFileSync(f.state, 'utf8'));
   state.ownedHookTrustKeys = [key];
+  state.ownedHookTrustHashes = { [key]: hash };
   writeFileSync(f.state, JSON.stringify(state));
   const header =
     scope === 'root' ? '' : scope === 'hooks' ? '[hooks]\n' : '[hooks.state]\n';
@@ -735,6 +739,31 @@ it('repeat uninstall accepts confirmed native absence without reapplying cleanup
   expect(readFileSync(f.config)).toEqual(config);
   expect(readFileSync(`${f.role}.bak`)).toEqual(backup);
 });
+it('keeps newer personal trust when a legacy receipt records only the key', async () => {
+  const f = hookFixture('thoth-agents@personal');
+  const { codexHookTrustEntries } = await import('./codex-hook-trust');
+  const source = 'thoth-agents@personal:codex-hooks/hooks.json';
+  const first = () =>
+    Object.entries(
+      codexHookTrustEntries(f.declarations, source, process.platform),
+    )[0];
+  const [key, original] = first();
+  const state = JSON.parse(readFileSync(f.state, 'utf8'));
+  state.ownedHookTrustKeys = [key];
+  writeFileSync(f.state, JSON.stringify(state));
+  Object.assign(f.declarations.hooks.SessionStart[0].hooks[0], { timeout: 42 });
+  writeFileSync(join(f.bundle, 'hooks.json'), JSON.stringify(f.declarations));
+  const [currentKey, approved] = first();
+  expect(currentKey).toBe(key);
+  expect(approved).not.toBe(original);
+  const config = `[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = ${JSON.stringify(approved)}\n`;
+  writeFileSync(f.config, config);
+  const result = uninstallCodex(f.context);
+  expect(result.success).toBe(true);
+  expect(readFileSync(f.config, 'utf8')).toBe(config);
+  expect(result.messages.join('\n')).toContain('original hash unverifiable');
+});
+
 it('does not remove a newer operator-approved hash merely because its hook slot was previously owned', async () => {
   const f = hookFixture();
   const { codexHookTrustEntries } = await import('./codex-hook-trust');

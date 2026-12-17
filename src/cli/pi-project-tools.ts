@@ -43,6 +43,7 @@ function verifyOverlayRoles(
   if (active !== project && active !== global)
     throw new Error('Unknown active Worker scope.');
   const worker = join(active, 'agents', 'thoth-worker.md');
+  let discoveredWorker = false;
   for (const root of new Set([global, project])) {
     const lock = join(root, PI_WORKER_MIGRATION_LOCK);
     if (existsSync(lock))
@@ -55,6 +56,7 @@ function verifyOverlayRoles(
         if (!file.endsWith('.md')) continue;
         const name = file.slice(0, -3).trim().toLowerCase();
         const path = join(dir, file);
+        if (path === worker) discoveredWorker = true;
         if (plan.sources.includes(name))
           throw new Error(`Live definition still uses this overlay: ${path}`);
         if (
@@ -66,6 +68,12 @@ function verifyOverlayRoles(
       }
     }
   }
+  // On case-insensitive filesystems a direct read can open .MD, which Pi
+  // ignores. Never migrate onto a different lower-priority definition.
+  if (!discoveredWorker)
+    throw new Error(
+      `Native Pi discovery did not find the managed Worker: ${worker}`,
+    );
   assertSafePiManagedPath(worker);
   const installed = readNativePiWorker(readFileSync(worker, 'utf8'));
   assertPiProxySafe(
@@ -100,7 +108,7 @@ function patterns(
   return value;
 }
 
-function mergeOverlay(text: string): OverlayPlan | undefined {
+function overlayAgents(text: string) {
   const config = object(
     JSON.parse(text, (_key, value: unknown) => {
       if (
@@ -113,12 +121,8 @@ function mergeOverlay(text: string): OverlayPlan | undefined {
     }),
     'subagents.json',
   );
-  if (config.agents === undefined) return;
-  const agents = object(config.agents, 'agents');
-  const sources = PI_WORKER_TOOL_SOURCES.filter((name) =>
-    Object.hasOwn(agents, name),
-  );
-  if (!sources.length) return;
+  const agents =
+    config.agents === undefined ? {} : object(config.agents, 'agents');
   // JSON.parse silently accepts duplicate keys. Refuse an ambiguous rewrite.
   const parsed = parseDocument(text, { schema: 'json', uniqueKeys: true });
   if (parsed.errors.length || parsed.warnings.length)
@@ -130,9 +134,42 @@ function mergeOverlay(text: string): OverlayPlan | undefined {
     )
   )
     throw new Error('Ambiguous project agent names.');
+  return { config, agents };
+}
+
+function workerOverlay(agents: Record<string, unknown>) {
+  const worker = object(
+    agents['thoth-worker'] === undefined ? {} : agents['thoth-worker'],
+    'thoth-worker',
+  );
+  const tools = object(
+    worker.tools === undefined ? {} : worker.tools,
+    'thoth-worker.tools',
+  );
+  return { worker, tools, removals: patterns(tools, 'remove') };
+}
+
+function readOverlay(path: string): string {
+  assertSafePiManagedPath(path);
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+    readFileSync(path),
+  );
+}
+
+/** A project may deny an operation without having any retired JSON entries. */
+export function projectWorkerRemovals(projectRoot: string): string[] {
+  const path = join(projectRoot, 'subagents.json');
+  if (!existsSync(path)) return [];
+  const { agents } = overlayAgents(readOverlay(path));
+  return workerOverlay(agents).removals;
+}
+
+function mergeOverlay(text: string): OverlayPlan | undefined {
+  const { config, agents } = overlayAgents(text);
   const incoming = new Set<string>();
   const consumed: string[] = [];
-  for (const name of sources) {
+  for (const name of PI_WORKER_TOOL_SOURCES) {
+    if (!Object.hasOwn(agents, name)) continue;
     const agent = object(agents[name], name);
     if (agent.tools === undefined) continue;
     const tools = object(agent.tools, `${name}.tools`);
@@ -146,16 +183,8 @@ function mergeOverlay(text: string): OverlayPlan | undefined {
     if (!Object.keys(agent).length) delete agents[name];
   }
   if (!consumed.length) return;
-  const worker = object(
-    agents['thoth-worker'] === undefined ? {} : agents['thoth-worker'],
-    'thoth-worker',
-  );
-  const tools = object(
-    worker.tools === undefined ? {} : worker.tools,
-    'thoth-worker.tools',
-  );
+  const { worker, tools, removals } = workerOverlay(agents);
   const add = patterns(tools, 'add');
-  const removals = patterns(tools, 'remove');
   if (incoming.size) {
     for (const grant of add) incoming.delete(grant);
     tools.add = [...add, ...incoming];
@@ -184,11 +213,7 @@ export function migratePiProjectTools(
   };
   try {
     if (!existsSync(path)) return result;
-    assertSafePiManagedPath(path);
-    const before = new TextDecoder('utf-8', {
-      fatal: true,
-      ignoreBOM: true,
-    }).decode(readFileSync(path));
+    const before = readOverlay(path);
     const plan = mergeOverlay(before);
     if (!plan) return result;
     if (!options.dryRun) options.beforeRetireForTest?.();

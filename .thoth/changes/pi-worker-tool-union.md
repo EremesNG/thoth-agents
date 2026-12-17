@@ -17,6 +17,8 @@ Producto Pi y mis dos configuraciones
 
 - Final review round 1 FAIL, frozen 0ec5ce9e. Repair E3 R-1/S-1: validate native token semantics, inherited Worker tools and final denial guards in both paths. E4 R-1/R-2/S-2: preserve overlays for live or ambiguous sources and unowned destinations. E5 R-2/S-3: prevent compensation from undoing another completed migration. Reproduce in isolated regression tests, no further live writes. Re-review ledger and repair regressions only.
 
+- Final review round 2 FAIL at ef6dea6a. Prior concurrency repair passed. R-1/S-1: validate inline tokens before excluding delegation. R-1/S-1/S-2: check applicable Worker overlay removals during definition union even without retired overlay keys. R-1/R-2/S-2: require native enumeration of the managed destination, including Windows extension casing. Isolated regressions only; no live writes.
+
 ## Specs
 
 ### Intent
@@ -91,5 +93,7 @@ PENDING
 - Source: .thoth/specs/cli-installation/spec.md | sha256:2dd611e2d6673ca94aada8dc544c73d2bebc15dd2f29e7652dd3073b3b5b1b22
 
 - S-1, S-2, S-3: PASS | repair tests | 218 root tests passed across resources, project scope and startup; Worker reported 594 focused. Native tool interpretation, inheritance, proxy denial, unresolved live definitions and concurrent migration lock covered. typecheck, check:ci, build, verify:pi-package and diff check passed. A lock left after process termination requires manual review. No further personal writes.
+
+- Round 2 repairs (S-1/S-2, R-1/R-2): validate inline tokens before filtering, check applicable project removals against installed Worker grants and require native discovery of the managed destination. Worker reported 607 tests passing including 13 new cases; Root reran 231 on Windows. Typecheck, check:ci, build, verify:pi-package (two specialists, six skills, one session start) and diff check passed. No further personal writes. Linux not run locally.
 
 **Archive**: PENDING

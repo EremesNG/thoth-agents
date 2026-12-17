@@ -252,10 +252,14 @@ function parseToolsField(
   }
   if (retired) {
     // Native Pi trims and unquotes inline entries before filtering empty ones.
-    if (isScalar(pair.value))
+    if (isScalar(pair.value)) {
       tools = tools
         .map((tool) => tool.replace(/^['"]|['"]$/g, ''))
         .filter(Boolean);
+      // The native loader rejects the entire inline list before sanitizing it.
+      if (tools.some((tool) => /\s/.test(tool)))
+        throw new Error('Invalid whitespace in inline Pi tool name or glob.');
+    }
     // Pi removes delegation names before deciding whether to inherit defaults.
     tools = [...new Set(tools.filter((tool) => !tool.startsWith('subagent_')))];
   }
@@ -410,7 +414,7 @@ export const RETIRED_CONTEXT7_GRANTS = new Set([
 
 // Pi treats only '*' as a glob. A newly selected proxy can dispatch both
 // legacy operations, even when one of their exact tool names is denied.
-function selectsContext7Tool(
+export function selectsContext7Tool(
   patterns: readonly string[],
   name: string,
 ): boolean {

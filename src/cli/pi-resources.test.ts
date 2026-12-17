@@ -200,6 +200,33 @@ describe('Pi specialist synchronization', () => {
     false,
   ])('native Worker migration (selective: %s)', (selective) => {
     test.each([
+      'subagent_bad item, *',
+      "'subagent_bad item', *",
+    ])('rejects a native-invalid inline exclusion before granting %s', (tools) => {
+      const options = fixture();
+      seedWorker(options);
+      const [designer, explorer] = shippedPair(options);
+      rmSync(designer.target);
+      const original = explorer.content.replace(
+        /^tools:.*/m,
+        `tools: "${tools}"`,
+      );
+      writeDefinition(explorer.target, original);
+      expect(nativeTools(options, 'thoth-worker')).toEqual(['read']);
+      expect(
+        loadSubagents(options.packageRoot).some(
+          (agent) => agent.name === 'thoth-explorer',
+        ),
+      ).toBe(false);
+      const result = (selective ? migratePiWorkerTools : syncPiSpecialists)(
+        options,
+      );
+      expect(nativeTools(options, 'thoth-worker')).toEqual(['read']);
+      expect(readFileSync(explorer.target, 'utf8')).toBe(original);
+      expect(result.diagnostics.join(' ')).toContain(explorer.target);
+    });
+
+    test.each([
       ['nested quotes', 'read', `"''*''"`, 'blocked'],
       ['excluded Worker', '"subagent_*"', 'web_search', 'blocked'],
       ['excluded Explorer', 'read', '"subagent_*"', 'blocked'],
@@ -258,6 +285,118 @@ describe('Pi specialist synchronization', () => {
       expect(readFileSync(explorer.target, 'utf8')).toBe(source);
       expect(result.diagnostics.join(' ')).toMatch(/skipped retired/i);
     });
+  });
+
+  test.each([
+    ['active project installation', true, true, true],
+    ['project setup', true, false, true],
+    ['legacy Worker alias', true, true, true],
+    ['custom global named .pi', false, false, false],
+    ['selective project', true, false, true],
+    ['active project under global installation', false, true, true],
+    ['inactive project and global settings', false, false, false],
+  ] as const)('checks only applicable Worker removals before definition union: %s', (mode, local, active, blocked) => {
+    const global = fixture();
+    if (mode === 'custom global named .pi')
+      global.piRoot = join(global.piRoot, '.pi');
+    const project = join(global.packageRoot, '.pi');
+    const options = { ...global, piRoot: local ? project : global.piRoot };
+    const worker = seedWorker(options);
+    const prior =
+      mode === 'legacy Worker alias'
+        ? workerText.replace(
+            'tools: read',
+            'tools: read, mcp__context7__query_docs',
+          )
+        : workerText;
+    writeDefinition(worker, prior);
+    const [designer, explorer] = shippedPair(options);
+    rmSync(designer.target);
+    const source = explorer.content.replace(
+      /^tools:.*/m,
+      'tools: mcp__context7',
+    );
+    writeDefinition(explorer.target, source);
+    const overlay = join(project, 'subagents.json');
+    const original = JSON.stringify({
+      agents: {
+        'thoth-worker': { tools: { remove: ['mcp__context7__query_docs'] } },
+      },
+    });
+    writeDefinition(overlay, original);
+    if (!local && !active)
+      writeDefinition(join(global.piRoot, 'subagents.json'), original);
+    expect(nativeTools(global, 'thoth-worker')).toEqual(['read']);
+    const result =
+      mode === 'selective project'
+        ? migratePiWorkerTools(options)
+        : syncPiSpecialists({
+            ...options,
+            globalPiRoot: global.piRoot,
+            activeProjectRoot: active ? project : undefined,
+            projectRoots:
+              local || mode === 'custom global named .pi'
+                ? []
+                : [join(project, 'agents'), join(project, 'subagents')],
+          });
+    expect(readFileSync(overlay, 'utf8')).toBe(original);
+    if (blocked) {
+      expect(nativeTools(global, 'thoth-worker')).toEqual(['read']);
+      expect(readFileSync(worker, 'utf8')).toBe(prior);
+      expect(readFileSync(explorer.target, 'utf8')).toBe(source);
+      expect(result.diagnostics.join(' ')).toContain(
+        'mcp__context7__query_docs',
+      );
+    } else {
+      expect(nativeTools(global, 'thoth-worker')).toEqual([
+        'read',
+        'mcp__context7',
+      ]);
+      expect(existsSync(explorer.target)).toBe(false);
+    }
+  });
+
+  test.each([
+    true,
+    false,
+  ])('requires a natively enumerated Worker, not a case-insensitive path hit (selective: %s)', (selective) => {
+    const global = fixture();
+    const project = join(global.packageRoot, '.pi');
+    const options = { ...global, piRoot: project };
+    writeDefinition(
+      join(global.piRoot, 'agents/thoth-worker.md'),
+      '---\ntools: read\n---\nUnmanaged global Worker',
+    );
+    const overlay = join(project, 'subagents.json');
+    const original = JSON.stringify({
+      agents: { 'thoth-explorer': { tools: { add: ['bash'] } } },
+    });
+    writeDefinition(overlay, original);
+    const ignoreLocalWorker = () => {
+      const canonical = join(project, 'agents/thoth-worker.md');
+      if (existsSync(canonical)) rmSync(canonical);
+      writeDefinition(
+        join(project, 'agents/thoth-worker.MD'),
+        workerText.replace('tools: read', 'tools: write'),
+      );
+      expect(nativeTools(global, 'thoth-worker')).toEqual(['read']);
+    };
+    if (selective) ignoreLocalWorker();
+    const result = selective
+      ? migratePiProjectTools({
+          piRoot: project,
+          globalPiRoot: global.piRoot,
+          workerPiRoot: project,
+        })
+      : syncPiSpecialists({
+          ...options,
+          globalPiRoot: global.piRoot,
+          activeProjectRoot: project,
+          beforeRetireForTest: ignoreLocalWorker,
+        });
+    expect(nativeTools(global, 'thoth-worker')).toEqual(['read']);
+    expect(readFileSync(overlay, 'utf8')).toBe(original);
+    expect(result.diagnostics.join(' ')).toMatch(/native.*thoth-worker\.md/i);
   });
 
   test('a busy scope blocks migration before any grant or backup and can retry', () => {

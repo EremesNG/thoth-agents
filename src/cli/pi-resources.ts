@@ -7,7 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml';
 import { previousOpenAIPresets } from '../config/constants';
 import { RETIRED_ROLES, retiredRoleWarning } from '../config/retired-role';
@@ -20,7 +20,10 @@ import {
   assertSafePiManagedPath,
   writePiManagedText,
 } from './pi-managed-write';
-import { migratePiProjectTools } from './pi-project-tools';
+import {
+  migratePiProjectTools,
+  projectWorkerRemovals,
+} from './pi-project-tools';
 import {
   matchesRetiredPiBody,
   PI_RETIRED_MIGRATION_SKIPPED,
@@ -36,6 +39,7 @@ import {
   readNativePiWorker,
   readPiSpecialistToolOverrides,
   replaceToolsField,
+  selectsContext7Tool,
   UnsafePiToolSequenceError,
 } from './pi-tool-config';
 export { migratePiProjectTools };
@@ -189,6 +193,7 @@ export function retiredPiSettingsWarnings(piRoot: string): string[] {
 export const PI_SPECIALIST_NAMES = PI_SPECIALIST_ROLES.map(piSpecialistName);
 export interface PiToolMigrationOptions {
   piRoot: string;
+  globalPiRoot?: string;
   dryRun?: boolean;
 
   /** Test-only seam for exercising replacement races before retirement. */
@@ -201,7 +206,6 @@ export interface PiSpecialistSyncOptions extends PiToolMigrationOptions {
   projectRoots?: readonly string[];
   /** Current trusted project's .pi directory, only during native activation. */
   activeProjectRoot?: string;
-  globalPiRoot?: string;
 }
 
 interface PiPreparedWrite {
@@ -683,6 +687,8 @@ function refreshManagedRole(
 function appendWorkerGrants(
   content: string,
   incoming: readonly string[],
+  current: string | undefined,
+  projectRoot?: string,
 ): string {
   const before = readNativePiWorker(content);
   if (!before.tools?.length) throw new Error('Worker inherits default tools.');
@@ -704,7 +710,18 @@ function appendWorkerGrants(
     throw new Error(
       'The native loader would reinterpret the merged tool list.',
     );
-  assertPiProxySafe(before, after.tools ?? []);
+  // Full sync can already have substituted the proxy for a legacy alias.
+  // Check the final result against the installed grants, not that intermediate list.
+  const installed =
+    current !== undefined && current !== content
+      ? readNativePiWorker(current)
+      : before;
+  const grants = after.tools ?? [];
+  const removals =
+    projectRoot && selectsContext7Tool(grants, CONTEXT7_PROXY)
+      ? projectWorkerRemovals(projectRoot)
+      : [];
+  assertPiProxySafe(installed, grants, removals);
   return candidate;
 }
 
@@ -718,22 +735,23 @@ export function migratePiWorkerTools(
 export function syncPiSpecialists(
   options: PiSpecialistSyncOptions,
 ): PiSpecialistSyncResult {
-  const result = synchronize(
-    options,
-    options.packageRoot,
-    options.projectRoots,
-  );
   const directories = new Set([
     options.piRoot,
     ...(options.projectRoots ?? []).map(dirname),
   ]);
-  if (
-    result.success &&
-    options.activeProjectRoot &&
-    directories.has(options.activeProjectRoot)
-  ) {
+  const activeProject =
+    options.activeProjectRoot && directories.has(options.activeProjectRoot)
+      ? options.activeProjectRoot
+      : undefined;
+  const result = synchronize(
+    options,
+    options.packageRoot,
+    options.projectRoots,
+    activeProject,
+  );
+  if (result.success && activeProject) {
     const overlay = migratePiProjectTools({
-      piRoot: options.activeProjectRoot,
+      piRoot: activeProject,
       globalPiRoot: options.globalPiRoot ?? options.piRoot,
       workerPiRoot: options.piRoot,
       dryRun: options.dryRun,
@@ -750,7 +768,16 @@ function synchronize(
   options: PiToolMigrationOptions,
   packageRoot?: string,
   projectRoots: readonly string[] = [],
+  activeProject?: string,
 ): PiSpecialistSyncResult {
+  // Assisted and selective project migrations target .pi directly. A global
+  // installation only consults the currently activated, trusted project.
+  const directProject =
+    !projectRoots.length &&
+    basename(resolve(options.piRoot)) === '.pi' &&
+    (!options.globalPiRoot ||
+      resolve(options.globalPiRoot) !== resolve(options.piRoot));
+  const project = activeProject ?? (directProject ? options.piRoot : undefined);
   const agentsRoot = join(options.piRoot, 'agents');
   const changed: string[] = [];
   const conflicts: string[] = [];
@@ -878,7 +905,7 @@ function synchronize(
         }
         if (merging) {
           try {
-            content = appendWorkerGrants(content, incoming);
+            content = appendWorkerGrants(content, incoming, current, project);
           } catch (error) {
             diagnostics.push(
               `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${String(error)}`,

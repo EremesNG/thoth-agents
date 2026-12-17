@@ -152,7 +152,7 @@ Root owns the record, acceptance, integration and local commits. Order below; st
   - Owner: root
   - Writes: src/agents/, src/config/, src/harness/core/, affected adapter and CLI roster consumers and colocated tests
   - Check: typecheck and role/config/return matrix; exactly three active responsibilities, no deprecated dispatch; ordinary Worker output cannot authorize a gate.
-- [ ] S-5: Deliver Pi Worker and Oracle using the existing package and static tool controls.
+- [x] S-5: Deliver Pi Worker and Oracle using the existing package and static tool controls.
   - Owner: root
   - Writes: src/harness/adapters/pi.ts, Pi resource generation, src/cli/ Pi setup and affected pi-packages/pi-subagents/ tests and role-specific consumers
   - Check: global/project and lean-child fixtures, tool registry and managed overlays, web and design skills, custom profiles, denied tools, no child delegation, no widened Oracle tools.
@@ -198,7 +198,8 @@ PENDING
 - S-3: PASS | root reran contracts, prompt rendering, routing, SDD protocol and bundled skills | 421 passed, diff check clean. Direct web/vendor work and cohesive ownership across roots. Intermediate lengths 8703/9343/9266/8737/9393 in baseline order. Broader offline eval attempts timed out (120s/45s), focused Pi grader cases passed; revisit S-10. No live performance claims.
 - S-9 preparation: PASS | root reran six Codex install, Pi resources/scope, OpenCode store and CLI scope suites | 299 passed; worker reports 1066 tests, typecheck and check:ci passed. Retired grants not replayed; extend retirement to Explorer/Designer at cutover. Full lifecycle still pending.
 - S-4: PASS | root: nine suites covering contracts, routing, prompts, skills, SDD and configuration | 480 tests passed. Worker reported typecheck and 13 integration checks passed. Generated roster reduced to two specialists; host-specific migrations and tests remain below.
-- S-5, S-6, S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
+- S-5: PASS | root reran Pi resources, installation, adapter, runtime and project scope | 412 passed; Worker reports 599 package tests, typecheck, check:ci and rendered byte parity passed. Existing explicit allowlists retained; customized retired definitions may remain discoverable with warnings. S-10 must update scripts/verify-pi-package.mjs.
+- S-6, S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:6792081c230a680e8ad49be0f28818f4c3eafce4c498839221dfba10451249b0
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:750616305c6040a018630803e2735a691391b149e1b3bf3bce4b5566c1c219e1
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:8345b666f3b28ad9f140bd8582ced7112db248674ff21d12062fe2e844423400

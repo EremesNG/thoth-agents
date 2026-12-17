@@ -20,12 +20,7 @@ function capturePiHandlers(): Map<string, PiHandler> {
   return handlers;
 }
 
-const PI_SPECIALIST_ROLES = [
-  'explorer',
-  'oracle',
-  'designer',
-  'worker',
-] as const;
+const PI_SPECIALIST_ROLES = ['oracle', 'worker'] as const;
 
 function seedPackageSpecialists(packageRoot: string): void {
   mkdirSync(join(packageRoot, 'pi', 'agents'), { recursive: true });
@@ -293,9 +288,7 @@ describe('native Pi extension', () => {
       ).not.toThrow();
       expect(readFileSync(overlay, 'utf8')).toBe(content);
       expect(notify).toHaveBeenCalledWith(
-        expect.stringContaining(
-          `Skipped retired Pi librarian tool migration (${overlay})`,
-        ),
+        expect.stringContaining(`(${overlay})`),
         'warning',
       );
     } finally {
@@ -332,8 +325,12 @@ describe('native Pi extension', () => {
         'warning',
       );
       expect(
-        readFileSync(join(piRoot, 'agents/thoth-explorer.md'), 'utf8'),
+        readFileSync(join(piRoot, 'agents/thoth-worker.md'), 'utf8'),
       ).not.toContain('startup_search');
+      expect(notify).toHaveBeenCalledWith(
+        expect.stringContaining(local),
+        'warning',
+      );
       expect(readFileSync(local, 'utf8')).toBe(localContent);
       expect(existsSync(librarian)).toBe(true);
     } finally {

@@ -16,7 +16,7 @@ import piExtension, { type PiExtensionApi } from './pi';
 type PiHandler = Parameters<PiExtensionApi['on']>[1];
 
 const SOURCE = 'npm:thoth-agents@0.3.12';
-const ROLES = ['explorer', 'oracle', 'designer', 'worker'] as const;
+const ROLES = ['oracle', 'worker'] as const;
 const roots: string[] = [];
 
 afterEach(() => {
@@ -270,6 +270,40 @@ describe('Pi runtime project scope (D-5)', () => {
     expect(existsSync(join(paths.piRoot, 'agents', 'thoth-worker.md'))).toBe(
       false,
     );
+  });
+
+  test.each([
+    true,
+    false,
+  ])('reports project profile and overlay settings without transferring them (receipt: %s)', (withReceipt) => {
+    const paths = sandbox();
+    seedGlobalLibrarian(paths.piRoot);
+    declare(paths.cwd);
+    if (withReceipt) receipt(paths.cwd);
+    const overlay = seedProjectLibrarianOverlay(paths.cwd);
+    const profile = join(paths.cwd, '.pi/thoth/profiles.json');
+    const content = JSON.stringify({
+      version: 1,
+      active: 'custom',
+      profiles: {
+        custom: { agents: { 'thoth-explorer': { model: 'retired/model' } } },
+      },
+    });
+    mkdirSync(dirname(profile), { recursive: true });
+    writeFileSync(profile, content);
+    const before = snapshot(paths.piRoot);
+    const notify = startSession(paths);
+    for (const file of [profile, overlay])
+      expect(notify).toHaveBeenCalledWith(
+        expect.stringContaining(file),
+        'warning',
+      );
+    expect(readFileSync(profile, 'utf8')).toBe(content);
+    expect(snapshot(paths.piRoot)).toEqual(before);
+    if (withReceipt)
+      expect(
+        readFileSync(join(projectAgents(paths.cwd), 'thoth-worker.md'), 'utf8'),
+      ).not.toMatch(/retired\/model|custom_docs/);
   });
 
   test('the project overlay stays inert without touching global files', () => {

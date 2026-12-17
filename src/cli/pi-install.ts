@@ -49,12 +49,13 @@ import {
 import { type PiPathOptions, type PiPaths, resolvePiPaths } from './pi-paths';
 import {
   hasPiSpecialistOwnership,
-  isRetiredPiSpecialistFilename,
   PI_RETIRED_MIGRATION_PLANNED,
-  RETIRED_PI_RESEARCH_NAME,
   syncPiSpecialists,
 } from './pi-resources';
-import { PI_RETIRED_MIGRATION_SKIPPED } from './pi-retired-tools';
+import {
+  PI_RETIRED_MIGRATION_SKIPPED,
+  retiredPiSpecialistName,
+} from './pi-retired-tools';
 
 export const PI_MINIMUM_VERSION = '1.5.0';
 export const PI_NODE_MINIMUM = '22.19.0';
@@ -1058,13 +1059,12 @@ function findAgentConflicts(paths: PiPaths): string[] {
       const content = readFileSync(path, 'utf8');
       const role = frontmatterValue(content, 'name');
       const filenameRole = name.slice(0, -'.md'.length).toLowerCase();
-      if (
-        isRetiredPiSpecialistFilename(name) ||
-        role === RETIRED_PI_RESEARCH_NAME
-      ) {
+      const retired =
+        retiredPiSpecialistName(filenameRole) ?? retiredPiSpecialistName(role);
+      if (retired) {
         if (!hasPiSpecialistOwnership(content))
           conflicts.push(
-            `${path} defines retired specialist ${RETIRED_PI_RESEARCH_NAME} without thoth-agents ownership. Move it out of Pi's discovery directory or rename it to a non-.md filename before retrying.`,
+            `${path} defines retired specialist ${retired} without thoth-agents ownership. Move it out of Pi's discovery directory or rename it to a non-.md filename before retrying.`,
           );
         continue;
       }

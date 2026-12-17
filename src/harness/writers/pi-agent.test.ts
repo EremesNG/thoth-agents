@@ -7,49 +7,16 @@ import {
 } from './pi-agent';
 
 describe('Pi agent writer', () => {
-  test('includes minimal memory reads for all specialists and codemode only for research', () => {
-    const roles = ['explorer', 'oracle', 'designer', 'worker'] as const;
+  test('includes minimal memory reads for all specialists and research and writing only for Worker', () => {
+    const roles = ['oracle', 'worker'] as const;
     expect(
       roles.map((role) => [role, getPiSpecialistDefaultTools(role)]),
     ).toEqual([
-      [
-        'explorer',
-        [
-          'read',
-          'bash',
-          'grep',
-          'find',
-          'ls',
-          'thoth_mem__mem_recall',
-          'thoth_mem__mem_get',
-          'codemode',
-          'mcp__context7',
-          'mcp',
-          'web_search',
-          'fetch_content',
-          'get_search_content',
-          'source_check',
-        ],
-      ],
       [
         'oracle',
         [
           'read',
           'bash',
-          'grep',
-          'find',
-          'ls',
-          'thoth_mem__mem_recall',
-          'thoth_mem__mem_get',
-        ],
-      ],
-      [
-        'designer',
-        [
-          'read',
-          'bash',
-          'edit',
-          'write',
           'grep',
           'find',
           'ls',
@@ -69,12 +36,19 @@ describe('Pi agent writer', () => {
           'ls',
           'thoth_mem__mem_recall',
           'thoth_mem__mem_get',
+          'codemode',
+          'mcp__context7',
+          'mcp',
+          'web_search',
+          'fetch_content',
+          'get_search_content',
+          'source_check',
         ],
       ],
     ]);
   });
 
-  test('renders one ambient root block and exactly five owned specialists deterministically', () => {
+  test('renders one ambient root block and exactly two owned specialists deterministically', () => {
     const first = piAdapter.render({ projectRoot: process.cwd() });
     const second = piAdapter.render({ projectRoot: process.cwd() });
     expect(second.artifacts).toEqual(first.artifacts);
@@ -85,23 +59,17 @@ describe('Pi agent writer', () => {
       (artifact) => artifact.kind === 'agent-config',
     );
     expect(agents.map((artifact) => artifact.path)).toEqual([
-      'agents/thoth-explorer.md',
       'agents/thoth-oracle.md',
-      'agents/thoth-designer.md',
       'agents/thoth-worker.md',
     ]);
     expect(
       agents.some((artifact) => artifact.path.includes('orchestrator')),
     ).toBe(false);
     const expectedTools: Record<string, string> = {
-      'agents/thoth-explorer.md':
-        'read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check',
       'agents/thoth-oracle.md':
         'read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get',
-      'agents/thoth-designer.md':
-        'read, bash, edit, write, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get',
       'agents/thoth-worker.md':
-        'read, bash, edit, write, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get',
+        'read, bash, edit, write, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check',
     };
     for (const artifact of agents) {
       expect(artifact.content).toContain('managed-by: thoth-agents');
@@ -125,13 +93,13 @@ describe('Pi agent writer', () => {
         `name: ${artifact.path.slice('agents/'.length, -'.md'.length)}`,
       );
     }
-    const explorer = agents.find(
-      (artifact) => artifact.path === 'agents/thoth-explorer.md',
+    const worker = agents.find(
+      (artifact) => artifact.path === 'agents/thoth-worker.md',
     );
-    expect(explorer?.content).toContain('provider is loaded');
-    expect(explorer?.content).not.toContain('tool allowlist');
+    expect(worker?.content).toContain('provider is loaded');
+    expect(worker?.content).not.toContain('tool allowlist');
     for (const artifact of agents.filter(
-      (artifact) => artifact.path !== 'agents/thoth-explorer.md',
+      (artifact) => artifact.path !== 'agents/thoth-worker.md',
     )) {
       expect(artifact.content).not.toContain('\nasync: true\n');
     }

@@ -21,7 +21,7 @@ import {
 } from './pi-managed-write';
 import {
   PI_RETIRED_MIGRATION_SKIPPED,
-  RETIRED_PI_RESEARCH_NAME,
+  retiredDefinition,
 } from './pi-retired-tools';
 import {
   type PiSpecialistToolOverrides,
@@ -30,50 +30,41 @@ import {
   UnsafePiToolSequenceError,
 } from './pi-tool-config';
 
-export { RETIRED_PI_RESEARCH_NAME } from './pi-retired-tools';
 export const PI_RETIRED_MIGRATION_PLANNED =
-  'Planned migration for retired role librarian';
+  'Planned migration for retired role ';
 const OBSOLETE_PI_SPECIALIST_NAMES = ['thoth-quick', 'thoth-deep'] as const;
 
-export function isRetiredPiSpecialistFilename(filename: string): boolean {
-  // Match the native loader's .md filter and normalized filename identity.
-  return (
-    filename.endsWith('.md') &&
-    filename.slice(0, -'.md'.length).trim().toLowerCase() ===
-      RETIRED_PI_RESEARCH_NAME
-  );
-}
-// Exact globally installed definition shipped in thoth-agents v0.18.0. The
-// ownership marker alone cannot distinguish the shipped text from an edit.
-const RETIRED_PI_RESEARCH_DIGEST =
-  '4fb255ec6310a63fa28529c0af5f1ba6a3c0a40f29ba2cddbdaeda90efb2d76c';
 const CONTEXT7_PROXY = 'mcp__context7';
 const RETIRED_CONTEXT7_GRANTS = new Set([
   'mcp__context7__query_docs',
   'mcp__context7__resolve_library_id',
 ]);
 
-interface PiLibrarianSource {
+interface PiRetiredSource {
+  name: string;
   path: string;
   bytes: Buffer;
 }
 
-function readLibrarianSources(
+function readRetiredSources(
   piRoot: string,
   conflicts: string[],
   diagnostics: string[],
-): PiLibrarianSource[] {
-  const sources: PiLibrarianSource[] = [];
-  let liveCount = 0;
+): PiRetiredSource[] {
+  const sources: PiRetiredSource[] = [];
+  const liveNames = new Set<string>();
+  const duplicates = new Set<string>();
   for (const dir of ['agents', 'subagents']) {
     const root = join(piRoot, dir);
     if (!existsSync(root)) continue;
     for (const filename of readdirSync(root).sort()) {
-      const live = isRetiredPiSpecialistFilename(filename);
-      if (live) liveCount++;
-      const backup = /^(.*\.md)\.bak(?:\.\d+)?$/.exec(filename);
-      if (!live && (!backup?.[1] || !isRetiredPiSpecialistFilename(backup[1])))
-        continue;
+      const definition = retiredDefinition(filename);
+      if (!definition) continue;
+      const { name, live, shippedDigest } = definition;
+      if (live) {
+        if (liveNames.has(name)) duplicates.add(name);
+        liveNames.add(name);
+      }
       const path = join(root, filename);
       try {
         assertSafePiManagedPath(path);
@@ -91,15 +82,15 @@ function readLibrarianSources(
           continue;
         }
         const digest = createHash('sha256').update(bytes).digest('hex');
-        if (!live && digest === RETIRED_PI_RESEARCH_DIGEST) continue;
+        if (!live && digest === shippedDigest) continue;
         readPiSpecialistToolOverrides(text, {
           retired: true,
-          expectedName: RETIRED_PI_RESEARCH_NAME,
+          expectedName: name,
         });
         if (
           !live ||
-          digest !== RETIRED_PI_RESEARCH_DIGEST ||
-          filename !== `${RETIRED_PI_RESEARCH_NAME}.md` ||
+          digest !== shippedDigest ||
+          filename !== `${name}.md` ||
           lstatSync(`${path}.bak`, { throwIfNoEntry: false })
         ) {
           diagnostics.push(
@@ -107,7 +98,7 @@ function readLibrarianSources(
           );
           continue;
         }
-        sources.push({ path, bytes });
+        sources.push({ name, path, bytes });
       } catch (error) {
         diagnostics.push(
           `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ${error instanceof Error ? error.message : String(error)}`,
@@ -115,30 +106,46 @@ function readLibrarianSources(
       }
     }
   }
-  if (liveCount > 1) {
-    for (const { path } of sources)
-      diagnostics.push(
-        `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): conflicting retired definitions; preserved for manual review.`,
-      );
-    return [];
-  }
-  return sources;
+  return sources.filter(({ name, path }) => {
+    if (!duplicates.has(name)) return true;
+    diagnostics.push(
+      `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): conflicting retired definitions; preserved for manual review.`,
+    );
+    return false;
+  });
 }
 
-export function retiredOverlayWarning(path: string): string | undefined {
-  try {
-    if (!existsSync(path)) return;
-    assertSafePiManagedPath(path);
-    const { agents } = JSON.parse(readFileSync(path, 'utf8'));
-    if (!agents || typeof agents !== 'object') return;
-    const warnings = RETIRED_ROLES.filter(
-      (role) =>
-        Object.hasOwn(agents, role) || Object.hasOwn(agents, `thoth-${role}`),
-    ).map(retiredRoleWarning);
-    if (warnings.length) return `${warnings.join(' ')} (${path})`;
-  } catch (error) {
-    return `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ${String(error)}`;
+export function retiredPiSettingsWarnings(piRoot: string): string[] {
+  const warnings: string[] = [];
+  for (const file of ['subagents.json', 'thoth/profiles.json']) {
+    const path = join(piRoot, file);
+    try {
+      if (!existsSync(path)) continue;
+      assertSafePiManagedPath(path);
+      const document = JSON.parse(readFileSync(path, 'utf8'));
+      const entries =
+        file === 'subagents.json'
+          ? [document]
+          : Object.values<{ agents?: unknown }>(document.profiles);
+      const agents = new Set(
+        entries.flatMap((entry) =>
+          Object.keys(entry.agents ?? {}).map((name) =>
+            name.trim().toLowerCase(),
+          ),
+        ),
+      );
+      const retired = RETIRED_ROLES.filter(
+        (role) => agents.has(role) || agents.has(`thoth-${role}`),
+      );
+      if (retired.length)
+        warnings.push(`${retired.map(retiredRoleWarning).join(' ')} (${path})`);
+    } catch (error) {
+      warnings.push(
+        `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ${String(error)}`,
+      );
+    }
   }
+  return warnings;
 }
 
 export const PI_SPECIALIST_NAMES = PI_SPECIALIST_ROLES.map(piSpecialistName);
@@ -250,11 +257,12 @@ function preserveOverrides(
   frontmatter = replaceField(frontmatter, 'effort', effort);
   frontmatter = replaceField(frontmatter, 'thinking', undefined);
   const tools = toolOverrides.tools;
-  if (tools)
+  // Preserve omitted Worker lists: native default_tools may be narrower.
+  if (tools || role === 'worker')
     frontmatter = replaceField(
       frontmatter,
       'tools',
-      JSON.stringify(tools.join(', ')),
+      tools ? JSON.stringify(tools.join(', ')) : undefined,
     );
   if (toolOverrides.disallowedTools !== undefined)
     frontmatter = replaceField(
@@ -367,7 +375,7 @@ function migrateManagedTools(
     disallowedTools = [],
   } = readPiSpecialistToolOverrides(content, { managedSync: true });
   const denied = migrateToolNames(disallowedTools);
-  // A Librarian merge must not mask the loss of every installed grant.
+  // Never trigger native default tools by emptying an explicit list.
   if (
     installed.tools &&
     !migrateGrants(
@@ -421,7 +429,6 @@ function findIntroducedContext7Denial(
   );
 }
 
-// Report the final names without changing the historical merge inputs.
 export function syncPiSpecialists(
   options: PiSpecialistSyncOptions,
 ): PiSpecialistSyncResult {
@@ -429,36 +436,45 @@ export function syncPiSpecialists(
   const changed: string[] = [];
   const conflicts: string[] = [];
   const diagnostics: string[] = [];
-  for (const root of options.projectRoots ?? [])
-    if (existsSync(root))
+  for (const root of options.projectRoots ?? []) {
+    if (!existsSync(root)) continue;
+    diagnostics.push(
+      `Project-local Pi specialists may shadow package-owned global definitions: ${root}. Prefer the project tool overlay in .pi/subagents.json (agents.<name>.tools); use /subagents-tools Project scope and c to convert a shadowing copy.`,
+    );
+    // Global synchronization must not retire project files. Report their
+    // locations without inspecting or importing their contents.
+    try {
+      if (lstatSync(root).isDirectory()) {
+        for (const filename of readdirSync(root).sort()) {
+          if (retiredDefinition(filename))
+            diagnostics.push(
+              `${PI_RETIRED_MIGRATION_SKIPPED} (${join(root, filename)}): project-local definition outside the selected scope; review manually.`,
+            );
+        }
+      }
+    } catch (error) {
       diagnostics.push(
-        `Project-local Pi specialists may shadow package-owned global definitions: ${root}. Prefer the project tool overlay in .pi/subagents.json (agents.<name>.tools); use /subagents-tools Project scope and c to convert a shadowing copy.`,
+        `${PI_RETIRED_MIGRATION_SKIPPED} (${root}): ${String(error)}`,
       );
+    }
+  }
   const overlayDirs = new Set([
     options.piRoot,
     ...(options.projectRoots ?? []).map(dirname),
   ]);
-  for (const dir of overlayDirs) {
-    const warning = retiredOverlayWarning(join(dir, 'subagents.json'));
-    if (warning) diagnostics.push(warning);
-  }
+  for (const dir of overlayDirs)
+    diagnostics.push(...retiredPiSettingsWarnings(dir));
   try {
     const prepared: Array<{
       target: string;
       content: string;
       expectedBefore: string | null;
     }> = [];
-    const retired: Array<{ target: string; content: Buffer }> = [];
-    const librarianSources = readLibrarianSources(
-      options.piRoot,
-      conflicts,
-      diagnostics,
-    );
+    const retired = readRetiredSources(options.piRoot, conflicts, diagnostics);
 
-    for (const { path, bytes } of librarianSources) {
-      retired.push({ target: path, content: bytes });
+    for (const { name, path } of retired) {
       diagnostics.push(
-        `${PI_RETIRED_MIGRATION_PLANNED} (${path}): unchanged packaged definition; backup: ${path}.bak; no settings transferred.`,
+        `${PI_RETIRED_MIGRATION_PLANNED}${name.slice('thoth-'.length)} (${path}): unchanged packaged definition; backup: ${path}.bak; no settings transferred.`,
       );
     }
 
@@ -557,7 +573,7 @@ export function syncPiSpecialists(
         changed.push(item.target);
       }
       options.beforeRetireForTest?.();
-      for (const { target, content } of retired) {
+      for (const { path: target, bytes: content } of retired) {
         assertSafePiManagedPath(target);
         const current = existsSync(target) ? readFileSync(target) : undefined;
         if (!current?.equals(content))
@@ -576,7 +592,7 @@ export function syncPiSpecialists(
     } else {
       changed.push(
         ...prepared.map(({ target }) => target),
-        ...retired.flatMap(({ target }) => [`${target}.bak`, target]),
+        ...retired.flatMap(({ path }) => [`${path}.bak`, path]),
       );
     }
     return { success: true, changed, conflicts, diagnostics };

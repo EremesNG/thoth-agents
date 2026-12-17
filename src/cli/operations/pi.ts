@@ -206,7 +206,7 @@ export const piOperationAdapter = {
   displayName: PI_DISPLAY_NAME,
   available: true,
   description:
-    'Pi-native packages, ambient root, six specialists, skills, and hybrid research stack.',
+    'Pi-native packages, ambient root, Worker and Oracle, skills, and hybrid research stack.',
   actions: piActions,
 } as const satisfies HarnessOperationAdapter;
 
@@ -796,7 +796,7 @@ function statusFromPlan(
         message,
         message.startsWith(PI_RETIRED_MIGRATION_PLANNED) ||
           message.startsWith(PI_RETIRED_MIGRATION_SKIPPED)
-          ? 'pi-librarian-migration-preview'
+          ? 'pi-retired-migration-preview'
           : 'pi-resource-shadowing',
       ),
     ),
@@ -1212,7 +1212,7 @@ export function buildPiModelPlan(
       ...(invalid
         ? [
             warning(
-              'Pi model configuration accepts only the six owned specialists and never the ambient orchestrator.',
+              'Pi model configuration accepts only owned Worker and Oracle definitions and never the ambient orchestrator.',
               'pi-model-role-unsupported',
               'critical',
             ),

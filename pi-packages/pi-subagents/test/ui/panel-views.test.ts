@@ -190,7 +190,7 @@ it('labels Metrics Turns with attempt scope and token/cost rows as session total
   const attempt1 = mount(
     task({
       id: 'subtask_attempt_1',
-      agent: 'thoth-designer',
+      agent: 'thoth-worker',
       model: 'antigravity/gemini-4-neon',
       effort: 'medium',
       attempt: 1,
@@ -225,7 +225,7 @@ it('labels Metrics Turns with attempt scope and token/cost rows as session total
   const attempt3 = mount(
     task({
       id: 'subtask_attempt_3',
-      agent: 'thoth-designer',
+      agent: 'thoth-worker',
       model: 'antigravity/gemini-4-neon',
       effort: 'medium',
       attempt: 3,

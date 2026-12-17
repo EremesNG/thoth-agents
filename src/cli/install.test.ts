@@ -352,7 +352,7 @@ describe('install', () => {
             (line) =>
               typeof line === 'string' &&
               line.includes(
-                `Skipped retired Pi librarian tool migration (${retired}): backup`,
+                `Skipped retired Pi specialist migration (${retired}): backup`,
               ),
           ),
       ).toHaveLength(1);

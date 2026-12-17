@@ -2001,7 +2001,7 @@ describe('Pi operations', () => {
   test.each([
     false,
     true,
-  ])('previews and applies deferred librarian retirement (owned Explorer shadow: %s)', (owned) => {
+  ])('previews and blocks only unowned retired definitions (owned Explorer shadow: %s)', (owned) => {
     const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-librarian-shadow-'));
     roots.push(homeDir);
     const packageRoot = join(homeDir, 'thoth-agents');
@@ -2034,35 +2034,31 @@ describe('Pi operations', () => {
       packageRoot,
       piCommandExecutor: installedRuntime(homeDir, { source, packageRoot }),
     };
-    const warning = expect.objectContaining({
-      message: expect.stringContaining(`${shadow} shadows`),
-    });
     for (const buildPlan of [
       buildPiInstallPlan,
       buildPiUpdatePlan,
       buildPiSyncPlan,
     ]) {
       const preview = buildPlan(context);
-      expect(preview.blockerTargets).toEqual([]);
-      expect(preview.warnings).toContainEqual(warning);
+      if (owned) {
+        expect(preview.blockerTargets).toEqual([]);
+        for (const path of [shadow, explorer])
+          expect(preview.warnings).toContainEqual(
+            expect.objectContaining({ message: expect.stringContaining(path) }),
+          );
+      } else expect(preview.blockerTargets.length).toBeGreaterThan(0);
+      expect(readFileSync(librarian, 'utf8')).toBe(shipped);
     }
-    const deferred = applyPiPlan(buildPiSyncPlan(context));
-    expect(deferred.applied, deferred.summary).toBe(true);
-    expect(deferred.warnings).toContainEqual(warning);
-    expect(readFileSync(librarian, 'utf8')).toBe(shipped);
+    const result = applyPiPlan(buildPiSyncPlan(context));
+    expect(result.applied, result.summary).toBe(owned);
     expect(readFileSync(shadow, 'utf8')).toBe(shadowContent);
-    expect(readFileSync(explorer, 'utf8')).not.toContain(
-      'thoth-librarian-tool-migrations',
+    expect(readFileSync(explorer, 'utf8')).toBe(
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\n---\n',
     );
-
-    rmSync(shadow);
-    const retired = applyPiPlan(buildPiSyncPlan(context));
-    expect(retired.applied, retired.summary).toBe(true);
-    expect(readFileSync(explorer, 'utf8')).not.toContain('web_search');
-    expect(readFileSync(explorer, 'utf8')).not.toContain(
-      'thoth-librarian-tool-migrations',
+    expect(existsSync(librarian)).toBe(!owned);
+    expect(readFileSync(owned ? `${librarian}.bak` : librarian, 'utf8')).toBe(
+      shipped,
     );
-    expect(existsSync(librarian)).toBe(false);
   });
 
   test('reports the preserved edited librarian in the public Sync result without writing the project overlay', () => {

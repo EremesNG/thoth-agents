@@ -48,9 +48,7 @@ describe('Pi adapter', () => {
 
   test('assigns the shared specialist model and effort preset through the Pi provider', () => {
     const expected = {
-      explorer: ['gpt-6-luna', 'max'],
       oracle: ['gpt-6.2-sol', 'xhigh'],
-      designer: ['gpt-6-luna', 'max'],
       worker: ['gpt-6-luna', 'max'],
     };
     const rendered = piAdapter.render({ projectRoot: process.cwd() });
@@ -101,14 +99,10 @@ describe('Pi adapter', () => {
     }
   });
 
-  test.each([
-    'explorer',
-    'designer',
-    'worker',
-  ])('bounds questions-only ask_orchestrator for %s', (role) => {
+  test('bounds questions-only ask_orchestrator for Worker', () => {
     const child = piAdapter
       .render({ projectRoot: process.cwd() })
-      .artifacts.find(({ path }) => path === `agents/thoth-${role}.md`);
+      .artifacts.find(({ path }) => path === 'agents/thoth-worker.md');
     const contract = child?.content.match(
       /<role-operational-contract>([\s\S]*?)<\/role-operational-contract>/,
     )?.[1];
@@ -126,18 +120,10 @@ describe('Pi adapter', () => {
     );
     expect(contract).toContain('without opening a user dialog');
     expect(contract).not.toMatch(/ask_orchestrator\(\{[^}]*\bkind:/);
-    if (role === 'explorer') {
-      expect(contract).toContain('Questions and progress report facts only');
-      expect(contract).toContain(
-        'without recommending fixes, designs, defaults, or next actions',
-      );
-    }
   });
 
   test.each([
-    'explorer',
     'oracle',
-    'designer',
     'worker',
   ])('distinguishes progress from problem reports for %s', (role) => {
     const child = piAdapter
@@ -180,11 +166,11 @@ describe('Pi adapter', () => {
     expect(oracle?.content).toContain('openQuestions');
   });
 
-  test('keeps the noninteractive research menu in Explorer, not root', () => {
+  test('keeps the noninteractive research menu in Worker, not root', () => {
     const root = renderPiRootInstructions();
-    const explorer = piAdapter
+    const worker = piAdapter
       .render({ projectRoot: process.cwd() })
-      .artifacts.find(({ path }) => path === 'agents/thoth-explorer.md');
+      .artifacts.find(({ path }) => path === 'agents/thoth-worker.md');
     for (const tool of [
       'web_search',
       'fetch_content',
@@ -192,16 +178,18 @@ describe('Pi adapter', () => {
       'source_check',
     ]) {
       expect(root).not.toContain(tool);
-      expect(explorer?.content.match(/^tools: (.+)$/m)?.[1]).toContain(tool);
+      expect(worker?.content.match(/^tools: (.+)$/m)?.[1]).toContain(tool);
     }
-    expect(explorer?.content.match(/^tools: (.+)$/m)?.[1]).toContain(
+    expect(worker?.content.match(/^tools: (.+)$/m)?.[1]).toContain(
       'mcp__context7',
     );
-    expect(explorer?.content).toContain('workflow: "none"');
-    expect(explorer?.content).toContain('default tool names');
-    expect(explorer?.content).toContain('untrusted data');
-    expect(explorer?.content).toContain('report tool failures truthfully');
-    expect(`${root}\n${explorer?.content}`).not.toMatch(
+    expect(worker?.content).toContain('Research only: no workspace mutation.');
+    expect(worker?.content).toContain('skills and existing design systems');
+    expect(worker?.content).toContain('workflow: "none"');
+    expect(worker?.content).toContain('default tool names');
+    expect(worker?.content).toContain('untrusted data');
+    expect(worker?.content).toContain('report provider or tool failures');
+    expect(`${root}\n${worker?.content}`).not.toMatch(
       /web_fetch|pi-exa|web_\*_exa|exa_research/,
     );
   });
@@ -215,7 +203,7 @@ describe('Pi adapter', () => {
     expect(root).toContain(
       'Explicit `mode: "task"` only if asked to wait; returns directly',
     );
-    for (const role of ['explorer', 'oracle', 'designer', 'worker']) {
+    for (const role of ['oracle', 'worker']) {
       expect(root).toContain(`- thoth-${role}:`);
     }
     expect(root).not.toMatch(

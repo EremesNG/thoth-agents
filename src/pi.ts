@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { findPackageRoot } from './cli/package-root';
 import { resolvePiPaths } from './cli/pi-paths';
 import { inspectPiProjectScope } from './cli/pi-project-scope';
-import { retiredOverlayWarning, syncPiSpecialists } from './cli/pi-resources';
+import {
+  retiredPiSettingsWarnings,
+  syncPiSpecialists,
+} from './cli/pi-resources';
 import { PI_RETIRED_MIGRATION_SKIPPED } from './cli/pi-retired-tools';
 import { createPiToolsPanelAdapter } from './cli/pi-tool-config';
 import { RETIRED_ROLE_WARNING_PREFIX } from './config/retired-role';
@@ -228,10 +231,10 @@ export default function thothAgentsPiExtension(
                   : undefined,
             })
           : undefined;
-      const projectWarning =
+      const projectWarnings =
         ctx?.cwd && !projectWriteBlocked && !sync
-          ? retiredOverlayWarning(join(ctx.cwd, '.pi', 'subagents.json'))
-          : undefined;
+          ? retiredPiSettingsWarnings(join(ctx.cwd, '.pi'))
+          : [];
       if (ctx?.ui?.notify) {
         const warnings =
           sync?.diagnostics.filter(
@@ -251,7 +254,7 @@ export default function thothAgentsPiExtension(
           );
         if (project?.declared && project.diagnostic)
           warnings.push(project.diagnostic);
-        if (projectWarning) warnings.push(projectWarning);
+        warnings.push(...projectWarnings);
         for (const warning of warnings) {
           if (shownSyncWarnings.has(warning)) continue;
           shownSyncWarnings.add(warning);

@@ -226,11 +226,11 @@ describe('Pi setup', () => {
     }
     expect(existsSync(global)).toBe(false);
     expect(readFileSync(`${global}.bak`, 'utf8')).toBe(retired);
-    const tools = readFileSync(globalExplorer, 'utf8').match(
-      /^tools: (.*)/m,
-    )?.[1];
-    expect(tools).not.toContain('web_search');
-    expect(tools).not.toContain('fetch_content');
+    expect(readFileSync(globalExplorer, 'utf8')).toBe(globalContent);
+    for (const diagnostics of [preview.diagnostics, result.diagnostics])
+      expect(diagnostics).toContainEqual(
+        expect.stringContaining(globalExplorer),
+      );
     expect(readFileSync(overlay, 'utf8')).toBe(config);
     if (local) expect(readFileSync(local, 'utf8')).toBe(localContent);
   });
@@ -1255,8 +1255,6 @@ describe('Pi setup', () => {
       'settings',
       'settings',
       'mcp',
-      'agent',
-      'agent',
       'agent',
       'agent',
     ]);

@@ -40,109 +40,34 @@ function fixture() {
   return root;
 }
 
-test('reads explicit inline, multiline, and scalar lists and retains unavailable names', () => {
+test.each([
+  ['[read, bash]', ['read', 'bash']],
+  ['\n  - lookup_docs\n  - read', ['lookup_docs', 'read']],
+])('reads explicit list %s and retains unavailable names', (value, tools) => {
   const piRoot = fixture();
-  const agents = join(piRoot, 'agents');
-  writeFileSync(
-    join(agents, 'thoth-explorer.md'),
-    readFileSync(join(agents, 'thoth-explorer.md'), 'utf8').replace(
-      '---\nInstructions',
-      'tools: [read, bash]\n---\nInstructions',
-    ),
-  );
-  writeFileSync(
-    join(agents, 'thoth-designer.md'),
-    readFileSync(join(agents, 'thoth-designer.md'), 'utf8').replace(
-      '---\nInstructions',
-      'tools:\n  - lookup_docs\n  - read\n---\nInstructions',
-    ),
-  );
-  writeFileSync(
-    join(agents, 'thoth-oracle.md'),
-    readFileSync(join(agents, 'thoth-oracle.md'), 'utf8').replace(
-      '---\nInstructions',
-      'tools: retired_extension, read\n---\nInstructions',
-    ),
-  );
-
+  for (const [role, field] of [
+    ['worker', value],
+    ['oracle', 'retired_extension, read'],
+  ]) {
+    const path = join(piRoot, 'agents', `thoth-${role}.md`);
+    writeFileSync(
+      path,
+      readFileSync(path, 'utf8').replace(
+        '---\nInstructions',
+        `tools: ${field}\n---\nInstructions`,
+      ),
+    );
+  }
   const snapshot = readPiToolConfig(piRoot);
-  expect(snapshot.roles).toHaveLength(4);
-  expect(
-    snapshot.roles.map(({ role, defaultTools }) => [role, defaultTools]),
-  ).toEqual([
-    [
-      'explorer',
-      [
-        'read',
-        'bash',
-        'grep',
-        'find',
-        'ls',
-        'thoth_mem__mem_recall',
-        'thoth_mem__mem_get',
-        'codemode',
-        'mcp__context7',
-        'mcp',
-        'web_search',
-        'fetch_content',
-        'get_search_content',
-        'source_check',
-      ],
-    ],
-    [
-      'oracle',
-      [
-        'read',
-        'bash',
-        'grep',
-        'find',
-        'ls',
-        'thoth_mem__mem_recall',
-        'thoth_mem__mem_get',
-      ],
-    ],
-    [
-      'designer',
-      [
-        'read',
-        'bash',
-        'edit',
-        'write',
-        'grep',
-        'find',
-        'ls',
-        'thoth_mem__mem_recall',
-        'thoth_mem__mem_get',
-      ],
-    ],
-    [
-      'worker',
-      [
-        'read',
-        'bash',
-        'edit',
-        'write',
-        'grep',
-        'find',
-        'ls',
-        'thoth_mem__mem_recall',
-        'thoth_mem__mem_get',
-      ],
-    ],
-  ]);
-  expect(snapshot.roles.find(({ role }) => role === 'explorer')).toMatchObject({
-    tools: ['read', 'bash'],
+  expect(snapshot.roles.map(({ role }) => role)).toEqual(['oracle', 'worker']);
+  expect(snapshot.roles.find(({ role }) => role === 'worker')).toMatchObject({
+    tools,
+    defaultTools: expect.arrayContaining(['web_search', 'edit', 'write']),
   });
-  expect(snapshot.roles.find(({ role }) => role === 'designer')?.tools).toEqual(
-    ['lookup_docs', 'read'],
-  );
   expect(snapshot.roles.find(({ role }) => role === 'oracle')?.tools).toEqual([
     'retired_extension',
     'read',
   ]);
-  expect(snapshot.roles.find(({ role }) => role === 'worker')?.tools).toEqual(
-    snapshot.roles.find(({ role }) => role === 'worker')?.defaultTools,
-  );
 });
 
 test.each([
@@ -425,7 +350,7 @@ test.each([
 
   expect(() => validatePiSpecialistTools(tools)).toThrow(/@active.*exact/i);
   const result = savePiToolConfig(snapshot, [
-    { role: 'explorer', tools: ['new_tool'] },
+    { role: 'oracle', tools: ['new_tool'] },
     { role: 'worker', tools },
   ]);
 
@@ -641,13 +566,13 @@ test('preflights all roles for stale content and rejects symlinked managed paths
     readFileSync(worker, 'utf8').replace('Instructions', 'Changed'),
   );
   const result = savePiToolConfig(snapshot, [
-    { role: 'explorer', tools: ['new_tool'] },
+    { role: 'oracle', tools: ['new_tool'] },
     { role: 'worker', tools: ['new_tool'] },
   ]);
   expect(result).toMatchObject({ success: false, changedRoles: [] });
-  expect(
-    readFileSync(join(piRoot, 'agents', 'thoth-explorer.md'), 'utf8'),
-  ).toBe(snapshot.contents.explorer);
+  expect(readFileSync(join(piRoot, 'agents', 'thoth-oracle.md'), 'utf8')).toBe(
+    snapshot.contents.oracle,
+  );
 
   const fresh = readPiToolConfig(piRoot);
   writeFileSync(
@@ -676,9 +601,8 @@ test('reports partial writes with a refreshed retry snapshot', () => {
   const piRoot = fixture();
   const snapshot = readPiToolConfig(piRoot);
   const roles = [
-    { role: 'explorer' as const, tools: ['first_tool'] },
-    { role: 'oracle' as const, tools: ['second_tool'] },
-    { role: 'designer' as const, tools: ['third_tool'] },
+    { role: 'oracle' as const, tools: ['first_tool'] },
+    { role: 'worker' as const, tools: ['second_tool'] },
   ];
   const originalWrite = managedWrite.writePiManagedText;
   let count = 0;
@@ -691,7 +615,7 @@ test('reports partial writes with a refreshed retry snapshot', () => {
   const partial = savePiToolConfig(snapshot, roles);
   expect(partial).toMatchObject({
     success: false,
-    changedRoles: ['explorer'],
+    changedRoles: ['oracle'],
     error: expect.stringContaining('File locked'),
   });
   spy.mockRestore();
@@ -699,13 +623,11 @@ test('reports partial writes with a refreshed retry snapshot', () => {
   const retry = savePiToolConfig(partial.snapshot, roles);
   expect(retry).toMatchObject({
     success: true,
-    changedRoles: ['oracle', 'designer'],
+    changedRoles: ['worker'],
   });
   expect(readPiToolConfig(piRoot).roles.map(({ tools }) => tools)).toEqual([
     ['first_tool'],
     ['second_tool'],
-    ['third_tool'],
-    readPiToolConfig(piRoot).roles[3]?.defaultTools,
   ]);
 });
 
@@ -754,6 +676,13 @@ test('Thoth tools adapter scopes defaults and validation to owned global canonic
     'ls',
     'thoth_mem__mem_recall',
     'thoth_mem__mem_get',
+    'codemode',
+    'mcp__context7',
+    'mcp',
+    'web_search',
+    'fetch_content',
+    'get_search_content',
+    'source_check',
   ]);
   expect(() => adapter.validate(target, content)).not.toThrow();
   expect(adapter.appliesTo({ ...target, scope: 'project' }, content)).toBe(

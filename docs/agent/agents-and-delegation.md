@@ -2,21 +2,27 @@
 
 ## Canonical roster
 
-Three built-in roles share the work:
+Three shared roles plus a Pi-only Explorer share the work:
 
 - `orchestrator` (Root) owns user agreement, direct execution and acceptance.
-- `worker` handles bounded research, design, implementation and checks.
+- `explorer` does read-only discovery and research. Only Pi ships it; Claude
+  Code (`Explore`), Codex (built-in `explorer`, inherits write access) and
+  OpenCode (`explore`) use their native explorer.
+- `worker` handles bounded design, implementation and checks.
 - `oracle` provides independent read-only judgments and advice.
 
 `src/harness/core/agent-pack.ts` is canonical. `src/agents/index.ts` builds role
 definitions and applies overrides; harness adapters translate the same intent.
 
-For discovery, Worker returns sources, relevant evidence and gaps without edits.
-That scope is an instruction, not a change of permissions. For design, pass the
+For delegated discovery, the read-only explorer returns sources, relevant
+evidence and gaps. Pi Explorer has no edit/write tools but its shell is
+instruction-limited; Codex's native explorer can write. Hard no-write needs it
+cannot enforce stay with root or are reported as a gap. For design, pass the
 applicable skills and require visual evidence. Never route writing to Oracle.
 
-Legacy Explorer, Designer and Librarian preferences are not Worker defaults.
-Only Pi merges live Explorer and Designer grants into Worker in the same scope.
+Legacy Designer and Librarian preferences are not Worker defaults. Only Pi merges
+live Designer grants into Worker in the same scope; Pi Explorer stays live with
+its own settings.
 Keep Worker denials; never transfer models or replay backups.
 See [installation](../installation.md) and [profiles](../provider-configurations.md).
 

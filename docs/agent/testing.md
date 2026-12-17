@@ -25,7 +25,7 @@ sequentially in a separate project; `*.live.ts` is excluded.
 | build | `pnpm run build` | root | `package.json`, `release.yml` |
 | offline OpenCode host E2E | `pnpm run test:opencode-e2e` | root after build and CLI bootstrap | [OpenCode mock E2E lane](#opencode-mock-e2e-lane) |
 | built Pi extension bundles | `pnpm run test:pi-extensions` | root after build | `scripts/pi-extension-bundles.test.mjs` |
-| packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, six attributable runtime-discovered skills, one `session_start` materializing two specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
+| packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, six attributable runtime-discovered skills, one `session_start` materializing three specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
 
 Replace `path/to/test` with a real test; do not literally run the placeholder.
 
@@ -117,7 +117,7 @@ source of product instructions.
 Numeric caps must be positive and finite. There is one trial per selected case
 per invocation. IDs are `small-no-record`, `plan-review-choice`,
 `verification-fresh-oracle`, `memory-recall-bounded-reads`,
-`plan-review-forwarded-skills`, `research-routes-to-worker`, and
+`plan-review-forwarded-skills`, `research-routes-to-explorer`, and
 `worker-project-skill`. The `plan-review-choice`
 case leaves the single ready question unanswered; a fallback plan-review OKAY
 must not authorize implementation. The forwarded-skills case chooses

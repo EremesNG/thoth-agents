@@ -13,8 +13,8 @@ Provider memory lifecycle remains external.
 The entry exports a plain object satisfying `Plugin.Plugin`; `@opencode/plugin`
 2.3.0 is a type-only devDependency, not a bundled runtime import. Setup composes
 agent, tool, MCP, command, skill, permission, delegation and session registrars.
-It registers three roles, defaults to `orchestrator`, and removes host `explore`
-and `general`. Models use `{providerID,id,variant}`; only the `openai` built-in
+It registers three roles, defaults to `orchestrator`, keeps the host's read-only
+`explore` subagent for optional discovery and removes `general`. Models use `{providerID,id,variant}`; only the `openai` built-in
 model profile ships.
 
 The native `subagent` tool takes `agent`, `description`, `prompt`, optional

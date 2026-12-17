@@ -61,7 +61,8 @@ orchestration without a CLI bootstrap. Use native model and effort controls.
 | Role | Mode | Use |
 | --- | --- | --- |
 | `orchestrator` | root | Works directly by default; owns intent, decisions, acceptance and synthesis |
-| `worker` | bounded assignment | Discovery, research, design, implementation and checks, including visual QA |
+| `explorer` | read-only (Pi only) | Discovery and research with evidence and gaps; other harnesses use their native explorer |
+| `worker` | bounded assignment | Design, implementation and checks, including visual QA |
 | `oracle` | non-writing | Independent advice, optional plan review and mandatory substantial final judgment |
 
 Delegate when requested, worthwhile or required for independent judgment. Keep
@@ -165,8 +166,8 @@ semantics.
   validation](codex-install.md#delegation-and-proportional-sdd) separately.
 - Claude Code discovers namespaced agents from the plugin. If the deprecated
   `settings.json` agent setting is ignored, launch `claude --agent thoth-agents:orchestrator`.
-- A fresh Pi Worker has research and editing tools. Upgrades preserve explicit
-  lists. Check `/subagents-tools` before relying on a particular capability.
+- A fresh Pi Explorer has read-only research tools and Worker has editing
+  tools. Upgrades preserve explicit lists. Check `/subagents-tools` before relying on a particular capability.
 - Codex and Claude native managers own plugin versions and normal cache
   lifecycle; the CLI ledger is the authority only for the separate complete
   CLI-managed setup. With Codex closed, installation removes only the selected

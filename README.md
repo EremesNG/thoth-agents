@@ -70,7 +70,7 @@ The commands below install at **global/user scope**.
 | <a href="https://github.com/anomalyco/opencode"><picture><source media="(prefers-color-scheme: dark)" srcset="https://svgl.app/library/opencode-dark.svg"><img src="https://svgl.app/library/opencode.svg" alt="OpenCode logo" width="48" height="48"></picture></a><br>**OpenCode** | OpenCode >=2.3.0 native v2 plugin, package skills, agent team, and memory setup. | `npx thoth-agents@latest install --agent=opencode` |
 | <a href="https://github.com/openai/codex"><img src="https://github.com/openai.png?size=120" alt="OpenAI logo — Codex" width="48" height="48"></a><br>**Codex** | Native plugin with trusted hooks. The CLI adds external skills and memory setup. **Close Codex first.** | `npx thoth-agents@latest install --agent=codex` |
 | <a href="https://claude.com/product/claude-code"><img src="https://github.com/anthropics.png?size=120" alt="Anthropic logo — Claude Code" width="48" height="48"></a><br>**Claude Code** | Marketplace agents and skills, completed by the CLI's external skills and memory setup. | `npx thoth-agents@latest install --agent=claude` |
-| <a href="https://github.com/earendil-works/pi"><img src="https://raw.githubusercontent.com/EremesNG/thoth-mem/master/img/pi.svg" alt="Pi logo" width="48" height="48"></a><br>**Pi** | Native package, Worker and Oracle, delegation, research, theme, sidebar and background-task extensions, workflow skills, and memory setup. | `npx thoth-agents@latest install --agent=pi` |
+| <a href="https://github.com/earendil-works/pi"><img src="https://raw.githubusercontent.com/EremesNG/thoth-mem/master/img/pi.svg" alt="Pi logo" width="48" height="48"></a><br>**Pi** | Native package, Explorer, Worker and Oracle, delegation, research, theme, sidebar and background-task extensions, workflow skills, and memory setup. | `npx thoth-agents@latest install --agent=pi` |
 
 For [native Codex setup](docs/codex-install.md), no CLI bootstrap, role TOMLs,
 global `AGENTS.md` edits or capacity tuning are required. Codex hooks require
@@ -99,8 +99,9 @@ is deprecated. If the orchestrator is not active, launch
 
 ### Pi model and tool settings
 
-A fresh Pi Worker has both research and editing tools. Existing explicit tool
-lists survive updates; review `/subagents-tools` before expecting new tools.
+A fresh Pi Explorer has read-only research tools and Worker has editing tools.
+Existing explicit tool lists survive updates; review `/subagents-tools` before
+expecting new tools.
 Inside Pi, use `/subagents-model` to edit named model and effort profiles for
 subagents and the orchestrator, stored separately from definitions at global or
 project scope. See [subagent profile configuration](docs/installation.md#configure-subagent-model-profiles-inside-pi).
@@ -316,12 +317,12 @@ optional; substantial final verification is mandatory. After a gate repair,
 an independent Oracle rechecks the prior findings and regressions in the repair
 diff. Writers never approve their own work.
 
-### Worker and Oracle
+### Explorer, Worker and Oracle
 
-| Worker | Oracle |
-| :---: | :---: |
-| <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
-| **Owns one outcome.** Investigates local and external sources, designs, implements, tests and checks visual quality using relevant skills. | **Challenges the result.** Gives independent advice or reviews a plan or change against decisive evidence. Never implements repairs or approves its own work. |
+| Explorer | Worker | Oracle |
+| :---: | :---: | :---: |
+| <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
+| **Finds the facts.** Read-only discovery of local and external sources with evidence and gaps. Shipped on Pi; Claude Code, Codex and OpenCode use their native explorer (Codex's can still write). | **Owns one outcome.** Designs, implements, tests and checks visual quality using relevant skills. | **Challenges the result.** Gives independent advice or reviews a plan or change against decisive evidence. Never implements repairs or approves its own work. |
 
 Keep a behavior, its tests and its documentation together. For example, one
 owner can refine drag feedback, enforce the allowed range and check both.
@@ -435,10 +436,10 @@ complete CLI-managed installation and follow any reported recovery actions.
 
 #### Upgrading from earlier roles
 
-Explorer, Designer and Librarian are retired, not aliases. Review the preview
-and warnings for each scope. [Pi](docs/installation.md#retired-role-settings)
-appends Explorer and Designer tool grants to Worker within each scope, keeping
-Worker denials. [OpenCode](docs/provider-configurations.md#retired-role-settings)
+Designer and Librarian are retired, not aliases; Explorer remains only on Pi.
+Review the preview and warnings for each scope. [Pi](docs/installation.md#retired-role-settings)
+appends Designer tool grants to Worker within each scope, keeping Worker denials,
+and keeps Explorer live with its own settings. [OpenCode](docs/provider-configurations.md#retired-role-settings)
 does not transfer retired grants. Check custom definitions manually;
 they may still be discoverable. [Codex](docs/codex-install.md#2-assisted-setup-and-legacy-files)
 backs up unchanged, attributable role files before removal and reports uncertain

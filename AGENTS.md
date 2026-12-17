@@ -2,7 +2,7 @@
 
 ## Repository purpose
 
-**thoth-agents** is an adaptive multi-harness orchestration plugin with three roles,
+**thoth-agents** is an adaptive multi-harness orchestration plugin with three shared roles plus a Pi-only read-only Explorer,
 native delegation, provider-neutral memory boundaries, and AI-first SDD governance.
 
 This repository is developed with thoth-agents installed: its workflow (SDD,

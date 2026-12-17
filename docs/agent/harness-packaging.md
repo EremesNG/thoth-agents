@@ -3,7 +3,7 @@
 ## Entrypoints
 
 - `src/harness/registry.ts`: supported/default harnesses
-- `src/harness/core/agent-pack.ts`: three-role contract
+- `src/harness/core/agent-pack.ts`: role contract (three shared roles plus Pi-only Explorer)
 - `src/harness/core/sdd.ts`: route, phase and artifact contract
 - `src/harness/adapters/`: native translation
 - `src/harness/generate-integration-packages.ts`: shared Codex/Claude plugin
@@ -96,11 +96,11 @@
   final-verification PASS envelope without copying its verdict or digest into
   separate record fields.
 - Pi is published from the same `thoth-agents` npm artifact with exactly
-  `./dist/pi.js` and `./skills` in `package.json#pi`. Generation writes five
+  `./dist/pi.js` and `./skills` in `package.json#pi`. Generation writes three
   package-owned `pi/agents/*.md` assets plus `.thoth-agents-assets.json`; no
   orchestrator child or external implementation tree is packaged. Pi discovers
   the six owned skills from the manifest, while the shared synchronizer
-  materializes the two specialists for the separate
+  materializes Explorer, Worker and Oracle for the separate
   `@thoth-agents/pi-subagents` runtime from
   `npm:@thoth-agents/pi-subagents@>=0.3.0`.
   The root package and `pi-packages/*` members declare package-specific Pi SDK
@@ -251,19 +251,19 @@
   flags or edit denials.
   Generated defaults are explicit:
   `read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get`
-  for Oracle; Worker adds `edit, write`, `codemode` and research tools
+  for Oracle; Explorer adds `codemode` and research tools
   (`mcp__context7`, `mcp`, `web_search`, `fetch_content`,
-  `get_search_content`, `source_check`). Both roles grant only the
+  `get_search_content`, `source_check`); Worker adds `edit, write`. All roles grant only the
   namespaced thoth-mem tools. All omit `ask_user_question`, `todo` and
   third-party delegation tools. Every enabled child receives `ask_orchestrator`
   regardless of selection form unless denied. Only Oracle's generated definition
   declares `disallowed_tools`, denying `ask_orchestrator` for independent judgment
-  while keeping `notify_orchestrator`. Both specialists receive notify guidance.
+  while keeping `notify_orchestrator`. All specialists receive notify guidance.
   Manual advanced globs, including `*`, expand against all registered root tools
   (active and inactive), minus native
   `subagent_*` exclusions and the definition's `disallowed_tools`.
-  `src/cli/pi-resources.ts` appends live Explorer, then Designer positive
-  selections to same-scope Worker during sync. Require canonical names,
+  `src/cli/pi-resources.ts` appends live Designer positive selections to
+  same-scope Worker during sync; Explorer is a live specialist, never merged. Require canonical names,
   ownership, matching v0.21 prompt bodies and explicit tools. Preserve
   ambiguous or inherited settings with diagnostics. Verify the backed-up
   Worker update before removing sources and compensate failed retirement;

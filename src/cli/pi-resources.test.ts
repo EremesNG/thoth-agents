@@ -21,7 +21,12 @@ import {
 import { piAdapter } from '../harness/adapters/pi';
 import { mergePiSubagentsConfig } from './pi-install';
 import { readPiModelConfig, savePiModelConfig } from './pi-model-config';
-import { PI_SPECIALIST_NAMES, syncPiSpecialists } from './pi-resources';
+import {
+  migratePiProjectTools,
+  migratePiWorkerTools,
+  PI_SPECIALIST_NAMES,
+  syncPiSpecialists,
+} from './pi-resources';
 
 import { readPiToolConfig, savePiToolConfig } from './pi-tool-config';
 
@@ -91,11 +96,214 @@ describe('Pi specialist synchronization', () => {
     });
   }
 
+  const workerText =
+    '---\nname: thoth-worker\nmanaged-by: thoth-agents\nmodel: custom/model\ntools: read\ndisallowed_tools: blocked\n---\nthoth-worker\n';
+  function seedWorker(options: ReturnType<typeof fixture>) {
+    const worker = join(options.piRoot, 'agents/thoth-worker.md');
+    writeDefinition(worker, workerText);
+    return worker;
+  }
+
+  test.each([
+    true,
+    false,
+  ])('appends only positive customized grants once (selective: %s)', (selective) => {
+    const options = fixture();
+    const worker = seedWorker(options);
+    const [designer, explorer] = shippedPair(options);
+    writeDefinition(
+      designer.target,
+      designer.content.replace(/^tools:.*/m, 'tools: [unknown, "art_*", read]'),
+    );
+    writeDefinition(
+      explorer.target,
+      explorer.content
+        .replace(
+          /^tools:.*/m,
+          'tools: "unknown, blocked, mcp__*, read, unknown"\ndisallowed_tools: read',
+        )
+        .replace('openai-codex/gpt-6-luna', 'other/model'),
+    );
+    const sync = selective ? migratePiWorkerTools : syncPiSpecialists;
+    const preview = sync({ ...options, dryRun: true });
+    expect(preview.changed).toContain(explorer.target);
+    expect(readFileSync(worker, 'utf8')).toBe(workerText);
+    const result = sync(options);
+    expect(result.changed).toEqual(preview.changed);
+    const selected = readPiToolConfig(options.piRoot, ['worker']).roles[0];
+    expect(selected.tools).toEqual([
+      'read',
+      'unknown',
+      'blocked',
+      'mcp__*',
+      'art_*',
+    ]);
+    expect(selected.disallowedTools).toEqual(['blocked']);
+    expect(
+      resolveEffectiveToolSelection(
+        selected.tools,
+        ['mcp__new', 'art_1'],
+        selected.disallowedTools,
+        false,
+        false,
+      ),
+    ).toEqual(['read', 'unknown', 'mcp__new', 'art_1']);
+    if (selective) {
+      expect(readFileSync(worker, 'utf8')).toBe(
+        workerText.replace(
+          'tools: read',
+          'tools: "read, unknown, blocked, mcp__*, art_*"',
+        ),
+      );
+      expect(existsSync(join(options.piRoot, 'agents/thoth-oracle.md'))).toBe(
+        false,
+      );
+    }
+    const backup = readdirSync(dirname(worker)).find((name) =>
+      name.startsWith('thoth-worker.md.bak-'),
+    );
+    expect(readFileSync(join(dirname(worker), backup ?? ''), 'utf8')).toBe(
+      workerText,
+    );
+    for (const { target } of [designer, explorer])
+      expect(existsSync(target)).toBe(false);
+    expect(sync(options)).toMatchObject({
+      success: true,
+      changed: [],
+      diagnostics: [],
+    });
+    writeDefinition(worker, workerText);
+    sync(options);
+    expect(readPiToolConfig(options.piRoot, ['worker']).roles[0].tools).toEqual(
+      ['read'],
+    );
+  });
+
+  test('recognizes the direct-first Explorer shipped before the roster cutover', () => {
+    const options = fixture();
+    seedWorker(options);
+    const [designer, explorer] = shippedPair(options);
+    rmSync(designer.target);
+    const directFirst = explorer.content
+      .replaceAll(
+        'Web or external research',
+        'Assigned web or external research',
+      )
+      .replaceAll('discovery at any size;', 'discovery;')
+      .replace(/^tools:.*/m, 'tools: read, web_search');
+    writeDefinition(explorer.target, directFirst);
+    expect(migratePiWorkerTools(options).changed).toContain(explorer.target);
+    expect(readPiToolConfig(options.piRoot, ['worker']).roles[0].tools).toEqual(
+      ['read', 'web_search'],
+    );
+  });
+
+  test('preserves inherited Worker and unresolved sources instead of inventing defaults', () => {
+    const options = fixture();
+    const pair = shippedPair(options);
+    const worker = seedWorker(options);
+    writeDefinition(worker, workerText.replace('tools: read\n', ''));
+    const result = syncPiSpecialists(options);
+    expect(result.diagnostics.join(' ')).toMatch(/inherit/i);
+    for (const { target, content } of pair)
+      expect(readFileSync(target, 'utf8')).toBe(content);
+    expect(readFileSync(worker, 'utf8')).not.toMatch(/^tools:/m);
+  });
+
+  test('keeps an unresolvable source and refuses a colliding backup without merging either', () => {
+    const options = fixture();
+    const worker = seedWorker(options);
+    const [designer, explorer] = shippedPair(options);
+    const before = designer.content.replace(/^tools:.*\n/m, '');
+    writeDefinition(designer.target, before);
+    writeDefinition(`${explorer.target}.bak`, 'operator backup');
+    const result = migratePiWorkerTools(options);
+    for (const { target } of [designer, explorer])
+      expect(result.diagnostics.join(' ')).toContain(target);
+    expect(result.changed).toEqual([]);
+    expect(readFileSync(worker, 'utf8')).toBe(workerText);
+    expect(readFileSync(designer.target, 'utf8')).toBe(before);
+    expect(readFileSync(`${explorer.target}.bak`, 'utf8')).toBe(
+      'operator backup',
+    );
+  });
+
+  test('preserves sources when a second Worker makes the destination ambiguous', () => {
+    const options = fixture();
+    const worker = seedWorker(options);
+    const pair = shippedPair(options);
+    const shadow = join(options.piRoot, 'subagents/thoth-worker.md');
+    writeDefinition(shadow, 'operator copy');
+    const result = migratePiWorkerTools(options);
+    expect(result.diagnostics.join(' ')).toContain(shadow);
+    expect(readFileSync(worker, 'utf8')).toBe(workerText);
+    for (const { target, content } of pair)
+      expect(readFileSync(target, 'utf8')).toBe(content);
+  });
+
+  test('keeps a concurrently replaced Worker and rolls back source removal', () => {
+    const options = fixture();
+    const pair = shippedPair(options);
+    const worker = seedWorker(options);
+    const result = syncPiSpecialists({
+      ...options,
+      beforeRemoveForTest(target) {
+        if (target === pair[1].target) writeFileSync(worker, 'new worker');
+      },
+    });
+    expect(result.success).toBe(false);
+    expect(readFileSync(worker, 'utf8')).toBe('new worker');
+    for (const { target, content } of pair)
+      expect(readFileSync(target, 'utf8')).toBe(content);
+  });
+
+  test('previews project-only grants and refuses stale writes or ambiguous JSON', () => {
+    const { piRoot } = fixture();
+    const path = join(piRoot, 'subagents.json');
+    const content = '{"agents":{"thoth-explorer":{"tools":{"add":["x"]}}}}';
+    writeDefinition(path, content);
+    expect(migratePiProjectTools({ piRoot, dryRun: true }).changed).toEqual([
+      path,
+    ]);
+    expect(readFileSync(path, 'utf8')).toBe(content);
+    expect(readdirSync(piRoot)).toEqual(['subagents.json']);
+    expect(
+      migratePiProjectTools({
+        piRoot,
+        beforeRetireForTest() {
+          writeFileSync(path, '{}');
+        },
+      }).success,
+    ).toBe(false);
+    expect(readFileSync(path, 'utf8')).toBe('{}');
+    for (const bad of [
+      content.replace('{', '{"agents":{},'),
+      content.replace('{', '{"unrelated":9007199254740993,'),
+      content.replace('["x"]', '42'),
+      content.replace(
+        '"agents":{',
+        '"agents":{"thoth-worker":{"tools":{"remove":42}},',
+      ),
+    ]) {
+      writeFileSync(path, bad);
+      expect(migratePiProjectTools({ piRoot }).diagnostics.join(' ')).toContain(
+        path,
+      );
+      expect(readFileSync(path, 'utf8')).toBe(bad);
+    }
+    writeFileSync(path, content);
+    expect(migratePiProjectTools({ piRoot }).success).toBe(true);
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
+      agents: { 'thoth-worker': { tools: { add: ['x'] } } },
+    });
+  });
+
   test.each([
     false,
     true,
   ])('compensates a second retirement failure without clobbering edits (race: %s)', (race) => {
     const options = fixture();
+    const worker = seedWorker(options);
     const targets = shippedPair(options);
     const [first, second] = targets;
     const failed = syncPiSpecialists({
@@ -115,6 +323,7 @@ describe('Pi specialist synchronization', () => {
       success: false,
       error: 'second removal locked',
     });
+    expect(readFileSync(worker, 'utf8')).toBe(workerText);
     expect(readFileSync(second.target, 'utf8')).toBe(second.content);
     if (race) {
       expect(readFileSync(first.target, 'utf8')).toBe('operator replacement');
@@ -143,8 +352,9 @@ describe('Pi specialist synchronization', () => {
     });
   });
 
-  test('retires only exact shipped definitions independently, without copying their tools', () => {
+  test('backs up and merges shipped definitions before retirement', () => {
     const options = fixture();
+    const worker = seedWorker(options);
     const targets = shippedPair(options);
     const preview = syncPiSpecialists({ ...options, dryRun: true });
     for (const { target, content } of targets) {
@@ -152,6 +362,7 @@ describe('Pi specialist synchronization', () => {
       expect(readFileSync(target, 'utf8')).toBe(content);
     }
     expect(syncPiSpecialists(options).changed).toEqual(preview.changed);
+    expect(readFileSync(worker, 'utf8')).toContain('web_search');
     for (const { target, content } of targets) {
       expect(existsSync(target)).toBe(false);
       expect(readFileSync(`${target}.bak`, 'utf8')).toBe(content);

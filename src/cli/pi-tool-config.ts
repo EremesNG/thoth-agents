@@ -362,9 +362,23 @@ export function readPiSpecialistToolOverrides(
     retired = false,
     managedSync = false,
     expectedName,
-  }: { retired?: boolean; managedSync?: boolean; expectedName?: string } = {},
+    requireOwnership = false,
+  }: {
+    retired?: boolean;
+    managedSync?: boolean;
+    expectedName?: string;
+    requireOwnership?: boolean;
+  } = {},
 ): PiSpecialistToolOverrides {
   const { mapping, source } = parseFrontmatter(content);
+  if (
+    requireOwnership &&
+    (mapping.get('managed-by') !== 'thoth-agents' ||
+      mapping.get('name') !== expectedName)
+  )
+    throw new Error(
+      `Missing or ambiguous Thoth ownership for ${expectedName}.`,
+    );
   if (managedSync || retired) assertSafeInlineConversion(mapping);
   if (expectedName) validateMigrationDefinition(mapping, expectedName);
   const parsedTools = parseToolsField(mapping, source, retired);

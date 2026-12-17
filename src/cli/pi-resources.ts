@@ -20,8 +20,11 @@ import {
   assertSafePiManagedPath,
   writePiManagedText,
 } from './pi-managed-write';
+import { migratePiProjectTools } from './pi-project-tools';
 import {
+  matchesRetiredPiBody,
   PI_RETIRED_MIGRATION_SKIPPED,
+  PI_WORKER_TOOL_SOURCES,
   retiredDefinition,
 } from './pi-retired-tools';
 import {
@@ -30,6 +33,7 @@ import {
   replaceToolsField,
   UnsafePiToolSequenceError,
 } from './pi-tool-config';
+export { migratePiProjectTools };
 
 export const PI_RETIRED_MIGRATION_PLANNED =
   'Planned migration for retired role ';
@@ -45,23 +49,33 @@ interface PiRetiredSource {
   name: string;
   path: string;
   bytes: Buffer;
+  grants?: string[];
 }
 
 function readRetiredSources(
   piRoot: string,
   conflicts: string[],
   diagnostics: string[],
+  workerOnly = false,
 ): PiRetiredSource[] {
   const sources: PiRetiredSource[] = [];
   const liveNames = new Set<string>();
   const duplicates = new Set<string>();
+  let shadowWorker: string | undefined;
   for (const dir of ['agents', 'subagents']) {
     const root = join(piRoot, dir);
     if (!existsSync(root)) continue;
     for (const filename of readdirSync(root).sort()) {
+      if (
+        filename.trim().toLowerCase() === 'thoth-worker.md' &&
+        (dir !== 'agents' || filename !== 'thoth-worker.md')
+      )
+        shadowWorker = join(root, filename);
       const definition = retiredDefinition(filename);
       if (!definition) continue;
       const { name, live, shippedDigest } = definition;
+      const workerSource = PI_WORKER_TOOL_SOURCES.includes(name);
+      if (workerOnly && (!workerSource || !live)) continue;
       if (live) {
         if (liveNames.has(name)) duplicates.add(name);
         liveNames.add(name);
@@ -83,14 +97,22 @@ function readRetiredSources(
           continue;
         }
         const digest = createHash('sha256').update(bytes).digest('hex');
-        if (!live && digest === shippedDigest) continue;
-        readPiSpecialistToolOverrides(text, {
+        if (
+          !live &&
+          (digest === shippedDigest ||
+            (workerSource && matchesRetiredPiBody(name, text)))
+        )
+          continue;
+        const { tools } = readPiSpecialistToolOverrides(text, {
+          requireOwnership: workerSource,
           retired: true,
           expectedName: name,
         });
         if (
           !live ||
-          digest !== shippedDigest ||
+          (workerSource
+            ? !matchesRetiredPiBody(name, text)
+            : digest !== shippedDigest) ||
           filename !== `${name}.md` ||
           lstatSync(`${path}.bak`, { throwIfNoEntry: false })
         ) {
@@ -99,7 +121,16 @@ function readRetiredSources(
           );
           continue;
         }
-        sources.push({ name, path, bytes });
+        if (workerSource && !tools?.length)
+          throw new Error(
+            'Missing or inherited tools; preserved for manual review.',
+          );
+        sources.push({
+          name,
+          path,
+          bytes,
+          grants: workerSource ? tools : undefined,
+        });
       } catch (error) {
         diagnostics.push(
           `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ${error instanceof Error ? error.message : String(error)}`,
@@ -107,7 +138,13 @@ function readRetiredSources(
       }
     }
   }
-  return sources.filter(({ name, path }) => {
+  return sources.filter(({ name, path, grants }) => {
+    if (grants && shadowWorker) {
+      diagnostics.push(
+        `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ambiguous Worker definition at ${shadowWorker}; preserved for manual review.`,
+      );
+      return false;
+    }
     if (!duplicates.has(name)) return true;
     diagnostics.push(
       `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): conflicting retired definitions; preserved for manual review.`,
@@ -150,24 +187,45 @@ export function retiredPiSettingsWarnings(piRoot: string): string[] {
 }
 
 export const PI_SPECIALIST_NAMES = PI_SPECIALIST_ROLES.map(piSpecialistName);
-export interface PiSpecialistSyncOptions {
-  packageRoot: string;
+export interface PiToolMigrationOptions {
   piRoot: string;
   dryRun?: boolean;
-  projectRoots?: readonly string[];
+
   /** Test-only seam for exercising replacement races before retirement. */
   beforeRetireForTest?: () => void;
   beforeRemoveForTest?: (target: string) => void;
+}
+
+export interface PiSpecialistSyncOptions extends PiToolMigrationOptions {
+  packageRoot: string;
+  projectRoots?: readonly string[];
+  /** Current trusted project's .pi directory, only during native activation. */
+  activeProjectRoot?: string;
+}
+
+interface PiPreparedWrite {
+  target: string;
+  content: string;
+  expectedBefore: string | null;
+}
+
+function verifyWorker(worker: PiPreparedWrite): void {
+  assertSafePiManagedPath(worker.target);
+  if (!readFileSync(worker.target).equals(Buffer.from(worker.content)))
+    throw new Error(`Worker changed before retirement: ${worker.target}`);
 }
 
 function retirePiSources(
   sources: PiRetiredSource[],
   changed: string[],
   diagnostics: string[],
-  beforeRemove?: (target: string) => void,
+  options: PiToolMigrationOptions,
+  worker?: PiPreparedWrite,
 ): void {
   const journal: PiRetiredSource[] = [];
   try {
+    options.beforeRetireForTest?.();
+    if (worker) verifyWorker(worker);
     for (const source of sources) {
       const { path: target, bytes } = source;
       assertSafePiManagedPath(target);
@@ -179,7 +237,7 @@ function retirePiSources(
       writeFileSync(backup, bytes, { flag: 'wx', mode: 0o600 });
       journal.push(source);
       changed.push(backup);
-      beforeRemove?.(target);
+      options.beforeRemoveForTest?.(target);
       assertSafePiManagedPath(target);
       assertSafePiManagedPath(backup);
       if (
@@ -187,9 +245,11 @@ function retirePiSources(
         !readFileSync(backup).equals(bytes)
       )
         throw new Error(`Pi obsolete role changed after backup: ${target}`);
+      if (worker) verifyWorker(worker);
       rmSync(target);
       changed.push(target);
     }
+    if (worker) verifyWorker(worker);
   } catch (error) {
     for (const { path: target, bytes } of journal.reverse()) {
       const backup = `${target}.bak`;
@@ -216,9 +276,27 @@ function retirePiSources(
         );
       }
     }
+    if (worker && changed.includes(worker.target)) {
+      try {
+        verifyWorker(worker);
+        if (worker.expectedBefore === null) rmSync(worker.target);
+        else
+          writePiManagedText(
+            worker.target,
+            worker.expectedBefore,
+            worker.content,
+          );
+        changed.splice(changed.indexOf(worker.target), 1);
+      } catch (rollbackError) {
+        diagnostics.push(
+          `Pi Worker rollback incomplete (${worker.target}): ${String(rollbackError)}`,
+        );
+      }
+    }
     throw error;
   }
 }
+
 export interface PiSpecialistSyncResult {
   success: boolean;
   changed: string[];
@@ -528,14 +606,84 @@ function findIntroducedContext7Denial(
   );
 }
 
+function refreshManagedRole(
+  role: (typeof PI_SPECIALIST_ROLES)[number],
+  target: string,
+  content: string,
+  current: string | undefined,
+  installed: PiSpecialistToolOverrides,
+  diagnostics: string[],
+): string | undefined {
+  if (current !== undefined)
+    content = preserveOverrides(content, current, role, installed);
+  content = migrateContext7Grants(content);
+  const context7Conflict = findIntroducedContext7Denial(
+    installed,
+    readPiSpecialistToolOverrides(content),
+  );
+  if (context7Conflict) {
+    diagnostics.push(
+      `Skipped Context7 tool grant migration (${target}): ${context7Conflict} is explicitly denied; introducing ${CONTEXT7_PROXY} would bypass the restriction.`,
+    );
+    if (current === undefined) return;
+    content = current;
+  }
+  const migrated = migrateManagedTools(content, installed);
+  if (migrated === undefined) {
+    diagnostics.push(
+      `Preserved ${target} unchanged: omitting denied tool replacements would leave the explicit tools list empty.`,
+    );
+    return;
+  }
+  return migrated;
+}
+
+// Selective migration does not refresh packaged prompts, models or other roles.
+export function migratePiWorkerTools(
+  options: PiToolMigrationOptions,
+): PiSpecialistSyncResult {
+  return synchronize(options);
+}
+
 export function syncPiSpecialists(
   options: PiSpecialistSyncOptions,
+): PiSpecialistSyncResult {
+  const result = synchronize(
+    options,
+    options.packageRoot,
+    options.projectRoots,
+  );
+  const directories = new Set([
+    options.piRoot,
+    ...(options.projectRoots ?? []).map(dirname),
+  ]);
+  if (
+    result.success &&
+    options.activeProjectRoot &&
+    directories.has(options.activeProjectRoot)
+  ) {
+    const overlay = migratePiProjectTools({
+      piRoot: options.activeProjectRoot,
+      dryRun: options.dryRun,
+    });
+    result.changed.push(...overlay.changed);
+    result.diagnostics.push(...overlay.diagnostics);
+  }
+  for (const dir of directories)
+    result.diagnostics.push(...retiredPiSettingsWarnings(dir));
+  return result;
+}
+
+function synchronize(
+  options: PiToolMigrationOptions,
+  packageRoot?: string,
+  projectRoots: readonly string[] = [],
 ): PiSpecialistSyncResult {
   const agentsRoot = join(options.piRoot, 'agents');
   const changed: string[] = [];
   const conflicts: string[] = [];
   const diagnostics: string[] = [];
-  for (const root of options.projectRoots ?? []) {
+  for (const root of projectRoots) {
     if (!existsSync(root)) continue;
     diagnostics.push(
       `Project-local Pi specialists may shadow package-owned global definitions: ${root}. Prefer the project tool overlay in .pi/subagents.json (agents.<name>.tools); use /subagents-tools Project scope and c to convert a shadowing copy.`,
@@ -557,29 +705,29 @@ export function syncPiSpecialists(
       );
     }
   }
-  const overlayDirs = new Set([
-    options.piRoot,
-    ...(options.projectRoots ?? []).map(dirname),
-  ]);
-  for (const dir of overlayDirs)
-    diagnostics.push(...retiredPiSettingsWarnings(dir));
   try {
-    const prepared: Array<{
-      target: string;
-      content: string;
-      expectedBefore: string | null;
-    }> = [];
-    const retired = readRetiredSources(options.piRoot, conflicts, diagnostics);
-
-    for (const { name, path } of retired) {
-      diagnostics.push(
-        `${PI_RETIRED_MIGRATION_PLANNED}${name.slice('thoth-'.length)} (${path}): unchanged packaged definition; backup: ${path}.bak; no settings transferred.`,
-      );
-    }
-
+    const prepared: PiPreparedWrite[] = [];
+    let retired = readRetiredSources(
+      options.piRoot,
+      conflicts,
+      diagnostics,
+      packageRoot === undefined,
+    );
+    const incoming = PI_WORKER_TOOL_SOURCES.flatMap(
+      (name) => retired.find((source) => source.name === name)?.grants ?? [],
+    );
+    let worker: PiPreparedWrite | undefined;
+    if (
+      packageRoot === undefined &&
+      incoming.length === 0 &&
+      conflicts.length === 0
+    )
+      return { success: true, changed, conflicts, diagnostics };
     // Preflight every write and retirement before mutating anything. A role
     // filename alone is never ownership evidence.
-    for (const name of PI_SPECIALIST_NAMES) {
+    for (const name of packageRoot !== undefined
+      ? PI_SPECIALIST_NAMES
+      : ['thoth-worker']) {
       const target = join(agentsRoot, `${name}.md`);
       assertSafePiManagedPath(target);
       if (existsSync(target)) {
@@ -587,7 +735,9 @@ export function syncPiSpecialists(
         if (!hasPiSpecialistOwnership(current)) conflicts.push(target);
       }
     }
-    for (const name of OBSOLETE_PI_SPECIALIST_NAMES) {
+    for (const name of packageRoot !== undefined
+      ? OBSOLETE_PI_SPECIALIST_NAMES
+      : []) {
       const target = join(agentsRoot, `${name}.md`);
       assertSafePiManagedPath(target);
       if (!existsSync(target)) continue;
@@ -611,46 +761,65 @@ export function syncPiSpecialists(
 
     for (const role of PI_SPECIALIST_ROLES) {
       const name = piSpecialistName(role);
-      const source = join(options.packageRoot, 'pi', 'agents', `${name}.md`);
+      const merging = name === 'thoth-worker' && incoming.length > 0;
+      if (packageRoot === undefined && !merging) continue;
       const target = join(agentsRoot, `${name}.md`);
-      if (!existsSync(source))
-        throw new Error(`Missing package-owned Pi specialist asset: ${source}`);
-      let content = readFileSync(source, 'utf8');
-      if (field(content, 'name') !== name || !hasPiSpecialistOwnership(content))
-        throw new Error(`Invalid package-owned Pi specialist asset: ${source}`);
       const current = existsSync(target)
         ? readFileSync(target, 'utf8')
         : undefined;
+      let content = current;
+      if (packageRoot !== undefined) {
+        const source = join(packageRoot, 'pi', 'agents', `${name}.md`);
+        if (!existsSync(source))
+          throw new Error(
+            `Missing package-owned Pi specialist asset: ${source}`,
+          );
+        content = readFileSync(source, 'utf8');
+        if (
+          field(content, 'name') !== name ||
+          !hasPiSpecialistOwnership(content)
+        )
+          throw new Error(
+            `Invalid package-owned Pi specialist asset: ${source}`,
+          );
+      }
+      if (content === undefined) continue;
       try {
         const installed =
           current === undefined
             ? {}
             : readPiSpecialistToolOverrides(current, {
                 managedSync: true,
+                requireOwnership: merging,
                 expectedName: name,
               });
-        if (current !== undefined)
-          content = preserveOverrides(content, current, role, installed);
-        content = migrateContext7Grants(content);
-        const context7Conflict = findIntroducedContext7Denial(
-          installed,
-          readPiSpecialistToolOverrides(content),
-        );
-        if (context7Conflict) {
-          diagnostics.push(
-            `Skipped Context7 tool grant migration (${target}): ${context7Conflict} is explicitly denied; introducing ${CONTEXT7_PROXY} would bypass the restriction.`,
+        if (packageRoot !== undefined) {
+          content = refreshManagedRole(
+            role,
+            target,
+            content,
+            current,
+            installed,
+            diagnostics,
           );
-          if (current === undefined) continue;
-          content = current;
+          if (content === undefined) continue;
         }
-        const migrated = migrateManagedTools(content, installed);
-        if (migrated === undefined) {
-          diagnostics.push(
-            `Preserved ${target} unchanged: omitting denied tool replacements would leave the explicit tools list empty.`,
-          );
-          continue;
+        if (merging) {
+          const { tools } = readPiSpecialistToolOverrides(content, {
+            managedSync: true,
+            expectedName: name,
+            requireOwnership: true,
+          });
+          if (!tools?.length) {
+            if (current === undefined)
+              prepared.push({ target, content, expectedBefore: null });
+            continue;
+          }
+          const union = [...new Set([...tools, ...incoming])];
+          if (union.length !== tools.length)
+            content = replaceToolsField(content, union);
+          worker = { target, content, expectedBefore: current ?? null };
         }
-        content = migrated;
       } catch (error) {
         if (error instanceof UnsafePiToolSequenceError) {
           diagnostics.push(`Preserved ${target} unchanged: ${error.message}`);
@@ -661,28 +830,33 @@ export function syncPiSpecialists(
         );
         continue;
       }
-      if (content !== current)
+      if (!merging && content !== current)
         prepared.push({ target, content, expectedBefore: current ?? null });
     }
-    if (!options.dryRun) {
-      // Write the complete current roster before retiring obsolete assets so an
-      // interrupted run remains recoverable by an idempotent retry.
-      for (const item of prepared) {
-        writePiManagedText(item.target, item.content, item.expectedBefore);
-        changed.push(item.target);
-      }
-      options.beforeRetireForTest?.();
-      retirePiSources(
-        retired,
-        changed,
-        diagnostics,
-        options.beforeRemoveForTest,
+    if (!worker && incoming.length) {
+      diagnostics.push(
+        `${PI_RETIRED_MIGRATION_SKIPPED} (${agentsRoot}): missing, inherited or invalid Worker tools. Live sources preserved.`,
       );
-    } else {
+      retired = retired.filter((source) => !source.grants);
+    }
+    for (const { name, path, grants } of retired) {
+      diagnostics.push(
+        `${PI_RETIRED_MIGRATION_PLANNED}${name.slice('thoth-'.length)} (${path}): backup: ${path}.bak; ${grants ? 'only positive tools merged into Worker' : 'unchanged packaged definition; no settings transferred'}.`,
+      );
+    }
+    if (worker && worker.content !== worker.expectedBefore)
+      prepared.push(worker);
+    if (options.dryRun) {
       changed.push(
         ...prepared.map(({ target }) => target),
         ...retired.flatMap(({ path }) => [`${path}.bak`, path]),
       );
+    } else {
+      for (const item of prepared) {
+        writePiManagedText(item.target, item.content, item.expectedBefore);
+        changed.push(item.target);
+      }
+      retirePiSources(retired, changed, diagnostics, options, worker);
     }
     return { success: true, changed, conflicts, diagnostics };
   } catch (error) {

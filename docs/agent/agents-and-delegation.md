@@ -16,7 +16,8 @@ That scope is an instruction, not a change of permissions. For design, pass the
 applicable skills and require visual evidence. Never route writing to Oracle.
 
 Legacy Explorer, Designer and Librarian preferences are not Worker defaults.
-Report custom entries for manual review; do not transfer tool grants or models.
+Only Pi merges live Explorer and Designer grants into Worker in the same scope.
+Keep Worker denials; never transfer models or replay backups.
 See [installation](../installation.md) and [profiles](../provider-configurations.md).
 
 ## Product contract ownership

@@ -262,11 +262,16 @@
   Manual advanced globs, including `*`, expand against all registered root tools
   (active and inactive), minus native
   `subagent_*` exclusions and the definition's `disallowed_tools`.
-  Preserve existing Worker tool lists on upgrade. Reset defaults explicitly
-  to opt into new research tools. Retired definitions qualify for removal only
-  with exact ownership evidence and a safe backup; edited definitions may
-  still be discoverable. Report retired overlays and profile entries for
-  manual resolution without transferring grants to active agents.
+  `src/cli/pi-resources.ts` appends live Explorer, then Designer positive
+  selections to same-scope Worker during sync. Require canonical names,
+  ownership, matching v0.21 prompt bodies and explicit tools. Preserve
+  ambiguous or inherited settings with diagnostics. Verify the backed-up
+  Worker update before removing sources and compensate failed retirement;
+  never replay backups. Only trusted `session_start` activation supplies
+  `activeProjectRoot` for `src/cli/pi-project-tools.ts` to merge current
+  `.pi/subagents.json` `tools.add` patterns atomically, retaining Worker
+  `remove` and unrelated fields. No transfer of profiles, denials or
+  Librarian settings. See [retired roles](../installation.md#retired-role-settings).
   `disallowed_tools` is a comma-separated string or YAML list of exact names,
   subtracted after resolution, including injected tools. Manual frontmatter
   editing covers injected tools absent from the panel and trimming glob results.

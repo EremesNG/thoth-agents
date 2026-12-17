@@ -780,13 +780,29 @@ the extension to register the command.
 
 ### Retired role settings
 
-Explorer, Designer and Librarian are no longer shipped. Review diagnostics for
-the selected scope, including custom definitions, backups, tool overlays and
-model profiles. Retired settings are not replayed or merged into Worker or
-Oracle. Only unchanged, attributable definitions qualify for backed-up removal.
-Custom copies may remain discoverable; inspect them before changing anything.
-Project setup does not clean up global files. Review active grants separately:
-removing a retired file does not revoke an existing active permission.
+Explorer, Designer and Librarian are no longer shipped. **Pi** upgrades append
+missing tool names and globs from live `thoth-explorer` and `thoth-designer`
+definitions to `thoth-worker` in the same scope, in that order. Custom tool
+lists qualify when the name, Thoth ownership and shipped v0.21 prompt body
+match. Worker keeps its denials; native `subagent_*` exclusions still apply.
+No source model, effort, denial or Librarian grant transfers. Oracle is not a
+destination. OpenCode does not transfer retired settings.
+
+On trusted Pi project activation, only the current `.pi/subagents.json` is
+eligible. Retired `agents.<name>.tools.add` patterns extend Worker's project
+`tools.add`, never the global definition. Worker's `tools.remove` still wins.
+Consumed tool-only entries disappear even if every pattern was already present;
+other fields stay for manual review. A project installation also requires its
+matching receipt. Other projects wait until opened.
+
+Before replacement, Pi saves changed Worker and overlay files alongside the
+originals as `.bak-<pid>-<uuid>` copies. It verifies the Worker result and backs
+up each retired definition as `.md.bak` before removal. Backups are never grant
+sources: removing a merged tool later does not cause it to be copied again.
+For recovery, close Pi and compare the backups with current files before
+restoring. Review warnings for ambiguous ownership, edited prompts, invalid or
+inherited lists, and backup collisions; preserved definitions can still be
+discoverable. Reload Pi to pick up changed definitions.
 
 ## OpenCode legacy skill copies
 

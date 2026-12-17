@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -203,6 +204,88 @@ describe('native Pi extension', () => {
       await expect(
         Promise.resolve(handlers.get('session_start')?.({})),
       ).resolves.toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('activates only the trusted current project overlay, preserving restrictions and unrelated fields', () => {
+    const root = mkdtempSync(join(tmpdir(), 'thoth-pi-activation-'));
+    try {
+      const packageRoot = join(root, 'package');
+      const piRoot = join(root, 'home');
+      seedPackageSpecialists(packageRoot);
+      const handlers = new Map<string, PiHandler>();
+      piExtension(
+        { on: (name, handler) => handlers.set(name, handler) },
+        { packageRoot, piRoot },
+      );
+      const start = (cwd: string, trusted = true) =>
+        handlers.get('session_start')?.(
+          {},
+          { cwd, isProjectTrusted: () => trusted },
+        );
+      const projects = ['one', 'two'].map((name) => {
+        const cwd = join(root, name);
+        const path = join(cwd, '.pi/subagents.json');
+        const other = {
+          explorer: { tools: { add: ['ignored'] } },
+          custom: { model: 'model' },
+          'thoth-oracle': { tools: { remove: ['foo'] } },
+        };
+        const worker = {
+          model: 'mine',
+          tools: { add: ['shared*'], remove: ['private*'], future: 1 },
+        };
+        const before = JSON.stringify({
+          enable_continue: true,
+          agents: {
+            ...other,
+            'thoth-worker': worker,
+            'thoth-explorer': {
+              model: 'legacy',
+              tools: { add: [name, 'shared*', name], remove: ['read'] },
+            },
+            'thoth-designer': { tools: { add: ['shared*'] } },
+          },
+        });
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, before);
+        return { cwd, path, before, other, worker, name };
+      });
+      start(projects[0].cwd, false);
+      expect(readFileSync(projects[0].path, 'utf8')).toBe(projects[0].before);
+      for (const { cwd, path, before, other, worker, name } of projects) {
+        expect(readFileSync(path, 'utf8')).toBe(before);
+        start(cwd);
+        start(cwd);
+        const migrated = JSON.parse(readFileSync(path, 'utf8'));
+        expect(migrated).toEqual({
+          enable_continue: true,
+          agents: {
+            ...other,
+            'thoth-worker': {
+              ...worker,
+              tools: { ...worker.tools, add: ['shared*', name] },
+            },
+            'thoth-explorer': { model: 'legacy' },
+          },
+        });
+        const backups = readdirSync(dirname(path)).filter((name) =>
+          name.startsWith('subagents.json.bak-'),
+        );
+        expect(backups).toHaveLength(1);
+        expect(readFileSync(join(dirname(path), backups[0]), 'utf8')).toBe(
+          before,
+        );
+        migrated.agents['thoth-worker'] = worker;
+        writeFileSync(path, JSON.stringify(migrated));
+        start(cwd);
+        expect(readFileSync(path, 'utf8')).toBe(JSON.stringify(migrated));
+      }
+      expect(
+        readFileSync(join(piRoot, 'agents/thoth-worker.md'), 'utf8'),
+      ).not.toContain('shared*');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

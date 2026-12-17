@@ -436,9 +436,10 @@ complete CLI-managed installation and follow any reported recovery actions.
 #### Upgrading from earlier roles
 
 Explorer, Designer and Librarian are retired, not aliases. Review the preview
-and warnings for each scope. Neither [Pi](docs/installation.md#retired-role-settings)
-nor [OpenCode](docs/provider-configurations.md#retired-role-settings) transfers
-retired preferences or tool grants to Worker. Check custom definitions manually;
+and warnings for each scope. [Pi](docs/installation.md#retired-role-settings)
+appends Explorer and Designer tool grants to Worker within each scope, keeping
+Worker denials. [OpenCode](docs/provider-configurations.md#retired-role-settings)
+does not transfer retired grants. Check custom definitions manually;
 they may still be discoverable. [Codex](docs/codex-install.md#2-assisted-setup-and-legacy-files)
 backs up unchanged, attributable role files before removal and reports uncertain
 files for manual review. Do not force replacement.

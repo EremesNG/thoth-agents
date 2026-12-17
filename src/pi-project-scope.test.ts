@@ -136,6 +136,41 @@ function startSession(
 const projectAgents = (cwd: string) => join(cwd, '.pi', 'agents');
 
 describe('Pi runtime project scope (D-5)', () => {
+  test.each([
+    'matching',
+    'missing',
+    'unowned',
+  ] as const)('migrates local project grants only after a successful trusted activation (%s)', (mode) => {
+    const paths = sandbox();
+    declare(paths.cwd);
+    if (mode !== 'missing') receipt(paths.cwd);
+    if (mode === 'unowned') {
+      mkdirSync(projectAgents(paths.cwd), { recursive: true });
+      writeFileSync(
+        join(projectAgents(paths.cwd), 'thoth-worker.md'),
+        'operator-owned',
+      );
+    }
+    const overlay = join(paths.cwd, '.pi/subagents.json');
+    const original = {
+      agents: { 'thoth-designer': { tools: { add: ['art_*'] } } },
+    };
+    writeFileSync(overlay, JSON.stringify(original));
+    const before = snapshot(paths.piRoot);
+    const notify = startSession(paths);
+    expect(snapshot(paths.piRoot)).toEqual(before);
+    expect(JSON.parse(readFileSync(overlay, 'utf8'))).toEqual(
+      mode === 'matching'
+        ? { agents: { 'thoth-worker': { tools: { add: ['art_*'] } } } }
+        : original,
+    );
+    if (mode === 'matching')
+      expect(notify).not.toHaveBeenCalledWith(
+        expect.stringContaining(overlay),
+        'warning',
+      );
+  });
+
   test('a trusted project with a declaration and matching receipt syncs specialists only into the project', () => {
     const paths = sandbox();
     declare(paths.cwd);

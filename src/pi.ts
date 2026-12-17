@@ -211,8 +211,8 @@ export default function thothAgentsPiExtension(
       const projectScoped = project?.declared === true;
       // A declaration rules out global writes even if Pi does not confirm trust
       // (including on older hosts). Only Pi can authorize local writes.
-      const projectWriteBlocked =
-        projectScoped && ctx?.isProjectTrusted?.() !== true;
+      const trusted = ctx?.isProjectTrusted?.() === true;
+      const projectWriteBlocked = projectScoped && !trusted;
       const piRoot =
         projectScoped && ctx?.cwd
           ? join(ctx.cwd, '.pi')
@@ -225,6 +225,8 @@ export default function thothAgentsPiExtension(
           ? syncPiSpecialists({
               packageRoot,
               piRoot,
+              activeProjectRoot:
+                trusted && ctx?.cwd ? join(ctx.cwd, '.pi') : undefined,
               projectRoots:
                 !projectScoped && ctx?.cwd
                   ? resolvePiPaths({ cwd: ctx.cwd }).projectAgentRoots

@@ -1,7 +1,7 @@
 {
   "name": "thoth-agents",
   "version": "0.21.0",
-  "description": "Adaptive multi-harness orchestration with five roles, runtime-autonomous AI-first execution routes, and external provider boundaries.",
+  "description": "Native orchestration for Codex, Claude Code, OpenCode and Pi with direct execution, a generalist Worker and independent Oracle review.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {

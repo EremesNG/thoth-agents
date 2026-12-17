@@ -28,6 +28,8 @@ Sí, incluir la enmienda
 
 - S-8 clarification after S-1: «Porque tenemos esta pregunta, como lo hace gentle-ai con su verify? en todo caso, es una restricción el harness, se acepta invocar un agente aunque no se le pueda restringir los permisos, se hará mediante instrucciones en el mensaje». Codex CLI 0.177.4 (upstream 50c90d2e, core/src/agent/child_config.rs and multi_agents{,_v2}/spawn.rs) inherits parent permissions; fresh context is not a sandbox. Gentle AI 7a6af06a internal/assets/codex/orchestrator.md:203–205 uses an instructed odd-verify, not its separate external reviewer. Reclassified substantial: R-3 now includes behavioral-only write restrictions in Codex; other harness limits unchanged. Prior OKAY applied to original plan.
 
+- Final review round 1 FAIL at 05b5a374. R-2/S-4/S-5: preserve inherited Oracle and Worker tools, YAML model mappings and effort aliases; test native before/after. R-4/S-9: compensate second-removal failure without clobbering edits and prove retry; require original trust hash, preserving and reporting key-only receipts. S-10 caution: fix npm description. Recheck these findings and repair regressions only.
+
 ## Specs
 
 ### Intent
@@ -210,5 +212,7 @@ PENDING
 - Source: .thoth/specs/cli-installation/spec.md | sha256:58d2d236f042450940f5a35fd46ab08f8f89795612d70a061415e9bade5fadf4
 - Source: .thoth/specs/external-required-skills/spec.md | sha256:dead31d01a20c6a90c9b45637f509886e10e76c4d057fa41fc3ae4671563d4b3
 - Source: .thoth/specs/model-catalog/spec.md | sha256:1c4a7c182f3a908817ff46051f297515161476736dbdcebf29c3029f1155770b
+
+- S-4, S-5, S-9, S-10: PASS | repair checks | Native Pi loader regression tests cover inherited tools, model mappings and effort aliases. Failure injection covers second removal, competing edits and retry. Key-only Codex trust test reproduced deletion then preserved operator hash. Root reran 368 Pi and 181 Codex checks, then typecheck, check:ci, build, integration:verify, verify:pi-package, five focused suites and diff check successfully. Updated npm description; no package version change.
 
 **Archive**: PENDING

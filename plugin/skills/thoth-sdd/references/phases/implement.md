@@ -7,8 +7,7 @@ only after authorization and never write `.thoth/changes/`.
 No process tools, wrappers, reports, or temporary artifacts.
 
 Before the first implementation edit or writer dispatch, root states
-classification with its resume-test reason and plan (scope, owner with
-decisive-difficulty reason, focused verification). Small work keeps a brief
+classification with its resume-test reason and plan (scope, owner, focused verification). Small work keeps a brief
 in-session plan without a persistent record; substantial work continues through
 its record and ready decision. Read-only answers and quick lookups need no
 checkpoint.
@@ -44,15 +43,17 @@ fresh final judgment.
   restarting exploration, planning, or delegation. Small work has no automatic
   commit. Push, PR creation, and merge require separate explicit user
   authorization.
-- In the full plugin the owner defaults to the specialist matching the decisive
-  difficulty unless remaining work fits a handful of tool calls. Skills-only
-  work can assign a suited native agent when worthwhile and available, or stay
-  direct. Explicit direct-work or no-delegation instructions win. Root states
-  why it keeps larger work.
+- Root works directly by default: research, design, implementation and repair.
+  Weigh benefits against overhead, not size, domain, price or phase alone.
+  Honor explicit delegation requests within available permissions and capabilities.
+  Explicit direct-work or no-delegation instructions win. In skills-only work,
+  use available native agents under the same criteria.
+  Keep behavior, tests and docs together. Verify visual quality when applicable.
+  Concurrent writers require independent
+  interfaces and disjoint edits.
   Root may implement directly or delegate when worthwhile: parallel independent work,
-  isolating noisy or large context, independent judgment, or a separate writer
-  for a distinct surface. File count or another search does not force delegation.
-- Before choosing a writer, locate any unknown cause. Route by decisive
+  context isolation, independent judgment or a unique capability.
+- Before choosing a writer, locate any unknown cause. If delegating, route by decisive
   difficulty, not symptom or file location: Designer when the hard part is
   producing or judging visual quality (UI/UX, interaction feel, motion, game
   feel, 3D scenes/assets, levels, creative work in any medium); Worker when it

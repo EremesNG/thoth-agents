@@ -201,7 +201,7 @@ export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
     hostStatusSurface: 'collaboration.list_agents',
     lifecycle: {
       rootInstructions: [
-        '- The criteria under implementation ownership are the instruction to spawn subagents when they hold.',
+        '- Spawn subagents only for selected assignments and required gates.',
         CODEX_DELEGATION_LIFECYCLE,
       ].join('\n'),
       freshDelegation: '`collaboration.spawn_agent` with `fork_turns: "none"`',

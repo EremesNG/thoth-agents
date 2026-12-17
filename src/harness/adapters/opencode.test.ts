@@ -27,7 +27,7 @@ describe('OpenCode harness adapter v0.3', () => {
       /Root: own intent, decisions, acceptance and synthesis/i,
     );
     expect(block).toContain('Delegate when worthwhile:');
-    expect(block).toMatch(/directly[^.]*handful of tool calls/i);
+    expect(block).toMatch(/root works directly by default/i);
   });
   test('renders the canonical five-role roster without adaptation drift', () => {
     const rendered = renderOpenCodeAgentConfigs();
@@ -68,7 +68,9 @@ describe('OpenCode harness adapter v0.3', () => {
     expect(root).not.toContain('collaboration.spawn_agent');
     expect(root).not.toContain('requirements-interview');
 
-    expect(oracle).toContain('matching bundled thoth-sdd guidance');
+    expect(oracle).toContain(
+      'Load `plan-reviewer` (plan review: S-n/R-n); final verification: `final-verifier`',
+    );
     expect(oracle).toContain('Never implement, persist, or self-review');
     expect(oracle).toContain('Do not mutate the workspace');
   });

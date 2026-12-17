@@ -1,5 +1,5 @@
 import {
-  DEFAULT_IMPLEMENTATION_OWNER_RULE,
+  COHESIVE_WORK_RULE,
   DELEGATION_COST_RULE,
   DISCOVERY_CHECKPOINT,
   USER_OWNERSHIP_DIRECTION_RULE,
@@ -191,13 +191,13 @@ const BLOCKING_FINDINGS_RULE =
 const RECORD_AUTHORSHIP_RULE =
   'Root alone creates, edits, validates and corrects the substantial change record. During planning, specialists supply only context within their role scope; never assign them to create, modify or correct SDD files.';
 export const FINAL_REPAIR_RULE =
-  "The unit's owner repairs unless a handful of tool calls suffice. If root repairs larger work itself, explain why. The writer cannot approve the repair.";
+  'Root repairs directly by default. Delegate only under the same ownership criteria. The writer cannot approve the repair.';
 const FINAL_FAILURE_RULE = `Final PASS/FAIL judges implementation. On FAIL, root records acceptance-linked repair work in the record or small in-session plan. ${FINAL_REPAIR_RULE} Retry independent verification after repairs.`;
 const INDEPENDENT_REVIEW_UNAVAILABLE_RULE =
   'Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available. Do not claim independent PASS or archive without required independent review.';
 
 const IMPLEMENTATION_CHECKPOINT =
-  'Before the first implementation edit or writer dispatch, root states classification with its resume-test reason and plan (scope, owner with decisive-difficulty reason, focused verification). Read-only answers and quick lookups need no checkpoint.';
+  'Before the first implementation edit or writer dispatch, root states classification with its resume-test reason and plan (scope, owner, focused verification). Read-only answers and quick lookups need no checkpoint.';
 const SMALL_PLAN_RULE =
   'For small work, keep the brief plan in session; no record or separate plan phase.';
 
@@ -212,7 +212,7 @@ export const SDD_PHASE_PROTOCOLS = [
     requiredInputs: ['User intent and known repository context'],
     instructions: [
       'Inspect repository evidence in proportion to the request to identify behavior, constraints, risks, and safe assumptions.',
-      'Root owns completing understanding and acceptance and may gather evidence directly or delegate when worthwhile.',
+      'Root owns completing understanding and acceptance and may gather evidence directly or delegate when worthwhile: parallel independent work, isolate large/noisy context, independent judgment or a unique capability.',
       DISCOVERY_CHECKPOINT,
       USER_OWNERSHIP_DIRECTION_RULE,
       DELEGATION_COST_RULE,
@@ -323,11 +323,11 @@ export const SDD_PHASE_PROTOCOLS = [
       SMALL_PLAN_RULE,
       'Substantial work continues through its record and ready decision.',
       'Implementation writers start only after authorization; never write .thoth/changes/ records.',
-      'Root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a separate writer for a distinct surface.',
+      'Root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a unique capability. Weigh benefits against overhead, not size, domain, price or phase alone.',
       DELEGATION_COST_RULE,
-      'Locate unknown causes before choosing a writer. Route by decisive difficulty: Designer for producing or judging visual quality; Worker for logic or correctness, even in UI code.',
+      'Locate unknown causes before choosing a writer. When delegating: route by decisive difficulty: Designer for producing or judging visual quality; Worker for logic or correctness, even in UI code.',
       'Mixed work has one owner by decisive difficulty; split at an agreed interface only if both parts are sizeable and independent. The user/root spec owns system rules and balance.',
-      DEFAULT_IMPLEMENTATION_OWNER_RULE,
+      COHESIVE_WORK_RULE,
       USER_OWNERSHIP_DIRECTION_RULE,
       'Preserve operator-selected model and effort. Use one writer per mutable surface.',
       'Work only from accepted inputs and named dependencies within the assigned outcome and interface boundaries.',

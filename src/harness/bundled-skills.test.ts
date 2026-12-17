@@ -623,7 +623,7 @@ Check the expected line in the source fixture.
     expect(sdd).toContain('Root owns user intent');
     expect(sdd).toMatch(/root may work directly or delegate when worthwhile/i);
     expect(sdd).toMatch(
-      /delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices[^.]*except Explorer research/i,
+      /root works directly by default.*research, design, implementation and repair/i,
     );
     expect(sdd).toMatch(
       /prefer one subagent over several\. never delegate just to double-check your work; required Oracle gates apply/i,
@@ -633,11 +633,11 @@ Check the expected line in the source fixture.
     );
     expect(sdd).toContain('[explore phase](references/phases/explore.md)');
     for (const rule of [
-      /(?:send|route) web or external research[^.]*web search[^.]*pages\/docs[^.]*remote repos\/issue trackers[^.]*dependency\/vendor code discovery[^.]*node_modules[^.]*package stores[^.]*to Explorer at any size/i,
-      /only if Explorer is unavailable: report it and proceed directly/i,
+      /web.*dependency\/vendor.*direct by default/i,
+      /unique capability/i,
       /quick local repo lookups \(incl\. user attachments\) stay direct/i,
       /explicit direct-work or no-delegation instructions win/i,
-      /prefer Explorer for unfamiliar in-repo code beyond a handful of reads/i,
+      /isolate large\/noisy context/i,
     ])
       expect.soft(explore).toMatch(rule);
     expect(explore).not.toMatch(
@@ -648,10 +648,13 @@ Check the expected line in the source fixture.
     );
     for (const guidance of [sdd, implement]) {
       for (const rule of [
-        /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner with decisive-difficulty reason, focused verification/i,
+        /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner, focused verification/i,
         /read-only answers and quick lookups need no checkpoint/i,
-        /owner defaults to[^.]*specialist[^.]*decisive difficulty[^.]*unless[^.]*remaining work[^.]*handful of tool calls/i,
-        /root states why[^.]*keeps larger work/i,
+        /root works directly by default/i,
+        /not size, domain, price or phase alone/i,
+        /keep behavior, tests and docs together/i,
+        /concurrent writers require independent interfaces and disjoint edits/i,
+        /honor explicit delegation requests/i,
         /substantial work[^.]*record and ready decision/i,
       ])
         expect.soft(guidance).toMatch(rule);
@@ -673,14 +676,10 @@ Check the expected line in the source fixture.
       expect(guidance).toMatch(
         /first final judgment uses a fresh.*independent.*Oracle.*even if root wrote the change/i,
       );
+      expect.soft(guidance).toMatch(/root repairs directly by default/i);
       expect
         .soft(guidance)
-        .toMatch(
-          /the unit's owner repairs unless a handful of tool calls suffice/i,
-        );
-      expect
-        .soft(guidance)
-        .toMatch(/if root repairs larger work itself, explain why/i);
+        .toMatch(/delegate only under the same ownership criteria/i);
       expect.soft(guidance).toMatch(/the writer cannot approve the repair/i);
       expect(guidance).toMatch(/no writer approves their own work/i);
       expect(guidance).toMatch(

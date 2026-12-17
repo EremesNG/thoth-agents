@@ -124,21 +124,20 @@ test.each(
 
 test.each(
   SHIPPED_ROOT_RENDERERS,
-)('%s routes Explorer research by category, not by size', (_harness, render) => {
+)('%s keeps routine research direct across sources', (_harness, render) => {
   const root = render();
   const rules = {
     'category includes short external and dependency/vendor research':
-      /(?:send|route) web or external research \(web search, fetch pages\/docs, query remote repos\/issue trackers\) and dependency\/vendor code discovery \(node_modules, package stores\) to Explorer at any size/i,
-    'direct-work size exception excludes research':
-      /read, search, implement or repair directly[^.]*handful of tool calls[^.]*except Explorer research/i,
+      /web.*dependency\/vendor.*direct by default/i,
+    'direct work includes design and research':
+      /root works directly by default.*research, design, implementation and repair/i,
     'local lookup and attached files stay direct':
       /quick local repo lookups \(incl\. user attachments\) stay direct/i,
     'explicit user instructions override delegation':
       /user-directed direct work\/no delegation wins/i,
-    'unavailable Explorer is reported and research proceeds directly':
-      /only if Explorer is unavailable: report it and proceed directly/i,
-    'read-heavy first-party discovery is still a preference':
-      /prefer Explorer for unfamiliar in-repo code beyond a handful of reads/i,
+    'delegation can supply a unique capability': /unique capability/i,
+    'context isolation can justify discovery delegation':
+      /isolate large\/noisy context/i,
     'directory excludes only quick local lookups or edits':
       /^- [^\n]*explorer[^\n]*: external research, dependency\/vendor or read-heavy repo discovery\. Not: quick local lookups or edits/im,
   };
@@ -153,16 +152,12 @@ test.each(
   expect
     .soft(root)
     .toMatch(
-      /before the first implementation edit or writer dispatch, state[^.]*classification[^.]*resume-test reason[^.]*plan[^.]*scope, owner with decisive-difficulty reason, checks/i,
+      /before the first implementation edit or writer dispatch, state[^.]*classification[^.]*resume-test reason[^.]*plan[^.]*scope, owner, checks/i,
     );
   expect.soft(root).toMatch(/no checkpoint: read-only answers\/quick lookups/i);
-  expect
-    .soft(root)
-    .toMatch(
-      /default owner: decisive-difficulty specialist unless a handful of tool calls suffice/i,
-    );
+  expect.soft(root).toMatch(/root works directly by default/i);
   expect.soft(root).toMatch(/user-directed direct work\/no delegation wins/i);
-  expect.soft(root).toMatch(/explain keeping larger work/i);
+  expect.soft(root).toMatch(/not size, domain, price or phase alone/i);
   expect
     .soft(root)
     .toMatch(
@@ -502,12 +497,12 @@ describe('AI-first prompt rendering', () => {
   });
   test.each(
     SHIPPED_ROOT_RENDERERS,
-  )('defaults final FAIL repairs to the unit owner in %s', (_harness, render) => {
+  )('defaults final FAIL repairs to root in %s', (_harness, render) => {
     const prompt = render();
     for (const rule of [
       /plan REJECT: root fixes record and rechecks/i,
-      /final FAIL: log acceptance-linked repairs \(record\/small plan\)\. The unit's owner repairs unless a handful of tool calls suffice/i,
-      /if root repairs larger work itself, explain why/i,
+      /final FAIL: log acceptance-linked repairs \(record\/small plan\)\. Root repairs directly by default/i,
+      /delegate only under the same ownership criteria/i,
       /the writer cannot approve the repair/i,
       /independent retry on prior findings ledger and repair-diff regressions only/i,
       /never self-approve|No self-approval/,
@@ -617,9 +612,9 @@ describe('AI-first prompt rendering', () => {
       /parallel independent work/i,
       /isolate.*large\/noisy context/i,
       /independent judgment.*Oracle gates.*(?:hard|difficult) diagnosis/i,
-      /(?:distinct.surface writer|separate writer for a distinct surface)/i,
+      /unique capability/i,
       /delegation multiplies cost and time/i,
-      /read, search, implement or repair directly[^.]*handful of tool calls/i,
+      /root works directly by default.*research, design, implementation and repair/i,
       /prefer one subagent over several/i,
       /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
       /reuse anchored evidence.*ask for gaps/i,
@@ -657,10 +652,8 @@ describe('AI-first prompt rendering', () => {
   test.each([
     SHIPPED_ROOT_RENDERERS[1],
     SHIPPED_ROOT_RENDERERS[4],
-  ])('explicitly instructs %s to spawn when the criteria hold', (_harness, render) => {
-    expect(render()).toMatch(
-      /criteria.*are the instruction to spawn subagents.*when they hold/i,
-    );
+  ])('explicitly instructs %s to spawn only after selecting an assignment', (_harness, render) => {
+    expect(render()).toMatch(/spawn subagents only for selected assignments/i);
   });
 
   test.each(
@@ -1053,7 +1046,7 @@ describe('AI-first prompt rendering', () => {
   ])('grounds Explorer evidence in $harness', (dialect) => {
     const prompt = renderRolePrompt(sectionsFor('explorer'), dialect);
     expect(prompt).toMatch(
-      /use when:.*web or external research and dependency\/vendor code discovery at any size/i,
+      /use when:.*assigned web or external research and dependency\/vendor code discovery/i,
     );
     expect(prompt).toMatch(
       /do not use when: not for implementation, edits or quick local lookups/i,
@@ -1422,8 +1415,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "49ac82936f5a3b6b4346678a736dbdc21dac0107ec68e45fd494df249a1a077f",
-          "e20677c8b0534ebdc50d5f6f88d798212153bf09a05b56a1f5fd6837cde86fe0",
+          "ab0b31b14e75477ee2ebf8a7b5d02c9b37759e404982c8b4517e5d44d2441597",
+          "0d4e98313726c3611fb598e915adfe916705fdbad7192f1c967d39faf7171161",
           "13101c7927e5a5b7d8048bd50a875c90ee632c989716e9e4fe851695440b64e2",
           "43725bb7857818a3024d7074d9e8b6486bd586c8422cc589c9a603936a954bf9",
           "50e336daca0512ae8952f06ef700333779a56f7220214b838ce7b3b5492cf8d3",
@@ -1432,8 +1425,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "9a88c07ec25d2633da165f600cc4b3e850ae7630c60000a9dc6817a89d47726c",
-          "d18338412a0f345792740364001a680dd43bbdcc0cdeadd6e866e2c24e104240",
+          "a30395d0102a50b39c64880a38c9e901d685c7b16b483a88d49093c1f48f5c4f",
+          "7ec5057886ecd4a5dc0c4a74f9a9ec3775ec4a804478a272bdef33696e5b502a",
           "a83e7d56823aaebb3bcfcf0932eff09ceb239915969bb2581977c81d364bdb35",
           "6a7ecdf2cd7a068b25e842b92ade77875bcc8112f60b650f23eb808cce20c740",
           "6d3f3a943a476fae0a442bdb97a1d7651a06e9e99a60292f8167cb1285d3173c",
@@ -1442,8 +1435,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "ac6cff04c04a7f5ef8190499657aec8e234fc8b194c956187aac6ab6175b1bf3",
-          "2f2b03a305b81bf46c75631b9e636a6a58f4aecfe2b35958ddb98f818120c13a",
+          "757008481e0a907a98ac266736d30977d3fb146458a3e1313df93a9b01f7d732",
+          "604a44f428af3992e8b89f2e8c1571d59cec28bace25fc508cf6bf89a9ea98af",
           "c798d7aa30d9da5d7af5f7e7bff192fdba60036c643877d922f2e7eed8c4ce72",
           "352868a27ff8b3faf3324eb75c1bfd4595e1f03c6c84d1af961648d05cba7472",
           "4dc5b15ba19a40a6e2c62ec4caab547d2bc7fb59f9137b5300e70c2fc394069e",
@@ -1457,15 +1450,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'd8bae92c21e98d780da5151107c518144f15005e37b0220d9aa2197b06cd5739',
+    '490b5a200a323cb2b029297b4e25648c7bcb03d4b335b275f98f253a07f0827c',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    '548d9b46f1a1b8014debd9719aa6e1fbccdb1c4ec8856a12a57296dd0da4ed33',
+    '04f1ce8a15a6f1eff3e5590751a9aa778782e636765b0411e0edcadfa355d5f8',
   ],
   [
     PI_PROMPT_DIALECT,
-    'dca97c2ebc908a023896b4fa2cf00240289d5c6c85a241aa577158639f34f652',
+    'f681752079048cc51adffb12947e6f061a0ad7295892413cc4393b93e9754358',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getAgentPackContract().roles.map(({ name }) =>

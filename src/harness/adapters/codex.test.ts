@@ -50,7 +50,7 @@ describe('Codex adapter v0.3', () => {
       /Root: own intent, decisions, acceptance and synthesis/i,
     );
     expect(block).toContain('Delegate when worthwhile:');
-    expect(block).toMatch(/directly[^.]*handful of tool calls/i);
+    expect(block).toMatch(/root works directly by default/i);
   });
   test('reports Codex capabilities and instruction-level boundaries', () => {
     expect(codexAdapter.id).toBe('codex');
@@ -84,7 +84,7 @@ describe('Codex adapter v0.3', () => {
     expect(root).toContain('Root:');
     expect(root).toContain('Delegate when worthwhile:');
     expect(root).toContain('<implementation-ownership>');
-    expect(root).toMatch(/criteria.*are the instruction to spawn subagents/i);
+    expect(root).toMatch(/spawn subagents only for selected assignments/i);
     expect(root).not.toMatch(/Direct micro-action/i);
     expect(root).not.toMatch(/Artifact-backed implement follows/i);
     expect(root).toContain('.thoth/changes/<id>.md');

@@ -44,7 +44,9 @@ describe('Claude Code adapter v0.3', () => {
       /Root: own intent, decisions, acceptance and synthesis/i,
     );
     expect(block).toContain('Delegate when worthwhile:');
-    expect(block).toMatch(/directly[^.]*handful of tool calls/i);
+    expect(block).toMatch(
+      /root works directly by default.*research, design, implementation and repair/i,
+    );
   });
   test('reports enforcement gaps truthfully', () => {
     expect(claudeCodeAdapter.id).toBe('claude');

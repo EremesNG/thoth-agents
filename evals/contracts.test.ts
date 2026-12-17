@@ -51,14 +51,18 @@ const productText = {
 // Prompt evidence only: a routing instruction is not an observed model action.
 describe.each(
   Object.entries(roots),
-)('%s delegation baseline', (host, prompt) => {
+)('%s direct-first delegation', (host, prompt) => {
   test.each([
     ['quick local lookup', /quick local repo lookups.*stay direct/i],
-    ['one web page', /fetch pages\/docs.*Explorer at any size/i],
-    ['one vendor symbol', /dependency\/vendor.*Explorer at any size/i],
+    ['one web page', /web.*direct by default/i],
+    ['one vendor symbol', /dependency\/vendor.*direct by default/i],
     ['cohesive UI and logic', /mixed work: one owner/i],
     ['broad discovery', /isolate large\/noisy context/i],
     ['two disjoint features', /parallel independent work/i],
+    ['explicit delegation', /honor explicit delegation requests/i],
+    ['visual checks', /verify visual quality when applicable/i],
+    ['cohesive checks', /keep behavior, tests and docs together/i],
+    ['concurrent writers', /independent interfaces and disjoint edits/i],
     ['conflicting edits', /one writer per surface/i],
     ['independent risk review', /fresh independent Oracle/i],
   ] as const)('%s', (_, rule) => {
@@ -79,7 +83,7 @@ describe('versioned behavioral contracts', () => {
       orchestration: productText.orchestration,
     })) {
       expect(guidance, name).not.toMatch(
-        /literal edit: user-supplied|one literal old-text search|consultation budget/i,
+        /Explorer at any size|handful of tool calls|explain keeping larger work|default owner: decisive-difficulty specialist|literal edit: user-supplied|one literal old-text search|consultation budget/i,
       );
     }
   });

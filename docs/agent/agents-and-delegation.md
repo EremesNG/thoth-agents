@@ -29,24 +29,19 @@ See [Pi migration](../installation.md#retired-librarian-tool-grants) and
 
 ## Product contract ownership
 
-Root owns intent, decisions, acceptance, and synthesis. It can read, search,
-implement, and repair directly, or delegate for parallel independent work,
-isolating noisy discovery or research, independent judgment (Oracle gates and
-hard diagnosis), or a separate writer for a distinct surface or specialty.
-Delegation multiplies cost and time, so root does work it can finish in a
-handful of tool calls itself, prefers one subagent over several, and never
-delegates merely to double-check its own work; required Oracle gates are not
-affected. Two categories go to Explorer at any size, because root otherwise
-underestimates them: web or external research (web search, fetching pages or
-docs, querying remote repositories or issue trackers) and discovery in
-dependency or vendor code (such as node_modules or package stores). Quick
-lookups in the local repository, including files the user attached, stay
-direct; an explicit user direct-work instruction wins; if Explorer is
-unavailable, root reports it and proceeds directly. For unfamiliar in-repo code
-beyond a handful of reads root prefers Explorer. Before the first implementation edit or writer dispatch, root states
-its classification and plan, with the decisive-difficulty specialist as default
-owner unless a handful of tool calls suffices or the user directs direct work. Codex instructions explicitly tell it to spawn subagents when these
-criteria hold. Role selection, concurrency, supervision, and session boundaries are
+Root owns intent, decisions, acceptance, and synthesis. Work directly by default,
+including web and vendor research, design, implementation and repair. Delegate
+when useful parallelism, context isolation, independent judgment or a unique
+capability outweighs coordination overhead. Size, price, domain and phase alone
+are not reasons to delegate. Honor explicit user direction within available
+permissions. Never delegate merely to double-check; required independent Oracle
+gates still apply. If review is prohibited, do not claim PASS or archive.
+
+Before the first implementation edit or writer dispatch, root states its
+classification and plan (scope, owner and checks). Keep a behavior with its tests
+and documentation. Concurrent writers require independent interfaces and disjoint
+edits; otherwise serialize with one writer per mutable surface.
+Role selection, concurrency, supervision, and session boundaries are
 prompt contracts, not OS isolation or latency guarantees.
 
 Owners: `src/harness/core/agent-pack.ts` (`AGENT_ROLES`,
@@ -208,8 +203,8 @@ observed model results:
 | Case | Expected behavior |
 | --- | --- |
 | Source origin is unknown | Root may investigate directly or ask Explorer when discovery is read-heavy or can run in parallel. |
-| A question spans local behavior and a current third-party API | Root may read local repository facts directly; the external API research goes to Explorer. |
-| Web research or dependency/vendor code discovery | Explorer at any size; root does it directly only if the user asks or Explorer is unavailable (reported). |
+| A question spans local behavior and a current third-party API | Root can research both directly or assign independent discovery to Explorer. |
+| Web research or dependency/vendor code discovery | Direct by default, including a single page or vendor symbol. |
 | Specialist report has sufficient localized evidence | Accept it without repeating discovery. If a claim lacks support, request that specific evidence from the specialist. |
 | Quick lookup or cohesive edit | Root may handle it directly, with authorization before implementation. |
 | Implementation benefits from a separate writer | After authorization, route by where the difficulty lies: logic or correctness to Worker, producing or judging visual quality to Designer. A mixed unit gets one owner by its decisive difficulty and is split only when both parts are sizeable and independent. Discover the cause first if it is unknown. |
@@ -259,7 +254,7 @@ Tests: `src/harness/adapters/pi.test.ts` and the corresponding Pi package tests.
 Plan review OKAY/REJECT judges the record; root repairs REJECT. Final
 verification PASS/FAIL judges the implementation. On FAIL, root logs remaining
 acceptance-linked work in the record or small in-session plan and repairs it
-directly or delegates to the owning Worker or Designer when worthwhile. No
+directly by default. Apply the same delegation criteria to repairs. No
 writer self-approves.
 
 Get an independent retry limited to the prior findings ledger and repair-diff

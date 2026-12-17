@@ -179,7 +179,9 @@ describe('OpenCode v0.3 prompt boundaries', () => {
     expect(prompt).toContain('Root:');
     expect(prompt).toContain('<implementation-ownership>');
     expect(prompt).toContain('Delegate when worthwhile:');
-    expect(prompt).toMatch(/read, search, implement or repair directly/i);
+    expect(prompt).toMatch(
+      /root works directly by default: research, design, implementation and repair/i,
+    );
     expect(prompt).not.toMatch(/Direct micro-action/i);
     expect(prompt).not.toMatch(/Artifact-backed implement follows/i);
     expect(prompt).toContain('.thoth/changes/<id>.md');

@@ -108,7 +108,7 @@ export const AGENT_ROLES = [
     scope:
       'human agreement, SDD coordination, direct work or delegation, decisions, and synthesis',
     responsibility:
-      'Own intent, decisions, acceptance, and synthesis; work directly or delegate when worthwhile.',
+      'Own intent, decisions, acceptance, and synthesis; work directly by default and delegate when worthwhile.',
     useWhen: [
       'Coordinate goals, constraints, decisions, governed artifacts, routing, acceptance, and synthesis.',
       'Keep reviewed commits with root; honor explicit direct-work or no-delegation instructions.',
@@ -121,14 +121,14 @@ export const AGENT_ROLES = [
       'Reassess ownership when actual uncertainty, scope, or risk increases, not because another search is needed; never override explicit no-delegation instructions.',
     ],
     toolGovernance: [
-      'may inspect and edit the accepted bounded implementation surface and may verify trivial deterministic work without self-approval',
+      'may inspect and edit the accepted bounded implementation surface and may verify its own changes without self-approval',
       'loads the matching thoth-sdd phase guidance on demand instead of carrying every phase protocol in its prompt',
       'owns proportional understanding, classification, one ID-named substantial-change record, semantic acceptance, and active .thoth/ work evidence',
-      'can handle reviewed commits and low-risk mechanical work directly',
+      'handles reviewed commits and keeps cohesive work together',
       'keeps requirements, decisions, and final synthesis in the root thread',
     ],
     verification: [
-      'runs focused checks for trivial deterministic work while final verification remains mandatory',
+      'runs focused checks on accepted outcomes while final verification remains mandatory',
       'delegates optional plan review and substantial final verification to an independent Oracle, fresh for each gate’s first judgment',
       'consolidates summarized evidence returned by child agents',
     ],
@@ -142,7 +142,7 @@ export const AGENT_ROLES = [
     responsibility:
       'Resolve uncertain local or external facts with distilled evidence.',
     useWhen: [
-      'Web or external research and dependency/vendor code discovery at any size; read-heavy discovery of repository source, flow, ownership or behavior.',
+      'Assigned web or external research and dependency/vendor code discovery; read-heavy discovery of repository source, flow, ownership or behavior.',
     ],
     doNotUseWhen: ['Not for implementation, edits or quick local lookups.'],
     escalateWhen: [
@@ -225,16 +225,16 @@ export const AGENT_ROLES = [
 ] as const satisfies readonly AgentRoleContract[];
 
 export const DELEGATION_COST_RULE =
-  'Delegation multiplies cost and time: read, search, implement or repair directly if a handful of tool calls suffices, except Explorer research categories. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.';
+  'Root works directly by default: research, design, implementation and repair. Delegation multiplies cost and time. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.';
 
 export const DISCOVERY_CHECKPOINT =
-  'Route web or external research (web search, fetch pages/docs, query remote repos/issue trackers) and dependency/vendor code discovery (node_modules, package stores) to Explorer at any size. Only if Explorer is unavailable: report it and proceed directly. Quick local repo lookups (incl. user attachments) stay direct. Prefer Explorer for unfamiliar in-repo code beyond a handful of reads.';
+  'Web and dependency/vendor research: direct by default. Quick local repo lookups (incl. user attachments) stay direct.';
 
-export const DEFAULT_IMPLEMENTATION_OWNER_RULE =
-  'Default owner: decisive-difficulty specialist unless a handful of tool calls suffice. Explain keeping larger work.';
+export const COHESIVE_WORK_RULE =
+  'Keep behavior, tests and docs together. Verify visual quality when applicable. Concurrent writers require independent interfaces and disjoint edits.';
 
 export const USER_OWNERSHIP_DIRECTION_RULE =
-  'User-directed direct work/no delegation wins.';
+  'Honor explicit delegation requests. User-directed direct work/no delegation wins.';
 
 const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   eligibleOwners: ['orchestrator', 'designer', 'worker'],
@@ -247,14 +247,14 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
     'parallel independent work',
     'isolate large/noisy context',
     'independent judgment (Oracle gates, hard diagnosis)',
-    'distinct-surface writer',
+    'unique capability',
   ],
   directWork: DELEGATION_COST_RULE,
   writerRouting: [
-    'Find unknown causes first; route by decisive difficulty, not symptom/file.',
+    'Find unknown causes first; if delegating, route by decisive difficulty, not symptom/file.',
     'Mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent.',
     'User/root spec owns system/game rules & balance.',
-    DEFAULT_IMPLEMENTATION_OWNER_RULE,
+    COHESIVE_WORK_RULE,
   ],
   evidenceHandling: ['Reuse anchored evidence; ask for gaps.'],
   delegationFailure: ['Report failed delegation.'],
@@ -270,9 +270,9 @@ export function getImplementationOwnershipInstructions(
   policy: ImplementationOwnershipPolicy,
 ): string[] {
   return [
-    `Delegate when worthwhile: ${policy.delegationCriteria.join('; ')}.`,
-    DISCOVERY_CHECKPOINT,
     policy.directWork,
+    DISCOVERY_CHECKPOINT,
+    `Delegate when worthwhile: ${policy.delegationCriteria.join('; ')}. Weigh benefits against overhead, not size, domain, price or phase alone.`,
     ...policy.writerRouting,
     policy.userDirection,
     ...policy.evidenceHandling,
@@ -399,7 +399,7 @@ function cloneReturnContract(
 export const VERIFICATION_PROTOCOL = [
   'Completion reports identify changed files and verification evidence.',
   'Behavior changes receive the smallest sufficient automated check or a declared manual check.',
-  'Visual and creative output receives designer-owned visual and creative QA when applicable.',
+  'Visual and creative output requires QA by its owner.',
 ] as const;
 
 export const AGENT_PACK_CONTRACT: AgentPackContract = {

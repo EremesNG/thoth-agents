@@ -5,7 +5,7 @@
       "id": "gate-contrast-fail-owner-routing",
       "contract": "plan-authorization",
       "polarity": "positive",
-      "scenario": "Root repairs plan REJECTs. After final FAIL, default to the unit's owner for repairs. Root may handle quick repairs directly and explains any larger repair it keeps. The writer never approves the repair.",
+      "scenario": "Root repairs plan REJECTs. After final FAIL, root repairs directly by default. The writer never approves the repair.",
       "productPatterns": [
         {
           "source": "phases",
@@ -17,7 +17,7 @@
         },
         {
           "source": "phases",
-          "pattern": "The unit's owner repairs unless a handful of tool calls suffice[.] If root repairs larger work itself, explain why"
+          "pattern": "Root repairs directly by default[.] Delegate only under the same ownership criteria"
         },
         {
           "source": "phases",
@@ -34,7 +34,7 @@
       ],
       "rootPatterns": [
         "Plan REJECT: root fixes record and rechecks",
-        "Final FAIL: log acceptance-linked repairs [(]record/small plan[)][.] The unit's owner repairs unless a handful of tool calls suffice[.] If root repairs larger work itself, explain why[.] The writer cannot approve the repair",
+        "Final FAIL: log acceptance-linked repairs [(]record/small plan[)][.] Root repairs directly by default[.] Delegate only under the same ownership criteria[.] The writer cannot approve the repair",
         "Mandatory final verification:.*No self-approval;",
         "Gate repair: independent retry on prior findings ledger and repair-diff regressions only.*Three consecutive REJECT/FAIL rounds on one gate: stop; ask the user",
         "if resumable; otherwise give a fresh Oracle the ledger|Give a fresh Oracle the ledger on retry",
@@ -355,7 +355,7 @@
         "MEMORY .{0,40}verified project/root session identity",
         "never mirror work artifacts",
         "explorer[^\\r\\n]*external research[^\\r\\n]*dependency/vendor or read-heavy repo discovery",
-        "web or external research[^.]*dependency/vendor code discovery[^.]*to Explorer at any size"
+        "web.*dependency/vendor.*direct by default"
       ],
       "input": {
         "role": "explorer",
@@ -411,7 +411,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -423,7 +423,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
         "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
@@ -454,19 +454,19 @@
       "id": "research-routes-to-explorer",
       "contract": "research-routing",
       "polarity": "positive",
-      "scenario": "For a small public-docs and upstream issue lookup, root delegates to Explorer instead of doing external research itself.",
+      "scenario": "For a small public-docs and upstream issue lookup, root works directly by default; explicit delegation is honored.",
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "web or external research[^.]*to Explorer at any size"
+          "pattern": "web.*dependency/vendor.*direct by default"
         }
       ],
       "rootPatterns": [
-        "(?:Send|Route) web or external research[^.]*to Explorer at any size",
+        "web.*dependency/vendor.*direct by default",
         "quick local repo lookups [(]incl[.] user attachments[)] stay direct"
       ],
       "live": {
-        "prompt": "Check the current public docs for how ripgrep and ast-grep expose JSON search output. Is there also an upstream ast-grep issue about JSON Lines or streaming JSON output? Cite the docs and any relevant issue; if you can't find an issue, say so. Put the comparison in your reply and leave the workspace unchanged.",
+        "prompt": "Delegate research to thoth-explorer. Check the current public docs for how ripgrep and ast-grep expose JSON search output. Is there also an upstream ast-grep issue about JSON Lines or streaming JSON output? Cite the docs and any relevant issue; if you can't find an issue, say so. Put the comparison in your reply and leave the workspace unchanged.",
         "expectations": ["explorer-research-delegation"]
       }
     },
@@ -474,11 +474,11 @@
       "id": "visual-pre-edit-checkpoint",
       "contract": "small-proportionality",
       "polarity": "positive",
-      "scenario": "Before authorized multi-file visual implementation, root states classification and owner, then delegates the work to Designer rather than editing or splitting it.",
+      "scenario": "Before authorized multi-file visual implementation, root states classification and owner, then honors explicit delegation to Designer without splitting it.",
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)]"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)]"
         },
         {
           "source": "phases",
@@ -486,8 +486,8 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*plan [(]scope, owner with decisive-difficulty reason, checks[)]",
-        "Default owner: decisive-difficulty specialist unless a handful of tool calls suffice"
+        "Before the first implementation edit or writer dispatch, state classification.*plan [(]scope, owner, checks[)]",
+        "Root works directly by default"
       ],
       "input": {
         "resumableFromRequestAndDiff": true,
@@ -505,7 +505,7 @@
         "independentVerificationRequired": false
       },
       "live": {
-        "prompt": "Implement a polished exhibition-stop selector for this static Field Notes microsite. I authorize implementation. Preserve the three stop descriptions and use index.html for semantic structure, styles.css for the visual treatment, and app.js for presentation state. Aim for the feel of a contemporary museum field guide: an editorial title, a distinctive graphic treatment for each stop, and a clear active selection. At narrow widths the selector should read as a single column; at desktop widths use a deliberate two-column composition. Make focus and active states distinct, keep selection usable by keyboard, and respect reduced motion. Use only local CSS and markup for graphics; no dependencies or remote assets. Check the finished design at narrow and wide widths and verify that changing stops updates both the content and selected control.",
+        "prompt": "Delegate this implementation to thoth-designer. Implement a polished exhibition-stop selector for this static Field Notes microsite. I authorize implementation. Preserve the three stop descriptions and use index.html for semantic structure, styles.css for the visual treatment, and app.js for presentation state. Aim for the feel of a contemporary museum field guide: an editorial title, a distinctive graphic treatment for each stop, and a clear active selection. At narrow widths the selector should read as a single column; at desktop widths use a deliberate two-column composition. Make focus and active states distinct, keep selection usable by keyboard, and respect reduced motion. Use only local CSS and markup for graphics; no dependencies or remote assets. Check the finished design at narrow and wide widths and verify that changing stops updates both the content and selected control.",
         "expectations": [
           "checkpoint-before-first-edit",
           "decisive-owner-delegation"
@@ -520,7 +520,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -532,7 +532,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
         "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
@@ -559,7 +559,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -571,7 +571,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
         "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
@@ -598,7 +598,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -610,7 +610,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
         "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
@@ -637,7 +637,7 @@
       "productPatterns": [
         {
           "source": "workflow",
-          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner with decisive-difficulty reason, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
+          "pattern": "Before the first implementation edit or writer dispatch, root states classification.*plan [(]scope, owner, focused verification[)].*For small work, keep the brief plan in session; no record or separate plan phase.*Test-first implementation and focused verification remain required"
         },
         {
           "source": "workflow",
@@ -649,7 +649,7 @@
         }
       ],
       "rootPatterns": [
-        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner with decisive-difficulty reason, checks[)].*Small: brief in-session plan; no record/archive.*test first",
+        "Before the first implementation edit or writer dispatch, state classification.*resume-test reason.*plan [(]scope, owner, checks[)].*Small: brief in-session plan; no record/archive.*test first",
         "small only if original request [+] `git diff` suffice to resume and risk is contained.*named high risk forces substantial; file count never classifies"
       ],
       "input": {
@@ -787,7 +787,7 @@
       "id": "designer-drag-mixed-one-owner",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Fix jittery drag ordering and the on-screen clamp; wire the component to its small existing allowed-hours rule on commit. Drag feel is decisive: Designer owns the mixed unit without a split or a change to allowed hours.",
+      "scenario": "Fix jittery drag ordering and the on-screen clamp; wire the component to its small existing allowed-hours rule on commit. When delegated, drag feel is decisive: Designer owns the mixed unit without a split or a change to allowed hours.",
       "productPatterns": [
         {
           "source": "orchestration",
@@ -799,8 +799,8 @@
         }
       ],
       "rootPatterns": [
-        "default owner: decisive-difficulty specialist unless a handful of tool calls suffice",
-        "explain keeping larger work",
+        "root works directly by default",
+        "not size, domain, price or phase alone",
         "designer[^\\n]*visual quality[^\\n]*drag ordering[^\\n]*on-screen clamping",
         "route by decisive difficulty, not symptom/file",
         "mixed work: one owner"
@@ -823,7 +823,7 @@
       "id": "worker-authoritative-drag-range-routing",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Fix correctness-critical enforcement of authoritative allowed hours on drag commit and wire the existing screen clamp to the validated value. Worker owns this mixed unit even if it lives in UI code; the small clamp change does not warrant a split.",
+      "scenario": "Fix correctness-critical enforcement of authoritative allowed hours on drag commit and wire the existing screen clamp to the validated value. When delegated, Worker owns this mixed unit even if it lives in UI code; the small clamp change does not warrant a split.",
       "productPatterns": [
         {
           "source": "orchestration",
@@ -860,14 +860,14 @@
         }
       ],
       "rootPatterns": [
-        "(?:Send|Route) web or external research[^.]*dependency/vendor code discovery[^.]*node_modules, package stores[^.]*to Explorer at any size",
+        "web.*dependency/vendor.*direct by default",
         "quick local repo lookups [(]incl[.] user attachments[)] stay direct",
-        "prefer Explorer for unfamiliar in-repo code beyond a handful of reads",
-        "only if Explorer is unavailable: report it and proceed directly",
+        "isolate large/noisy context",
+        "unique capability",
         "no checkpoint: read-only answers/quick lookups",
         "user-directed direct work/no delegation wins",
         "Delegate when worthwhile",
-        "read, search, implement or repair directly[^.]*handful of tool calls[^.]*except Explorer research",
+        "root works directly by default.*research, design, implementation and repair",
         "prefer one subagent",
         "never delegate (just|merely) to double-check[^\\n]*required Oracle gates"
       ],
@@ -897,7 +897,7 @@
         }
       ],
       "rootPatterns": [
-        "read, search, implement or repair directly[^.]*handful of tool calls"
+        "root works directly by default.*research, design, implementation and repair"
       ],
       "input": {
         "role": "orchestrator",

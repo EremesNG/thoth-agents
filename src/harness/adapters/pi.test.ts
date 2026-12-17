@@ -24,7 +24,7 @@ describe('Pi adapter', () => {
       /Root: own intent, decisions, acceptance and synthesis/i,
     );
     expect(block).toContain('Delegate when worthwhile:');
-    expect(block).toMatch(/directly[^.]*handful of tool calls/i);
+    expect(block).toMatch(/root works directly by default/i);
   });
   test.each([
     ['provider/custom-model', 'provider/custom-model'],

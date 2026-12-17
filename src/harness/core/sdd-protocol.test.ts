@@ -157,7 +157,7 @@ describe('proportional SDD phase protocols', () => {
     );
     expect(implement).toMatch(/one writer per mutable surface/i);
     expect(implement).toMatch(
-      /root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a separate writer for a distinct surface/i,
+      /root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a unique capability/i,
     );
     expect(implement).toMatch(
       /decisive difficulty: Designer for producing or judging visual quality; Worker for logic or correctness, even in UI code/i,
@@ -189,20 +189,20 @@ describe('proportional SDD phase protocols', () => {
   test('places ownership decisions before broad discovery and before implementation', () => {
     const explore = instructions('explore');
     for (const rule of [
-      /web or external research.*dependency\/vendor code discovery.*to Explorer at any size/i,
-      /only if Explorer is unavailable: report it and proceed directly/i,
+      /web.*dependency\/vendor.*direct by default/i,
+      /unique capability/i,
       /quick local repo lookups.*user attachments.*stay direct/i,
       /user-directed direct work\/no delegation wins/i,
-      /prefer Explorer for unfamiliar in-repo code beyond a handful of reads/i,
+      /isolate large\/noisy context/i,
     ])
       expect.soft(explore).toMatch(rule);
     const implement = instructions('implement');
     for (const rule of [
-      /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner with decisive-difficulty reason, focused verification/i,
+      /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner, focused verification/i,
       /read-only answers and quick lookups need no checkpoint/i,
-      /default owner: decisive-difficulty specialist unless a handful of tool calls suffice/i,
+      /root works directly by default/i,
       /user-directed direct work\/no delegation wins/i,
-      /explain keeping larger work/i,
+      /not size, domain, price or phase alone/i,
       /substantial work[^.]*record and ready decision/i,
     ])
       expect.soft(implement).toMatch(rule);
@@ -213,7 +213,7 @@ describe('proportional SDD phase protocols', () => {
       const guidance = instructions(phase);
       for (const rule of [
         /delegation multiplies cost and time/i,
-        /directly[^.]*handful of tool calls[^.]*except Explorer research/i,
+        /root works directly by default.*research, design, implementation and repair/i,
         /prefer one subagent over several/i,
         /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
       ])
@@ -243,14 +243,10 @@ describe('proportional SDD phase protocols', () => {
   test('defaults to owner repairs and preserves ledger-scoped independent re-verification', () => {
     const workflow = getSddWorkflowContract().verificationRules.join('\n');
     for (const guidance of [instructions('verify'), workflow]) {
+      expect.soft(guidance).toMatch(/root repairs directly by default/i);
       expect
         .soft(guidance)
-        .toMatch(
-          /the unit's owner repairs unless a handful of tool calls suffice/i,
-        );
-      expect
-        .soft(guidance)
-        .toMatch(/if root repairs larger work itself, explain why/i);
+        .toMatch(/delegate only under the same ownership criteria/i);
       expect.soft(guidance).toMatch(/the writer cannot approve the repair/i);
       expect(guidance).toMatch(/retry independent verification/i);
       expect(guidance).toMatch(

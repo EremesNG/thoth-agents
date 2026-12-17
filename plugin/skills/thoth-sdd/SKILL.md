@@ -23,7 +23,7 @@ The seven phases are **explore → resolve uncertainty → classify → plan →
    Otherwise the work is **substantial**. Any named high risk forces substantial;
    file count never classifies. Before the first implementation edit or writer
    dispatch, root states classification with its resume-test reason and the plan
-   (scope, owner with decisive-difficulty reason, focused verification). Small
+   (scope, owner, focused verification). Small
    work keeps a brief in-session plan, with no persistent record or separate plan
    or archive phase. Substantial work continues through its record and ready
    decision. Read-only answers and quick lookups need no checkpoint.
@@ -85,22 +85,23 @@ Implementation writers start only after authorization and never write
 `.thoth/changes/`.
 
 Root owns user intent, scope, material decisions, understanding, classification,
-and final acceptance. Root may work directly or delegate when worthwhile:
-parallel independent work, context isolation, independent judgment, or a separate
-writer for a distinct surface. Delegation multiplies cost and time: read, search,
-implement or repair directly if a handful of tool calls suffices, except Explorer
-research categories. Prefer one subagent over several. Never delegate just to
+and final acceptance. Root works directly by default: research, design, implementation and repair.
+Weigh benefits against overhead, not size, domain, price or phase alone.
+Honor explicit delegation requests within available permissions and capabilities.
+Explicit direct-work or no-delegation instructions win. In skills-only work,
+use available native agents under the same criteria.
+Keep behavior, tests and docs together. Verify visual quality when applicable.
+Concurrent writers require independent
+interfaces and disjoint edits.
+
+Root may work directly or delegate when worthwhile: parallel independent work,
+context isolation, independent judgment or a unique capability. Delegation
+multiplies cost and time. Prefer one subagent over several. Never delegate just to
 double-check your work; required Oracle gates apply. Root keeps reviewed commits.
 Preserve operator-selected model and effort, including max. Keep one writer per
 mutable surface.
 
-With the full plugin, the owner defaults to the specialist matching the decisive
-difficulty unless remaining work fits a handful of tool calls. In skills-only
-work use an appropriate native agent when worthwhile and available, or keep the
-work direct. Explicit direct-work or no-delegation instructions win. Root states
-why it keeps larger work.
-
-For implementation, locate unknown causes first, then route by decisive
+For implementation, locate unknown causes first. If delegating, route by decisive
 difficulty, not symptom or file location. Choose Designer when the hard part is
 producing or judging visual quality (UI/UX, interaction feel, motion, game feel,
 3D scenes/assets, levels, creative work in any medium). Choose Worker when it is
@@ -146,8 +147,7 @@ modality in [final-verifier](../final-verifier/SKILL.md).
 Plan review OKAY/REJECT judges the record; root repairs REJECT in the same
 record and reruns affected checks. Final verification PASS/FAIL judges the
 implementation. On a validated FAIL, root tracks remaining acceptance-linked work
-in the record or small in-session plan. The unit's owner repairs unless a
-handful of tool calls suffice. If root repairs larger work itself, explain why.
+in the record or small in-session plan. Root repairs directly by default. Delegate only under the same ownership criteria.
 The writer cannot approve the repair. Retry independent verification; see the
 [verify phase](references/phases/verify.md).
 

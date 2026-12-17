@@ -40,7 +40,7 @@ export function createOrchestratorAgent(
   const definition: AgentDefinition = {
     name: 'orchestrator',
     description:
-      'Root owns intent, decisions, acceptance and synthesis; works directly or delegates when worthwhile.',
+      'Root owns intent, decisions, acceptance and synthesis; works directly by default and delegates when worthwhile.',
     config: {
       temperature: 0.1,
       prompt,

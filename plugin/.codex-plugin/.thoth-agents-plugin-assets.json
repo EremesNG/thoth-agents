@@ -23,7 +23,7 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/explorer.md",
       "reference": "./codex-hooks/payloads/explorer.md",
-      "sha256": "sha256:fa8158b0a24e0a2bb3408e619b7075e65e95c072e5415815a37e16e18379d98e"
+      "sha256": "sha256:c697f85e6d33ec0a37a53c4f34ac226075a244acbf36d4f999216a81bcd580fc"
     },
     {
       "field": "hooks",
@@ -35,7 +35,7 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/root.md",
       "reference": "./codex-hooks/payloads/root.md",
-      "sha256": "sha256:8f05b25b92868c294eb7c8495a467b202539dde513760bee1ee05112402f9fab"
+      "sha256": "sha256:986b2f60a36375ff9679d92735a7dad6f160feee187195396982ef0088a2175a"
     },
     {
       "field": "hooks",

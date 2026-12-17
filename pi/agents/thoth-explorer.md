@@ -1,6 +1,6 @@
 ---
 name: thoth-explorer
-description: "Resolve uncertain local or external facts with distilled evidence. Use when: Web or external research and dependency/vendor code discovery at any size; read-heavy discovery of repository source, flow, ownership or behavior. Do not use when: Not for implementation, edits or quick local lookups. Escalate when: Report contradictory or insufficient evidence or mutation scope to root. Mutation: read-only; never mutate the workspace. Verification: reports inspected sources, confidence, and remaining gaps Return: compact markdown fields: conclusion, evidence, verification?, risks?, openQuestions?."
+description: "Resolve uncertain local or external facts with distilled evidence. Use when: Assigned web or external research and dependency/vendor code discovery; read-heavy discovery of repository source, flow, ownership or behavior. Do not use when: Not for implementation, edits or quick local lookups. Escalate when: Report contradictory or insufficient evidence or mutation scope to root. Mutation: read-only; never mutate the workspace. Verification: reports inspected sources, confidence, and remaining gaps Return: compact markdown fields: conclusion, evidence, verification?, risks?, openQuestions?."
 tools: "read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check"
 model: "openai-codex/gpt-6-luna"
 effort: "max"
@@ -22,7 +22,7 @@ Resolve uncertain local or external facts with distilled evidence.
 </responsibility>
 
 <routing-contract>
-- Use when: Web or external research and dependency/vendor code discovery at any size; read-heavy discovery of repository source, flow, ownership or behavior.
+- Use when: Assigned web or external research and dependency/vendor code discovery; read-heavy discovery of repository source, flow, ownership or behavior.
 - Do not use when: Not for implementation, edits or quick local lookups.
 - Escalate when: Report contradictory or insufficient evidence or mutation scope to root.
 - Verification: reports inspected sources, confidence, and remaining gaps

@@ -114,7 +114,7 @@ const ROUTING_CASES: RoutingCase[] = [
     id: 'read-explorer-external',
     expectedOwner: 'explorer',
     forbiddenOwners: ['worker'],
-    ownerTrigger: /web or external research.*at any size/i,
+    ownerTrigger: /assigned web or external research/i,
   },
   {
     id: 'read-oracle-verification',
@@ -218,7 +218,9 @@ describe('canonical agent routing', () => {
       expect(
         surface.root,
         `${routingCase.id}:${surface.harness}:workflow-owner`,
-      ).toMatch(/read, search, implement or repair directly/i);
+      ).toMatch(
+        /root works directly by default: research, design, implementation and repair/i,
+      );
       if (specialistDecision) {
         expect(surface.root).toContain(
           `${specialistDecision.selectWhen} Not: ${specialistDecision.rejectWhen}`,
@@ -306,7 +308,7 @@ describe('canonical agent routing', () => {
       decision: { kind: 'direct-retention', expected: 'orchestrator' },
     });
     for (const { harness, root } of renderRoutingSurfaces()) {
-      expect(root, harness).toMatch(/directly[^.]*handful of tool calls/i);
+      expect(root, harness).toMatch(/root works directly by default/i);
     }
   });
 

@@ -15,7 +15,7 @@ Resolve uncertain local or external facts with distilled evidence.
 </responsibility>
 
 <routing-contract>
-- Use when: Web or external research and dependency/vendor code discovery at any size; read-heavy discovery of repository source, flow, ownership or behavior.
+- Use when: Assigned web or external research and dependency/vendor code discovery; read-heavy discovery of repository source, flow, ownership or behavior.
 - Do not use when: Not for implementation, edits or quick local lookups.
 - Escalate when: Report contradictory or insufficient evidence or mutation scope to root.
 - Verification: reports inspected sources, confidence, and remaining gaps

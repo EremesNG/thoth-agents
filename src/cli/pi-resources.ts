@@ -8,13 +8,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { isNode, isSeq, parseDocument } from 'yaml';
+import { isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml';
 import { previousOpenAIPresets } from '../config/constants';
 import { RETIRED_ROLES, retiredRoleWarning } from '../config/retired-role';
 import {
   PI_SPECIALIST_ROLES,
   piSpecialistName,
 } from '../harness/pi-specialists';
+import { PI_EFFORT_VALUES } from './pi-effort';
 import {
   assertSafePiManagedPath,
   writePiManagedText,
@@ -156,6 +157,67 @@ export interface PiSpecialistSyncOptions {
   projectRoots?: readonly string[];
   /** Test-only seam for exercising replacement races before retirement. */
   beforeRetireForTest?: () => void;
+  beforeRemoveForTest?: (target: string) => void;
+}
+
+function retirePiSources(
+  sources: PiRetiredSource[],
+  changed: string[],
+  diagnostics: string[],
+  beforeRemove?: (target: string) => void,
+): void {
+  const journal: PiRetiredSource[] = [];
+  try {
+    for (const source of sources) {
+      const { path: target, bytes } = source;
+      assertSafePiManagedPath(target);
+      if (!existsSync(target) || !readFileSync(target).equals(bytes))
+        throw new Error(
+          `Managed Pi obsolete role changed before retirement and was preserved: ${target}`,
+        );
+      const backup = `${target}.bak`;
+      writeFileSync(backup, bytes, { flag: 'wx', mode: 0o600 });
+      journal.push(source);
+      changed.push(backup);
+      beforeRemove?.(target);
+      assertSafePiManagedPath(target);
+      assertSafePiManagedPath(backup);
+      if (
+        !readFileSync(target).equals(bytes) ||
+        !readFileSync(backup).equals(bytes)
+      )
+        throw new Error(`Pi obsolete role changed after backup: ${target}`);
+      rmSync(target);
+      changed.push(target);
+    }
+  } catch (error) {
+    for (const { path: target, bytes } of journal.reverse()) {
+      const backup = `${target}.bak`;
+      try {
+        assertSafePiManagedPath(target);
+        const removed = changed.indexOf(target);
+        if (removed >= 0) {
+          writeFileSync(target, bytes, { flag: 'wx', mode: 0o600 });
+          changed.splice(removed, 1);
+        }
+        assertSafePiManagedPath(backup);
+        if (
+          !readFileSync(target).equals(bytes) ||
+          !readFileSync(backup).equals(bytes)
+        )
+          throw new Error(
+            'live definition or backup changed; preserved for manual review',
+          );
+        rmSync(backup);
+        changed.splice(changed.indexOf(backup), 1);
+      } catch (rollbackError) {
+        diagnostics.push(
+          `Pi retirement rollback incomplete (${target}): ${String(rollbackError)}`,
+        );
+      }
+    }
+    throw error;
+  }
 }
 export interface PiSpecialistSyncResult {
   success: boolean;
@@ -197,6 +259,49 @@ function replaceField(
     : `${frontmatter}\n${name}: ${value}`;
 }
 
+// Normalize native YAML into the single-line fields the Pi model editor reads.
+function installedModel(node: unknown): string | undefined {
+  if (node === undefined) return undefined;
+  if (isMap(node)) {
+    const provider = node.get('provider');
+    const id = node.get('id');
+    if (
+      typeof provider === 'string' &&
+      typeof id === 'string' &&
+      provider.trim() &&
+      id.trim() &&
+      !provider.includes('/') &&
+      !/[\r\n]/.test(provider + id)
+    )
+      return JSON.stringify(`${provider.trim()}/${id.trim()}`);
+  }
+  if (isScalar(node) && typeof node.value === 'string') {
+    const model = node.value.trim();
+    const separator = model.indexOf('/');
+    if (model === 'default' || model === 'inherit') return '"inherit"';
+    if (
+      separator > 0 &&
+      model.slice(separator + 1).trim() &&
+      !/[\r\n]/.test(model)
+    )
+      return node.type === 'PLAIN' && /^[\w./-]+$/.test(model)
+        ? model
+        : JSON.stringify(model);
+  }
+  throw new Error('Cannot safely represent model as provider/id or inherit.');
+}
+
+function installedEffort(node: unknown): string | undefined {
+  if (node === undefined) return undefined;
+  if (isScalar(node) && typeof node.value === 'string') {
+    const effort = node.value.trim().toLowerCase();
+    if (effort === 'default' || effort === 'inherit') return undefined;
+    if (PI_EFFORT_VALUES.some((value) => value === effort))
+      return node.type === 'PLAIN' ? effort : JSON.stringify(effort);
+  }
+  throw new Error('Cannot safely represent effort or thinking override.');
+}
+
 function preserveOverrides(
   next: string,
   current: string,
@@ -227,8 +332,13 @@ function preserveOverrides(
   if (skills !== undefined)
     frontmatter = replaceField(frontmatter, 'skills', JSON.stringify(skills));
 
-  const oldModel = field(current, 'model');
-  const oldEffort = field(current, 'effort') ?? field(current, 'thinking');
+  const oldModel = installedModel(document.get('model', true));
+  const oldEffort = installedEffort(
+    document.get('effort', true) ??
+      document.get('thinking_level', true) ??
+      document.get('thinkingLevel', true) ??
+      document.get('thinking', true),
+  );
   const advancesLegacy = previousOpenAIPresets(role).some(
     ({ model, effort }) =>
       isSentinel(oldModel ?? '', `openai-codex/${model}`) &&
@@ -239,31 +349,20 @@ function preserveOverrides(
     'true',
   );
   if (!advancesLegacy && (oldModel || transitionalModelInherit))
-    frontmatter = replaceField(
-      frontmatter,
-      'model',
-      !oldModel || isSentinel(oldModel, 'default') ? '"inherit"' : oldModel,
-    );
+    frontmatter = replaceField(frontmatter, 'model', oldModel ?? '"inherit"');
 
   // Legacy thinking participates in pair comparison, then migrates to effort.
   // An omitted effort is inheritance, even on pre-effort owned definitions.
-  const effort = advancesLegacy
-    ? field(next, 'effort')
-    : oldEffort &&
-        !isSentinel(oldEffort, 'default') &&
-        !isSentinel(oldEffort, 'inherit')
-      ? oldEffort
-      : undefined;
+  const effort = advancesLegacy ? field(next, 'effort') : oldEffort;
   frontmatter = replaceField(frontmatter, 'effort', effort);
   frontmatter = replaceField(frontmatter, 'thinking', undefined);
   const tools = toolOverrides.tools;
-  // Preserve omitted Worker lists: native default_tools may be narrower.
-  if (tools || role === 'worker')
-    frontmatter = replaceField(
-      frontmatter,
-      'tools',
-      tools ? JSON.stringify(tools.join(', ')) : undefined,
-    );
+  // Both roles inherit native default_tools when the operator omitted tools.
+  frontmatter = replaceField(
+    frontmatter,
+    'tools',
+    tools ? JSON.stringify(tools.join(', ')) : undefined,
+  );
   if (toolOverrides.disallowedTools !== undefined)
     frontmatter = replaceField(
       frontmatter,
@@ -558,7 +657,7 @@ export function syncPiSpecialists(
           continue;
         }
         diagnostics.push(
-          `Preserved ${name} unchanged because its tool, disallowed_tools, or skills override is malformed: ${error instanceof Error ? error.message : String(error)}. Fix the frontmatter explicitly before synchronizing this role.`,
+          `Preserved ${name} unchanged because its frontmatter override is malformed: ${error instanceof Error ? error.message : String(error)}. Fix the frontmatter explicitly before synchronizing this role.`,
         );
         continue;
       }
@@ -573,22 +672,12 @@ export function syncPiSpecialists(
         changed.push(item.target);
       }
       options.beforeRetireForTest?.();
-      for (const { path: target, bytes: content } of retired) {
-        assertSafePiManagedPath(target);
-        const current = existsSync(target) ? readFileSync(target) : undefined;
-        if (!current?.equals(content))
-          throw new Error(
-            `Managed Pi obsolete role changed before retirement and was preserved: ${target}`,
-          );
-        const backup = `${target}.bak`;
-        writeFileSync(backup, content, { flag: 'wx', mode: 0o600 });
-        changed.push(backup);
-        assertSafePiManagedPath(target);
-        if (!readFileSync(target).equals(content))
-          throw new Error(`Pi obsolete role changed after backup: ${target}`);
-        rmSync(target);
-        changed.push(target);
-      }
+      retirePiSources(
+        retired,
+        changed,
+        diagnostics,
+        options.beforeRemoveForTest,
+      );
     } else {
       changed.push(
         ...prepared.map(({ target }) => target),

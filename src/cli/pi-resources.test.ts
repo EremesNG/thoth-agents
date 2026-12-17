@@ -79,9 +79,8 @@ const migratedPreMergeTools =
   'read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode';
 
 describe('Pi specialist synchronization', () => {
-  test('retires only exact shipped definitions independently, without copying their tools', () => {
-    const options = fixture();
-    const targets = ['explorer', 'designer'].map((role) => {
+  function shippedPair(options: ReturnType<typeof fixture>) {
+    return ['designer', 'explorer'].map((role) => {
       const target = join(options.piRoot, 'agents', `thoth-${role}.md`);
       const content = readFileSync(
         new URL(`./fixtures/pi-v0.21-retired-${role}.md`, import.meta.url),
@@ -90,6 +89,63 @@ describe('Pi specialist synchronization', () => {
       writeDefinition(target, content);
       return { target, content };
     });
+  }
+
+  test.each([
+    false,
+    true,
+  ])('compensates a second retirement failure without clobbering edits (race: %s)', (race) => {
+    const options = fixture();
+    const targets = shippedPair(options);
+    const [first, second] = targets;
+    const failed = syncPiSpecialists({
+      ...options,
+      beforeRemoveForTest(target: string) {
+        if (target !== second.target) return;
+        expect(existsSync(first.target)).toBe(false);
+        expect(existsSync(`${target}.bak`)).toBe(true);
+        if (race) {
+          writeFileSync(first.target, 'operator replacement');
+          writeFileSync(`${target}.bak`, 'operator backup');
+        }
+        throw new Error('second removal locked');
+      },
+    });
+    expect(failed).toMatchObject({
+      success: false,
+      error: 'second removal locked',
+    });
+    expect(readFileSync(second.target, 'utf8')).toBe(second.content);
+    if (race) {
+      expect(readFileSync(first.target, 'utf8')).toBe('operator replacement');
+      expect(readFileSync(`${second.target}.bak`, 'utf8')).toBe(
+        'operator backup',
+      );
+      expect(failed.diagnostics.join('\n')).toMatch(/rollback.*designer/i);
+      expect(failed.diagnostics.join('\n')).toMatch(/rollback.*explorer/i);
+      return;
+    }
+    for (const { target, content } of targets) {
+      expect(readFileSync(target, 'utf8')).toBe(content);
+      expect(existsSync(`${target}.bak`)).toBe(false);
+      expect(failed.changed).not.toContain(target);
+      expect(failed.changed).not.toContain(`${target}.bak`);
+    }
+    expect(syncPiSpecialists(options).success).toBe(true);
+    for (const { target, content } of targets) {
+      expect(existsSync(target)).toBe(false);
+      expect(readFileSync(`${target}.bak`, 'utf8')).toBe(content);
+    }
+    expect(syncPiSpecialists(options)).toMatchObject({
+      success: true,
+      changed: [],
+      diagnostics: [],
+    });
+  });
+
+  test('retires only exact shipped definitions independently, without copying their tools', () => {
+    const options = fixture();
+    const targets = shippedPair(options);
     const preview = syncPiSpecialists({ ...options, dryRun: true });
     for (const { target, content } of targets) {
       expect(preview.changed).toContain(target);
@@ -280,7 +336,84 @@ disallowed_tools: ["mem_recall", 'AskCodex']
     );
   });
 
-  test('checks the final grants even when no installed tool list exists', () => {
+  test.each([
+    [
+      'worker',
+      '\n  provider: private\n  id: "chosen/model"',
+      'thinking_level: high',
+    ],
+    [
+      'oracle',
+      '\n  provider: private\n  id: "chosen/model"',
+      'thinking_level: high',
+    ],
+    [
+      'oracle',
+      ' {provider: private, id: chosen/model}',
+      'thinkingLevel: HIGH # preferred\nthinking: low',
+    ],
+    [
+      'worker',
+      ' >-\n  private/chosen/model',
+      'effort: high\nthinking_level: low',
+    ],
+  ])('preserves native Pi settings and inherited tools for %s (%s, %s)', (role, model, effort) => {
+    const options = fixture();
+    vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
+    const name = `thoth-${role}`;
+    const target = join(options.piRoot, 'agents', `${name}.md`);
+    writeDefinition(
+      target,
+      `---\nname: ${name}\nmanaged-by: thoth-agents\nmodel:${model}\n${effort}\ndisallowed_tools: [bash]\n---\nOld body.\n`,
+    );
+    writeFileSync(
+      join(options.piRoot, 'subagents.json'),
+      JSON.stringify({ default_tools: ['read'] }),
+    );
+    writeFileSync(
+      join(options.packageRoot, 'pi', 'agents', `${name}.md`),
+      readFileSync(join('pi', 'agents', `${name}.md`)),
+    );
+    const load = () =>
+      loadSubagents(options.packageRoot).find((agent) => agent.name === name);
+    const settings = {
+      model: { provider: 'private', id: 'chosen/model' },
+      effort: 'high',
+      tools: ['read'],
+      disallowed_tools: ['bash'],
+    };
+    expect(load()).toMatchObject(settings);
+    expect(syncPiSpecialists(options)).toMatchObject({
+      success: true,
+      diagnostics: [],
+      changed: expect.arrayContaining([target]),
+    });
+    expect(load()).toMatchObject(settings);
+    expect(syncPiSpecialists(options)).toMatchObject({
+      success: true,
+      changed: [],
+    });
+  });
+
+  test.each([
+    'model: {provider: "", id: custom}',
+    'model: {provider: a/b, id: custom}',
+    'model: bad',
+    'thinking_level: invalid',
+    'thinking: [high]',
+  ])('fails closed on unsupported settings: %s', (setting) => {
+    const options = fixture();
+    const target = join(options.piRoot, 'agents', 'thoth-worker.md');
+    const original = `---\nname: thoth-worker\nmanaged-by: thoth-agents\n${setting}\n---\nKeep.\n`;
+    writeDefinition(target, original);
+    const result = syncPiSpecialists(options);
+    expect(result.diagnostics.join('\n')).toMatch(
+      /worker.*(?:model|effort|thinking)/i,
+    );
+    expect(readFileSync(target, 'utf8')).toBe(original);
+  });
+
+  test('keeps omitted Oracle tools inherited even when packaged replacements would be denied', () => {
     const options = fixture();
     const target = join(options.piRoot, 'agents/thoth-oracle.md');
     const original =
@@ -291,9 +424,12 @@ disallowed_tools: ["mem_recall", 'AskCodex']
       `---\nname: thoth-oracle\nmanaged-by: thoth-agents\ntools: "AskCodex, ''"\n---\n`,
     );
     const result = syncPiSpecialists(options);
-    expect(result.diagnostics.join('\n')).toMatch(/oracle.*empty/i);
-    expect(result.changed).not.toContain(target);
-    expect(readFileSync(target, 'utf8')).toBe(original);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.changed).toContain(target);
+    expect(readFileSync(target, 'utf8')).not.toMatch(/^tools:/m);
+    expect(
+      readPiToolConfig(options.piRoot, ['oracle']).roles[0].disallowedTools,
+    ).toEqual(['codex__ask']);
   });
 
   test('does not use retired grants to rescue an emptied explicit Worker list', () => {
@@ -1164,9 +1300,7 @@ Old body.
     expect(workerContent).toContain('model: custom/model');
     expect(workerContent).toContain('effort: max');
     const oracleContent = readFileSync(oracle, 'utf8');
-    expect(oracleContent).toContain(
-      'tools: "read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get"',
-    );
+    expect(oracleContent).not.toMatch(/^tools:/m);
     expect(oracleContent).not.toMatch(/^subagent_mode:/m);
     expect(syncPiSpecialists(options).changed).toEqual([]);
   });

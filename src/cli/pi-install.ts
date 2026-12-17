@@ -49,7 +49,6 @@ import { type PiPathOptions, type PiPaths, resolvePiPaths } from './pi-paths';
 import {
   hasPiSpecialistOwnership,
   isRetiredPiSpecialistFilename,
-  PI_EXPLORER_ADVANCEMENT_BLOCKED,
   PI_RETIRED_MIGRATION_PLANNED,
   RETIRED_PI_RESEARCH_NAME,
   syncPiSpecialists,
@@ -1159,8 +1158,7 @@ export function buildPiSetupPlan(input: PiSetupOptions = {}): PiSetupPlan {
       ...preview.diagnostics.filter(
         (message) =>
           message.startsWith(PI_RETIRED_MIGRATION_PLANNED) ||
-          message.startsWith(PI_RETIRED_MIGRATION_SKIPPED) ||
-          message.startsWith(PI_EXPLORER_ADVANCEMENT_BLOCKED),
+          message.startsWith(PI_RETIRED_MIGRATION_SKIPPED),
       ),
     );
   }

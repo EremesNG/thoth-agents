@@ -82,13 +82,8 @@ describe('project-scoped runtime never touches global Thoth files', () => {
 
     expect(fs.readFileSync(globalTools).equals(before)).toBe(true);
     expect(fs.readdirSync(path.dirname(globalTools))).toEqual(['tools.json']);
-    const migrated = JSON.parse(fs.readFileSync(projectTools, 'utf8'));
-    expect(migrated.roles.librarian).toBeUndefined();
-    expect(migrated.roles.explorer.overrides).toEqual([
-      { action: 'read', effect: 'allow' },
-    ]);
-    // Overlays still read global then project.
-    expect(deps.toolState.state.effective.explorer?.origin).toBe('project');
+    expect(fs.readFileSync(projectTools, 'utf8')).toBe(legacy);
+    expect(deps.toolState.state.effective.explorer).toBeUndefined();
   });
 
   const thothConfig = '{"plugins":["thoth-agents@1.2.3"]}';
@@ -124,13 +119,12 @@ describe('project-scoped runtime never touches global Thoth files', () => {
     expect(fs.readdirSync(globalDir)).toEqual([]);
   });
 
-  it('keeps migrating the global file in user scope', () => {
+  it('preserves retired settings in user scope', () => {
     const globalTools = path.join(globalDir, 'thoth', 'tools.json');
     write(globalTools, legacy);
     const deps = loadOpenCodeDependencies(ctx());
     deps.toolState.refresh();
-    const migrated = JSON.parse(fs.readFileSync(globalTools, 'utf8'));
-    expect(migrated.roles.librarian).toBeUndefined();
-    expect(migrated.roles.explorer.overrides).toHaveLength(1);
+    expect(fs.readFileSync(globalTools, 'utf8')).toBe(legacy);
+    expect(deps.toolState.state.effective.explorer).toBeUndefined();
   });
 });

@@ -748,6 +748,35 @@ function planFromSetup(
   return plan;
 }
 
+function previewSetup(
+  context: CodexOperationContext,
+  action: 'install' | 'update' | 'sync',
+): CodexSetupPlan | OperationPlan {
+  const buildSetup = context.buildCodexSetupPlan ?? buildCodexSetupPlan;
+  try {
+    return buildSetup(codexConfig(context, true));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      id: `codex-${action}-preview`,
+      harness: 'codex',
+      action,
+      title: `Blocked Codex ${action}`,
+      summary: message,
+      dryRun: true,
+      canApply: false,
+      targets: [],
+      surfaces: [],
+      items: [],
+      backup: { required: false, strategy: 'none' },
+      warnings: [
+        { message, severity: 'critical', code: 'codex-plan-build-failed' },
+      ],
+      disclaimers: codexDisclaimers(),
+    };
+  }
+}
+
 function buildCompleteCodexPlan(
   action: 'install' | 'update',
   context: CodexOperationContext,
@@ -765,8 +794,8 @@ function buildCompleteCodexPlan(
     projectRoot: context.cwd,
     commandExecutor: context.codexPluginCommandExecutor,
   });
-  const buildSetup = context.buildCodexSetupPlan ?? buildCodexSetupPlan;
-  const setupPlan = buildSetup(codexConfig(context, true));
+  const setupPlan = previewSetup(context, action);
+  if ('canApply' in setupPlan) return setupPlan;
   const plan = planFromSetup(
     `codex-${action}-preview`,
     action,
@@ -814,8 +843,8 @@ export function buildCodexUpdatePlan(
 export function buildCodexSyncPlan(
   context: CodexOperationContext = { cwd: process.cwd() },
 ): OperationPlan {
-  const buildSetup = context.buildCodexSetupPlan ?? buildCodexSetupPlan;
-  const setupPlan = buildSetup(codexConfig(context, true));
+  const setupPlan = previewSetup(context, 'sync');
+  if ('canApply' in setupPlan) return setupPlan;
   const plan = planFromSetup(
     'codex-sync-preview',
     'sync',

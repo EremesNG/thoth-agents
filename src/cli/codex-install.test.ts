@@ -1136,6 +1136,80 @@ max_concurrent_threads_per_session = 3
     }
   });
 
+  test.each([
+    '{bad',
+    '{"version":2,"models":{}}',
+    '{"version":1,"models":{},"roleDigests":{"x":"invalid"}}',
+    '{"version":1,"models":{},"priorThreadsValue":"3__"}',
+  ])('preserves corrupt or unknown Codex ownership state: %s', (text) => {
+    const dir = mkdtempSync(join(tmpdir(), 'codex-ambiguous-'));
+    try {
+      const home = join(dir, 'home');
+      mkdirSync(dirname(managedModelsPath(home)), { recursive: true });
+      writeFileSync(managedModelsPath(home), text);
+      expect(() =>
+        buildCodexSetupPlan({
+          reset: false,
+          scope: 'user',
+          projectRoot: dir,
+          homeDir: home,
+          packageRoot: PACKAGE_ROOT,
+        }),
+      ).toThrow(/managed model state/i);
+      expect(readFileSync(managedModelsPath(home), 'utf8')).toBe(text);
+      expect(existsSync(rolePath(home, 'worker'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test.each([
+    'quick',
+    'deep',
+    'librarian',
+  ])('preserves model-only ownership, explicit preferences and custom roles without transferring %s', (role) => {
+    const dir = mkdtempSync(join(tmpdir(), 'codex-retired-prefs-'));
+    try {
+      const home = join(dir, 'home');
+      const target = rolePath(home, role);
+      const key = basename(target);
+      const custom = 'my-custom.toml';
+      mkdirSync(dirname(target), { recursive: true });
+      const content = `name = "${role}"\nmodel = "operator"\n`;
+      writeFileSync(target, content);
+      const state = {
+        version: 1,
+        models: { [key]: 'old', [custom]: 'custom' },
+        configuredModels: { [key]: 'operator', [custom]: 'mine' },
+        configuredEfforts: { [key]: 'high' },
+        priorThreadsValue: '3',
+      };
+      writeFileSync(managedModelsPath(home), JSON.stringify(state));
+      const config = {
+        reset: false,
+        scope: 'user' as const,
+        projectRoot: dir,
+        homeDir: home,
+        packageRoot: PACKAGE_ROOT,
+      };
+      const result = applyCodexSetup(buildCodexSetupPlan(config));
+      expect(result.success).toBe(true);
+      expect(readFileSync(target, 'utf8')).toBe(content);
+      expect(
+        JSON.parse(readFileSync(managedModelsPath(home), 'utf8')),
+      ).toMatchObject(state);
+      expect(readFileSync(rolePath(home, 'worker'), 'utf8')).not.toContain(
+        'model = "operator"',
+      );
+      const before = readFileSync(managedModelsPath(home), 'utf8');
+      const again = applyCodexSetup(buildCodexSetupPlan(config));
+      expect(readFileSync(managedModelsPath(home), 'utf8')).toBe(before);
+      expect(again.changed).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('retires only attributable obsolete Codex roles', () => {
     const dir = mkdtempSync(join(tmpdir(), 'codex-install-'));
     try {
@@ -1152,6 +1226,11 @@ max_concurrent_threads_per_session = 3
           {
             version: 1,
             models: { 'thoth-agents-quick.toml': 'old-managed-model' },
+            roleDigests: {
+              [basename(target)]: createHash('sha256')
+                .update(readFileSync(target))
+                .digest('hex'),
+            },
           },
           null,
           2,
@@ -1178,12 +1257,17 @@ max_concurrent_threads_per_session = 3
       const home = join(dir, 'home');
       const target = rolePath(home, 'deep');
       mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, 'model = "old-managed-model"\n');
+      writeFileSync(target, 'name = "deep"\nmodel = "old-managed-model"\n');
       writeFileSync(
         managedModelsPath(home),
         JSON.stringify({
           version: 1,
           models: { 'thoth-agents-deep.toml': 'old-managed-model' },
+          roleDigests: {
+            [basename(target)]: createHash('sha256')
+              .update(readFileSync(target))
+              .digest('hex'),
+          },
         }),
       );
       const plan = buildCodexSetupPlan({
@@ -1220,12 +1304,17 @@ max_concurrent_threads_per_session = 3
       const home = join(dir, 'home');
       const target = rolePath(home, 'deep');
       mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, 'model = "old-managed-model"\n');
+      writeFileSync(target, 'name = "deep"\nmodel = "old-managed-model"\n');
       writeFileSync(
         managedModelsPath(home),
         JSON.stringify({
           version: 1,
           models: { 'thoth-agents-deep.toml': 'old-managed-model' },
+          roleDigests: {
+            [basename(target)]: createHash('sha256')
+              .update(readFileSync(target))
+              .digest('hex'),
+          },
         }),
       );
       const plan = buildCodexSetupPlan({
@@ -1258,7 +1347,7 @@ max_concurrent_threads_per_session = 3
       const home = join(dir, 'home');
       const target = rolePath(home, 'quick');
       mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, 'model = "old-managed-model"\n');
+      writeFileSync(target, 'name = "quick"\nmodel = "old-managed-model"\n');
       writeFileSync(
         managedModelsPath(home),
         JSON.stringify({
@@ -1589,20 +1678,32 @@ max_concurrent_threads_per_session = 3
     'unedited',
     'edited',
     'unowned',
+    'collision',
+    'mismatched',
+    'malformed',
+    'operator-model',
   ])('retires only the tracked unedited Codex TOML (%s)', (kind) => {
     const dir = mkdtempSync(join(tmpdir(), 'codex-retire-'));
     try {
       const home = join(dir, 'home');
       applyFreshCodexSetup(dir, home);
       const target = rolePath(home, 'librarian');
-      const original = 'name = "librarian"\nmodel = "gpt-6-luna"\n';
+      const original =
+        kind === 'malformed'
+          ? 'not valid ='
+          : kind === 'mismatched'
+            ? 'name = "my-agent"\n'
+            : 'name = "librarian"\nmodel = "gpt-6-luna"\n';
+      if (kind === 'collision')
+        writeFileSync(`${target}.bak`, 'operator backup');
       const content =
         kind === 'edited' ? `${original}# operator edit\n` : original;
       writeFileSync(target, content);
       const state = JSON.parse(readFileSync(managedModelsPath(home), 'utf8'));
       if (kind !== 'unowned') {
         const key = basename(target);
-        state.models[key] = 'gpt-6-luna';
+        state.models[key] =
+          kind === 'operator-model' ? 'original-default' : 'gpt-6-luna';
         state.roleDigests[key] = createHash('sha256')
           .update(original)
           .digest('hex');
@@ -1618,8 +1719,12 @@ max_concurrent_threads_per_session = 3
         }),
       );
       expect(result.success).toBe(true);
-      if (kind === 'unedited') expect(existsSync(target)).toBe(false);
-      else {
+      if (kind === 'unedited') {
+        expect(existsSync(target)).toBe(false);
+        expect(readFileSync(`${target}.bak`, 'utf8')).toBe(original);
+      } else {
+        if (kind === 'collision')
+          expect(readFileSync(`${target}.bak`, 'utf8')).toBe('operator backup');
         expect(readFileSync(target, 'utf8')).toBe(content);
         expect(result.diagnostics).toContainEqual(
           expect.stringMatching(/preserved.*librarian/i),

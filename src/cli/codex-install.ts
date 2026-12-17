@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  constants,
   copyFileSync,
   existsSync,
   lstatSync,
@@ -8,11 +9,9 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, parse, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { previousOpenAIPresets } from '../config/constants';
-import {
-  RETIRED_RESEARCH_ROLE,
-  RETIRED_RESEARCH_ROLE_WARNING,
-} from '../config/retired-role';
+import { RETIRED_RESEARCH_ROLE } from '../config/retired-role';
 import {
   codexAdapter,
   renderLegacyCodexAgentArtifacts,
@@ -33,8 +32,8 @@ import {
 import {
   assertSafeBackupDestination,
   type ManagedModelState,
+  parseManagedModelStateJson,
   emptyManagedModelState as sharedEmptyManagedModelState,
-  readManagedModelState as sharedReadManagedModelState,
   stableJson,
   uniqueMessages,
   writeManagedModelState,
@@ -285,7 +284,42 @@ function emptyManagedModelState(): ManagedModelState {
 }
 
 export function readManagedModelState(path: string): ManagedModelState {
-  return sharedReadManagedModelState(path, MANAGED_MODEL_STATE_VERSION);
+  if (!lstatIfPresent(path)) return emptyManagedModelState();
+  // The shared reader tolerates bad entries for display. A migration must not
+  // mistake dropped data for an empty ownership or preferences ledger.
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(
+      readFileSync(path),
+    );
+    const raw = JSON.parse(text);
+    const state = parseManagedModelStateJson(text, MANAGED_MODEL_STATE_VERSION);
+    if (
+      raw.version !== state.version ||
+      !isDeepStrictEqual(raw.models, state.models) ||
+      !isDeepStrictEqual(raw.ownedHookTrustKeys, state.ownedHookTrustKeys) ||
+      raw.priorThreadsValue !== state.priorThreadsValue ||
+      (typeof state.priorThreadsValue === 'string' &&
+        !/^\+?(?:0|[1-9](?:_?\d)*)$/.test(state.priorThreadsValue))
+    )
+      throw new Error('Invalid version, models, capacity or trust record');
+    for (const field of [
+      'configuredModels',
+      'configuredEfforts',
+      'roleDigests',
+      'roleStructureDigests',
+    ] as const) {
+      if (
+        raw[field] !== undefined &&
+        !isDeepStrictEqual(raw[field], state[field] ?? {})
+      )
+        throw new Error(`Invalid ${field}`);
+    }
+    return state;
+  } catch (cause) {
+    throw new Error(`Invalid Codex managed model state; preserved ${path}`, {
+      cause,
+    });
+  }
 }
 
 export function parseRoleTomlModel(content: string): string | undefined {
@@ -647,9 +681,21 @@ export function buildCodexSetupPlan(
   const managedModelState = readManagedModelState(targets.managedModelsPath);
   const recovery = readInstallRecovery(recoveryPath);
   const nextManagedModelState = emptyManagedModelState();
-  if (config.reset) {
-    nextManagedModelState.configuredModels = {};
-    nextManagedModelState.configuredEfforts = {};
+  // Refresh only the active roster. A reset is not consent to discard the
+  // preferences of retired or custom agents.
+  const activeKeys = new Set(
+    targets.roleAgentPaths.map(({ path }) => roleManagedModelStateKey(path)),
+  );
+  for (const field of [
+    'models',
+    'configuredModels',
+    'configuredEfforts',
+  ] as const) {
+    const inactive = Object.entries(managedModelState[field] ?? {}).filter(
+      ([key]) => !activeKeys.has(key),
+    );
+    if (inactive.length || config.reset)
+      nextManagedModelState[field] = Object.fromEntries(inactive);
   }
   nextManagedModelState.priorThreadsValue =
     managedModelState.priorThreadsValue === undefined
@@ -769,36 +815,52 @@ export function buildCodexSetupPlan(
     (role) => {
       const targetPath = resolve(agentsDir, `thoth-agents-${role}.toml`);
       assertSafeCodexRolePath(targetPath, agentsDir);
-      if (!lstatIfPresent(targetPath)) return [];
       const key = roleManagedModelStateKey(targetPath);
-      const expectedDigest =
-        role === RETIRED_RESEARCH_ROLE
-          ? fingerprint(readFileSync(targetPath))
-          : undefined;
-      if (expectedDigest !== undefined) {
-        // The full last-written digest, not the looser structure digest, protects model/effort edits too.
-        if (managedModelState.roleDigests?.[key] !== expectedDigest) {
-          ownershipDiagnostics.push(
-            `Preserved edited or unattributed retired Codex role: ${targetPath}. ${RETIRED_RESEARCH_ROLE_WARNING} Review or remove the preserved file manually.`,
-          );
-          return [];
-        }
-        delete nextManagedModelState.roleDigests?.[key];
-        delete nextManagedModelState.roleStructureDigests?.[key];
-      } else if (!(key in managedModelState.models))
-        throw new Error(
-          `Obsolete Codex role lacks thoth-agents ownership state and was preserved: ${targetPath}. Remove it explicitly before retrying.`,
+      const configured =
+        managedModelState.configuredModels?.[key] !== undefined ||
+        managedModelState.configuredEfforts?.[key] !== undefined;
+      if (configured)
+        ownershipDiagnostics.push(
+          `Preserved preferences for retired Codex role ${role} (${targetPath}); no settings transferred.`,
         );
+      if (!lstatIfPresent(targetPath)) return [];
+      const bytes = readFileSync(targetPath);
+      const expectedDigest = fingerprint(bytes);
+      let matchesLedger = false;
+      try {
+        const parsed = parseCodexToml(
+          new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+        );
+        matchesLedger =
+          parsed.name === role &&
+          parsed.model === managedModelState.models[key] &&
+          typeof parsed.model === 'string';
+      } catch {
+        // Malformed or ambiguous TOML is not eligible for retirement.
+      }
+      // Neither a model record nor a structure digest proves unchanged bytes.
+      if (
+        configured ||
+        !matchesLedger ||
+        lstatIfPresent(`${targetPath}.bak`) ||
+        managedModelState.roleDigests?.[key] !== expectedDigest
+      ) {
+        ownershipDiagnostics.push(
+          `Preserved retired Codex role (edited, unattributed or backup collision): ${targetPath}. Review or remove the preserved file manually.`,
+        );
+        return [];
+      }
+      delete nextManagedModelState.models[key];
+      delete nextManagedModelState.roleDigests?.[key];
+      delete nextManagedModelState.roleStructureDigests?.[key];
       const item: CodexSetupPlanItem = {
         kind: 'role-subagent-toml',
         action: 'retire-obsolete-role-toml',
         targetPath,
-        description: `Retire attributable obsolete Codex role ${role}.`,
-        requiresBackup: false,
+        description: `Back up unchanged Codex role ${role} to ${targetPath}.bak before retirement.`,
+        requiresBackup: true,
       };
-      return [
-        expectedDigest ? { ...item, expectedDigest } : addApplyGuard(item),
-      ];
+      return [{ ...item, expectedDigest }];
     },
   );
   const items: CodexSetupPlanItem[] = [
@@ -955,9 +1017,26 @@ export function applyCodexSetup(plan: CodexSetupPlan): CodexApplyResult {
       }
     }
 
+    // A stable rerun needs neither a new recovery journal nor a state
+    // rewrite merely to reorder JSON keys. Never skip interrupted recovery.
+    const unchangedRoles = plan.items.every((item) => {
+      if (item.action === 'write-install-recovery') return item.expectedAbsent;
+      if (item.action === 'retire-obsolete-role-toml') return false;
+      return (
+        item.action !== 'write-role-toml' ||
+        item.content === item.expectedContent
+      );
+    });
+    const unchangedState =
+      unchangedRoles &&
+      stateItem.expectedContent !== undefined &&
+      isDeepStrictEqual(readManagedModelState(stateItem.targetPath), nextState);
     for (const item of plan.items) {
       if (
         item.action === 'diagnose-only' ||
+        (unchangedState &&
+          (item.action === 'write-install-recovery' ||
+            item.action === 'write-managed-model-state')) ||
         item.action === 'preserve-role-toml'
       )
         continue;
@@ -995,6 +1074,11 @@ export function applyCodexSetup(plan: CodexSetupPlan): CodexApplyResult {
         assertSafeCodexRolePath(stateItem.targetPath, agentsDir);
         assertApplyGuard(stateItem);
         if (existsSync(item.targetPath)) {
+          const backup = `${item.targetPath}.bak`;
+          copyFileSync(item.targetPath, backup, constants.COPYFILE_EXCL);
+          assertSafeCodexRolePath(item.targetPath, agentsDir);
+          assertApplyGuard(item);
+          assertApplyGuard(stateItem);
           rmSync(item.targetPath);
           changed.push(item.targetPath);
         }

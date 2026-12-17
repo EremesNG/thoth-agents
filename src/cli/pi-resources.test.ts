@@ -14,11 +14,15 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { loadSubagents } from '../../pi-packages/pi-subagents/src/config';
 import { resolveEffectiveToolSelection } from '../../pi-packages/pi-subagents/src/tool-patterns';
+import {
+  readToolsConfig,
+  saveProjectToolsConfig,
+} from '../../pi-packages/pi-subagents/src/tools-panel/config';
 import { piAdapter } from '../harness/adapters/pi';
 import { mergePiSubagentsConfig } from './pi-install';
 import { readPiModelConfig, savePiModelConfig } from './pi-model-config';
 import { PI_SPECIALIST_NAMES, syncPiSpecialists } from './pi-resources';
-import { migratePiProjectLibrarianTools } from './pi-retired-tools';
+
 import { readPiToolConfig, savePiToolConfig } from './pi-tool-config';
 
 const roots: string[] = [];
@@ -365,7 +369,7 @@ Explorer.
       librarianDefinition('tools: [mem_recall]\n'),
     );
     expect(syncPiSpecialists(options).diagnostics).toEqual([
-      expect.stringContaining('added tools: none;'),
+      expect.stringContaining('librarian'),
     ]);
     expect(
       readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
@@ -509,348 +513,46 @@ Keep this exact file on conflict.
   });
 
   test.each([
-    {
-      deny: '',
-      grants:
-        'mcp__context7__query_docs, custom_tool, mcp__context7__resolve_library_id',
-      expected: ['read', 'mcp__context7', 'custom_tool'],
-    },
-    {
-      deny: 'mcp__context7__query_docs',
-      grants: 'mcp__context7__query_docs, custom_tool',
-      expected: ['read', 'custom_tool'],
-    },
-    {
-      deny: 'mcp__context7__query_docs',
-      grants: 'mcp__context7__resolve_library_id, custom_tool',
-    },
-    { deny: 'mcp__context7', grants: 'mcp__context7__query_docs, custom_tool' },
-    {
-      deny: 'mcp__context7__resolve_library_id',
-      grants: 'mcp__context7, custom_tool',
-    },
-  ])('migrates retired Context7 grants $grants subject to Explorer denial $deny', ({
-    deny,
-    grants,
-    expected,
-  }) => {
+    'agents',
+    'subagents',
+  ])('keeps edited %s and numbered backups inert across sync and editor save', (dir) => {
     const options = fixture();
     const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
-    const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
-    const original = `---
-name: thoth-explorer
-managed-by: thoth-agents
-tools: "read"
-disallowed_tools: "${deny}"
----
-Keep this exact file on conflict.
-`;
-    const retired = librarianDefinition(`tools: "${grants}"\n`);
-    writeDefinition(explorer, original);
-    writeDefinition(librarian, retired);
-
+    const live = join(options.piRoot, dir, 'thoth-librarian.md');
+    syncPiSpecialists(options);
+    const retired = librarianDefinition(
+      'tools: private_docs\ndisallowed_tools: read\nmodel: private/model\n',
+    );
+    writeDefinition(
+      explorer,
+      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\nmodel: keep/model\ntools: read\n---\n',
+    );
+    writeDefinition(live, retired);
+    writeDefinition(`${live}.bak`, shippedLibrarian());
+    writeDefinition(`${live}.bak.2`, librarianDefinition('tools: secret\n'));
     const result = syncPiSpecialists(options);
     expect(result.success).toBe(true);
-    if (expected) {
-      expect(
-        readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
-      ).toEqual(expected);
-      if (deny)
-        expect(result.diagnostics.join('\n')).toContain(
-          `blocked grants: ${deny};`,
-        );
-    } else {
-      expect(result.changed).not.toContain(explorer);
-      expect(readFileSync(explorer, 'utf8')).toBe(original);
-      expect(readFileSync(librarian, 'utf8')).toBe(retired);
-      expect(result.diagnostics).toContainEqual(
-        expect.stringContaining(`${deny} is explicitly denied`),
-      );
-    }
-    expect(syncPiSpecialists(options).changed).toEqual([]);
-    if (!expected) {
-      writeDefinition(explorer, original.replace(`"${deny}"`, '""'));
-      expect(syncPiSpecialists(options).success).toBe(true);
-      expect(
-        readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
-      ).toEqual(['read', 'mcp__context7', 'custom_tool']);
-      expect(existsSync(librarian)).toBe(false);
-    }
-  });
-
-  test('records live, backup and numbered sources once before retirement', () => {
-    const options = fixture();
-    vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
-    const target = join(options.piRoot, 'agents/thoth-librarian.md');
-    const backup = join(options.piRoot, 'subagents/thoth-librarian.md.bak');
-    const numbered = `${backup}.2`;
-    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
-    const live = librarianDefinition('tools: "read, powershell, powershell"\n');
-    const saved = librarianDefinition('tools: "powershell, extra_tool"\n');
-    writeDefinition(target, live);
-    writeDefinition(backup, saved);
-    writeDefinition(numbered, librarianDefinition('tools: "third_tool"\n'));
-    expect(
-      syncPiSpecialists({
-        ...options,
-        beforeRetireForTest: () => {
-          throw new Error('interrupted');
-        },
-      }),
-    ).toMatchObject({ success: false, error: 'interrupted' });
-    expect(readFileSync(target, 'utf8')).toBe(live);
-    const getTools = () =>
-      loadSubagents(options.packageRoot).find(
-        ({ name }) => name === 'thoth-explorer',
-      )?.tools;
-    expect(getTools()?.slice(-3)).toEqual([
-      'powershell',
-      'extra_tool',
-      'third_tool',
-    ]);
-    writeFileSync(
-      explorer,
-      readFileSync(explorer, 'utf8').replace('powershell, ', ''),
-    );
-    expect(syncPiSpecialists(options).success).toBe(true);
-    expect(getTools()).not.toContain('powershell');
-    expect(readFileSync(`${target}.bak`, 'utf8')).toBe(live);
-    expect(readFileSync(backup, 'utf8')).toBe(saved);
-    writeFileSync(
-      explorer,
-      readFileSync(explorer, 'utf8').replace('extra_tool, ', ''),
-    );
-    expect(syncPiSpecialists(options).changed).toEqual([]);
-    expect(getTools()).not.toContain('extra_tool');
-  });
-
-  test('merges shipped and custom librarian grants into a customized Explorer in source order', () => {
-    const options = fixture();
-    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
-    const backup = join(options.piRoot, 'agents/thoth-librarian.md.bak');
-    writeDefinition(
-      explorer,
-      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: "grep, read"\n---\n',
-    );
-    writeDefinition(
-      backup,
-      librarianDefinition(
-        'tools: "read, web_search, mcp__codegraph, web_search"\n',
-      ),
-    );
-
-    expect(syncPiSpecialists(options).diagnostics).toEqual([
-      expect.stringContaining('added tools: web_search, mcp__codegraph;'),
-    ]);
-    expect(
-      readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
-    ).toEqual(['grep', 'read', 'web_search', 'mcp__codegraph']);
-  });
-
-  test('records an owned backup even when its bytes match the shipped Librarian', () => {
-    const options = fixture();
-    const backup = join(options.piRoot, 'agents/thoth-librarian.md.bak');
-    const shipped = shippedLibrarian();
-    writeDefinition(backup, shipped);
-    expect(syncPiSpecialists(options).diagnostics).toEqual([
-      expect.stringContaining(`(${backup}): added tools: none;`),
-    ]);
-    expect(readFileSync(backup, 'utf8')).toBe(shipped);
-    expect(syncPiSpecialists(options)).toMatchObject({
-      changed: [],
-      diagnostics: [],
-    });
-  });
-
-  test('reports Explorer disallowed tools rather than applying the retired grant', () => {
-    const options = fixture();
-    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
-    const source = join(options.piRoot, 'agents/thoth-librarian.md.bak');
-    writeDefinition(
-      explorer,
-      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\ndisallowed_tools: "blocked_tool, web_search, thoth_mem__mem_recall"\n---\n',
-    );
-    writeDefinition(
-      source,
-      librarianDefinition(
-        'tools: "blocked_tool, web_search, new_tool, mem_recall"\ndisallowed_tools: bash\n',
-      ),
-    );
-    expect(syncPiSpecialists(options).diagnostics).toEqual([
-      expect.stringMatching(
-        /added tools: new_tool; blocked grants: blocked_tool, web_search, thoth_mem__mem_recall; unmigrated restrictions: bash/,
-      ),
-    ]);
+    expect(readFileSync(live, 'utf8')).toBe(retired);
+    expect(readFileSync(`${live}.bak`, 'utf8')).toBe(shippedLibrarian());
+    expect(result.diagnostics.join(' ')).toContain(`${live}.bak.2`);
     expect(
       readPiToolConfig(options.piRoot, ['explorer']).roles[0],
-    ).toMatchObject({
-      tools: ['read', 'new_tool'],
-      disallowedTools: ['blocked_tool', 'web_search', 'thoth_mem__mem_recall'],
-    });
-  });
-
-  test.each([
-    false,
-    true,
-  ])('defers migration behind a native global Explorer shadow (owned: %s)', (owned) => {
-    const options = fixture();
-    vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
-    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
-    const shadow = join(options.piRoot, 'subagents/thoth-explorer.md');
-    const source = join(options.piRoot, 'agents/thoth-librarian.md');
-    const canonical =
-      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\ndisallowed_tools: canonical_denial\n---\n';
-    const shadowContent = `---\nname: thoth-explorer\n${owned ? 'managed-by: thoth-agents\n' : ''}tools: read\ndisallowed_tools: private_search\n---\n`;
-    const live = librarianDefinition(
-      'tools: "private_search, canonical_denial"\n',
+    ).toMatchObject({ tools: ['read'] });
+    expect(readFileSync(explorer, 'utf8')).toContain('model: keep/model');
+    expect(readFileSync(explorer, 'utf8')).not.toMatch(
+      /private|secret|disallowed_tools|librarian/,
     );
-    writeDefinition(explorer, canonical);
-    writeDefinition(shadow, shadowContent);
-    writeDefinition(source, live);
-    const effectiveExplorer = () =>
-      loadSubagents(options.packageRoot).find(
-        ({ name }) => name === 'thoth-explorer',
-      );
-    expect(effectiveExplorer()).toMatchObject({
-      disallowed_tools: ['private_search'],
-    });
-
-    for (const dryRun of [true, false]) {
-      const result = syncPiSpecialists({ ...options, dryRun });
-      expect(result).toMatchObject({
-        success: true,
-        diagnostics: [
-          expect.stringMatching(
-            /Skipped retired Pi librarian tool migration.*shadows/i,
-          ),
-        ],
-      });
-      expect(result.diagnostics[0]).toContain(shadow);
-      expect(readFileSync(explorer, 'utf8')).not.toMatch(
-        /private_search|thoth-librarian-tool-migrations/,
-      );
-      expect(readFileSync(shadow, 'utf8')).toBe(shadowContent);
-      expect(readFileSync(source, 'utf8')).toBe(live);
-    }
-
-    rmSync(shadow);
-    expect(syncPiSpecialists(options).diagnostics).toEqual([
-      expect.stringContaining(
-        'added tools: private_search; blocked grants: canonical_denial;',
-      ),
-    ]);
-    expect(effectiveExplorer()).toMatchObject({
-      tools: ['read', 'private_search'],
-    });
-    expect(readFileSync(explorer, 'utf8')).toContain(
-      'thoth-librarian-tool-migrations:',
-    );
-    expect(readFileSync(`${source}.bak`, 'utf8')).toBe(live);
-    expect(existsSync(source)).toBe(false);
-  });
-
-  test.each([
-    false,
-    true,
-  ])('merges the unedited librarian before removal (default Explorer: %s)', (defaults) => {
-    const options = fixture();
-    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
-    const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
-    const shipped = shippedLibrarian();
-    if (!defaults)
-      writeDefinition(
-        explorer,
-        '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: "grep, read"\n---\n',
-      );
-    writeDefinition(librarian, shipped);
-
-    const result = syncPiSpecialists({
-      ...options,
-      beforeRetireForTest: () => {
-        expect(existsSync(librarian)).toBe(true);
-        expect(readFileSync(explorer, 'utf8')).toContain(markerFor(shipped));
-        expect(
-          readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
-        ).toContain('web_search');
-      },
-    });
-    const additions = defaults
-      ? 'none'
-      : 'bash, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check';
-    if (!defaults)
-      expect(
-        readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
-      ).toEqual(['grep', 'read', ...additions.split(', ')]);
-    expect(result).toMatchObject({
-      success: true,
-      diagnostics: [expect.stringContaining(`added tools: ${additions};`)],
-    });
-    expect(existsSync(librarian)).toBe(false);
-    expect(existsSync(`${librarian}.bak`)).toBe(false);
-  });
-
-  test.each([
-    false,
-    true,
-  ])('keeps the unedited librarian live while the global Explorer is shadowed (owned shadow: %s)', (owned) => {
-    const options = fixture();
-    const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
-    const shadow = join(options.piRoot, 'subagents/thoth-explorer.md');
-    const librarian = join(options.piRoot, 'agents/thoth-librarian.md');
-    const shipped = shippedLibrarian();
-    writeDefinition(
-      explorer,
-      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\n---\n',
-    );
-    const shadowContent = `---\nname: thoth-explorer\n${owned ? 'managed-by: thoth-agents\n' : ''}tools: read\n---\n`;
-    writeDefinition(shadow, shadowContent);
-    writeDefinition(librarian, shipped);
-
-    const deferred = syncPiSpecialists(options);
-    expect(deferred).toMatchObject({
-      success: true,
-      diagnostics: [expect.stringContaining(`${shadow} shadows`)],
-    });
-    expect(readFileSync(librarian, 'utf8')).toBe(shipped);
-    expect(readFileSync(shadow, 'utf8')).toBe(shadowContent);
-    expect(readFileSync(explorer, 'utf8')).not.toContain(migrationMarker);
-
-    rmSync(shadow);
-    expect(syncPiSpecialists(options).success).toBe(true);
-    expect(readFileSync(explorer, 'utf8')).toContain(markerFor(shipped));
+    expect(
+      savePiToolConfig(readPiToolConfig(options.piRoot, ['explorer']), [
+        { role: 'explorer', tools: ['grep'] },
+      ]).success,
+    ).toBe(true);
+    syncPiSpecialists(options);
     expect(
       readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
-    ).toContain('web_search');
-    expect(existsSync(librarian)).toBe(false);
-    expect(existsSync(`${librarian}.bak`)).toBe(false);
+    ).toEqual(['grep']);
+    expect(syncPiSpecialists(options).changed).toEqual([]);
   });
-
-  test('reports project overlay grants against the native global Explorer winner', () => {
-    const { packageRoot: cwd, piRoot } = fixture();
-    vi.stubEnv('PI_CODING_AGENT_DIR', piRoot);
-    const explorer = (kind: 'agents' | 'subagents', denial: string) =>
-      writeDefinition(
-        join(piRoot, kind, 'thoth-explorer.md'),
-        `---\nname: thoth-explorer\nmanaged-by: thoth-agents\ndisallowed_tools: ${denial}\n---\n`,
-      );
-    explorer('agents', 'canonical_denial');
-    explorer('subagents', 'private_search');
-    const overlay = join(cwd, '.pi/subagents.json');
-    writeDefinition(
-      overlay,
-      '{"agents":{"librarian":{"tools":{"add":["private_search","canonical_denial"]}}}}',
-    );
-    expect(migratePiProjectLibrarianTools({ cwd, piRoot })).toContain(
-      'added tools: canonical_denial; blocked grants: private_search;',
-    );
-    expect(
-      loadSubagents(cwd).find(({ name }) => name === 'thoth-explorer'),
-    ).toMatchObject({
-      disallowed_tools: ['private_search'],
-      toolOverlay: { add: ['canonical_denial'] },
-    });
-  });
-
   test.each([
     ['unowned', '---\nname: thoth-explorer\n---\n'],
     [
@@ -897,54 +599,39 @@ Keep this exact file on conflict.
     expect(readFileSync(backup, 'utf8')).toBe('not owned');
   });
 
-  test('does not overwrite a concurrent project overlay edit during migration', () => {
-    const { piRoot, packageRoot: cwd } = fixture();
-    const overlay = join(cwd, '.pi', 'subagents.json');
-    const retired = '{"agents":{"librarian":{"tools":{"add":["powershell"]}}}}';
-    const concurrent = retired.replace('"agents"', '"timeout_ms":42,"agents"');
-    writeDefinition(overlay, retired);
-    const diagnostic = migratePiProjectLibrarianTools({
-      cwd,
-      piRoot,
-      beforeReplaceForTest: () => writeFileSync(overlay, concurrent),
-    });
-    expect(diagnostic).toMatch(/changed since preflight/);
-    expect(readFileSync(overlay, 'utf8')).toBe(concurrent);
-  });
-
-  test.each([
-    '9007199254740993',
-    '1e400',
-    '1e-400',
-    '0.1234567890123456789',
-  ])('leaves a project overlay with lossy numeric literal %s untouched', (number) => {
-    const { piRoot, packageRoot: cwd } = fixture();
+  test('native project tool editor preserves both retired aliases without replaying them on sync', () => {
+    const options = fixture();
+    vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
+    const cwd = options.packageRoot;
     const overlay = join(cwd, '.pi/subagents.json');
-    const before = `{"unrelated":{"nested":[${number}]},"agents":{"librarian":{"tools":{"add":["powershell"]}}}}`;
-    writeDefinition(overlay, before);
-    expect(migratePiProjectLibrarianTools({ cwd, piRoot })).toMatch(
-      /Skipped retired Pi librarian tool migration.*cannot round-trip/i,
-    );
-    expect(readFileSync(overlay, 'utf8')).toBe(before);
-  });
-
-  test('rewrites an overlay containing equivalent numeric formats and number-like strings', () => {
-    const { piRoot, packageRoot: cwd } = fixture();
-    const overlay = join(cwd, '.pi/subagents.json');
+    const retired = {
+      model: 'private/model',
+      tools: { add: ['private_docs'], remove: ['read'] },
+    };
     writeDefinition(
       overlay,
-      String.raw`{"unrelated":[1.23e2,1.200,1.0e-3,"9007199254740993","\"1e400\""],"agents":{"librarian":{"tools":{"add":["powershell"]}}}}`,
+      JSON.stringify({
+        agents: { librarian: retired, 'thoth-librarian': retired },
+      }),
     );
-    expect(migratePiProjectLibrarianTools({ cwd, piRoot })).toContain(
-      'added tools: powershell;',
-    );
-    expect(JSON.parse(readFileSync(overlay, 'utf8')).unrelated).toEqual([
-      123,
-      1.2,
-      0.001,
-      '9007199254740993',
-      '"1e400"',
+    const scoped = { ...options, projectRoots: [join(cwd, '.pi/agents')] };
+    syncPiSpecialists(scoped);
+    const result = saveProjectToolsConfig(readToolsConfig(cwd), [
+      {
+        role: 'thoth-worker',
+        tools: [],
+        overlay: { add: ['project_only'], remove: ['bash'] },
+      },
     ]);
+    expect(result.success, result.error).toBe(true);
+    const before = readFileSync(overlay, 'utf8');
+    expect(JSON.parse(before).agents).toEqual({
+      librarian: retired,
+      'thoth-librarian': retired,
+      'thoth-worker': { tools: { add: ['project_only'], remove: ['bash'] } },
+    });
+    expect(syncPiSpecialists(scoped).diagnostics.join(' ')).toContain(overlay);
+    expect(readFileSync(overlay, 'utf8')).toBe(before);
   });
 
   test('reports the ignored retired project overlay without rewriting it', () => {
@@ -1003,47 +690,19 @@ Keep this exact file on conflict.
     }
     if (kind === 'unedited') expect(existsSync(target)).toBe(false);
     else expect(readFileSync(target, 'utf8')).toBe(content);
-    expect(existsSync(`${target}.bak`)).toBe(false);
-  });
-
-  test.each([
-    ['agents', false],
-    ['agents', true],
-    ['subagents', false],
-    ['subagents', true],
-  ] as const)('retires a discoverable edited librarian from %s without losing bytes (backup collision: %s)', (dir, collision) => {
-    const options = fixture();
-    vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
-    const agentsDir = join(options.piRoot, dir);
-    const target = join(agentsDir, 'thoth-librarian.md');
-    const backup = `${target}.bak`;
-    const content = Buffer.from(
-      '---\r\nname: thoth-librarian\r\nmanaged-by: thoth-agents\r\n---\r\nOperator edit: café\r\n',
-    );
-    mkdirSync(agentsDir, { recursive: true });
-    writeFileSync(target, content);
-    if (collision) writeFileSync(backup, 'earlier backup');
-    const discover = () =>
-      loadSubagents(options.packageRoot).map(({ name }) => name);
-    expect(discover()).toEqual(['thoth-librarian']);
-
-    const result = syncPiSpecialists(options);
-
-    const savedPath = collision ? `${backup}.1` : backup;
-    expect(result.success).toBe(true);
-    expect(discover()).toEqual([...PI_SPECIALIST_NAMES].sort());
-    expect(existsSync(target)).toBe(false);
-    expect(readFileSync(savedPath)).toEqual(content);
-    expect(result.diagnostics).toContainEqual(
-      expect.stringContaining(savedPath),
-    );
-    if (collision) expect(readFileSync(backup, 'utf8')).toBe('earlier backup');
+    if (kind === 'unedited') {
+      expect(readFileSync(`${target}.bak`, 'utf8')).toBe(shipped);
+      expect(syncPiSpecialists(options)).toMatchObject({
+        changed: [],
+        diagnostics: [],
+      });
+    } else expect(existsSync(`${target}.bak`)).toBe(false);
   });
 
   test.each([
     'read, bash, grep, find, ls, mem_recall, mem_get, codemode',
     'read, grep',
-  ])('updates prior shipped Explorer tools but preserves explicit changes (%s)', (tools) => {
+  ])('never expands an explicit Explorer list even when it matches a legacy default (%s)', (tools) => {
     const options = fixture();
     const asset = piAdapter
       .render({ projectRoot: process.cwd() })
@@ -1060,7 +719,7 @@ Keep this exact file on conflict.
     const installed = readFileSync(target, 'utf8');
     if (tools === 'read, grep')
       expect(installed).toContain(`tools: "${tools}"`);
-    else expect(installed.match(/^tools:.*$/m)?.[0]).toContain('web_search');
+    else expect(installed).toContain(`tools: "${migratedPreMergeTools}"`);
   });
 
   test('does not restore bundled tools after a recorded migration and operator removal', () => {
@@ -1075,30 +734,27 @@ Keep this exact file on conflict.
       join(options.packageRoot, 'pi/agents/thoth-explorer.md'),
       bundled,
     );
-    const retired = librarianDefinition(
-      'tools: "web_search, mcp__codegraph"\n',
-    );
+    syncPiSpecialists(options);
+    const retired = librarianDefinition('tools: private_docs\n');
     writeDefinition(backup, retired);
-    expect(syncPiSpecialists(options).success).toBe(true);
-    const migrated = readFileSync(explorer, 'utf8');
-    expect(migrated).toContain(markerFor(retired));
-    expect(migrated).toContain('mcp__codegraph');
     writeDefinition(
       explorer,
-      migrated.replace(/^tools:.*$/m, `tools: "${preMergeExplorerTools}"`),
+      bundled.replace(
+        /^tools:.*$/m,
+        `tools: "${preMergeExplorerTools}"\n${markerFor(retired)}`,
+      ),
     );
-
     expect(syncPiSpecialists(options)).toMatchObject({
       success: true,
       changed: [explorer],
-      diagnostics: [],
+      diagnostics: [expect.stringContaining(backup)],
     });
     expect(
       readPiToolConfig(options.piRoot, ['explorer']).roles[0]?.tools,
     ).toEqual(migratedPreMergeTools.split(', '));
   });
 
-  test('does not add denied bundled tools when advancing an unmarked Explorer', () => {
+  test('does not add bundled tools to an unmarked Explorer', () => {
     const options = fixture();
     const explorer = join(options.piRoot, 'agents/thoth-explorer.md');
     const bundled = readFileSync(
@@ -1120,19 +776,12 @@ Keep this exact file on conflict.
     const result = syncPiSpecialists(options);
     expect(result).toMatchObject({
       success: true,
-      diagnostics: [expect.stringContaining('blocked grants: web_search')],
+      diagnostics: [],
     });
     expect(
       readPiToolConfig(options.piRoot, ['explorer']).roles[0],
     ).toMatchObject({
-      tools: [
-        ...migratedPreMergeTools.split(', '),
-        'mcp__context7',
-        'mcp',
-        'fetch_content',
-        'get_search_content',
-        'source_check',
-      ],
+      tools: migratedPreMergeTools.split(', '),
       disallowedTools: ['web_search'],
     });
   });
@@ -1162,15 +811,23 @@ Keep this exact file on conflict.
 
     const result = syncPiSpecialists(options);
     expect(result.success).toBe(true);
-    expect(result.diagnostics).toContainEqual(
-      expect.stringContaining('mcp__context7__query_docs is explicitly denied'),
-    );
+    if (!installedTools)
+      expect(result.diagnostics).toContainEqual(
+        expect.stringContaining(
+          'mcp__context7__query_docs is explicitly denied',
+        ),
+      );
     expect(result.changed.includes(explorer)).toBe(Boolean(installedTools));
-    expect(result.changed).not.toContain(librarian);
-    expect(readFileSync(explorer, 'utf8')).toBe(
-      original.replace(preMergeExplorerTools, migratedPreMergeTools),
-    );
-    expect(readFileSync(librarian, 'utf8')).toBe(retired);
+    expect(result.changed.includes(librarian)).toBe(Boolean(installedTools));
+    if (installedTools)
+      expect(
+        readPiToolConfig(options.piRoot, ['explorer']).roles[0],
+      ).toMatchObject({
+        tools: migratedPreMergeTools.split(', '),
+        disallowedTools: ['mcp__context7__query_docs'],
+      });
+    else expect(readFileSync(explorer, 'utf8')).toBe(original);
+    if (!installedTools) expect(readFileSync(librarian, 'utf8')).toBe(retired);
   });
 
   test('recommends project tool overlays when project definitions may shadow globals', () => {
@@ -1831,7 +1488,23 @@ Keep this exact file.
     expect(transitioned).not.toContain('thoth-model-inherit');
     expect(transitioned).not.toContain('thoth-thinking-inherit');
   });
-  test('retires attributable obsolete roles and is idempotent', () => {
+  test.each([
+    'agents/thoth-librarian.md.bak',
+    'subagents/thoth-librarian.md',
+  ])('preserves ambiguous retired sources when %s already exists', (other) => {
+    const options = fixture();
+    const target = join(options.piRoot, 'agents/thoth-librarian.md');
+    const collision = join(options.piRoot, other);
+    writeDefinition(target, shippedLibrarian());
+    writeDefinition(collision, librarianDefinition('tools: custom_docs\n'));
+    const result = syncPiSpecialists(options);
+    expect(result.diagnostics.join(' ')).toContain(target);
+    expect(readFileSync(target, 'utf8')).toBe(shippedLibrarian());
+    expect(readFileSync(collision, 'utf8')).toContain('custom_docs');
+    expect(syncPiSpecialists(options).changed).toEqual([]);
+  });
+
+  test('preserves obsolete roles with only marker ownership', () => {
     const options = fixture();
     const agents = join(options.piRoot, 'agents');
     mkdirSync(agents, { recursive: true });
@@ -1848,10 +1521,13 @@ Keep this exact file.
 
     expect(syncPiSpecialists(options)).toMatchObject({
       success: true,
-      changed: expect.arrayContaining([quick, deep]),
+      diagnostics: expect.arrayContaining([
+        expect.stringContaining(quick),
+        expect.stringContaining(deep),
+      ]),
     });
-    expect(existsSync(quick)).toBe(false);
-    expect(existsSync(deep)).toBe(false);
+    expect(existsSync(quick)).toBe(true);
+    expect(existsSync(deep)).toBe(true);
     expect(syncPiSpecialists(options)).toMatchObject({
       success: true,
       changed: [],
@@ -1862,11 +1538,8 @@ Keep this exact file.
     const options = fixture();
     const agents = join(options.piRoot, 'agents');
     mkdirSync(agents, { recursive: true });
-    const obsolete = join(agents, 'thoth-deep.md');
-    writeFileSync(
-      obsolete,
-      '---\nname: thoth-deep\nmanaged-by: thoth-agents\n---\nold\n',
-    );
+    const obsolete = join(agents, 'thoth-librarian.md');
+    writeFileSync(obsolete, shippedLibrarian());
 
     const result = syncPiSpecialists({
       ...options,

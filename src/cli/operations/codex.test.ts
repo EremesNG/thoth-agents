@@ -439,7 +439,7 @@ describe('Codex operations adapter', () => {
       expect(unknown.state).toBe('unknown');
       expect(
         unknown.diagnostics.some((diagnostic) =>
-          diagnostic.message.includes('operator-edited or unattributed'),
+          diagnostic.message.includes('Invalid Codex managed model state'),
         ),
       ).toBe(true);
     } finally {

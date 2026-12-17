@@ -272,7 +272,7 @@ describe('Pi runtime project scope (D-5)', () => {
     );
   });
 
-  test('the project overlay migration still applies without touching global files', () => {
+  test('the project overlay stays inert without touching global files', () => {
     const paths = sandbox();
     seedGlobalLibrarian(paths.piRoot);
     declare(paths.cwd);
@@ -282,7 +282,7 @@ describe('Pi runtime project scope (D-5)', () => {
     startSession(paths);
 
     expect(JSON.parse(readFileSync(overlay, 'utf8'))).toEqual({
-      agents: { 'thoth-explorer': { tools: { add: ['custom_docs'] } } },
+      agents: { librarian: { tools: { add: ['custom_docs'] } } },
     });
     expect(snapshot(paths.piRoot)).toEqual(before);
   });

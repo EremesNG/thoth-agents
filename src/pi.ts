@@ -4,19 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { findPackageRoot } from './cli/package-root';
 import { resolvePiPaths } from './cli/pi-paths';
 import { inspectPiProjectScope } from './cli/pi-project-scope';
-import {
-  RETIRED_PI_BACKUP_WARNING,
-  syncPiSpecialists,
-} from './cli/pi-resources';
-import {
-  migratePiProjectLibrarianTools,
-  PI_RETIRED_MIGRATION_SKIPPED,
-} from './cli/pi-retired-tools';
+import { retiredOverlayWarning, syncPiSpecialists } from './cli/pi-resources';
+import { PI_RETIRED_MIGRATION_SKIPPED } from './cli/pi-retired-tools';
 import { createPiToolsPanelAdapter } from './cli/pi-tool-config';
-import {
-  RETIRED_RESEARCH_MIGRATION_WARNING,
-  RETIRED_RESEARCH_ROLE_WARNING,
-} from './config/retired-role';
+import { RETIRED_RESEARCH_ROLE_WARNING } from './config/retired-role';
 import { renderPiRootInstructions } from './harness/adapters/pi';
 import { PI_ROOT_END, PI_ROOT_START } from './harness/writers/pi-agent';
 import {
@@ -235,20 +226,17 @@ export default function thothAgentsPiExtension(
                 !projectScoped && ctx?.cwd
                   ? resolvePiPaths({ cwd: ctx.cwd }).projectAgentRoots
                   : undefined,
-              inspectProjectOverlays: false,
             })
           : undefined;
       const projectWarning =
-        ctx?.cwd && !projectWriteBlocked
-          ? migratePiProjectLibrarianTools({ cwd: ctx.cwd, piRoot })
+        ctx?.cwd && !projectWriteBlocked && !sync
+          ? retiredOverlayWarning(join(ctx.cwd, '.pi', 'subagents.json'))
           : undefined;
       if (ctx?.ui?.notify) {
         const warnings =
           sync?.diagnostics.filter(
             (message) =>
               message.startsWith(RETIRED_RESEARCH_ROLE_WARNING) ||
-              message.startsWith(RETIRED_PI_BACKUP_WARNING) ||
-              message.startsWith(RETIRED_RESEARCH_MIGRATION_WARNING) ||
               message.startsWith(PI_RETIRED_MIGRATION_SKIPPED),
           ) ?? [];
         if (sync?.error)

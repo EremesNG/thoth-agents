@@ -1939,7 +1939,7 @@ describe('Pi operations', () => {
     expect(existsSync(join(dirname(target), 'thoth-explorer.md'))).toBe(false);
   });
 
-  test('lists planned librarian grants in Install, Update and Sync without mutating global or project state', () => {
+  test('reports ignored librarian backups in Install, Update and Sync without mutating global or project state', () => {
     const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-librarian-preview-'));
     roots.push(homeDir);
     const packageRoot = join(homeDir, 'thoth-agents');
@@ -1980,9 +1980,7 @@ describe('Pi operations', () => {
       const preview = buildPlan(context);
       expect(preview.warnings).toContainEqual(
         expect.objectContaining({
-          message: expect.stringContaining(
-            `(${target}): added tools: powershell;`,
-          ),
+          message: expect.stringContaining(`(${target}): backup`),
         }),
       );
       expect(
@@ -2060,14 +2058,14 @@ describe('Pi operations', () => {
     rmSync(shadow);
     const retired = applyPiPlan(buildPiSyncPlan(context));
     expect(retired.applied, retired.summary).toBe(true);
-    expect(readFileSync(explorer, 'utf8')).toContain('web_search');
-    expect(readFileSync(explorer, 'utf8')).toContain(
+    expect(readFileSync(explorer, 'utf8')).not.toContain('web_search');
+    expect(readFileSync(explorer, 'utf8')).not.toContain(
       'thoth-librarian-tool-migrations',
     );
     expect(existsSync(librarian)).toBe(false);
   });
 
-  test('reports the edited librarian backup in the public Sync result without writing the project overlay', () => {
+  test('reports the preserved edited librarian in the public Sync result without writing the project overlay', () => {
     const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-librarian-backup-'));
     roots.push(homeDir);
     const packageRoot = join(homeDir, 'thoth-agents');
@@ -2103,7 +2101,7 @@ describe('Pi operations', () => {
     expect(result.warnings).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          message: expect.stringContaining(`${target}.bak`),
+          message: expect.stringContaining(target),
         }),
       ]),
     );

@@ -73,6 +73,78 @@ it('uses the active mixed legacy profile and warns without rewriting it', () => 
   );
 });
 
+it('keeps retired overrides only in their original scope through save, rename and activation', () => {
+  const librarian = { model: 'retired/model', variant: 'high', future: true };
+  write('global', {
+    version: 1,
+    profiles: {
+      mixed: { agents: { librarian } },
+      other: { agents: { librarian: false } },
+    },
+  });
+  const worker = { model: 'active/model' };
+  store.save('global', 'mixed', { agents: { worker } });
+  store.rename('global', 'mixed', 'renamed');
+  store.setGlobalActive('renamed');
+  expect(store.resolve().profile.agents).toEqual({ worker });
+  store.save('project', 'renamed', store.resolve().profile);
+  expect(
+    JSON.parse(fs.readFileSync(store.paths.project, 'utf8')).profiles.renamed
+      .agents,
+  ).toEqual({ worker });
+  expect(
+    JSON.parse(fs.readFileSync(store.paths.global, 'utf8')).profiles,
+  ).toEqual({
+    renamed: { agents: { worker, librarian } },
+    other: { agents: { librarian: false } },
+  });
+});
+
+it('refuses to save through a linked project profile directory', () => {
+  const outside = path.join(root, 'outside');
+  const linked = path.dirname(store.paths.project);
+  fs.mkdirSync(outside);
+  fs.mkdirSync(path.dirname(linked), { recursive: true });
+  fs.symlinkSync(
+    outside,
+    linked,
+    process.platform === 'win32' ? 'junction' : 'dir',
+  );
+  const original =
+    '{"version":1,"profiles":{"old":{"agents":{"librarian":false}}}}';
+  fs.writeFileSync(path.join(outside, 'profiles.json'), original);
+  expect(() =>
+    store.save('project', 'old', {
+      agents: { worker: { model: 'worker/model' } },
+    }),
+  ).toThrow(/linked/i);
+  expect(fs.readFileSync(path.join(outside, 'profiles.json'), 'utf8')).toBe(
+    original,
+  );
+});
+
+it('preserves a concurrent retired preference edit made while staging an active profile', () => {
+  write('global', {
+    version: 1,
+    profiles: { old: { agents: { librarian: false } } },
+  });
+  const external = JSON.stringify({
+    version: 1,
+    profiles: { old: { agents: { librarian: { model: 'private/new' } } } },
+  });
+  const writeFile = fs.writeFileSync.bind(fs);
+  vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data, options) => {
+    writeFile(file, data, options);
+    if (String(file).endsWith('.tmp')) writeFile(store.paths.global, external);
+  });
+  expect(() =>
+    store.save('global', 'old', {
+      agents: { worker: { model: 'worker/model' } },
+    }),
+  ).toThrow(/changed/i);
+  expect(fs.readFileSync(store.paths.global, 'utf8')).toBe(external);
+});
+
 it('selects session then project pin then global active then effective virtual default with shadowing', () => {
   write('global', {
     version: 1,
@@ -207,4 +279,20 @@ it('does not follow global rename/delete through a shadowed project pin', () => 
   expect(store.read('project').active).toBe('shared');
   store.delete('global', 'renamed');
   expect(store.resolve()).toMatchObject({ name: 'shared', scope: 'project' });
+});
+
+it('refuses project model saves when both scopes address one file', () => {
+  store = new ModelProfileStore({
+    cwd: root,
+    configDir: path.join(root, '.opencode'),
+  });
+  const original =
+    '{"version":1,"profiles":{"old":{"agents":{"librarian":false}}}}';
+  write('global', original);
+  expect(() =>
+    store.save('project', 'old', {
+      agents: { worker: { model: 'active/model' } },
+    }),
+  ).toThrow(/scope/i);
+  expect(fs.readFileSync(store.paths.global, 'utf8')).toBe(original);
 });

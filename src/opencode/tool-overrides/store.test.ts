@@ -77,6 +77,33 @@ it('preserves Explorer rules and warns about the retired role in a mixed documen
   ]);
 });
 
+it('retains Worker denials and reports the source of inert project grants across editor saves', () => {
+  const worker = [{ action: 'webfetch', effect: 'deny' }];
+  const librarian = {
+    overrides: [
+      { action: '*', effect: 'allow' },
+      { action: 'read', effect: 'deny' },
+    ],
+  };
+  raw(
+    'global',
+    JSON.stringify({ version: 1, roles: { worker: { overrides: worker } } }),
+  );
+  raw('project', JSON.stringify({ version: 1, roles: { librarian } }));
+  const state = store.refresh();
+  expect(state.effective.worker?.overrides).toEqual(worker);
+  const saved = store.save('project', 'worker', allow, state.project.revision);
+  expect(saved.warnings.join(' ')).toContain(store.paths.project);
+  expect(saved.warnings.join(' ')).toContain('project');
+  expect(store.refresh().effective.worker?.overrides).toEqual([
+    ...worker,
+    ...allow,
+  ]);
+  expect(
+    JSON.parse(fs.readFileSync(store.paths.project, 'utf8')).roles.librarian,
+  ).toEqual(librarian);
+});
+
 it('appends project rules to global rules and inherits global for empty or absent project entries', () => {
   expect(store.read('global').warnings).toEqual([]);
   store.save('global', 'worker', allow, store.read('global').revision);
@@ -317,11 +344,11 @@ it.for([
   expect(fs.readFileSync(file, 'utf8')).toBe(legacyTools);
   expect(stage).not.toHaveBeenCalled();
   expect(state.warnings).toContainEqual(
-    expect.stringMatching(/Cannot migrate.*linked/i),
+    expect.stringContaining('Ignored retired role librarian'),
   );
 });
 
-it('does not rename a staged migration after its directory is replaced by a link', ({
+it('does not rename a staged edit after its directory is replaced by a link', ({
   skip,
 }) => {
   store = new ToolsOverrideStore({
@@ -348,17 +375,20 @@ it('does not rename a staged migration after its directory is replaced by a link
 
   const state = store.refresh();
 
+  expect(() =>
+    store.save('project', 'worker', allow, state.project.revision),
+  ).toThrow(/linked/);
   expect(replace).not.toHaveBeenCalled();
   expect(state.effective.explorer?.overrides).toEqual(deny);
   expect(fs.readFileSync(path.join(outside, 'tools.json'), 'utf8')).toBe(
     legacyTools,
   );
   expect(state.warnings).toContainEqual(
-    expect.stringMatching(/Cannot migrate.*linked/i),
+    expect.stringContaining('Ignored retired role librarian'),
   );
 });
 
-it('skips a librarian migration when the file changes after staging', () => {
+it('rejects an editor save when the file changes after staging', () => {
   const warn = vi.fn();
   store = new ToolsOverrideStore({
     cwd: dir,
@@ -376,12 +406,15 @@ it('skips a librarian migration when the file changes after staging', () => {
     write(file, data, options);
     if (String(file).endsWith('.tmp')) write(store.paths.global, external);
   });
-  store.refresh();
+  const state = store.refresh();
+  expect(() =>
+    store.save('global', 'worker', allow, state.global.revision),
+  ).toThrow(/changed on disk/);
   expect(fs.readFileSync(store.paths.global, 'utf8')).toBe(external);
   expect(fs.readdirSync(path.dirname(store.paths.global))).toEqual([
     'tools.json',
   ]);
-  expect(warn).toHaveBeenCalledWith(expect.stringContaining('changed on disk'));
+
   expect(warn).not.toHaveBeenCalledWith(
     expect.stringContaining('Migrated retired role'),
   );
@@ -400,23 +433,27 @@ it.each([
 
   expect(fs.readFileSync(store.paths.project, 'utf8')).toBe(content);
   expect(state.effective.explorer?.overrides).toEqual(deny);
-  expect(state.warnings).toContainEqual(
-    expect.stringMatching(/Cannot migrate.*number/i),
-  );
+  expect(() =>
+    store.save('project', 'worker', allow, state.project.revision),
+  ).toThrow(/number/);
 });
 
-it('migrates when different number spellings would preserve their values', () => {
+it('saves without transferring permissions when different number spellings would preserve their values', () => {
   raw(
     'project',
     `{"metadata":[0.1000,42e-1,1E+03,"1e400"],${legacyTools.slice(1)}`,
   );
 
-  store.refresh();
+  store.save('project', 'worker', allow, store.refresh().project.revision);
 
   expect(JSON.parse(fs.readFileSync(store.paths.project, 'utf8'))).toEqual({
     version: 1,
     metadata: [0.1, 4.2, 1000, '1e400'],
-    roles: { explorer: { overrides: deny } },
+    roles: {
+      explorer: { overrides: deny },
+      librarian: { overrides: allow },
+      worker: { overrides: allow },
+    },
   });
 });
 
@@ -433,30 +470,15 @@ it('keeps an unmigrated legacy entry when saving another role', () => {
   );
 });
 
-it('rechecks the target immediately before replacing after checking the other scope', () => {
-  const librarian = { overrides: allow };
-  raw('global', JSON.stringify({ version: 1, roles: { librarian } }));
-  raw('project', JSON.stringify({ version: 1, roles: {} }));
-  const external = JSON.stringify({
-    version: 1,
-    roles: { librarian, explorer: { overrides: deny } },
+it('refuses project tool saves when both scopes address one file', () => {
+  store = new ToolsOverrideStore({
+    cwd: dir,
+    configDir: path.join(dir, '.opencode'),
   });
-  const originalRead = fs.readFileSync.bind(fs);
-  const originalWrite = fs.writeFileSync.bind(fs);
-  let staged = false;
-  vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data, options) => {
-    originalWrite(file, data, options);
-    if (String(file).endsWith('.tmp')) staged = true;
-  });
-  vi.spyOn(fs, 'readFileSync').mockImplementation(
-    (...args: Parameters<typeof fs.readFileSync>) => {
-      if (staged && args[0] === store.paths.project) {
-        staged = false;
-        originalWrite(store.paths.global, external);
-      }
-      return originalRead(...args);
-    },
+  raw('global', legacyTools);
+  const revision = store.read('project').revision;
+  expect(() => store.save('project', 'worker', allow, revision)).toThrow(
+    /scope/i,
   );
-  store.refresh();
-  expect(fs.readFileSync(store.paths.global, 'utf8')).toBe(external);
+  expect(fs.readFileSync(store.paths.global, 'utf8')).toBe(legacyTools);
 });

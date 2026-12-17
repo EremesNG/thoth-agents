@@ -213,7 +213,7 @@ describe('native Pi extension', () => {
     }
   });
 
-  test('migrates both retired startup overlay keys, preserving unrelated settings and reporting blocked grants', () => {
+  test('preserves both retired startup overlay keys without transferring settings', () => {
     const root = mkdtempSync(join(tmpdir(), 'thoth-pi-overlay-'));
     try {
       const packageRoot = join(root, 'package');
@@ -258,38 +258,14 @@ describe('native Pi extension', () => {
       const notify = vi.fn();
       const start = () =>
         handlers.get('session_start')?.({}, { cwd: root, ui: { notify } });
+      const before = readFileSync(overlay);
       start();
-      const migrated = readFileSync(overlay, 'utf8');
-      expect(JSON.parse(migrated)).toEqual({
-        default_tools: ['read'],
-        agents: {
-          'thoth-explorer': {
-            model: 'keep',
-            tools: {
-              add: ['read', 'powershell', 'custom_docs'],
-              remove: ['private_search'],
-              future: 17,
-            },
-          },
-          'another-agent': { anything: true },
-        },
-      });
-      const warnings = () =>
-        notify.mock.calls.filter(
-          ([message, level]) =>
-            level === 'warning' && message.includes(overlay),
-        );
-      expect(warnings()).toEqual([
-        [
-          expect.stringMatching(
-            /added tools: powershell, custom_docs; blocked grants: private\*search, globally_denied; unmigrated restrictions: bash/,
-          ),
-          'warning',
-        ],
-      ]);
       start();
-      expect(readFileSync(overlay, 'utf8')).toBe(migrated);
-      expect(warnings()).toHaveLength(1);
+      expect(readFileSync(overlay)).toEqual(before);
+      expect(notify).toHaveBeenCalledWith(
+        expect.stringContaining(overlay),
+        'warning',
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -351,27 +327,21 @@ describe('native Pi extension', () => {
       );
       const notify = vi.fn();
       handlers.get('session_start')?.({}, { cwd: root, ui: { notify } });
-      const migration = notify.mock.calls.find(
-        ([message, level]) =>
-          level === 'warning' &&
-          message.includes(
-            'added tools: startup_search; blocked grants: none;',
-          ),
-      )?.[0];
-      expect(migration).toContain(
-        `Project-local Explorer (${local}) was not modified`,
+      expect(notify).toHaveBeenCalledWith(
+        expect.stringContaining(librarian),
+        'warning',
       );
-      expect(migration).toContain(
-        'added tools apply to the global Explorer only',
-      );
+      expect(
+        readFileSync(join(piRoot, 'agents/thoth-explorer.md'), 'utf8'),
+      ).not.toContain('startup_search');
       expect(readFileSync(local, 'utf8')).toBe(localContent);
-      expect(existsSync(librarian)).toBe(false);
+      expect(existsSync(librarian)).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   });
 
-  test('session start warns where edited retired specialists were backed up', () => {
+  test('session start warns where edited retired specialists were preserved', () => {
     const root = mkdtempSync(join(tmpdir(), 'thoth-pi-retired-backup-'));
     try {
       const packageRoot = join(root, 'package');
@@ -396,14 +366,11 @@ describe('native Pi extension', () => {
       for (let i = 0; i < 2; i++)
         handlers.get('session_start')?.({}, { cwd: root, ui: { notify } });
       for (const target of targets) {
-        const backup = `${target}.bak`;
-        expect(existsSync(backup)).toBe(true);
-        expect(
-          notify.mock.calls.filter(
-            ([message, level]) =>
-              level === 'warning' && message.includes(backup),
-          ),
-        ).toHaveLength(1);
+        expect(readFileSync(target, 'utf8')).toContain('Operator edit');
+        expect(notify).toHaveBeenCalledWith(
+          expect.stringContaining(target),
+          'warning',
+        );
       }
     } finally {
       rmSync(root, { recursive: true, force: true });

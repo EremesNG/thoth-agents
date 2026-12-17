@@ -1,34 +1,30 @@
 import { createHash } from 'node:crypto';
 import {
   existsSync,
-  linkSync,
+  lstatSync,
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isNode, isSeq, parseDocument } from 'yaml';
 import { previousOpenAIPresets } from '../config/constants';
 import {
-  formatRetiredResearchMigration,
   hasRetiredResearchRole,
-  RETIRED_RESEARCH_MIGRATION_WARNING,
   RETIRED_RESEARCH_ROLE_WARNING,
 } from '../config/retired-role';
 import {
   PI_SPECIALIST_ROLES,
   piSpecialistName,
 } from '../harness/pi-specialists';
-import { getPiSpecialistDefaultTools } from '../harness/writers/pi-agent';
 import {
   assertSafePiManagedPath,
   writePiManagedText,
 } from './pi-managed-write';
 import {
   globalPiExplorerShadow,
-  mergePiRetiredToolGrants,
   PI_RETIRED_MIGRATION_SKIPPED,
-  projectPiExplorer,
   RETIRED_PI_RESEARCH_NAME,
 } from './pi-retired-tools';
 import {
@@ -39,10 +35,6 @@ import {
 } from './pi-tool-config';
 
 export { RETIRED_PI_RESEARCH_NAME } from './pi-retired-tools';
-export const RETIRED_PI_BACKUP_WARNING =
-  'Backed up edited retired Pi specialist';
-export const PI_EXPLORER_ADVANCEMENT_BLOCKED =
-  'Pi Explorer default tool advancement';
 export const PI_RETIRED_MIGRATION_PLANNED =
   'Planned migration for retired role librarian';
 const OBSOLETE_PI_SPECIALIST_NAMES = ['thoth-quick', 'thoth-deep'] as const;
@@ -59,8 +51,6 @@ export function isRetiredPiSpecialistFilename(filename: string): boolean {
 // ownership marker alone cannot distinguish the shipped text from an edit.
 const RETIRED_PI_RESEARCH_DIGEST =
   '4fb255ec6310a63fa28529c0af5f1ba6a3c0a40f29ba2cddbdaeda90efb2d76c';
-const PRE_MERGE_EXPLORER_TOOLS =
-  'read, bash, grep, find, ls, mem_recall, mem_get, codemode';
 const LIBRARIAN_MIGRATIONS_FIELD = 'thoth-librarian-tool-migrations';
 const CONTEXT7_PROXY = 'mcp__context7';
 const RETIRED_CONTEXT7_GRANTS = new Set([
@@ -84,10 +74,6 @@ function librarianMigrationIds(node: unknown): string[] {
 interface PiLibrarianSource {
   path: string;
   bytes: Buffer;
-  digest: string;
-  live: boolean;
-  grants: string[];
-  restrictions: string[];
 }
 
 function readLibrarianSources(
@@ -96,11 +82,13 @@ function readLibrarianSources(
   diagnostics: string[],
 ): PiLibrarianSource[] {
   const sources: PiLibrarianSource[] = [];
+  let liveCount = 0;
   for (const dir of ['agents', 'subagents']) {
     const root = join(piRoot, dir);
     if (!existsSync(root)) continue;
     for (const filename of readdirSync(root).sort()) {
       const live = isRetiredPiSpecialistFilename(filename);
+      if (live) liveCount++;
       const backup = /^(.*\.md)\.bak(?:\.\d+)?$/.exec(filename);
       if (!live && (!backup?.[1] || !isRetiredPiSpecialistFilename(backup[1])))
         continue;
@@ -121,19 +109,23 @@ function readLibrarianSources(
           continue;
         }
         const digest = createHash('sha256').update(bytes).digest('hex');
-        const { tools = [], disallowedTools = [] } =
-          readPiSpecialistToolOverrides(text, {
-            retired: true,
-            expectedName: RETIRED_PI_RESEARCH_NAME,
-          });
-        sources.push({
-          path,
-          bytes,
-          digest,
-          live,
-          grants: tools,
-          restrictions: disallowedTools,
+        if (!live && digest === RETIRED_PI_RESEARCH_DIGEST) continue;
+        readPiSpecialistToolOverrides(text, {
+          retired: true,
+          expectedName: RETIRED_PI_RESEARCH_NAME,
         });
+        if (
+          !live ||
+          digest !== RETIRED_PI_RESEARCH_DIGEST ||
+          filename !== `${RETIRED_PI_RESEARCH_NAME}.md` ||
+          lstatSync(`${path}.bak`, { throwIfNoEntry: false })
+        ) {
+          diagnostics.push(
+            `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ${live ? 'edited or ambiguous definition' : 'backup'} preserved; settings were not transferred.`,
+          );
+          continue;
+        }
+        sources.push({ path, bytes });
       } catch (error) {
         diagnostics.push(
           `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ${error instanceof Error ? error.message : String(error)}`,
@@ -141,20 +133,29 @@ function readLibrarianSources(
       }
     }
   }
+  if (liveCount > 1) {
+    for (const { path } of sources)
+      diagnostics.push(
+        `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): conflicting retired definitions; preserved for manual review.`,
+      );
+    return [];
+  }
   return sources;
 }
 
-function retiredOverlayWarning(path: string): string | undefined {
+export function retiredOverlayWarning(path: string): string | undefined {
   try {
+    if (!existsSync(path)) return;
+    assertSafePiManagedPath(path);
     const { agents } = JSON.parse(readFileSync(path, 'utf8'));
     if (
       hasRetiredResearchRole(agents) ||
       (agents && Object.hasOwn(agents, RETIRED_PI_RESEARCH_NAME))
     ) {
-      return `${RETIRED_RESEARCH_ROLE_WARNING} (${path})`;
+      return `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ${RETIRED_RESEARCH_ROLE_WARNING}`;
     }
-  } catch {
-    // The native subagents runtime owns diagnostics for unreadable/invalid overlays.
+  } catch (error) {
+    return `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ${String(error)}`;
   }
 }
 
@@ -164,8 +165,6 @@ export interface PiSpecialistSyncOptions {
   piRoot: string;
   dryRun?: boolean;
   projectRoots?: readonly string[];
-  /** Disable when the caller migrates the project overlay and reports its own diagnostics. */
-  inspectProjectOverlays?: boolean;
   /** Test-only seam for exercising replacement races before retirement. */
   beforeRetireForTest?: () => void;
 }
@@ -214,7 +213,7 @@ function preserveOverrides(
   current: string,
   role: (typeof PI_SPECIALIST_ROLES)[number],
   toolOverrides: PiSpecialistToolOverrides,
-): { content: string; blockedAdvancement: string[] } {
+): string {
   // Tool parsing above also rejects malformed YAML and unsupported aliases.
   const source =
     /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(current)?.[1] ?? '';
@@ -233,7 +232,7 @@ function preserveOverrides(
   )
     throw new Error('skills must be a list of nonempty names or globs.');
   const end = next.indexOf('\n---', 4);
-  if (end < 0) return { content: next, blockedAdvancement: [] };
+  if (end < 0) return next;
   let frontmatter = next.slice(0, end);
 
   if (skills !== undefined)
@@ -270,34 +269,7 @@ function preserveOverrides(
   frontmatter = replaceField(frontmatter, 'thinking', undefined);
   const marker =
     role === 'explorer' ? document.get(LIBRARIAN_MIGRATIONS_FIELD) : undefined;
-  let tools = toolOverrides.tools;
-  let blockedAdvancement: string[] = [];
-  if (
-    tools &&
-    role === 'explorer' &&
-    marker === undefined &&
-    tools.join(', ') === PRE_MERGE_EXPLORER_TOOLS
-  ) {
-    const previousTools = tools;
-    tools = undefined;
-    if (toolOverrides.disallowedTools?.length) {
-      const bundledTools =
-        readPiSpecialistToolOverrides(next).tools ??
-        getPiSpecialistDefaultTools('explorer');
-      const newTools = bundledTools.filter(
-        (tool) => !previousTools.includes(tool),
-      );
-      const { blocked } = mergePiRetiredToolGrants(
-        [],
-        newTools,
-        toolOverrides.disallowedTools,
-      );
-      if (blocked.length > 0) {
-        blockedAdvancement = blocked;
-        tools = bundledTools.filter((tool) => !blocked.includes(tool));
-      }
-    }
-  }
+  const tools = toolOverrides.tools;
   if (tools)
     frontmatter = replaceField(
       frontmatter,
@@ -317,7 +289,7 @@ function preserveOverrides(
       LIBRARIAN_MIGRATIONS_FIELD,
       JSON.stringify(librarianMigrationIds(marker)),
     );
-  return { content: `${frontmatter}${next.slice(end)}`, blockedAdvancement };
+  return `${frontmatter}${next.slice(end)}`;
 }
 
 const RENAMED_TOOLS = new Map([
@@ -476,106 +448,6 @@ function findIntroducedContext7Denial(
 }
 
 // Report the final names without changing the historical merge inputs.
-function migratedGrantNotice(
-  tools: readonly string[],
-  added: readonly string[],
-  blocked: readonly string[],
-  denied: readonly string[],
-) {
-  const present = new Set(migrateToolNames(tools));
-  const candidates = migrateToolNames(added).filter(
-    (tool) => !present.has(tool),
-  );
-  const granted = migrateToolNames(candidates, migrateToolNames(denied));
-  return {
-    added: granted,
-    blocked: migrateToolNames([
-      ...blocked,
-      ...candidates.filter((tool) => !granted.includes(tool)),
-    ]).filter((tool) => !present.has(tool)),
-  };
-}
-
-function planExplorerMigration(
-  content: string,
-  sources: readonly PiLibrarianSource[],
-  projectExplorer: string | undefined,
-) {
-  const scopeNote = projectExplorer
-    ? ` Project-local Explorer (${projectExplorer}) was not modified; added tools apply to the global Explorer only.`
-    : '';
-  const notices = new Map<string, string>();
-  const source =
-    /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(content)?.[1] ?? '';
-  const ids = new Set(
-    librarianMigrationIds(
-      parseDocument(source).get(LIBRARIAN_MIGRATIONS_FIELD),
-    ),
-  );
-  const overrides = readPiSpecialistToolOverrides(content, {
-    managedSync: true,
-  });
-  const tools = [
-    ...(overrides.tools ?? getPiSpecialistDefaultTools('explorer')),
-  ];
-  const originalLength = tools.length;
-  const denied = overrides.disallowedTools ?? [];
-  for (const item of sources) {
-    if (ids.has(item.digest)) continue;
-    const { added, blocked } = mergePiRetiredToolGrants(
-      tools,
-      item.grants,
-      denied,
-    );
-    ids.add(item.digest);
-    notices.set(
-      item.path,
-      formatRetiredResearchMigration({
-        path: item.path,
-        ...migratedGrantNotice(
-          overrides.inlineTools ? tools.map(inlineToolName) : tools,
-          added,
-          blocked,
-          denied,
-        ),
-        restrictions: item.restrictions,
-      }) + scopeNote,
-    );
-    tools.push(...added);
-  }
-  if (notices.size === 0) return { content, notices };
-  if (tools.length > originalLength && overrides.tools)
-    content = replaceToolsField(content, tools);
-  const end = content.indexOf('\n---', 4);
-  let frontmatter = content.slice(0, end);
-  if (tools.length > originalLength && !overrides.tools)
-    frontmatter = replaceField(
-      frontmatter,
-      'tools',
-      JSON.stringify(tools.join(', ')),
-    );
-  frontmatter = replaceField(
-    frontmatter,
-    LIBRARIAN_MIGRATIONS_FIELD,
-    JSON.stringify([...ids]),
-  );
-  return { content: `${frontmatter}${content.slice(end)}`, notices };
-}
-
-function linkRetiredPiBackup(target: string): string {
-  // Unlike renameSync, a hard link never replaces an existing destination.
-  // Unlink the discovery name only after the backup name has been secured.
-  for (let suffix = 0; ; suffix += 1) {
-    const backup = `${target}.bak${suffix === 0 ? '' : `.${suffix}`}`;
-    try {
-      linkSync(target, backup);
-      return backup;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    }
-  }
-}
-
 export function syncPiSpecialists(
   options: PiSpecialistSyncOptions,
 ): PiSpecialistSyncResult {
@@ -590,9 +462,7 @@ export function syncPiSpecialists(
       );
   const overlayDirs = new Set([
     options.piRoot,
-    ...(options.inspectProjectOverlays === false
-      ? []
-      : (options.projectRoots ?? []).map(dirname)),
+    ...(options.projectRoots ?? []).map(dirname),
   ]);
   for (const dir of overlayDirs) {
     const warning = retiredOverlayWarning(join(dir, 'subagents.json'));
@@ -604,14 +474,12 @@ export function syncPiSpecialists(
       content: string;
       expectedBefore: string | null;
     }> = [];
-    const retired: Array<{ target: string; content: Buffer; edited: boolean }> =
-      [];
+    const retired: Array<{ target: string; content: Buffer }> = [];
     const librarianSources = readLibrarianSources(
       options.piRoot,
       conflicts,
       diagnostics,
     );
-    let notices = new Map<string, string>();
 
     // Preflight every write and retirement before mutating anything. A role
     // filename alone is never ownership evidence.
@@ -630,7 +498,10 @@ export function syncPiSpecialists(
       const current = readFileSync(target);
       if (!hasPiSpecialistOwnership(current.toString('utf8')))
         conflicts.push(target);
-      else retired.push({ target, content: current, edited: false });
+      else
+        diagnostics.push(
+          `Preserved obsolete Pi specialist (${target}): no unchanged package digest available; no settings transferred.`,
+        );
     }
     if (conflicts.length > 0)
       return {
@@ -662,30 +533,9 @@ export function syncPiSpecialists(
                 managedSync: true,
                 expectedName: role === 'explorer' ? name : undefined,
               });
-        let blockedAdvancement: string[] = [];
         if (current !== undefined)
-          ({ content, blockedAdvancement } = preserveOverrides(
-            content,
-            current,
-            role,
-            installed,
-          ));
-        const canMergeLibrarian =
-          role === 'explorer' && librarianSources.length > 0;
-        const shadow = canMergeLibrarian
-          ? globalPiExplorerShadow(options.piRoot, target)
-          : undefined;
-        const migration =
-          canMergeLibrarian && !shadow
-            ? planExplorerMigration(
-                content,
-                librarianSources,
-                projectPiExplorer(options.projectRoots),
-              )
-            : undefined;
-        // Compare the on-disk grants with the final proposal before queuing
-        // any writes or retirements, regardless of which step added the proxy.
-        content = migrateContext7Grants(migration?.content ?? content);
+          content = preserveOverrides(content, current, role, installed);
+        content = migrateContext7Grants(content);
         const context7Conflict = findIntroducedContext7Denial(
           installed,
           readPiSpecialistToolOverrides(content),
@@ -705,24 +555,24 @@ export function syncPiSpecialists(
           continue;
         }
         content = migrated;
-        if (!context7Conflict && shadow)
-          diagnostics.push(
-            `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${shadow} shadows the managed global Explorer; retired definitions were preserved for retry.`,
-          );
-        if (!context7Conflict && migration) {
-          notices = migration.notices;
-          for (const item of librarianSources)
-            if (item.live)
-              retired.push({
-                target: item.path,
-                content: item.bytes,
-                edited: item.digest !== RETIRED_PI_RESEARCH_DIGEST,
-              });
+        if (
+          !context7Conflict &&
+          role === 'explorer' &&
+          librarianSources.length
+        ) {
+          const shadow = globalPiExplorerShadow(options.piRoot, target);
+          if (shadow)
+            diagnostics.push(
+              `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${shadow} shadows the managed global Explorer; retired definitions were preserved for retry.`,
+            );
+          else
+            for (const { path, bytes } of librarianSources) {
+              retired.push({ target: path, content: bytes });
+              diagnostics.push(
+                `${PI_RETIRED_MIGRATION_PLANNED} (${path}): unchanged packaged definition; backup: ${path}.bak; no settings transferred.`,
+              );
+            }
         }
-        if (!context7Conflict && blockedAdvancement.length > 0)
-          diagnostics.push(
-            `${PI_EXPLORER_ADVANCEMENT_BLOCKED} (${target}): blocked grants: ${blockedAdvancement.join(', ')}.`,
-          );
       } catch (error) {
         if (error instanceof UnsafePiToolSequenceError) {
           diagnostics.push(`Preserved ${target} unchanged: ${error.message}`);
@@ -746,42 +596,28 @@ export function syncPiSpecialists(
       for (const item of prepared) {
         writePiManagedText(item.target, item.content, item.expectedBefore);
         changed.push(item.target);
-        if (item.target === join(agentsRoot, 'thoth-explorer.md'))
-          diagnostics.push(...notices.values());
       }
       options.beforeRetireForTest?.();
-      for (const { target, content, edited } of retired) {
+      for (const { target, content } of retired) {
         assertSafePiManagedPath(target);
         const current = existsSync(target) ? readFileSync(target) : undefined;
         if (!current?.equals(content))
           throw new Error(
             `Managed Pi obsolete role changed before retirement and was preserved: ${target}`,
           );
-        if (edited) {
-          const backup = linkRetiredPiBackup(target);
-          changed.push(backup);
-          const message = `${RETIRED_PI_BACKUP_WARNING} to ${backup}.`;
-          const notice = notices.get(target);
-          if (notice)
-            diagnostics[diagnostics.indexOf(notice)] = `${notice} ${message}`;
-          else
-            diagnostics.push(`${message} Librarian was merged into explorer.`);
-        }
+        const backup = `${target}.bak`;
+        writeFileSync(backup, content, { flag: 'wx', mode: 0o600 });
+        changed.push(backup);
+        assertSafePiManagedPath(target);
+        if (!readFileSync(target).equals(content))
+          throw new Error(`Pi obsolete role changed after backup: ${target}`);
         rmSync(target);
         changed.push(target);
       }
     } else {
-      diagnostics.push(
-        ...[...notices.values()].map((notice) =>
-          notice.replace(
-            RETIRED_RESEARCH_MIGRATION_WARNING,
-            `${PI_RETIRED_MIGRATION_PLANNED} into explorer`,
-          ),
-        ),
-      );
       changed.push(
         ...prepared.map(({ target }) => target),
-        ...retired.map(({ target }) => target),
+        ...retired.flatMap(({ target }) => [`${target}.bak`, target]),
       );
     }
     return { success: true, changed, conflicts, diagnostics };

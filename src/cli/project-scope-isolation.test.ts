@@ -998,7 +998,7 @@ describe('project-scope isolation: runtime startup', () => {
         'utf8',
       ),
     );
-    expect(migrated.roles.librarian).toBeUndefined();
+    expect(migrated).toEqual(JSON.parse(LEGACY_TOOLS));
   });
 
   test('OpenCode: startup after a full project install leaves global files byte-identical', async () => {

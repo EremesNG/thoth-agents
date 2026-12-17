@@ -144,7 +144,7 @@ Root owns the record, acceptance, integration and local commits. Order below; st
   - Owner: root
   - Writes: src/harness/core/agent-pack.ts, src/agents/prompt-{sections,dialects}.ts, skills/thoth-sdd/ and prompt tests
   - Check: rendered roots and skills agree for all S-1 cases including no-delegation, failed tools and mandatory independent review.
-- [ ] S-9: Prepare ownership-aware retired-role migration and preference readers before roster cutover.
+- [x] S-9: Prepare ownership-aware retired-role migration and preference readers before roster cutover.
   - Owner: root
   - Writes: src/cli/codex-install.ts, src/cli/operations/, src/config/, src/cli/pi-resources.ts, src/opencode/context.ts and migration tests
   - Check: temporary homes cover valid fingerprints, edited, unknown, collisions, symlinks, custom agents, ambiguous overrides, prior capacity values, interrupted replacement and repeat no-op. Exercise existing Librarian migration readers, startup, refresh, tool editor save and backups; no automatic recovery by widening permissions.
@@ -196,6 +196,7 @@ PENDING
 - S-8: PASS | offline review contract, actual hook and unchanged-result validator fixtures, prompt rendering, bundled skills and baseline | 411 passed. Status keys preserved, structural validation does not identify authors. Native identity and no-mutation checks are Root obligations, not programmatic enforcement. No live delegation: S-7 must still check native v1 mapping and v2 sender availability or block ambiguous deliveries.
 - S-2: PASS | constitution validator 14.0.0; bundled-skills.test.ts | 23 passed including initial role policy and byte-preserving reinit. Existing project ratification retained.
 - S-3: PASS | root reran contracts, prompt rendering, routing, SDD protocol and bundled skills | 421 passed, diff check clean. Direct web/vendor work and cohesive ownership across roots. Intermediate lengths 8703/9343/9266/8737/9393 in baseline order. Broader offline eval attempts timed out (120s/45s), focused Pi grader cases passed; revisit S-10. No live performance claims.
+- S-9 preparation: PASS | root reran six Codex install, Pi resources/scope, OpenCode store and CLI scope suites | 299 passed; worker reports 1066 tests, typecheck and check:ci passed. Retired grants not replayed; extend retirement to Explorer/Designer at cutover. Full lifecycle still pending.
 - S-4, S-5, S-6, S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:6792081c230a680e8ad49be0f28818f4c3eafce4c498839221dfba10451249b0
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:750616305c6040a018630803e2735a691391b149e1b3bf3bce4b5566c1c219e1

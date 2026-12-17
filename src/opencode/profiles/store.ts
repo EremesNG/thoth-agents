@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,6 +6,7 @@ import {
   RETIRED_RESEARCH_ROLE,
   RETIRED_RESEARCH_ROLE_WARNING,
 } from '../../config/retired-role.js';
+import { checkEditorNumbers, replaceScopedJson } from '../scoped-json.js';
 import { defaultModelProfile } from './resolver.js';
 import {
   type EffectiveRoster,
@@ -149,6 +149,12 @@ export class ProfileConflictError extends Error {
   }
 }
 
+interface ProfileEdit {
+  document: ModelProfilesDocument;
+  retired: Map<string, unknown>;
+  before?: Buffer;
+}
+
 /** Synchronous, host-neutral file store. Runtime reads never throw for bad files. */
 export class ModelProfileStore {
   readonly paths: { global: string; project: string };
@@ -163,12 +169,28 @@ export class ModelProfileStore {
   private load(
     scope: ProfileScope,
     warn = this.options.warn,
+    edit?: ProfileEdit,
   ): ModelProfilesDocument {
     try {
-      return parseModelProfilesDocument(
-        JSON.parse(fs.readFileSync(this.paths[scope], 'utf8')),
-        (message) => warn?.(`${message} (${this.paths[scope]})`),
+      const bytes = fs.readFileSync(this.paths[scope]);
+      if (edit) {
+        checkEditorNumbers(bytes);
+        edit.before = bytes;
+      }
+      const raw = JSON.parse(bytes.toString('utf8'));
+      const document = parseModelProfilesDocument(raw, (message) =>
+        warn?.(`${message} (${scope}: ${this.paths[scope]})`),
       );
+      if (edit)
+        for (const name of Object.keys(raw.profiles)) {
+          const { agents } = raw.profiles[name];
+          if (Object.hasOwn(agents, RETIRED_RESEARCH_ROLE))
+            edit.retired.set(
+              validateProfileName(name, true),
+              agents[RETIRED_RESEARCH_ROLE],
+            );
+        }
+      return document;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT')
         return emptyDocument();
@@ -207,20 +229,41 @@ export class ModelProfileStore {
     return undefined;
   }
 
-  private write(scope: ProfileScope, document: ModelProfilesDocument): void {
+  // Keep retired values outside runtime snapshots and editor baselines. Only
+  // the same file's write may reattach them to the same profile.
+  private edit(scope: ProfileScope): ProfileEdit {
+    const edit: ProfileEdit = { document: emptyDocument(), retired: new Map() };
+    edit.document = this.load(scope, this.options.warn, edit);
+    return edit;
+  }
+
+  private write(
+    scope: ProfileScope,
+    { document, retired, before }: ProfileEdit,
+  ): void {
     const validated = parseModelProfilesDocument(document);
-    const file = this.paths[scope];
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const temp = `${file}.${randomUUID()}.tmp`;
-    try {
-      fs.writeFileSync(temp, `${JSON.stringify(validated, null, 2)}\n`, {
-        encoding: 'utf8',
-        flag: 'wx',
-      });
-      fs.renameSync(temp, file);
-    } finally {
-      if (fs.existsSync(temp)) fs.unlinkSync(temp);
+    for (const [name, value] of retired) {
+      const profile = validated.profiles[name];
+      if (profile)
+        Object.assign(profile.agents, { [RETIRED_RESEARCH_ROLE]: value });
     }
+    const file = this.paths[scope];
+    const root =
+      scope === 'project' ? this.options.cwd : path.dirname(path.dirname(file));
+    replaceScopedJson(
+      root,
+      this.paths,
+      scope,
+      `${JSON.stringify(validated, null, 2)}\n`,
+      () => {
+        if (
+          before ? !fs.readFileSync(file).equals(before) : fs.existsSync(file)
+        )
+          throw new Error(
+            `Profile file changed on disk: ${file}; reload before saving.`,
+          );
+      },
+    );
   }
 
   /** Re-read before writing. An expected baseline enables same-profile conflict detection. */
@@ -232,7 +275,8 @@ export class ModelProfileStore {
   ): void {
     const key = validateProfileName(name, true);
     const next = parseNamedModelProfile(value, this.options.warn);
-    const document = this.load(scope);
+    const edit = this.edit(scope);
+    const { document } = edit;
     const existing = Object.hasOwn(document.profiles, key)
       ? document.profiles[key]
       : null;
@@ -242,7 +286,7 @@ export class ModelProfileStore {
     )
       throw new ProfileConflictError(scope, key);
     document.profiles[key] = next;
-    this.write(scope, document);
+    this.write(scope, edit);
   }
 
   create(scope: ProfileScope, name: string, value: unknown): void {
@@ -261,35 +305,39 @@ export class ModelProfileStore {
   rename(scope: ProfileScope, source: string, target: string): void {
     const from = validateProfileName(source, true);
     const to = validateProfileName(target, true);
-    const document = this.load(scope);
+    const edit = this.edit(scope);
+    const { document } = edit;
     if (!Object.hasOwn(document.profiles, from))
       throw new Error(`Profile not found: ${from}`);
     if (Object.hasOwn(document.profiles, to))
       throw new Error(`Profile already exists: ${to}`);
     const followPin = scope === 'global' && this.projectPointsToGlobal(from);
+    if (edit.retired.has(from)) edit.retired.set(to, edit.retired.get(from));
     document.profiles[to] = document.profiles[from];
     delete document.profiles[from];
     if (document.active === from) document.active = to;
-    this.write(scope, document);
+    this.write(scope, edit);
     if (followPin) this.setProjectPin(to);
   }
 
   delete(scope: ProfileScope, name: string): { clearedActive: boolean } {
     const key = validateProfileName(name, true);
-    const document = this.load(scope);
+    const edit = this.edit(scope);
+    const { document } = edit;
     if (!Object.hasOwn(document.profiles, key))
       throw new Error(`Profile not found: ${key}`);
     const clearPin = scope === 'global' && this.projectPointsToGlobal(key);
     delete document.profiles[key];
     const clearedActive = document.active === key;
     if (clearedActive) delete document.active;
-    this.write(scope, document);
+    this.write(scope, edit);
     if (clearPin) this.setProjectPin();
     return { clearedActive };
   }
 
   setActive(scope: ProfileScope, name?: string): void {
-    const document = this.load(scope);
+    const edit = this.edit(scope);
+    const { document } = edit;
     if (name === undefined) delete document.active;
     else {
       const key = validateProfileName(name);
@@ -302,7 +350,7 @@ export class ModelProfileStore {
         throw new Error(`Profile not found: ${key}`);
       document.active = key;
     }
-    this.write(scope, document);
+    this.write(scope, edit);
   }
 
   setGlobalActive(name?: string): void {

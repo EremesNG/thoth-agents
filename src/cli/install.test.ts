@@ -319,7 +319,7 @@ describe('install', () => {
     rmSync(homeDir, { recursive: true, force: true });
   });
 
-  test('Pi dry-run lists a planned global librarian tool migration without writing it', async () => {
+  test('Pi dry-run reports an ignored global librarian backup without writing it', async () => {
     const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-migration-dry-'));
     const agents = join(homeDir, '.pi', 'agent', 'agents');
     const retired = join(agents, 'thoth-librarian.md.bak');
@@ -352,7 +352,7 @@ describe('install', () => {
             (line) =>
               typeof line === 'string' &&
               line.includes(
-                `Planned migration for retired role librarian into explorer (${retired}): added tools: powershell;`,
+                `Skipped retired Pi librarian tool migration (${retired}): backup`,
               ),
           ),
       ).toHaveLength(1);

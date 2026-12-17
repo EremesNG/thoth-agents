@@ -178,7 +178,7 @@ describe('Pi setup', () => {
     undefined,
     'agents',
     'subagents',
-  ])('previews and applies the global librarian merge without writing project files (local Explorer directory: %s)', (localDir) => {
+  ])('previews and applies the global librarian retirement without writing project files (local Explorer directory: %s)', (localDir) => {
     const paths = fixture();
     const native = nativeInstallerFixture(paths);
     const global = join(
@@ -222,29 +222,14 @@ describe('Pi setup', () => {
     const result = applyPiSetup(buildPiSetupPlan(options));
     expect(result.success).toBe(true);
     for (const diagnostics of [preview.diagnostics, result.diagnostics]) {
-      const migration = diagnostics.find((message) =>
-        /added tools: [^;]*\bweb_search\b[^;]*; blocked grants: fetch_content;/.test(
-          message,
-        ),
-      );
-      expect(migration).toContain(global);
-      if (local) {
-        expect(migration).toContain(
-          `Project-local Explorer (${local}) was not modified`,
-        );
-        expect(migration).toContain(
-          'added tools apply to the global Explorer only',
-        );
-      } else {
-        expect(migration).not.toContain('Project-local Explorer');
-      }
+      expect(diagnostics).toContainEqual(expect.stringContaining(global));
     }
     expect(existsSync(global)).toBe(false);
-    expect(existsSync(`${global}.bak`)).toBe(false);
+    expect(readFileSync(`${global}.bak`, 'utf8')).toBe(retired);
     const tools = readFileSync(globalExplorer, 'utf8').match(
       /^tools: (.*)/m,
     )?.[1];
-    expect(tools).toContain('web_search');
+    expect(tools).not.toContain('web_search');
     expect(tools).not.toContain('fetch_content');
     expect(readFileSync(overlay, 'utf8')).toBe(config);
     if (local) expect(readFileSync(local, 'utf8')).toBe(localContent);

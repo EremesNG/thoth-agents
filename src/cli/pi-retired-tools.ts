@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+export const PI_WORKER_MIGRATION_LOCK = '.thoth-worker-tools.lock';
+
 export const PI_RETIRED_MIGRATION_SKIPPED =
   'Skipped retired Pi specialist migration';
 

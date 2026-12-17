@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { parseDocument } from 'yaml';
 import {
   assertSafePiManagedPath,
@@ -11,8 +11,69 @@ import type {
 } from './pi-resources';
 import {
   PI_RETIRED_MIGRATION_SKIPPED,
+  PI_WORKER_MIGRATION_LOCK,
   PI_WORKER_TOOL_SOURCES,
 } from './pi-retired-tools';
+import { assertPiProxySafe, readNativePiWorker } from './pi-tool-config';
+
+export interface PiProjectToolMigrationOptions extends PiToolMigrationOptions {
+  /** Global definitions are still visible to a project-local package. */
+  globalPiRoot: string;
+  /** Only the canonical Worker in the active installation may receive grants. */
+  workerPiRoot?: string;
+}
+
+interface OverlayPlan {
+  content: string;
+  sources: string[];
+  existing: string[];
+  incoming: string[];
+  removals: string[];
+}
+
+// Mirror the native loader's filename identity and four search directories.
+// A surviving role still relies on its overlay, especially tools.remove.
+function verifyOverlayRoles(
+  options: PiProjectToolMigrationOptions,
+  plan: OverlayPlan,
+): void {
+  const project = resolve(options.piRoot);
+  const global = resolve(options.globalPiRoot);
+  const active = resolve(options.workerPiRoot ?? global);
+  if (active !== project && active !== global)
+    throw new Error('Unknown active Worker scope.');
+  const worker = join(active, 'agents', 'thoth-worker.md');
+  for (const root of new Set([global, project])) {
+    const lock = join(root, PI_WORKER_MIGRATION_LOCK);
+    if (existsSync(lock))
+      throw new Error(`Worker retirement is unresolved: ${lock}`);
+    for (const kind of ['agents', 'subagents']) {
+      const dir = join(root, kind);
+      if (!existsSync(dir)) continue;
+      assertSafePiManagedPath(join(dir, 'thoth-worker.md'));
+      for (const file of readdirSync(dir)) {
+        if (!file.endsWith('.md')) continue;
+        const name = file.slice(0, -3).trim().toLowerCase();
+        const path = join(dir, file);
+        if (plan.sources.includes(name))
+          throw new Error(`Live definition still uses this overlay: ${path}`);
+        if (
+          name === 'thoth-worker' &&
+          path !== worker &&
+          (root === project || root === active)
+        )
+          throw new Error(`Shadowing Worker definition: ${path}`);
+      }
+    }
+  }
+  assertSafePiManagedPath(worker);
+  const installed = readNativePiWorker(readFileSync(worker, 'utf8'));
+  assertPiProxySafe(
+    { ...installed, tools: [...(installed.tools ?? []), ...plan.existing] },
+    plan.incoming,
+    plan.removals,
+  );
+}
 
 function object(value: unknown, key: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -39,7 +100,7 @@ function patterns(
   return value;
 }
 
-function mergeOverlay(text: string): string | undefined {
+function mergeOverlay(text: string): OverlayPlan | undefined {
   const config = object(
     JSON.parse(text, (_key, value: unknown) => {
       if (
@@ -70,7 +131,7 @@ function mergeOverlay(text: string): string | undefined {
   )
     throw new Error('Ambiguous project agent names.');
   const incoming = new Set<string>();
-  let consumed = false;
+  const consumed: string[] = [];
   for (const name of sources) {
     const agent = object(agents[name], name);
     if (agent.tools === undefined) continue;
@@ -78,13 +139,13 @@ function mergeOverlay(text: string): string | undefined {
     if (tools.add === undefined) continue;
     for (const pattern of patterns(tools, 'add')) incoming.add(pattern);
     patterns(tools, 'remove');
-    consumed = true;
+    consumed.push(name);
     delete tools.add;
     delete tools.remove;
     if (!Object.keys(tools).length) delete agent.tools;
     if (!Object.keys(agent).length) delete agents[name];
   }
-  if (!consumed) return;
+  if (!consumed.length) return;
   const worker = object(
     agents['thoth-worker'] === undefined ? {} : agents['thoth-worker'],
     'thoth-worker',
@@ -94,19 +155,25 @@ function mergeOverlay(text: string): string | undefined {
     'thoth-worker.tools',
   );
   const add = patterns(tools, 'add');
-  patterns(tools, 'remove');
+  const removals = patterns(tools, 'remove');
   if (incoming.size) {
     for (const grant of add) incoming.delete(grant);
     tools.add = [...add, ...incoming];
     worker.tools = tools;
     agents['thoth-worker'] = worker;
   }
-  return `${JSON.stringify(config, null, 2)}\n`;
+  return {
+    content: `${JSON.stringify(config, null, 2)}\n`,
+    sources: consumed,
+    existing: add,
+    removals,
+    incoming: [...incoming],
+  };
 }
 
 /** Only call for the current trusted project's .pi directory. */
 export function migratePiProjectTools(
-  options: PiToolMigrationOptions,
+  options: PiProjectToolMigrationOptions,
 ): PiSpecialistSyncResult {
   const path = join(options.piRoot, 'subagents.json');
   const result: PiSpecialistSyncResult = {
@@ -122,12 +189,13 @@ export function migratePiProjectTools(
       fatal: true,
       ignoreBOM: true,
     }).decode(readFileSync(path));
-    const content = mergeOverlay(before);
-    if (!content) return result;
+    const plan = mergeOverlay(before);
+    if (!plan) return result;
+    if (!options.dryRun) options.beforeRetireForTest?.();
+    verifyOverlayRoles(options, plan);
     if (!options.dryRun) {
-      options.beforeRetireForTest?.();
       // A single backed-up replacement commits grants and retirement together.
-      writePiManagedText(path, content, before);
+      writePiManagedText(path, plan.content, before);
     }
     result.changed.push(path);
   } catch (error) {

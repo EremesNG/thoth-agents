@@ -793,7 +793,10 @@ eligible. Retired `agents.<name>.tools.add` patterns extend Worker's project
 `tools.add`, never the global definition. Worker's `tools.remove` still wins.
 Consumed tool-only entries disappear even if every pattern was already present;
 other fields stay for manual review. A project installation also requires its
-matching receipt. Other projects wait until opened.
+matching receipt. Other projects wait until opened. If either scope still has a
+live definition for a role being retired, or another definition shadows the
+managed Worker, Pi leaves the overlay intact. Resolve the reported definition
+before retrying so its project removals stay in force.
 
 Before replacement, Pi saves changed Worker and overlay files alongside the
 originals as `.bak-<pid>-<uuid>` copies. It verifies the Worker result and backs
@@ -802,7 +805,11 @@ sources: removing a merged tool later does not cause it to be copied again.
 For recovery, close Pi and compare the backups with current files before
 restoring. Review warnings for ambiguous ownership, edited prompts, invalid or
 inherited lists, and backup collisions; preserved definitions can still be
-discoverable. Reload Pi to pick up changed definitions.
+discoverable. Pi also skips a merge if native parsing would change a grant or
+if the Context7 proxy would bypass a denied operation. Concurrent merges use
+`.thoth-worker-tools.lock` in the selected Pi directory. If a crash leaves the
+lock behind, stop all writers and check the live files and backups before
+removing the stale lock and retrying. Reload Pi to pick up changed definitions.
 
 ## OpenCode legacy skill copies
 

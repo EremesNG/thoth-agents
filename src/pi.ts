@@ -225,6 +225,7 @@ export default function thothAgentsPiExtension(
           ? syncPiSpecialists({
               packageRoot,
               piRoot,
+              globalPiRoot: globalPiRoot(options),
               activeProjectRoot:
                 trusted && ctx?.cwd ? join(ctx.cwd, '.pi') : undefined,
               projectRoots:

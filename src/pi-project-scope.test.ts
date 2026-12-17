@@ -171,6 +171,28 @@ describe('Pi runtime project scope (D-5)', () => {
       );
   });
 
+  test('keeps a global live role overlay even when the package is project scoped', () => {
+    const paths = sandbox();
+    declare(paths.cwd);
+    receipt(paths.cwd);
+    const source = join(paths.piRoot, 'subagents', 'thoth-explorer.md');
+    mkdirSync(dirname(source), { recursive: true });
+    writeFileSync(source, '---\ntools: read, bash\n---\n');
+    const overlay = join(paths.cwd, '.pi/subagents.json');
+    const before = JSON.stringify({
+      agents: {
+        'thoth-explorer': { tools: { add: ['web_search'], remove: ['bash'] } },
+      },
+    });
+    writeFileSync(overlay, before);
+    const notify = startSession(paths);
+    expect(readFileSync(overlay, 'utf8')).toBe(before);
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining(source),
+      'warning',
+    );
+  });
+
   test('a trusted project with a declaration and matching receipt syncs specialists only into the project', () => {
     const paths = sandbox();
     declare(paths.cwd);

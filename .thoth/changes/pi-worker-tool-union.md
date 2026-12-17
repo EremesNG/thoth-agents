@@ -15,6 +15,8 @@ Producto Pi y mis dos configuraciones
 
 - Explicit scope selection authorizes Pi product and global plus named project application with backups, retaining Worker denials. Supersedes no-transfer only for these Pi grants. At b879ce06 global Worker lists 15 entries and sources contribute 13 new ones; project Worker already has all three unique globs. Existing code skips customized retired sources. No other repository changes authorized.
 
+- Final review round 1 FAIL, frozen 0ec5ce9e. Repair E3 R-1/S-1: validate native token semantics, inherited Worker tools and final denial guards in both paths. E4 R-1/R-2/S-2: preserve overlays for live or ambiguous sources and unowned destinations. E5 R-2/S-3: prevent compensation from undoing another completed migration. Reproduce in isolated regression tests, no further live writes. Re-review ledger and repair regressions only.
+
 ## Specs
 
 ### Intent
@@ -87,5 +89,7 @@ PENDING
 - S-4: PASS | selective product helpers on authorized scopes after preflight | 15 → 28 exact ordered unique global entries. Worker text outside tools and Oracle bytes unchanged, only two active definitions. Retired backups and new Worker and project backups compared equal to preimages. Project JSON equals prior object minus two retired keys, all three Worker patterns and unrelated settings intact. Both real second passes returned success and no changes or conflicts. No session reload claimed.
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:34cc8005488746cc78e80f58ae51219ed90b6ea4e2e7b3b587d11afff7034445
 - Source: .thoth/specs/cli-installation/spec.md | sha256:2dd611e2d6673ca94aada8dc544c73d2bebc15dd2f29e7652dd3073b3b5b1b22
+
+- S-1, S-2, S-3: PASS | repair tests | 218 root tests passed across resources, project scope and startup; Worker reported 594 focused. Native tool interpretation, inheritance, proxy denial, unresolved live definitions and concurrent migration lock covered. typecheck, check:ci, build, verify:pi-package and diff check passed. A lock left after process termination requires manual review. No further personal writes.
 
 **Archive**: PENDING

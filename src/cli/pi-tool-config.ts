@@ -256,7 +256,8 @@ function parseToolsField(
       tools = tools
         .map((tool) => tool.replace(/^['"]|['"]$/g, ''))
         .filter(Boolean);
-    tools = [...new Set(tools)];
+    // Pi removes delegation names before deciding whether to inherit defaults.
+    tools = [...new Set(tools.filter((tool) => !tool.startsWith('subagent_')))];
   }
   if (!retired || tools.length > 0) validatePiSpecialistTools(tools);
   return { present: true, tools };
@@ -390,6 +391,59 @@ export function readPiSpecialistToolOverrides(
       : {}),
     ...(disallowedTools !== undefined ? { disallowedTools } : {}),
   };
+}
+
+/** Selection as seen by the native loader before default_tools and overlays. */
+export function readNativePiWorker(content: string): PiSpecialistToolOverrides {
+  return readPiSpecialistToolOverrides(content, {
+    retired: true,
+    expectedName: 'thoth-worker',
+    requireOwnership: true,
+  });
+}
+
+export const CONTEXT7_PROXY = 'mcp__context7';
+export const RETIRED_CONTEXT7_GRANTS = new Set([
+  'mcp__context7__query_docs',
+  'mcp__context7__resolve_library_id',
+]);
+
+// Pi treats only '*' as a glob. A newly selected proxy can dispatch both
+// legacy operations, even when one of their exact tool names is denied.
+function selectsContext7Tool(
+  patterns: readonly string[],
+  name: string,
+): boolean {
+  return patterns.some((pattern) => {
+    // All proxy and alias names consist exclusively of these literal characters.
+    if (!/^[a-z0-9_*]+$/.test(pattern)) return false;
+    return new RegExp(`^${pattern.replace(/\*+/g, '.*')}$`).test(name);
+  });
+}
+
+export function assertPiProxySafe(
+  before: PiSpecialistToolOverrides,
+  grants: readonly string[],
+  removals: readonly string[] = [],
+): void {
+  const denial = [CONTEXT7_PROXY, ...RETIRED_CONTEXT7_GRANTS].find(
+    (name) =>
+      before.disallowedTools?.includes(name) ||
+      selectsContext7Tool(removals, name),
+  );
+  if (!denial) return;
+  // Never add an explicitly conflicting proxy, even when a prior glob matches.
+  // A new glob cannot bypass an exact filter on the proxy itself.
+  const explicit =
+    grants.includes(CONTEXT7_PROXY) && !before.tools?.includes(CONTEXT7_PROXY);
+  const viaGlob =
+    denial !== CONTEXT7_PROXY &&
+    !selectsContext7Tool(before.tools ?? [], CONTEXT7_PROXY) &&
+    selectsContext7Tool(grants, CONTEXT7_PROXY);
+  if (explicit || viaGlob)
+    throw new Error(
+      `Introducing ${CONTEXT7_PROXY} conflicts with the explicit denial of ${denial}.`,
+    );
 }
 
 export function readPiToolConfig(

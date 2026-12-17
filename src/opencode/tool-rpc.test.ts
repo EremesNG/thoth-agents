@@ -37,10 +37,8 @@ async function host() {
   const deps = {
     toolState,
     agents: {
-      explorer: { permission: { edit: 'deny', read: 'allow', task: 'deny' } },
-      oracle: {},
-      designer: {},
-      worker: {},
+      worker: { permission: { edit: 'deny', read: 'allow', task: 'deny' } },
+      oracle: { permission: { edit: 'deny', task: 'deny' } },
     },
   } as unknown as OpenCodeDependencies;
   let handlers: RpcHandlers<typeof toolRpc>;
@@ -79,21 +77,16 @@ it('groups inventory by permission action, evaluates shipped defaults, and expos
   const output = await call('state', {});
   expect(output.ok).toBe(true);
   if (!output.ok) return;
-  expect([...output.value.specialists].sort()).toEqual([
-    'designer',
-    'explorer',
-    'oracle',
-    'worker',
-  ]);
+  expect([...output.value.specialists].sort()).toEqual(['oracle', 'worker']);
   expect(output.value.inventory).toEqual([
     { action: 'edit', tools: ['patch-id', 'write-id'], locked: false },
     { action: 'read', tools: ['read'], locked: false },
     { action: 'subagent', tools: [], locked: true },
   ]);
   expect(
-    output.value.roles.find(({ role }) => role === 'explorer'),
+    output.value.roles.find(({ role }) => role === 'worker'),
   ).toMatchObject({
-    role: 'explorer',
+    role: 'worker',
     effectiveScope: 'default',
     global: { present: false, revision: 'missing', overrides: [] },
     actions: [
@@ -122,11 +115,32 @@ it('groups inventory by permission action, evaluates shipped defaults, and expos
   });
 });
 
+it('reports Oracle write locks after wildcard grants without locking Worker', async () => {
+  const { call } = await host();
+  const result = await call('save', {
+    scope: 'project',
+    role: 'oracle',
+    baseRevision: 'missing',
+    overrides: [{ action: '*', effect: 'allow' }],
+  });
+  if (!result.ok) throw new Error(result.error.message);
+  const edit = (name: string) =>
+    result.value.roles
+      .find(({ role }) => role === name)
+      ?.actions.find(({ action }) => action === 'edit');
+  expect(edit('oracle')).toMatchObject({
+    locked: true,
+    effect: 'deny',
+    origin: 'default',
+  });
+  expect(edit('worker')?.locked).toBe(false);
+});
+
 it('saves ordered rules, shows zero-match patterns, layers scopes per role, and resets to inheritance', async () => {
   const { call, ctx, deps } = await host();
   const global = await call('save', {
     scope: 'global',
-    role: 'explorer',
+    role: 'worker',
     baseRevision: 'missing',
     overrides: [
       { action: '*', effect: 'allow' },
@@ -135,8 +149,8 @@ it('saves ordered rules, shows zero-match patterns, layers scopes per role, and 
   });
   expect(global.ok).toBe(true);
   if (!global.ok) return;
-  const explorer = global.value.roles.find(({ role }) => role === 'explorer');
-  expect(explorer).toMatchObject({
+  const worker = global.value.roles.find(({ role }) => role === 'worker');
+  expect(worker).toMatchObject({
     effectiveScope: 'global',
     global: {
       present: true,
@@ -163,13 +177,13 @@ it('saves ordered rules, shows zero-match patterns, layers scopes per role, and 
   });
   const project = await call('save', {
     scope: 'project',
-    role: 'explorer',
+    role: 'worker',
     baseRevision: 'missing',
     overrides: [],
   });
   expect(project.ok).toBe(true);
   if (!project.ok) return;
-  const local = project.value.roles.find(({ role }) => role === 'explorer');
+  const local = project.value.roles.find(({ role }) => role === 'worker');
   expect(local).toMatchObject({
     effectiveScope: 'global',
     project: { present: true, overrides: [] },
@@ -183,14 +197,12 @@ it('saves ordered rules, shows zero-match patterns, layers scopes per role, and 
   });
   const layered = await call('save', {
     scope: 'project',
-    role: 'explorer',
+    role: 'worker',
     baseRevision: local?.project.revision ?? '',
     overrides: [{ action: 'read', effect: 'deny' }],
   });
   if (!layered.ok) throw new Error(layered.error.message);
-  const layeredRole = layered.value.roles.find(
-    ({ role }) => role === 'explorer',
-  );
+  const layeredRole = layered.value.roles.find(({ role }) => role === 'worker');
   expect(layeredRole).toMatchObject({
     effectiveScope: 'project',
     project: { overrides: [{ action: 'read', effect: 'deny', matchCount: 1 }] },
@@ -209,13 +221,13 @@ it('saves ordered rules, shows zero-match patterns, layers scopes per role, and 
   });
   const reset = await call('reset', {
     scope: 'project',
-    role: 'explorer',
+    role: 'worker',
     baseRevision: layeredRole?.project.revision ?? '',
   });
   expect(reset.ok).toBe(true);
   if (reset.ok)
     expect(
-      reset.value.roles.find(({ role }) => role === 'explorer'),
+      reset.value.roles.find(({ role }) => role === 'worker'),
     ).toMatchObject({ effectiveScope: 'global', project: { present: false } });
   expect(deps.toolState.refresh).toHaveBeenCalledTimes(4);
   expect(ctx.agent.reload).toHaveBeenCalledTimes(4);
@@ -232,7 +244,7 @@ it('returns typed conflicts and invalid requests without reloading or changing f
   for (const method of ['save', 'reset'] as const) {
     const result = await call(method, {
       scope: 'global',
-      role: 'explorer',
+      role: 'worker',
       baseRevision: 'missing',
       overrides: [],
     });
@@ -244,7 +256,7 @@ it('returns typed conflicts and invalid requests without reloading or changing f
   expect(
     await call('save', {
       scope: 'global',
-      role: 'explorer',
+      role: 'worker',
       baseRevision: saved.revision,
       overrides: [{ action: 'subagent', effect: 'allow' }],
     }),
@@ -252,7 +264,7 @@ it('returns typed conflicts and invalid requests without reloading or changing f
   expect(
     await call('save', {
       scope: 'global',
-      role: 'explorer',
+      role: 'worker',
       baseRevision: saved.revision,
       overrides: [{ action: ' ', effect: 'deny' }],
     }),
@@ -278,7 +290,7 @@ it('requires a concrete shipped base effect on every action row', async () => {
     }
   }
   expect(
-    output.value.roles.find(({ role }) => role === 'oracle')?.actions[0]
+    output.value.roles.find(({ role }) => role === 'oracle')?.actions[1]
       ?.baseEffect,
   ).toBe('ask');
   const row = output.value.roles[0]?.actions[0];
@@ -319,17 +331,17 @@ it('serializes calls through reload and recovers after a reload error', async ()
   });
   const save = call('save', {
     scope: 'global',
-    role: 'explorer',
+    role: 'worker',
     baseRevision: 'missing',
     overrides: [{ action: 'edit', effect: 'allow' }],
   });
   await reloadStarted;
   const reset = call('reset', {
     scope: 'global',
-    role: 'explorer',
+    role: 'worker',
     baseRevision: 'missing',
   });
-  expect(deps.toolState.state.effective.explorer).toMatchObject({
+  expect(deps.toolState.state.effective.worker).toMatchObject({
     origin: 'global',
   });
   expect(ctx.tool.list).not.toHaveBeenCalled();
@@ -345,7 +357,7 @@ it('serializes calls through reload and recovers after a reload error', async ()
   const state = await call('state', {});
   expect(
     state.ok &&
-      state.value.roles.find(({ role }) => role === 'explorer')?.effectiveScope,
+      state.value.roles.find(({ role }) => role === 'worker')?.effectiveScope,
   ).toBe('global');
 });
 

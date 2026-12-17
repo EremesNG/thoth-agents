@@ -105,7 +105,7 @@ describe('model profiles flow', () => {
     const h = harness(
       [
         choose('  G   deep'),
-        choose('explorer'),
+        choose('worker'),
         choose('Change model and variant'),
         choose('OpenAI Codex'),
         (options) => {
@@ -134,7 +134,7 @@ describe('model profiles flow', () => {
       expect.objectContaining({
         profile: {
           agents: {
-            explorer: {
+            worker: {
               model: `${providerID}/gpt-6.1-sol-codex`,
               variant: 'high',
             },
@@ -209,7 +209,7 @@ describe('model profiles flow', () => {
       },
       (_o, title) => {
         expect(title).toContain('default');
-        return choose('designer')(_o, title);
+        return choose('worker')(_o, title);
       },
       esc,
       esc,

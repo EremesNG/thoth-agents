@@ -1,4 +1,5 @@
 /** Pure view-model for the `/subagents-tools` panel: no dialogs, no RPC. */
+import { lockedActions } from '../../opencode/tool-overrides/evaluator';
 import { matchAction } from '../../opencode/tool-overrides/wildcard';
 import type { ToolState } from '../../opencode/tool-rpc';
 
@@ -14,8 +15,10 @@ export interface Override {
 }
 
 export const LOCKED_ACTION = 'subagent';
-export const LOCKED_MESSAGE =
-  'subagent is locked: specialists can never delegate, so it cannot be changed.';
+export const lockedMessage = (action: string) =>
+  action !== LOCKED_ACTION
+    ? `${action} is locked: Oracle is read-only.`
+    : 'subagent is locked: specialists can never delegate, so it cannot be changed.';
 
 /** Inherit removes every exact entry, leaving broader patterns intact. */
 export const removeOverride = (
@@ -253,10 +256,13 @@ export const entryDescription = (entry: ManualEntry): string =>
     entry.matchCount === 0 ? ' (no registered tool)' : ''
   }`;
 
-export function validatePattern(raw: string): string | undefined {
+export function validatePattern(
+  raw: string,
+  role: ToolRole = 'worker',
+): string | undefined {
   const pattern = raw.trim();
   if (!pattern) return 'Enter a tool action or a wildcard pattern.';
-  if (pattern === LOCKED_ACTION) return LOCKED_MESSAGE;
+  if (lockedActions(role).includes(pattern)) return lockedMessage(pattern);
   return undefined;
 }
 

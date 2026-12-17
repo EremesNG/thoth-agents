@@ -1,9 +1,10 @@
 import type { Plugin } from '@opencode/plugin';
 import type { OpenCodeDependencies } from './context';
+import { lockedActions } from './tool-overrides/evaluator';
 
 export async function registerPermissions(
   ctx: Plugin.Context,
-  deps: OpenCodeDependencies,
+  deps: Pick<OpenCodeDependencies, 'agentDefs'>,
 ): Promise<void> {
   const specialists = new Set(
     deps.agentDefs
@@ -12,12 +13,15 @@ export async function registerPermissions(
   );
   await ctx.permission.hook('evaluate', (event) => {
     if (
-      event.action !== 'subagent' ||
       !event.agent ||
-      !specialists.has(event.agent)
+      !specialists.has(event.agent) ||
+      !lockedActions(event.agent).includes(event.action)
     )
       return;
     event.effect = 'deny';
-    event.message = `Thoth role "${event.agent}" cannot delegate: only orchestrator may call subagent.`;
+    event.message =
+      event.action === 'subagent'
+        ? `Thoth role "${event.agent}" cannot delegate: only orchestrator may call subagent.`
+        : `Thoth Oracle is read-only: ${event.action} is locked.`;
   });
 }

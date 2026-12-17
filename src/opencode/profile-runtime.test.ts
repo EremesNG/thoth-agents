@@ -105,6 +105,9 @@ describe('native subagent profile runtime', () => {
     { tool: 'shell', input: { agent: 'worker' } },
     { tool: 'subagent', input: { agent: 'Worker' } },
     { tool: 'subagent', input: { agent: 'custom-worker' } },
+    { tool: 'subagent', input: { agent: 'explorer' } },
+    { tool: 'subagent', input: { agent: 'designer' } },
+    { tool: 'subagent', input: { agent: 'librarian' } },
     { tool: 'subagent', input: { agent: '__proto__' } },
     { tool: 'subagent', input: {} },
     { tool: 'subagent', input: null },
@@ -144,8 +147,8 @@ describe('native subagent profile runtime', () => {
 
   it('does not inject when the canonical role has no effective model', async () => {
     const { executeBefore } = await setup();
-    const input = { agent: 'designer' };
+    const input = { agent: 'oracle' };
     await executeBefore({ tool: 'subagent', sessionID: 'parent', input });
-    expect(input).toEqual({ agent: 'designer' });
+    expect(input).toEqual({ agent: 'oracle' });
   });
 });

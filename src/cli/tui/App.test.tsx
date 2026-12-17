@@ -249,9 +249,7 @@ function operations(
       }
       return [
         { role: 'orchestrator', model: 'openai/gpt-5.4' },
-        { role: 'explorer', model: 'openai/gpt-5.4-mini' },
         { role: 'oracle', model: 'openai/gpt-5.4' },
-        { role: 'designer', model: 'openai/gpt-5.4-mini' },
         { role: 'worker', model: 'openai/gpt-5.4' },
       ];
     },

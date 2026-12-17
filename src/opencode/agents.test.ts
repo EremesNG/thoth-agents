@@ -21,6 +21,13 @@ import {
   SPECIALIST_ROLES,
 } from './tool-overrides';
 
+function isolateConfig(root: string) {
+  vi.stubEnv('OPENCODE_CONFIG_DIR', root);
+  vi.stubEnv('XDG_CONFIG_HOME', join(root, 'xdg'));
+  vi.stubEnv('HOME', join(root, 'home'));
+  vi.stubEnv('USERPROFILE', join(root, 'home'));
+}
+
 function fixture(directory: string) {
   const registered: Record<string, Record<string, unknown>> = {};
   const editor = {
@@ -54,7 +61,7 @@ describe('OpenCode agent registration', () => {
   let root: string;
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'thoth-profile-agents-'));
-    vi.stubEnv('OPENCODE_CONFIG_DIR', root);
+    isolateConfig(root);
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -62,7 +69,18 @@ describe('OpenCode agent registration', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  test('without override files preserves the shipped permission arrays for all five roles', async () => {
+  test('loads profiles and tool rules only from the isolated global and project paths', () => {
+    const { deps } = fixture(root);
+    for (const [store, file] of [
+      [deps.profileState.store, 'profiles.json'],
+      [deps.toolState.store, 'tools.json'],
+    ] as const) {
+      expect(store.paths.global).toBe(join(root, 'thoth', file));
+      expect(store.paths.project).toBe(join(root, '.opencode', 'thoth', file));
+    }
+  });
+
+  test('without override files preserves the shipped permission arrays for all three roles', async () => {
     const { ctx, deps, registered } = fixture(root);
     await registerAgents(ctx, deps);
     for (const { name } of deps.agentDefs) {
@@ -75,6 +93,8 @@ describe('OpenCode agent registration', () => {
   test.each([
     '*',
     'subagent',
+    'edit',
+    'todowrite',
   ])('appends ordered overrides including %s allow and locks subagent without changing orchestrator', async (lockedAction) => {
     mkdirSync(join(root, 'thoth'));
     writeFileSync(
@@ -103,6 +123,11 @@ describe('OpenCode agent registration', () => {
         { action: lockedAction, resource: '*', effect: 'allow' },
         { action: 'webfetch', resource: '*', effect: 'deny' },
         { action: 'webfetch', resource: '*', effect: 'ask' },
+        ...(role === 'oracle'
+          ? ['edit', 'todowrite', 'ast_grep_replace', 'lsp_rename'].map(
+              (action) => ({ action, resource: '*', effect: 'deny' }),
+            )
+          : []),
         { action: 'subagent', resource: '*', effect: 'deny' },
       ]);
       expect(
@@ -118,14 +143,14 @@ describe('OpenCode agent registration', () => {
     );
   });
 
-  test('uses Explorer web permissions with a denial beside a stale tool override', async () => {
+  test('uses Worker web permissions with a denial beside a stale tool override', async () => {
     mkdirSync(join(root, 'thoth'));
     writeFileSync(
       join(root, 'thoth/tools.json'),
       JSON.stringify({
         version: 1,
         roles: {
-          explorer: { overrides: [{ action: 'webfetch', effect: 'deny' }] },
+          worker: { overrides: [{ action: 'webfetch', effect: 'deny' }] },
           librarian: null,
         },
       }),
@@ -133,7 +158,7 @@ describe('OpenCode agent registration', () => {
     const { ctx, deps, registered } = fixture(root);
     await registerAgents(ctx, deps);
     expect(Object.keys(registered)).not.toContain('librarian');
-    const rules = registered.explorer.permissions as PermissionRule[];
+    const rules = registered.worker.permissions as PermissionRule[];
     expect(rules).toContainEqual({
       action: 'webfetch',
       resource: '*',
@@ -142,7 +167,7 @@ describe('OpenCode agent registration', () => {
     expect(evaluateAction(rules, undefined, 'webfetch').effect).toBe('deny');
     expect(evaluateAction(rules, undefined, 'exa_search').effect).toBe('allow');
     expect(deps.toolState.state.warnings).toContainEqual(
-      expect.stringMatching(/librarian.*merged into explorer/),
+      expect.stringMatching(/librarian.*not transferred/),
     );
   });
 
@@ -156,7 +181,6 @@ describe('OpenCode agent registration', () => {
       JSON.stringify({
         version: 1,
         roles: {
-          explorer: { overrides: [allow] },
           worker: { overrides: [allow] },
         },
       }),
@@ -166,8 +190,7 @@ describe('OpenCode agent registration', () => {
       JSON.stringify({
         version: 1,
         roles: {
-          explorer: { overrides: [deny] },
-          worker: { overrides: [] },
+          worker: { overrides: [deny] },
           oracle: { overrides: [] },
         },
       }),
@@ -175,33 +198,26 @@ describe('OpenCode agent registration', () => {
     const { ctx, deps, registered } = fixture(root);
     await registerAgents(ctx, deps);
     const lock = { action: 'subagent', resource: '*', effect: 'deny' };
-    expect(registered.explorer.permissions).toEqual([
-      ...translatePermissionRules(deps.agents.explorer.permission),
+    expect(registered.worker.permissions).toEqual([
+      ...translatePermissionRules(deps.agents.worker.permission),
       { ...allow, resource: '*' },
       { ...deny, resource: '*' },
       lock,
     ]);
     expect(
       evaluateAction(
-        registered.explorer.permissions as PermissionRule[],
+        registered.worker.permissions as PermissionRule[],
         undefined,
         'webfetch',
       ).effect,
     ).toBe('deny');
-    expect(registered.worker.permissions).toEqual([
-      ...translatePermissionRules(deps.agents.worker.permission),
-      { ...allow, resource: '*' },
-      lock,
-    ]);
     expect(registered.oracle.permissions).toEqual(
       translatePermissionRules(deps.agents.oracle.permission),
     );
   });
 
-  test.each([
-    'designer',
-    'worker',
-  ] as const)('%s matching overrides supersede the shipped resource-specific allow; unrelated overrides preserve it', async (role) => {
+  test('Worker matching overrides supersede the shipped resource-specific allow; unrelated overrides preserve it', async () => {
+    const role = 'worker';
     const { ctx, deps, registered, editor } = fixture(root);
     await registerAgents(ctx, deps);
     const transform = vi.mocked(ctx.agent.transform).mock.calls[0][0];
@@ -252,7 +268,7 @@ describe('OpenCode agent registration', () => {
       JSON.stringify({
         version: 1,
         roles: {
-          explorer: { overrides: [{ action: 'webfetch', effect: 'deny' }] },
+          worker: { overrides: [{ action: 'webfetch', effect: 'deny' }] },
         },
       }),
     );
@@ -261,32 +277,32 @@ describe('OpenCode agent registration', () => {
       JSON.stringify({
         version: 1,
         roles: {
-          explorer: { overrides: [{ action: 'webfetch', effect: 'allow' }] },
+          worker: { overrides: [{ action: 'webfetch', effect: 'allow' }] },
         },
       }),
     );
     // Disk edits are applied only after refresh, not by running the transform alone.
     await transform(editor as unknown as Parameters<typeof transform>[0]);
-    expect(registered.explorer.permissions).toEqual(
-      translatePermissionRules(deps.agents.explorer.permission),
+    expect(registered.worker.permissions).toEqual(
+      translatePermissionRules(deps.agents.worker.permission),
     );
     deps.toolState.refresh();
-    expect(deps.toolState.state.effective.explorer?.origin).toBe('project');
+    expect(deps.toolState.state.effective.worker?.origin).toBe('project');
     await transform(editor as unknown as Parameters<typeof transform>[0]);
     expect(
       evaluateAction(
-        registered.explorer.permissions as PermissionRule[],
+        registered.worker.permissions as PermissionRule[],
         undefined,
         'webfetch',
       ).effect,
     ).toBe('allow');
     rmSync(deps.toolState.store.paths.project);
     deps.toolState.refresh();
-    expect(deps.toolState.state.effective.explorer?.origin).toBe('global');
+    expect(deps.toolState.state.effective.worker?.origin).toBe('global');
     await transform(editor as unknown as Parameters<typeof transform>[0]);
     expect(
       evaluateAction(
-        registered.explorer.permissions as PermissionRule[],
+        registered.worker.permissions as PermissionRule[],
         undefined,
         'webfetch',
       ).effect,
@@ -294,8 +310,8 @@ describe('OpenCode agent registration', () => {
     rmSync(deps.toolState.store.paths.global);
     deps.toolState.refresh();
     await transform(editor as unknown as Parameters<typeof transform>[0]);
-    expect(registered.explorer.permissions).toEqual(
-      translatePermissionRules(deps.agents.explorer.permission),
+    expect(registered.worker.permissions).toEqual(
+      translatePermissionRules(deps.agents.worker.permission),
     );
   });
 
@@ -453,16 +469,26 @@ describe('OpenCode agent registration', () => {
     ]);
   });
 
-  test('registers six visible roles, their rendered systems and native fields', async () => {
+  test('registers three visible roles, their rendered systems and native fields', async () => {
     const { ctx, deps, registered, editor } = fixture(root);
     await registerAgents(ctx, deps);
     expect(editor.update.mock.calls.map(([id]) => id)).toEqual([
       'orchestrator',
-      'explorer',
       'oracle',
-      'designer',
       'worker',
     ]);
+    expect(registered.orchestrator.model).toMatchObject({
+      id: 'gpt-6.2-sol',
+      variant: 'high',
+    });
+    expect(registered.oracle.model).toMatchObject({
+      id: 'gpt-6.2-sol',
+      variant: 'xhigh',
+    });
+    expect(registered.worker.model).toMatchObject({
+      id: 'gpt-6-luna',
+      variant: 'max',
+    });
     expect(editor.default).toHaveBeenCalledExactlyOnceWith('orchestrator');
     expect(editor.remove.mock.calls).toEqual([['explore'], ['general']]);
     for (const [id, agent] of Object.entries(registered)) {
@@ -527,7 +553,7 @@ describe('OpenCode retired tool migration', () => {
   let root: string;
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'thoth-migrate-tools-'));
-    vi.stubEnv('OPENCODE_CONFIG_DIR', root);
+    isolateConfig(root);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => {
@@ -559,7 +585,7 @@ describe('OpenCode retired tool migration', () => {
       keep: null,
     };
     const global = write('global', {
-      explorer: { overrides: [ownAllow, ownDeny], metadata: ['keep'] },
+      oracle: { overrides: [ownAllow, ownDeny], metadata: ['keep'] },
       librarian: {
         overrides: [
           allow,
@@ -573,14 +599,14 @@ describe('OpenCode retired tool migration', () => {
     const grant = { action: 'local_only', effect: 'allow' };
     const projectOwn = { action: 'other', effect: 'ask' };
     const project = write('project', {
-      explorer: { overrides: [projectOwn] },
+      oracle: { overrides: [projectOwn] },
       librarian: { overrides: [grant, { action: 'review', effect: 'ask' }] },
     });
     const before = [readFileSync(global), readFileSync(project)];
     const { deps } = fixture(root);
     deps.toolState.refresh();
     expect([readFileSync(global), readFileSync(project)]).toEqual(before);
-    expect(deps.toolState.state.effective.explorer?.overrides).toEqual([
+    expect(deps.toolState.state.effective.oracle?.overrides).toEqual([
       { action: 'same', effect: 'allow' },
       ownDeny,
       projectOwn,
@@ -592,18 +618,31 @@ describe('OpenCode retired tool migration', () => {
       expect.stringContaining('Ignored retired role librarian'),
     );
   });
-  test('does not grant or deny Explorer actions from the retired role', async () => {
+  test('does not grant or deny Worker actions from the retired role', async () => {
+    write('global', {
+      worker: { overrides: [{ action: 'webfetch', effect: 'deny' }] },
+    });
     write('project', {
+      explorer: { overrides: [{ action: '*', effect: 'allow' }] },
+      designer: { overrides: [{ action: 'shell', effect: 'deny' }] },
       librarian: {
         overrides: [
-          { action: 'custom_search', effect: 'allow' },
+          { action: '*', effect: 'allow' },
           { action: 'bash', effect: 'deny' },
         ],
       },
     });
     const { ctx, deps, registered } = fixture(root);
     await registerAgents(ctx, deps);
-    const rules = registered.explorer.permissions as PermissionRule[];
+    const rules = registered.worker.permissions as PermissionRule[];
+    expect(evaluateAction(rules, undefined, 'webfetch').effect).toBe('deny');
+    for (const role of ['explorer', 'designer', 'librarian']) {
+      expect(deps.toolState.state.warnings).toContainEqual(
+        expect.stringContaining(
+          `Ignored retired role ${role}: settings are inactive and not transferred. (project: ${deps.toolState.store.paths.project})`,
+        ),
+      );
+    }
     expect(evaluateAction(rules, undefined, 'custom_search').effect).toBe(
       'ask',
     );

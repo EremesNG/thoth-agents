@@ -31,10 +31,10 @@ export async function registerAgents(
         agent.steps = config.steps;
         agent.permissions = translatePermissionRules(config.permission);
         if (name !== 'orchestrator') {
-          const overrides =
-            deps.toolState.state.effective[name as SpecialistRole]?.overrides;
+          const role = name as SpecialistRole;
+          const overrides = deps.toolState.state.effective[role]?.overrides;
           if (overrides?.length) {
-            agent.permissions.push(...appendOverrideRules(overrides));
+            agent.permissions.push(...appendOverrideRules(overrides, role));
           }
         }
         // A bare model ID has no provider; leave it to host model inheritance.

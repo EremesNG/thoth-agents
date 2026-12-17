@@ -219,7 +219,7 @@ describe('TUI operations', () => {
     useOpenCodeConfig({
       preset: 'openai',
       agents: {
-        explorer: { model: 'openai/current-explorer', variant: 'high' },
+        oracle: { model: 'openai/current-oracle', variant: 'high' },
         worker: { model: 'openai/current-worker' },
       },
       presets: {
@@ -242,8 +242,8 @@ describe('TUI operations', () => {
     const roles = getOpenCodeModelRoles();
 
     expect(roles).toContainEqual({
-      role: 'explorer',
-      model: 'openai/current-explorer',
+      role: 'oracle',
+      model: 'openai/current-oracle',
       effort: { kind: 'effort', value: 'high' },
     });
     expect(roles).toContainEqual({
@@ -269,24 +269,24 @@ describe('TUI operations', () => {
   test('OpenCode readback prefers the active profile pair and variant-only overrides', async () => {
     useOpenCodeConfig({
       agents: {
-        explorer: { model: 'root/explorer' },
+        oracle: { model: 'root/oracle' },
         worker: { model: 'root/worker', variant: 'root-worker-variant' },
       },
     });
     const store = openCodeProfileStore();
     store.save('global', 'custom', {
       agents: {
-        explorer: { variant: 'custom-explorer-variant' },
+        oracle: { variant: 'custom-oracle-variant' },
         worker: { model: 'custom/worker', variant: 'custom-worker-variant' },
       },
     });
     store.setGlobalActive('custom');
     const { getOpenCodeModelRoles } = await import('./operations');
     const roles = getOpenCodeModelRoles();
-    expect(roles.find(({ role }) => role === 'explorer')).toEqual({
-      role: 'explorer',
-      model: 'root/explorer',
-      effort: { kind: 'effort', value: 'custom-explorer-variant' },
+    expect(roles.find(({ role }) => role === 'oracle')).toEqual({
+      role: 'oracle',
+      model: 'root/oracle',
+      effort: { kind: 'effort', value: 'custom-oracle-variant' },
     });
     expect(roles.find(({ role }) => role === 'worker')).toEqual({
       role: 'worker',
@@ -300,7 +300,7 @@ describe('TUI operations', () => {
       'absent',
       {
         agents: {
-          explorer: { model: 'root/explorer', variant: 'root-variant' },
+          oracle: { model: 'root/oracle', variant: 'root-variant' },
         },
         presets: {
           openai: {
@@ -314,7 +314,7 @@ describe('TUI operations', () => {
       {
         preset: 'missing',
         agents: {
-          explorer: { model: 'root/explorer', variant: 'root-variant' },
+          oracle: { model: 'root/oracle', variant: 'root-variant' },
         },
         presets: {
           openai: {
@@ -329,9 +329,9 @@ describe('TUI operations', () => {
 
     const roles = getOpenCodeModelRoles();
 
-    expect(roles.find(({ role }) => role === 'explorer')).toEqual({
-      role: 'explorer',
-      model: 'root/explorer',
+    expect(roles.find(({ role }) => role === 'oracle')).toEqual({
+      role: 'oracle',
+      model: 'root/oracle',
       effort: { kind: 'effort', value: 'root-variant' },
     });
     expect(roles.find(({ role }) => role === 'worker')).toEqual({

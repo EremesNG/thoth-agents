@@ -109,13 +109,11 @@ export default {
         }
         if (script.hold) await holdReply();
 
-        if (script.oracle && event.kind === 'primary') {
-          if (event.agent === 'oracle') {
-            event.response = sse(
-              turn,
-              { content: script.oracle.reply },
-              'stop',
-            );
+        const role = script.worker ? 'worker' : 'oracle';
+        const child = script[role];
+        if (child && event.kind === 'primary') {
+          if (event.agent === role) {
+            event.response = sse(turn, { content: child.reply }, 'stop');
             return;
           }
           if (event.agent === 'orchestrator' && turn === 1) {
@@ -125,14 +123,14 @@ export default {
                 tool_calls: [
                   {
                     index: 0,
-                    id: 'call_fixture_oracle',
+                    id: `call_fixture_${role}`,
                     type: 'function',
                     function: {
                       name: 'subagent',
                       arguments: JSON.stringify({
-                        agent: 'oracle',
+                        agent: role,
                         description: 'Verify isolated fixture',
-                        prompt: script.oracle.prompt,
+                        prompt: child.prompt,
                         background: true,
                       }),
                     },
@@ -150,8 +148,8 @@ export default {
             JSON.stringify(message.content).includes('<background-result '),
         );
         const content =
-          script.oracle && !hasReport
-            ? 'Fixture parent yielded while Oracle runs.'
+          child && !hasReport
+            ? `Fixture parent yielded while ${role} runs.`
             : (script.reply ?? 'Fixture model replied.');
         event.response = sse(turn, { content }, 'stop');
       },

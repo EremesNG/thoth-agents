@@ -181,7 +181,7 @@ describe('OpenCode operations adapter v0.3', () => {
     writeAllRequiredSkills();
     const custom = JSON.parse(readFileSync(liteConfigPath(), 'utf8'));
     custom.agents = {
-      explorer: { model: 'custom/model', variant: 'high', temperature: 0.3 },
+      oracle: { model: 'custom/model', variant: 'high', temperature: 0.3 },
     };
     custom.customRuntime = { enabled: true };
     writeJson(liteConfigPath(), custom);
@@ -211,7 +211,7 @@ describe('OpenCode operations adapter v0.3', () => {
       })),
     ).toEqual(getShippedModelRoles('opencode'));
     const after = JSON.parse(readFileSync(liteConfigPath(), 'utf8'));
-    expect(after.agents.explorer.temperature).toBe(0.3);
+    expect(after.agents.oracle.temperature).toBe(0.3);
     expect(after.customRuntime).toEqual({ enabled: true });
     expect(readFileSync(mainConfigPath(), 'utf8')).toBe(mainBefore);
   });
@@ -306,7 +306,7 @@ describe('OpenCode operations adapter v0.3', () => {
     expect(titles).toEqual(
       expect.arrayContaining([
         'Ensure OpenCode plugin points at thoth-agents@0.4.8',
-        'Write thoth-agents five-role config',
+        'Write thoth-agents three-role config',
         'Inspect package-provided thoth-owned OpenCode skills',
         'Install required external skills',
         'Plan provider-owned thoth-mem setup',
@@ -585,7 +585,7 @@ describe('OpenCode operations adapter v0.3', () => {
     ).toBe(false);
   });
 
-  test('previews five-role sync and all global skill installation', () => {
+  test('previews three-role sync and all global skill installation', () => {
     const sync = buildOpenCodeSyncPlan(context());
     const install = buildOpenCodeInstallPlan(context());
     const previews = [...sync.items, ...install.items]
@@ -631,7 +631,7 @@ describe('OpenCode operations adapter v0.3', () => {
     ).toEqual(MODEL_MAPPINGS.openai);
     expect(result.changedTargets).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ observed: 'five-role roster written' }),
+        expect.objectContaining({ observed: 'three-role roster written' }),
         expect.objectContaining({ label: 'Required OpenCode skills' }),
       ]),
     );
@@ -704,12 +704,12 @@ describe('OpenCode operations adapter v0.3', () => {
     store.save('global', 'custom', {
       agents: {
         worker: { model: 'custom/worker' },
-        explorer: { variant: 'profile-explorer' },
+        oracle: { variant: 'profile-oracle' },
       },
     });
     store.setGlobalActive('custom');
     const root = {
-      explorer: { variant: 'root-explorer', temperature: 0.25 },
+      oracle: { variant: 'root-oracle', temperature: 0.25 },
       worker: { temperature: 0.75 },
     };
     writeJson(liteConfigPath(), {
@@ -736,9 +736,9 @@ describe('OpenCode operations adapter v0.3', () => {
     expect(Object.keys(document.profiles.agents.agents).sort()).toEqual(
       [...ALL_AGENT_NAMES].sort(),
     );
-    expect(document.profiles.agents.agents.explorer).toEqual({
-      model: 'openai/gpt-6-luna',
-      variant: 'profile-explorer',
+    expect(document.profiles.agents.agents.oracle).toEqual({
+      model: 'openai/gpt-6.2-sol',
+      variant: 'profile-oracle',
     });
     expect(document.profiles.agents.agents.worker).toEqual({
       model: 'openai/gpt-5.6-terra',
@@ -916,7 +916,7 @@ describe('OpenCode operations adapter v0.3', () => {
         dryRun: true,
         roles: [
           {
-            role: 'explorer',
+            role: 'oracle',
             model: 'openai/gpt-5.6-luna',
             effort: { kind: 'inherit' },
           },
@@ -941,8 +941,8 @@ describe('OpenCode operations adapter v0.3', () => {
       model: 'openai/gpt-5.6-terra',
       effort: { kind: 'inherit' },
     });
-    expect(beforeSecondApply.find(({ role }) => role === 'explorer')).toEqual({
-      role: 'explorer',
+    expect(beforeSecondApply.find(({ role }) => role === 'oracle')).toEqual({
+      role: 'oracle',
       model: 'openai/gpt-5.6-luna',
       effort: { kind: 'inherit' },
     });
@@ -968,7 +968,7 @@ describe('OpenCode operations adapter v0.3', () => {
       effort: { kind: 'inherit' },
     });
     expect(
-      openCodeProfileStore().read('global').profiles.agents.agents.explorer,
+      openCodeProfileStore().read('global').profiles.agents.agents.oracle,
     ).not.toHaveProperty('variant');
   });
 

@@ -225,7 +225,7 @@ describe('OpenCode project scope', () => {
     const plan = buildOpenCodeModelPlan(
       {
         harness: 'opencode',
-        roles: [{ role: 'explorer', model: 'openai/custom-model' }],
+        roles: [{ role: 'worker', model: 'openai/custom-model' }],
       },
       context(),
     );
@@ -236,7 +236,7 @@ describe('OpenCode project scope', () => {
       readFileSync(join(root, '.opencode', 'thoth', 'profiles.json'), 'utf8'),
     );
     expect(profiles.active).toBe('agents');
-    expect(profiles.profiles.agents.agents.explorer.model).toBe(
+    expect(profiles.profiles.agents.agents.worker.model).toBe(
       'openai/custom-model',
     );
     noGlobalWrites();

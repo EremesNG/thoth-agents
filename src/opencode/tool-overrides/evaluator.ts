@@ -2,19 +2,36 @@ import type { PermissionRule } from '../permission-rules.js';
 import type {
   ActionOverride,
   EffectiveToolOverrides,
+  SpecialistRole,
   ToolEffect,
   ToolScope,
 } from './types.js';
 import { matchAction } from './wildcard.js';
 
+// Native write and patch share edit. The plugin's two mutators have their own actions.
+const ORACLE_LOCKS = [
+  'edit',
+  'todowrite',
+  'ast_grep_replace',
+  'lsp_rename',
+  'subagent',
+];
+export function lockedActions(role: string): readonly string[] {
+  if (role === 'oracle') return ORACLE_LOCKS;
+  return role === 'worker' ? ['subagent'] : [];
+}
+
 /** Rules to append to the shipped array; an empty override list is a no-op. */
 export function appendOverrideRules(
   overrides: readonly ActionOverride[],
+  role: SpecialistRole,
 ): PermissionRule[] {
   if (!overrides.length) return [];
   return [
     ...overrides.map((override) => ({ ...override, resource: '*' })),
-    { action: 'subagent', resource: '*', effect: 'deny' },
+    ...lockedActions(role).map(
+      (action): PermissionRule => ({ action, resource: '*', effect: 'deny' }),
+    ),
   ];
 }
 
@@ -37,17 +54,12 @@ export function evaluateAction(
       result = { effect: rule.effect, origin: 'default' };
   }
   if (effective) {
-    const rules = appendOverrideRules(effective.overrides);
-    for (const [index, rule] of rules.entries()) {
+    if (action === 'subagent') return { effect: 'deny', origin: 'default' };
+    for (const [index, rule] of effective.overrides.entries()) {
       if (matchAction(action, rule.action, platform))
         result = {
           effect: rule.effect,
-          origin:
-            index === rules.length - 1
-              ? 'default'
-              : index < effective.projectStart
-                ? 'global'
-                : 'project',
+          origin: index < effective.projectStart ? 'global' : 'project',
         };
     }
   }

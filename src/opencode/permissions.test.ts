@@ -1,16 +1,13 @@
 import type { Plugin } from '@opencode/plugin';
 import { describe, expect, test, vi } from 'vitest';
-import { getAgentConfigs } from '../agents';
-import { loadOpenCodeDependencies } from './context';
+import { createAgents, getAgentConfigs } from '../agents';
 import { translatePermissionRules } from './permission-rules';
 import { registerPermissions } from './permissions';
 
 describe('ordered OpenCode role permissions', () => {
   test.each([
     ['orchestrator', 'allow', 'allow', 'allow', 'allow', 'allow'],
-    ['explorer', 'deny', 'deny', 'allow', 'allow', 'deny'],
     ['oracle', 'deny', 'deny', 'allow', 'allow', 'deny'],
-    ['designer', 'allow', 'deny', 'ask', 'ask', 'deny'],
     ['worker', 'allow', 'deny', 'ask', 'allow', 'deny'],
   ])('%s preserves every supported action', (role, edit, subagent, external, webfetch, todo) => {
     const rules = translatePermissionRules(getAgentConfigs()[role].permission);
@@ -39,7 +36,7 @@ describe('ordered OpenCode role permissions', () => {
       'allow',
     );
     expect(effect('webfetch')).toBe(webfetch);
-    expect(effect('websearch')).toBe(role === 'explorer' ? 'allow' : 'ask');
+    expect(effect('websearch')).toBe('ask');
     expect(effect('exa_*')).toBe(webfetch);
     expect(effect('todowrite')).toBe(todo);
     expect(effect('unknown-action')).toBe('ask');
@@ -102,21 +99,30 @@ describe('ordered OpenCode role permissions', () => {
       evaluate = callback;
     });
     const ctx = {
-      location: { directory: process.cwd() },
       permission: { hook },
     } as unknown as Plugin.Context;
-    await registerPermissions(ctx, loadOpenCodeDependencies(ctx));
+    await registerPermissions(ctx, { agentDefs: createAgents() });
     expect(hook).toHaveBeenCalledWith('evaluate', expect.any(Function));
     const event = { agent, action: 'subagent', effect: 'allow' };
     evaluate(event);
     expect(event.effect).toBe(
-      agent && !['orchestrator', 'custom'].includes(agent) ? 'deny' : 'allow',
+      agent === 'worker' || agent === 'oracle' ? 'deny' : 'allow',
     );
     if (event.effect === 'deny')
       expect(event).toHaveProperty(
         'message',
         expect.stringContaining('orchestrator'),
       );
+    for (const action of [
+      'edit',
+      'todowrite',
+      'ast_grep_replace',
+      'lsp_rename',
+    ]) {
+      const write = { agent, action, effect: 'allow' };
+      evaluate(write);
+      expect(write.effect).toBe(agent === 'oracle' ? 'deny' : 'allow');
+    }
     const unrelated = { agent, action: 'read', effect: 'ask' };
     evaluate(unrelated);
     expect(unrelated.effect).toBe('ask');

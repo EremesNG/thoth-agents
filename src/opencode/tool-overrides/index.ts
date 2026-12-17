@@ -1,6 +1,7 @@
 export {
   appendOverrideRules,
   evaluateAction,
+  lockedActions,
   removeActionOverride,
   setActionOverride,
 } from './evaluator.js';

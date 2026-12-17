@@ -20,6 +20,7 @@ const model = 'mock/scripted';
 
 type FixtureScript = {
   oracle?: { prompt: string; reply: string };
+  worker?: { prompt: string; reply: string };
   reply?: string;
   hold?: true;
 };
@@ -143,7 +144,7 @@ function writeConfig(
     },
   });
   json(join(cwd, 'thoth-agents.json'), {
-    agents: { orchestrator: { model }, oracle: { model } },
+    agents: { orchestrator: { model }, oracle: { model }, worker: { model } },
     disabled_mcps: ['exa', 'context7', 'grep_app'],
     fallback: { enabled: false },
   });
@@ -194,7 +195,7 @@ export async function runOpenCode(scenario: Scenario): Promise<RunResult> {
         '--model',
         model,
         '--title',
-        'Mock Oracle E2E',
+        'Mock delegation E2E',
         '--print-logs',
         scenario.prompt ?? 'Delegate to Oracle and verify receipt.',
       ],
@@ -236,11 +237,18 @@ function messageText(message: ModelMessage) {
 }
 
 export function firstOracleReport(rows: RequestRow[]) {
+  return firstChildReport(rows, 'oracle');
+}
+
+export function firstChildReport(
+  rows: RequestRow[],
+  role: 'oracle' | 'worker',
+) {
   const child = rows.find(
-    (row) => row.agent === 'oracle' && row.kind === 'primary' && row.parentID,
+    (row) => row.agent === role && row.kind === 'primary' && row.parentID,
   );
   if (!child)
-    throw new Error('Fixture did not receive an Oracle child request');
+    throw new Error(`Fixture did not receive a ${role} child request`);
   for (const row of rows) {
     if (
       row.agent !== 'orchestrator' ||
@@ -260,7 +268,7 @@ export function firstOracleReport(rows: RequestRow[]) {
     const text = messageText(reports[0]);
     if (!text.includes(`sessionID="${child.sessionID}" state="completed"`))
       throw new Error(
-        'First completion report did not identify the Oracle child',
+        `First completion report did not identify the ${role} child`,
       );
     const prefix = 'thoth-gate-verdict ';
     const verdictLines = (message: ModelMessage) =>
@@ -272,7 +280,7 @@ export function firstOracleReport(rows: RequestRow[]) {
         (message) => message !== reports[0] && verdictLines(message).length,
       )
     )
-      throw new Error('Found a gate verdict outside the Oracle report');
+      throw new Error('Found a gate verdict outside the child report');
     return {
       text,
       verdicts: verdictLines(reports[0]).map(

@@ -5,6 +5,7 @@ import { translatePermissionRules } from './permission-rules';
 import {
   countActionMatches,
   evaluateAction,
+  lockedActions,
   SPECIALIST_ROLES,
   ToolsConflictError,
 } from './tool-overrides';
@@ -61,12 +62,17 @@ export async function registerToolRpc(
           effectiveScope: snapshot.effective[role]?.origin ?? 'default',
           global: scopeState('global'),
           project: scopeState('project'),
-          actions: inventory.map(({ action, locked }) => ({
-            action,
-            locked,
-            baseEffect: evaluateAction(base, undefined, action).effect,
-            ...evaluateAction(base, snapshot.effective[role], action),
-          })),
+          actions: inventory.map(({ action }) => {
+            const locked = lockedActions(role).includes(action);
+            return {
+              action,
+              locked,
+              baseEffect: evaluateAction(base, undefined, action).effect,
+              ...(locked
+                ? { effect: 'deny' as const, origin: 'default' as const }
+                : evaluateAction(base, snapshot.effective[role], action)),
+            };
+          }),
         };
       }),
       warnings: snapshot.warnings,

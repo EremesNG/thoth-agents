@@ -79,34 +79,33 @@ describe('role rows', () => {
     const label = (role: string) =>
       roleLabel(views.find((v) => v.role === role) as never);
     expect(label('oracle')).toBe('oracle       openai/gpt-5 · high');
-    expect(label('designer')).toBe(
-      'designer     openai/gpt-5-mini · low (inherited)',
+    expect(label('worker')).toBe(
+      'worker       openai/gpt-5-mini · low (inherited)',
     );
     expect(label('orchestrator')).toBe(
       'orchestrator openai/gpt-5 · medium (inherited)',
     );
-    expect(label('worker')).toBe('worker       unset · - (inherited)');
   });
 
   it('applies a variant-only entry to the inherited model', () => {
     const fast = byKey('project:fast');
     const profile = {
-      agents: { ...fast.profile.agents, designer: { variant: 'high' } },
+      agents: { ...fast.profile.agents, worker: { variant: 'high' } },
     };
     const view = roleViews(state, profile, false).find(
-      (v) => v.role === 'designer',
+      (v) => v.role === 'worker',
     ) as never;
     expect(roleLabel(view)).toBe(
-      'designer     openai/gpt-5-mini (inherited) · high',
+      'worker       openai/gpt-5-mini (inherited) · high',
     );
     expect(
-      withRole(profile, 'designer', { variant: 'low' }).agents.designer,
+      withRole(profile, 'worker', { variant: 'low' }).agents.worker,
     ).toEqual({ variant: 'low' });
   });
 
   it('shows default own values as not inherited', () => {
     const views = roleViews(state, state.defaultProfile, true);
-    expect(views.find((v) => v.role === 'designer')?.inherited).toBe(false);
+    expect(views.find((v) => v.role === 'worker')?.inherited).toBe(false);
   });
 
   it('lists variants of a catalog model', () => {
@@ -133,10 +132,8 @@ describe('draft', () => {
 
   it('clones without sharing references', () => {
     const draft = newDraft('global', 'copy', state.defaultProfile);
-    draft.profile = withRole(draft.profile, 'designer', { model: 'a/b' });
-    expect(state.defaultProfile.agents.designer?.model).toBe(
-      'openai/gpt-5-mini',
-    );
+    draft.profile = withRole(draft.profile, 'worker', { model: 'a/b' });
+    expect(state.defaultProfile.agents.worker?.model).toBe('openai/gpt-5-mini');
   });
 });
 

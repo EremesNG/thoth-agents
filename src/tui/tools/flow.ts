@@ -14,7 +14,7 @@ import {
   type Effect,
   entryDescription,
   isDirty,
-  LOCKED_MESSAGE,
+  lockedMessage,
   manualEntries,
   OVERVIEW_LEGEND,
   openDraft,
@@ -215,7 +215,7 @@ export async function runToolsFlow(ports: ToolsFlowPorts): Promise<void> {
         value,
       });
       if (raw === undefined) return;
-      const problem = validatePattern(raw);
+      const problem = validatePattern(raw, draft.role);
       if (problem) {
         toast(problem, 'warning');
         value = raw;
@@ -345,7 +345,7 @@ export async function runToolsFlow(ports: ToolsFlowPorts): Promise<void> {
         const row = rows.find((item) => item.action === pick.action);
         if (!row) continue;
         if (row.locked) {
-          toast(LOCKED_MESSAGE, 'info');
+          toast(lockedMessage(row.action), 'info');
           continue;
         }
         const exact = draft.overrides.findLast(

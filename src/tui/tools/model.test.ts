@@ -24,13 +24,15 @@ describe('tool permission model', () => {
   const state = makeToolState();
 
   it('summarises overrides and scope markers', () => {
-    const explorer = roleOf(state, 'explorer');
-    expect(roleSummary(explorer)).toBe('2 denied, 1 ask');
-    expect(overviewTitle(explorer)).toContain('G explorer');
-    expect(overviewTitle(roleOf(state, 'designer'))).toContain('P designer');
-    expect(roleSummary(roleOf(state, 'worker'))).toBe('defaults');
-    expect(defaultScope(roleOf(state, 'designer'))).toBe('project');
-    expect(defaultScope(roleOf(state, 'worker'))).toBe('global');
+    const oracle = roleOf(state, 'oracle');
+    expect(roleSummary(oracle)).toBe('2 denied, 1 ask');
+    expect(overviewTitle(oracle)).toContain('G oracle');
+    expect(overviewTitle(roleOf(state, 'worker'))).toContain('P worker');
+    expect(
+      roleSummary({ ...roleOf(state, 'worker'), project: oracle.project }),
+    ).toBe('defaults');
+    expect(defaultScope(roleOf(state, 'worker'))).toBe('project');
+    expect(defaultScope(oracle)).toBe('global');
   });
 
   it('matches wildcards like OpenCode', () => {
@@ -57,7 +59,7 @@ describe('tool permission model', () => {
   });
 
   it('previews draft effects with origin markers', () => {
-    const draft = openDraft(state, 'explorer', 'global');
+    const draft = openDraft(state, 'oracle', 'global');
     expect(isDirty(draft)).toBe(false);
     const rows = previewRows(state, draft);
     const by = (a: string) => rows.find((r) => r.action === a);
@@ -92,29 +94,31 @@ describe('tool permission model', () => {
     });
   });
 
-  it('restores the shipped edit deny immediately when its draft override is removed', () => {
+  it('restores the shipped custom deny immediately when its draft override is removed', () => {
     const state = makeToolState();
     state.inventory.push({
-      action: 'edit',
-      tools: ['write', 'patch'],
+      action: 'custom',
+      tools: ['custom'],
       locked: false,
     });
-    const explorer = roleOf(state, 'explorer');
-    explorer.global.overrides.push({
-      action: 'edit',
+    const oracle = roleOf(state, 'oracle');
+    oracle.global.overrides.push({
+      action: 'custom',
       effect: 'allow',
       matchCount: 1,
     });
-    explorer.actions.push({
-      action: 'edit',
+    oracle.actions.push({
+      action: 'custom',
       baseEffect: 'deny',
       effect: 'allow',
       origin: 'global',
       locked: false,
     });
-    const draft = openDraft(state, 'explorer', 'global');
-    draft.overrides = removeOverride(draft.overrides, 'edit');
-    const row = previewRows(state, draft).find((row) => row.action === 'edit');
+    const draft = openDraft(state, 'oracle', 'global');
+    draft.overrides = removeOverride(draft.overrides, 'custom');
+    const row = previewRows(state, draft).find(
+      (row) => row.action === 'custom',
+    );
     expect(row).toMatchObject({
       effect: 'deny',
       source: 'default',
@@ -124,7 +128,7 @@ describe('tool permission model', () => {
   });
 
   it('keeps broader draft patterns in force after removing an exact override', () => {
-    const draft = openDraft(state, 'explorer', 'global');
+    const draft = openDraft(state, 'oracle', 'global');
     draft.overrides = [
       { action: '*', effect: 'ask' },
       { action: 'webfetch', effect: 'deny' },
@@ -152,7 +156,7 @@ describe('tool permission model', () => {
   });
 
   it('lists wildcard and unmatched entries with match counts', () => {
-    const draft = openDraft(state, 'explorer', 'global');
+    const draft = openDraft(state, 'oracle', 'global');
     expect(manualEntries(state, draft)).toEqual([
       { action: 'github*', effect: 'ask', matchCount: 1 },
       { action: 'mcp_gone_*', effect: 'deny', matchCount: 0 },
@@ -161,12 +165,12 @@ describe('tool permission model', () => {
 
   it('uses server match counts for saved patterns and local counts only for new draft patterns', () => {
     const state = makeToolState();
-    const saved = roleOf(state, 'explorer').global.overrides;
+    const saved = roleOf(state, 'oracle').global.overrides;
     const pattern = saved.find((entry) => entry.action === 'github*');
     if (!pattern) throw new Error('Missing saved pattern');
     // Server and TUI may use different platform matching rules.
     pattern.matchCount = 2;
-    const draft = openDraft(state, 'explorer', 'global');
+    const draft = openDraft(state, 'oracle', 'global');
     draft.overrides = setOverride(draft.overrides, {
       action: 'github*',
       effect: 'deny',
@@ -182,6 +186,8 @@ describe('tool permission model', () => {
   it('validates patterns', () => {
     expect(validatePattern('  ')).toMatch(/Enter/);
     expect(validatePattern('subagent')).toMatch(/locked/);
+    expect(validatePattern(' edit ', 'oracle')).toMatch(/edit is locked/);
+    expect(validatePattern('edit', 'worker')).toBeUndefined();
     expect(validatePattern('github_*')).toBeUndefined();
   });
 
@@ -190,7 +196,7 @@ describe('tool permission model', () => {
       rows.find((r) => r.action === a);
 
     it('shows global effects when opening an absent project scope', () => {
-      const draft = openDraft(state, 'explorer', 'project');
+      const draft = openDraft(state, 'oracle', 'project');
       const row = rowOf(previewRows(state, draft), 'webfetch');
       expect(row).toMatchObject({ effect: 'deny', origin: 'global' });
       expect(rowDescription(row as never)).toContain('global override');
@@ -199,17 +205,17 @@ describe('tool permission model', () => {
 
     it('uses the edited scope instead of its saved rules, plus the other scope', () => {
       const mixed = makeToolState();
-      const explorer = roleOf(mixed, 'explorer');
-      explorer.project = {
+      const oracle = roleOf(mixed, 'oracle');
+      oracle.project = {
         present: true,
         revision: 'p9',
         overrides: [{ action: 'bash', effect: 'deny', matchCount: 1 }],
       };
-      explorer.effectiveScope = 'project';
-      expect(roleSummary(explorer)).toBe('3 denied, 1 ask');
-      expect(overviewTitle(explorer)).toContain('4 overrides');
+      oracle.effectiveScope = 'project';
+      expect(roleSummary(oracle)).toBe('3 denied, 1 ask');
+      expect(overviewTitle(oracle)).toContain('4 overrides');
 
-      const global = openDraft(mixed, 'explorer', 'global');
+      const global = openDraft(mixed, 'oracle', 'global');
       applyOverrides(global, [{ action: 'github*', effect: 'allow' }]);
       const globalRows = previewRows(mixed, global);
       expect(rowOf(globalRows, 'webfetch')).toMatchObject({
@@ -225,7 +231,7 @@ describe('tool permission model', () => {
         origin: 'global',
       });
 
-      const project = openDraft(mixed, 'explorer', 'project');
+      const project = openDraft(mixed, 'oracle', 'project');
       applyOverrides(project, [{ action: 'webfetch', effect: 'ask' }]);
       const projectRows = previewRows(mixed, project);
       expect(rowOf(projectRows, 'webfetch')).toMatchObject({
@@ -244,12 +250,12 @@ describe('tool permission model', () => {
 
     it('inherits global even with a saved empty project list', () => {
       const mixed = makeToolState();
-      roleOf(mixed, 'explorer').project = {
+      roleOf(mixed, 'oracle').project = {
         present: true,
         revision: 'p9',
         overrides: [],
       };
-      const draft = openDraft(mixed, 'explorer', 'project');
+      const draft = openDraft(mixed, 'oracle', 'project');
       expect(scopeStatus(mixed, draft)).toContain('inherits global');
       expect(rowOf(previewRows(mixed, draft), 'webfetch')).toMatchObject({
         effect: 'deny',

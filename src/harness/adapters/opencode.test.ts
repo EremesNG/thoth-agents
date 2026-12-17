@@ -29,7 +29,7 @@ describe('OpenCode harness adapter v0.3', () => {
     expect(block).toContain('Delegate when worthwhile:');
     expect(block).toMatch(/root works directly by default/i);
   });
-  test('renders the canonical five-role roster without adaptation drift', () => {
+  test('renders the canonical three-role roster without adaptation drift', () => {
     const rendered = renderOpenCodeAgentConfigs();
 
     expect(Object.keys(rendered)).toEqual(['orchestrator', ...SUBAGENT_NAMES]);

@@ -55,8 +55,10 @@ it('evaluates defaults and layered overrides with last matching rule winning', (
 });
 
 it('builds only override rules followed by the non-editable subagent deny', () => {
-  expect(appendOverrideRules([])).toEqual([]);
-  expect(appendOverrideRules([{ action: '*', effect: 'allow' }])).toEqual([
+  expect(appendOverrideRules([], 'worker')).toEqual([]);
+  expect(
+    appendOverrideRules([{ action: '*', effect: 'allow' }], 'worker'),
+  ).toEqual([
     { action: '*', resource: '*', effect: 'allow' },
     { action: 'subagent', resource: '*', effect: 'deny' },
   ]);

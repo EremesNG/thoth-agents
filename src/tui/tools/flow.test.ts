@@ -82,20 +82,15 @@ function harness(
 }
 
 describe('tool permissions flow', () => {
-  it('lists the four specialists with summaries and scope markers', async () => {
+  it('lists the two specialists with summaries and scope markers', async () => {
     const h = harness([
       (options) => {
-        expect(options.map((o) => o.value)).toEqual([
-          'explorer',
-          'oracle',
-          'designer',
-          'worker',
-        ]);
+        expect(options.map((o) => o.value)).toEqual(['oracle', 'worker']);
         expect(options[0]).toMatchObject({
           description: '2 denied, 1 ask',
         });
         expect(options[0].title).toMatch(/^G /);
-        expect(options[2].title).toMatch(/^P /);
+        expect(options[1].title).toMatch(/^P /);
         return undefined;
       },
     ]);
@@ -105,13 +100,13 @@ describe('tool permissions flow', () => {
 
   it('defaults scope to the effective scope and edits inherit/allow/ask/deny', async () => {
     const h = harness([
-      choose('explorer'),
+      choose('oracle'),
       (options) => {
         expect(options.find((o) => o.title === 'global')).toBeTruthy();
         return 'global';
       },
       (options, title) => {
-        expect(title).toContain('explorer (global)');
+        expect(title).toContain('oracle (global)');
         const bash = options.find((o) => o.title.includes('bash'));
         expect(bash?.description).toContain('default (inherited)');
         const gh = options.find((o) => o.title.includes('github'));
@@ -136,7 +131,7 @@ describe('tool permissions flow', () => {
     await h.run();
     expect(h.rpc.save).toHaveBeenCalledWith({
       scope: 'global',
-      role: 'explorer',
+      role: 'oracle',
       baseRevision: 'g1',
       overrides: [
         { action: 'github*', effect: 'ask' },
@@ -149,7 +144,7 @@ describe('tool permissions flow', () => {
   it('preselects project scope for a role with project rules', async () => {
     const seen: unknown[] = [];
     const h = harness([
-      choose('designer'),
+      choose('worker'),
       (options, title, current) => {
         seen.push(current, title);
         return options[1].value;
@@ -160,6 +155,38 @@ describe('tool permissions flow', () => {
     await h.run();
     expect(seen[0]).toBe('project');
     expect(seen[1]).toContain('project rules apply after global');
+  });
+
+  it('explains Oracle write locks on both the row and the manual pattern path', async () => {
+    const h = harness(
+      [
+        choose('oracle'),
+        choose('global'),
+        choose('edit'),
+        choose('Add pattern'),
+        esc,
+        esc,
+      ],
+      { prompts: ['edit', undefined] },
+    );
+    const state = makeToolState();
+    state.inventory.push({ action: 'edit', tools: ['patch'], locked: false });
+    state.roles
+      .find(({ role }) => role === 'oracle')
+      ?.actions.push({
+        action: 'edit',
+        locked: true,
+        baseEffect: 'deny',
+        effect: 'deny',
+        origin: 'default',
+      });
+    h.setState(state);
+    await h.run();
+    expect(h.toasts).toEqual([
+      'edit is locked: Oracle is read-only.',
+      'edit is locked: Oracle is read-only.',
+    ]);
+    expect(h.rpc.save).not.toHaveBeenCalled();
   });
 
   it('shows a toast for the locked subagent row', async () => {
@@ -221,7 +248,7 @@ describe('tool permissions flow', () => {
 
   it('removes manual entries and keeps no-match entries visible', async () => {
     const h = harness([
-      choose('explorer'),
+      choose('oracle'),
       choose('global'),
       (options, title) => {
         expect(
@@ -271,7 +298,7 @@ describe('tool permissions flow', () => {
   it('resets scoped overrides after confirmation', async () => {
     const h = harness(
       [
-        choose('explorer'),
+        choose('oracle'),
         choose('global'),
         choose('Reset global overrides'),
         choose('Back'),
@@ -282,7 +309,7 @@ describe('tool permissions flow', () => {
     await h.run();
     expect(h.rpc.reset).toHaveBeenCalledWith({
       scope: 'global',
-      role: 'explorer',
+      role: 'oracle',
       baseRevision: 'g1',
     });
   });
@@ -290,7 +317,7 @@ describe('tool permissions flow', () => {
   it('does not reset when cancelled', async () => {
     const h = harness(
       [
-        choose('explorer'),
+        choose('oracle'),
         choose('global'),
         choose('Reset global overrides'),
         choose('Back'),
@@ -309,7 +336,7 @@ describe('tool permissions flow', () => {
     });
     const keep = harness(
       [
-        choose('worker'),
+        choose('oracle'),
         choose('global'),
         choose('bash'),
         choose('deny'),
@@ -329,7 +356,7 @@ describe('tool permissions flow', () => {
 
     const reload = harness(
       [
-        choose('worker'),
+        choose('oracle'),
         choose('global'),
         choose('bash'),
         choose('deny'),
@@ -349,7 +376,7 @@ describe('tool permissions flow', () => {
   it('reports errors as CODE: message toasts', async () => {
     const h = harness(
       [
-        choose('worker'),
+        choose('oracle'),
         choose('global'),
         choose('bash'),
         choose('deny'),
@@ -386,7 +413,7 @@ describe('tool permissions flow', () => {
 
   it('shows that an empty project list inherits global without offering a mask', async () => {
     const h = harness([
-      choose('explorer'),
+      choose('oracle'),
       choose('project'),
       (options, title) => {
         expect(title).toContain('inherits global');
@@ -406,7 +433,7 @@ describe('tool permissions flow', () => {
 
   it('saves only the project draft rules while previewing inherited global rules', async () => {
     const h = harness([
-      choose('explorer'),
+      choose('oracle'),
       choose('project'),
       choose('bash'),
       choose('ask'),
@@ -425,7 +452,7 @@ describe('tool permissions flow', () => {
     await h.run();
     expect(h.rpc.save).toHaveBeenCalledWith({
       scope: 'project',
-      role: 'explorer',
+      role: 'oracle',
       baseRevision: 'r0',
       overrides: [{ action: 'bash', effect: 'ask' }],
     });

@@ -83,7 +83,7 @@ describe('project-scoped runtime never touches global Thoth files', () => {
     expect(fs.readFileSync(globalTools).equals(before)).toBe(true);
     expect(fs.readdirSync(path.dirname(globalTools))).toEqual(['tools.json']);
     expect(fs.readFileSync(projectTools, 'utf8')).toBe(legacy);
-    expect(deps.toolState.state.effective.explorer).toBeUndefined();
+    expect(deps.toolState.state.effective).toEqual({});
   });
 
   const thothConfig = '{"plugins":["thoth-agents@1.2.3"]}';
@@ -125,6 +125,6 @@ describe('project-scoped runtime never touches global Thoth files', () => {
     const deps = loadOpenCodeDependencies(ctx());
     deps.toolState.refresh();
     expect(fs.readFileSync(globalTools, 'utf8')).toBe(legacy);
-    expect(deps.toolState.state.effective.explorer).toBeUndefined();
+    expect(deps.toolState.state.effective).toEqual({});
   });
 });

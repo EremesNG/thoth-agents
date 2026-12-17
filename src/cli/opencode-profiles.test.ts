@@ -110,10 +110,13 @@ it('advances previous shipped pairs in openai and the active agents roster, pres
   const store = openCodeProfileStore();
   const previous = {
     agents: Object.fromEntries(
-      Object.entries(LEGACY_OPENAI_PRESET).map(([role, value]) => [
-        role,
-        { model: `openai/${value.model}`, variant: value.effort },
-      ]),
+      // Explorer ships only on Pi; OpenCode profiles hold the shared roster.
+      Object.entries(LEGACY_OPENAI_PRESET)
+        .filter(([role]) => role !== 'explorer')
+        .map(([role, value]) => [
+          role,
+          { model: `openai/${value.model}`, variant: value.effort },
+        ]),
     ),
   };
   store.save('global', 'openai', previous);

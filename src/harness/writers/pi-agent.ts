@@ -14,7 +14,7 @@ export interface PiAgentDefinitionInput {
   skills?: readonly string[];
 }
 
-const WORKER_RESEARCH_TOOLS = [
+const EXPLORER_RESEARCH_TOOLS = [
   'mcp__context7',
   'mcp',
   'web_search',
@@ -34,7 +34,7 @@ export function getPiSpecialistDefaultTools(role: PiSpecialistRole): string[] {
     'ls',
     'thoth_mem__mem_recall',
     'thoth_mem__mem_get',
-    ...(role === 'worker' ? ['codemode', ...WORKER_RESEARCH_TOOLS] : []),
+    ...(role === 'explorer' ? ['codemode', ...EXPLORER_RESEARCH_TOOLS] : []),
   ];
 }
 

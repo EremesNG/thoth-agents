@@ -629,12 +629,11 @@ describe('shipped model restoration', () => {
         effort?.kind === 'effort' ? effort.value : 'inherit',
       ]);
     expect(compact('codex')).toEqual([]);
+    // Pi alone ships the read-only Explorer.
     expect(compact('pi')).toEqual(
-      expected.map(([role, model, effort]) => [
-        role,
-        `openai-codex/${model}`,
-        effort,
-      ]),
+      [['explorer', 'gpt-6-luna', 'max'], ...expected].map(
+        ([role, model, effort]) => [role, `openai-codex/${model}`, effort],
+      ),
     );
     expect(compact('opencode')).toEqual([
       ['orchestrator', 'openai/gpt-6.2-sol', 'high'],

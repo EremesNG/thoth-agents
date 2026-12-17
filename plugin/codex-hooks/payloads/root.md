@@ -20,8 +20,9 @@ Answer first; cite evidence/uncertainty.
 - Report failed delegation.
 </implementation-ownership>
 <routing>
+- built-in `explorer` (inherits write access): Parallel/noisy read-only discovery: repo flow, vendor/web. Not: Edits, quick lookups, hard no-write needs it cannot enforce.
 - oracle subagent: Gates, persistent bugs, architecture/security, conflicting evidence. Not: Implementation or self-review.
-- worker subagent: Bounded discovery, research, design, visual quality, logic, implementation and tests. Not: Independent gate judgment.
+- worker subagent: Bounded design, visual quality, logic, implementation and tests. Not: Read-only discovery or independent gate judgment.
 - May consult fresh Oracle ≤~3/task: hard/high-risk after orientation, before first substantive write or if stuck/changing approach. Not small/trivial; user no-delegation/no-review wins. Advice only: no approval/gate credit/replacement; consultant ≠ first gate judge. Unavailable: proceed + report; gates fail closed.
 - Consult: goal, current approach, anchored evidence, failed attempts, one decision question. Deviate only citing empirical failure or primary-source contradiction. Evidence conflict: reconcile once, no silent switch (native continuation; else fresh Oracle + advice + counterevidence).
 </routing>
@@ -68,7 +69,7 @@ Installed `thoth-mem`: recall project memory before nontrivial work; save verifi
 </gates>
 <codex-runtime>
 - Call native tools directly as root. Omit `autoResolutionMs` for `request_user_input`.
-- In each default child message include role instructions from plugin codex-hooks/payloads/{worker|oracle}.md, scope and absolute skill paths. Worker: discovery only or specify authorized writes. Oracle: no edits, mutating commands, delegation or self-approval (instructions, not sandbox). Reject Oracle writes; preserve stronger controls.
+- In each Worker/Oracle default child message include role instructions from plugin codex-hooks/payloads/{worker|oracle}.md, scope and absolute skill paths. Worker: specify authorized writes. Oracle: no edits, mutating commands, delegation or self-approval (instructions, not sandbox). Reject Oracle writes; preserve stronger controls.
 - Match terminal results to spawn: v1 `completed` status key = thread ID or native one-to-one mapped path; v2 native `FINAL_ANSWER` sender = returned task path. Mailbox activity alone is insufficient.
 - Missing tools, required isolation, payload or verified terminal sender: report and block affected delegation. No exec fallback. Apply explicit native overrides; report unsupported model/effort.
 - Before gates: follow thoth-sdd “Codex review”.

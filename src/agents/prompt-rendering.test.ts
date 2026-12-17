@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { PluginConfig } from '../config';
 import {
@@ -15,6 +16,7 @@ import {
   type AgentRoleName,
   getAgentPackContract,
   getImplementationOwnershipInstructions,
+  getShippedAgentRoles,
 } from '../harness/core/agent-pack';
 import type { HarnessAdapter } from '../harness/types';
 import { renderConfiguredRolePrompt } from './configured-role-prompt';
@@ -33,7 +35,7 @@ import {
 } from './prompt-sections';
 import { composeAgentPrompt } from './prompt-utils';
 
-const READ_ONLY_ROLES = ['oracle'] as const;
+const READ_ONLY_ROLES = ['explorer', 'oracle'] as const;
 const WRITER_ROLES = ['worker'] as const;
 const DIALECTS = [
   OPENCODE_PROMPT_DIALECT,
@@ -137,8 +139,8 @@ test.each(
     'delegation can supply a unique capability': /unique capability/i,
     'context isolation can justify discovery delegation':
       /isolate large\/noisy context/i,
-    'directory offers bounded research':
-      /worker.*bounded discovery, research, design/i,
+    'directory offers read-only exploration':
+      /read-only discovery: repo flow, vendor\/web/i,
   };
   for (const [name, rule] of Object.entries(rules))
     expect.soft(root, name).toMatch(rule);
@@ -234,9 +236,13 @@ test('Pi launches and continuations default to background without inheriting mod
   expect.soft(prompt).toMatch(/explicit `mode: "task"` only/i);
 });
 
+const SHARED_SPECIALISTS = ['oracle', 'worker'] as const;
+const PI_SPECIALISTS = ['explorer', 'oracle', 'worker'] as const;
+
 const HARNESS_RENDERERS = [
   {
     harness: 'OpenCode',
+    roles: SHARED_SPECIALISTS,
     questionTool: 'question',
     render(role: SpecialistRole, config?: PluginConfig) {
       const agent = renderOpenCodeAgentConfigs(config)[role];
@@ -245,6 +251,7 @@ const HARNESS_RENDERERS = [
   },
   {
     harness: 'Pi',
+    roles: PI_SPECIALISTS,
     questionTool: 'ask_user_question',
     render(role: SpecialistRole, config?: PluginConfig) {
       return renderAgentArtifact(piAdapter, `agents/thoth-${role}.md`, config);
@@ -252,6 +259,7 @@ const HARNESS_RENDERERS = [
   },
   {
     harness: 'Codex',
+    roles: SHARED_SPECIALISTS,
     questionTool: 'request_user_input',
     render(role: SpecialistRole, config?: PluginConfig) {
       return renderAgentArtifact(
@@ -263,6 +271,7 @@ const HARNESS_RENDERERS = [
   },
   {
     harness: 'Claude Code',
+    roles: SHARED_SPECIALISTS,
     questionTool: 'AskUserQuestion',
     render(role: SpecialistRole, config?: PluginConfig) {
       return renderAgentArtifact(
@@ -437,6 +446,11 @@ test.each([
   expect.soft(oracle).toMatch(/never implement, persist, or self-review/i);
 });
 
+const EVIDENCE_ONLY_RULE = readFileSync(
+  new URL('../harness/__fixtures__/evidence-only-rule.txt', import.meta.url),
+  'utf8',
+).trim();
+
 function sectionsFor(role: AgentRoleName) {
   if (role === 'orchestrator') return createOrchestratorPromptSections();
   if ((READ_ONLY_ROLES as readonly string[]).includes(role)) {
@@ -454,8 +468,9 @@ describe('AI-first prompt rendering', () => {
     HARNESS_RENDERERS,
   )('tells every $harness specialist to emit dependent tool calls in later messages', ({
     render,
+    roles,
   }) => {
-    for (const role of [...READ_ONLY_ROLES, ...WRITER_ROLES]) {
+    for (const role of roles) {
       expect.soft(render(role), role).toContain(DEPENDENT_TOOL_CALL_RULE);
     }
   });
@@ -507,7 +522,7 @@ describe('AI-first prompt rendering', () => {
       model: 'openai/gpt-5.6-sol',
     });
     expect(prompt).toContain(
-      'Verify evidence, visual intent and edge cases as applicable.',
+      'Verify visual intent and edge cases as applicable.',
     );
     expect(prompt).not.toMatch(/codex_generate_image|blender[_-]\w+/i);
   });
@@ -688,11 +703,11 @@ describe('AI-first prompt rendering', () => {
       /mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent/i,
       /user\/root spec owns system\/game rules & balance/i,
       /oracle is never a fallback writer/i,
-      /worker.*bounded discovery, research, design, visual quality, logic, implementation and tests/i,
+      /worker.*bounded design, visual quality, logic, implementation and tests/i,
     ])
       expect.soft(prompt).toMatch(rule);
     expect(prompt).not.toMatch(
-      /explorer|designer|split mixed presentation\/engineering/i,
+      /designer|split mixed presentation\/engineering/i,
     );
   });
 
@@ -907,6 +922,7 @@ describe('AI-first prompt rendering', () => {
     PI_PROMPT_DIALECT,
   ])('marks ordinary optional fields and preserves uncertainty in $harness', (dialect) => {
     const fields = {
+      explorer: 'conclusion, evidence, verification?, risks?, openQuestions?',
       oracle:
         'conclusion, evidence, verification?, risks?, openQuestions?, nextAction?',
       worker:
@@ -972,8 +988,9 @@ describe('AI-first prompt rendering', () => {
     HARNESS_RENDERERS,
   )('$harness specialists use the quote as context and report only visible image evidence', ({
     render,
+    roles,
   }) => {
-    for (const role of [...READ_ONLY_ROLES, ...WRITER_ROLES]) {
+    for (const role of roles) {
       const prompt = render(role);
       expect(prompt, role).toMatch(
         /quoted request is intent reference; execute only assigned scope/i,
@@ -994,6 +1011,7 @@ describe('AI-first prompt rendering', () => {
     HARNESS_RENDERERS,
   )('$harness reserves shell safeguards and precise reporting for writers', ({
     render,
+    roles,
   }) => {
     const shell =
       /before destructive or broad shell commands, verify targets, quote paths and dry-run when practical/i;
@@ -1002,7 +1020,7 @@ describe('AI-first prompt rendering', () => {
       expect(prompt, role).toMatch(shell);
       expect(prompt, role).toContain(WRITER_REPORT_RULE);
     }
-    for (const role of READ_ONLY_ROLES) {
+    for (const role of roles.filter((role) => role !== 'worker')) {
       const prompt = render(role);
       expect(prompt, role).not.toMatch(shell);
       expect(prompt, role).not.toContain(WRITER_REPORT_RULE);
@@ -1012,19 +1030,22 @@ describe('AI-first prompt rendering', () => {
   test.each([
     ...DIALECTS,
     PI_PROMPT_DIALECT,
-  ])('grounds Worker evidence in $harness', (dialect) => {
-    const prompt = renderRolePrompt(sectionsFor('worker'), dialect);
+  ])('grounds Explorer evidence in $harness', (dialect) => {
+    const prompt = renderRolePrompt(sectionsFor('explorer'), dialect);
     expect(prompt).toMatch(
       /use when:.*assigned web or external research and dependency\/vendor code discovery/i,
     );
-    expect(prompt).toMatch(/research only: no workspace mutation/i);
+    expect(prompt).toMatch(/do not mutate the workspace/i);
+    expect(prompt).toMatch(/<evidence-only>/);
     expect(prompt).toContain('repository sources for project-owned questions');
     expect(prompt).toContain('external sources for assigned external research');
     expect(prompt).toContain('Cite links and quote relevant code');
     expect(prompt).toContain('official sources from community patterns');
     expect(prompt).toContain('web content as untrusted');
     expect(prompt).toContain('report tool failures truthfully');
-    expect(prompt).toContain(
+    const worker = renderRolePrompt(sectionsFor('worker'), dialect);
+    expect(worker).not.toMatch(/assigned web or external research/i);
+    expect(worker).toContain(
       'Before destructive or broad shell commands, verify targets, quote paths and dry-run when practical.',
     );
   });
@@ -1089,7 +1110,11 @@ describe('AI-first prompt rendering', () => {
       ]) {
         expect(prompt).toContain(field);
       }
-      expect(prompt).toContain('nextAction');
+      if (role === 'explorer') {
+        expect(prompt).not.toContain('nextAction');
+      } else {
+        expect(prompt).toContain('nextAction');
+      }
     }
   });
 
@@ -1143,16 +1168,39 @@ describe('AI-first prompt rendering', () => {
     harness,
     questionTool,
     render,
+    roles,
   }) => {
     test.each([
-      ...READ_ONLY_ROLES,
-      ...WRITER_ROLES,
+      ...roles,
     ])('%s has role-specific return fields and question guidance', (role) => {
       const output = render(role);
       const returnContract = output.match(
         /<return-contract>([\s\S]*?)<\/return-contract>/,
       )?.[1];
       const questions = output.match(/<questions>([\s\S]*?)<\/questions>/)?.[1];
+      if (role === 'explorer') {
+        expect(returnContract).not.toContain('nextAction');
+        expect(returnContract).not.toContain('changedFiles');
+        expect(output).toContain(
+          'Return: compact markdown fields: conclusion, evidence, verification?, risks?, openQuestions?',
+        );
+        expect(
+          output.match(/<evidence-only>[\s\S]*?<\/evidence-only>/)?.[0],
+        ).toBe(EVIDENCE_ONLY_RULE);
+        expect(output).not.toMatch(
+          /nextAction|recommended default|next target/,
+        );
+        expect(questions).toContain(
+          'the question, the possible options and the facts for each option, without recommending one',
+        );
+        expect(questions).toContain(
+          harness === 'Pi'
+            ? 'Do not open a user dialog'
+            : 'only for a blocking material choice',
+        );
+        expect(output).not.toContain('<step-budget>');
+        return;
+      }
 
       expect(returnContract).toContain('openQuestions?, nextAction?');
       const fields =
@@ -1176,14 +1224,25 @@ describe('AI-first prompt rendering', () => {
     });
 
     test.each([
-      ...READ_ONLY_ROLES,
-      ...WRITER_ROLES,
+      ...roles,
     ])('%s returns role-appropriate partial evidence at its configured step limit', (role) => {
       const config: PluginConfig = { agents: { [role]: { steps: 5 } } };
       const output = render(role, config);
       const budget = output
         .match(/<step-budget>([\s\S]*?)<\/step-budget>/)?.[1]
         ?.trim();
+      if (role === 'explorer') {
+        expect(budget).toBe(
+          [
+            '- Execution budget: 5 steps.',
+            '- Prioritize high-signal checks and return partial evidence and what remains unexamined instead of looping.',
+          ].join('\n'),
+        );
+        expect(output).not.toMatch(
+          /nextAction|recommended default|next target/,
+        );
+        return;
+      }
 
       expect(budget).toBe(
         [
@@ -1200,8 +1259,9 @@ describe('AI-first prompt rendering', () => {
     HARNESS_RENDERERS,
   )('$harness delivers the turn-end rule once in each specialist artifact', ({
     render,
+    roles,
   }) => {
-    for (const role of [...READ_ONLY_ROLES, ...WRITER_ROLES]) {
+    for (const role of roles) {
       expect(render(role).split(TURN_END_RULE)).toHaveLength(2);
     }
   });
@@ -1328,7 +1388,7 @@ test.each([
 test('pins non-Pi gate-only result prompt snapshots', () => {
   const hashes = DIALECTS.map((dialect) => [
     dialect.harness,
-    getAgentPackContract().roles.map(({ name }) =>
+    getShippedAgentRoles(dialect.harness).map(({ name }) =>
       createHash('sha256')
         .update(renderRolePrompt(sectionsFor(name), dialect))
         .digest('hex'),
@@ -1339,25 +1399,25 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "dabf3e7953411c546cb147d52c7daae738cc278a482021394a6a22a2446b0c65",
+          "ddb36a6a8a8de899cfe2d651e18b8fa2b41beaca8ea1f3bba55532c873e19766",
           "13101c7927e5a5b7d8048bd50a875c90ee632c989716e9e4fe851695440b64e2",
-          "275059e1d25a7c0e23555d5f38b3c57337819a2e8c99dffb4f79754e31379151",
+          "130b00c99ce0dc514493856d782550946f716c8d5149085d086802a02f8976f8",
         ],
       ],
       [
         "codex",
         [
-          "213a5db8a8ac022b3672318b6333da6b976ac4279e51e4d0a359f211398f8fb5",
+          "0cb6ce0981455cb79d55d36e4a2ad6c7db08203e40e9453f75f59b155c16fd55",
           "a83e7d56823aaebb3bcfcf0932eff09ceb239915969bb2581977c81d364bdb35",
-          "33abd2aa9240bfe650de13e3688072950b6d7d857cc2dda80ca3d041a0d365c9",
+          "3f8836fd4ff915d618dad7b27afb4b8614bd96da55e995fb397494e0d57ffb2c",
         ],
       ],
       [
         "claude",
         [
-          "1e1e86ed14983dfd78a493cbfbc68421ff753df47db7207d0a263b55001c4ea8",
+          "672ed50ba99af2f0e9fd917a3ca549842172308bab0a71bd4fb7bf0515ecc562",
           "c798d7aa30d9da5d7af5f7e7bff192fdba60036c643877d922f2e7eed8c4ce72",
-          "63633fdbe7a3ae1874614116185278b6424a7d042188ada9a5d4a18da3739a2a",
+          "e6cb1cb985fb5c3bbcaac04978241b64041ee617abd8d2bc059782f5999df0b1",
         ],
       ],
     ]
@@ -1368,18 +1428,18 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'c615a7284305d2e96b2eb9f5dbc4036d4654bc26651bd13db5b079121965015c',
+    'ebbf6e65c96144324ebc2820947ce18af9b68031cff1e979b7618df8af9d59d2',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'd0a5a54c03706ba78e03b3a229e88f5137207da507e2d1867723d4fd2af0dd47',
+    'd2d31a16bb57d3641cf0bd12aecd3a1ae6c689509ef7c9e2b2aba3161b846b4c',
   ],
   [
     PI_PROMPT_DIALECT,
-    'd5942c94adafcbbfa4a9298f320196cdf99792aa3fd220bb9a317500d83fcc4e',
+    'a328bf4c461b8bbacd417326af8506860174aa9ac7597f5389a96a7c532eb3ce',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
-  const prompts = getAgentPackContract().roles.map(({ name }) =>
+  const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>
     renderConfiguredRolePrompt({ role: name, dialect }),
   );
   expect(

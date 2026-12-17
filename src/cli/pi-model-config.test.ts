@@ -37,7 +37,7 @@ test('rejects malformed frontmatter and unsafe directory links, and no-op saves 
   const piRoot = fixture();
   const snapshot = readPiModelConfig(piRoot);
   expect(savePiModelConfig(snapshot, snapshot.roles).changedRoles).toEqual([]);
-  expect(readdirSync(join(piRoot, 'agents'))).toHaveLength(2);
+  expect(readdirSync(join(piRoot, 'agents'))).toHaveLength(3);
   const path = join(piRoot, 'agents', 'thoth-worker.md');
   writeFileSync(
     path,
@@ -107,12 +107,12 @@ test('reports partial writes and returns a retry snapshot without losing the dra
     });
   const result = savePiModelConfig(snapshot, draft);
   expect(result.success).toBe(false);
-  expect(result.changedRoles).toEqual(['oracle']);
+  expect(result.changedRoles).toEqual(['explorer']);
   expect(result.error).toContain('File locked');
   spy.mockRestore();
   const retry = savePiModelConfig(result.snapshot, draft);
   expect(retry.success).toBe(true);
-  expect(retry.changedRoles).toHaveLength(1);
+  expect(retry.changedRoles).toEqual(['oracle', 'worker']);
   expect(
     readPiModelConfig(piRoot).roles.every(
       ({ model }) => model === 'provider/new',
@@ -211,7 +211,7 @@ test('rejects stale or unowned definitions before writing any role', () => {
 test('reads and saves global specialist choices without changing prompt content', () => {
   const piRoot = fixture();
   const snapshot = readPiModelConfig(piRoot);
-  expect(snapshot.roles).toHaveLength(2);
+  expect(snapshot.roles).toHaveLength(3);
   expect(snapshot.roles.find(({ role }) => role === 'worker')).toMatchObject({
     model: 'provider/old',
     effort: { kind: 'effort', value: 'low' },

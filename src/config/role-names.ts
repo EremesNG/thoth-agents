@@ -3,3 +3,5 @@ export const ORCHESTRATOR_NAME = 'orchestrator' as const;
 export const SUBAGENT_NAMES = ['oracle', 'worker'] as const;
 export const ALL_AGENT_NAMES = [ORCHESTRATOR_NAME, ...SUBAGENT_NAMES] as const;
 export type BuiltinAgentName = (typeof ALL_AGENT_NAMES)[number];
+/** Read-only Explorer ships only on Pi; other harnesses use a native explorer. */
+export const EXPLORER_NAME = 'explorer' as const;

@@ -26,8 +26,9 @@ Answer first; cite evidence/uncertainty.
 - Report failed delegation.
 </implementation-ownership>
 <routing>
+- native `Explore` agent: Parallel/noisy read-only discovery: repo flow, vendor/web. Not: Edits, quick lookups, hard no-write needs it cannot enforce.
 - thoth-agents:oracle: Gates, persistent bugs, architecture/security, conflicting evidence. Not: Implementation or self-review.
-- thoth-agents:worker: Bounded discovery, research, design, visual quality, logic, implementation and tests. Not: Independent gate judgment.
+- thoth-agents:worker: Bounded design, visual quality, logic, implementation and tests. Not: Read-only discovery or independent gate judgment.
 - May consult fresh Oracle ≤~3/task: hard/high-risk after orientation, before first substantive write or if stuck/changing approach. Not small/trivial; user no-delegation/no-review wins. Advice only: no approval/gate credit/replacement; consultant ≠ first gate judge. Unavailable: proceed + report; gates fail closed.
 - Consult: goal, current approach, anchored evidence, failed attempts, one decision question. Deviate only citing empirical failure or primary-source contradiction. Evidence conflict: reconcile once, no silent switch (native continuation; else fresh Oracle + advice + counterevidence).
 </routing>

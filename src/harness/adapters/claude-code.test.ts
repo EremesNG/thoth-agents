@@ -169,9 +169,10 @@ describe('Claude Code adapter v0.3', () => {
     const worker = String(artifact(artifacts, 'agents/worker.md')?.content);
     const oracle = String(artifact(artifacts, 'agents/oracle.md')?.content);
     expect(worker).toContain(
-      'bounded research, design, implementation, testing and verification',
+      'bounded design, implementation, testing and verification',
     );
-    expect(worker).toContain('Research only: no workspace mutation');
+    expect(worker).not.toContain('Research only: no workspace mutation');
+    expect(artifact(artifacts, 'agents/explorer.md')).toBeUndefined();
     expect(worker).toMatch(/^disallowedTools: Agent$/m);
     expect(oracle).toContain('Mode: read-only');
     expect(oracle).toContain('Do not mutate the workspace');

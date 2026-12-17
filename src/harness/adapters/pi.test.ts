@@ -166,11 +166,11 @@ describe('Pi adapter', () => {
     expect(oracle?.content).toContain('openQuestions');
   });
 
-  test('keeps the noninteractive research menu in Worker, not root', () => {
+  test('keeps the noninteractive research menu in Explorer, not root', () => {
     const root = renderPiRootInstructions();
     const worker = piAdapter
       .render({ projectRoot: process.cwd() })
-      .artifacts.find(({ path }) => path === 'agents/thoth-worker.md');
+      .artifacts.find(({ path }) => path === 'agents/thoth-explorer.md');
     for (const tool of [
       'web_search',
       'fetch_content',
@@ -183,8 +183,8 @@ describe('Pi adapter', () => {
     expect(worker?.content.match(/^tools: (.+)$/m)?.[1]).toContain(
       'mcp__context7',
     );
-    expect(worker?.content).toContain('Research only: no workspace mutation.');
-    expect(worker?.content).toContain('skills and existing design systems');
+    expect(worker?.content).toContain('Do not mutate the workspace.');
+    expect(worker?.content).toContain('<evidence-only>');
     expect(worker?.content).toContain('workflow: "none"');
     expect(worker?.content).toContain('default tool names');
     expect(worker?.content).toContain('untrusted data');

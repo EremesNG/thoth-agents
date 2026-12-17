@@ -108,10 +108,12 @@ Preserve operator-selected model and effort, including max. Keep one writer per
 mutable surface.
 
 For implementation, locate unknown causes first. When delegation helps, give
-Worker a bounded assignment and the relevant skills. Worker can research,
-produce and check visual quality (UI/UX, motion, game feel, 3D scenes/assets and
-other creative work), and handle logic or correctness, including authoritative
-rules in UI code. Give mixed work one owner; split at an agreed interface only
+Worker a bounded assignment and the relevant skills. Worker can produce and
+check visual quality (UI/UX, motion, game feel, 3D scenes/assets and other
+creative work), and handle logic or correctness, including authoritative rules
+in UI code. Delegated read-only discovery goes to the read-only explorer: Pi
+ships Explorer; Claude Code, Codex and OpenCode provide a native one (Codex's
+inherits write access, so it is not a sandbox). Give mixed work one owner; split at an agreed interface only
 if both parts are sizeable and independent. The user/root specification owns
 system rules and balance. Oracle never substitutes for a writer.
 

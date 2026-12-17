@@ -1,7 +1,9 @@
 import {
   ALL_AGENT_NAMES,
   type BuiltinAgentName,
+  EXPLORER_NAME,
 } from '../../config/role-names';
+import type { HarnessId } from '../types';
 import {
   getSpecialistResultFields,
   SPECIALIST_RESULT_CONTRACT,
@@ -19,7 +21,7 @@ export {
   SPECIALIST_RESULT_CONTRACT,
 } from './result-contract';
 
-export type AgentRoleName = BuiltinAgentName;
+export type AgentRoleName = BuiltinAgentName | typeof EXPLORER_NAME;
 
 export type AgentMutationMode = 'adaptive-root' | 'read-only' | 'write-capable';
 
@@ -27,6 +29,8 @@ export type AgentDispatchMethod = 'root-coordinator' | 'task';
 
 export interface AgentRoleContract {
   name: AgentRoleName;
+  /** Harnesses that receive a shipped definition; omitted means all. */
+  shippedHarnesses?: readonly HarnessId[];
   mode: AgentMutationMode;
   dispatch: AgentDispatchMethod;
   canMutateWorkspace: boolean;
@@ -90,7 +94,10 @@ export interface AgentPackContract {
   verificationProtocol: string[];
 }
 
-export const AGENT_ROLE_NAMES = ALL_AGENT_NAMES;
+export const AGENT_ROLE_NAMES = [
+  ...ALL_AGENT_NAMES,
+  EXPLORER_NAME,
+] as const satisfies readonly AgentRoleName[];
 
 export const AGENT_ROLES = [
   {
@@ -127,6 +134,28 @@ export const AGENT_ROLES = [
     ],
   },
   {
+    name: 'explorer',
+    shippedHarnesses: ['pi'],
+    mode: 'read-only',
+    dispatch: 'task',
+    canMutateWorkspace: false,
+    scope: 'repository discovery and external research',
+    responsibility:
+      'Resolve uncertain local or external facts with distilled evidence.',
+    useWhen: [
+      'Assigned web or external research and dependency/vendor code discovery; read-heavy discovery of repository source, flow, ownership or behavior.',
+    ],
+    doNotUseWhen: ['Not for implementation, edits or quick local lookups.'],
+    escalateWhen: [
+      'Report contradictory or insufficient evidence or mutation scope to root.',
+    ],
+    toolGovernance: [
+      'uses read-only repository and research tools',
+      'does not mutate files or delegate further',
+    ],
+    verification: ['reports inspected sources, confidence, and remaining gaps'],
+  },
+  {
     name: 'oracle',
     mode: 'read-only',
     dispatch: 'task',
@@ -149,29 +178,27 @@ export const AGENT_ROLES = [
     mode: 'write-capable',
     dispatch: 'task',
     canMutateWorkspace: true,
-    scope: 'bounded research, design, implementation, testing and verification',
+    scope: 'bounded design, implementation, testing and verification',
     responsibility:
-      'Own a bounded outcome across discovery, evidence, visual quality and engineering correctness. Use the relevant skills and verify the result.',
+      'Own a bounded outcome across visual quality and engineering correctness. Use the relevant skills and verify the result.',
     useWhen: [
-      'Assigned web or external research and dependency/vendor code discovery; read-heavy repository source, flow, ownership or behavior.',
       'Producing or judging visual quality: user-facing UI/UX, drag ordering, on-screen clamping, game feel, TUI/CLI layouts, motion, 3D scenes/assets, audio, copy and narrative.',
       'Known bounded engineering of any size, even in UI code: authoritative rules, allowed ranges, business logic, backend, systems, mechanic scripts, calculations, AI. Low-risk edits through correctness-critical work (multi-file, edge-case-heavy, migration, concurrency, shared-contract, high-risk).',
     ],
     doNotUseWhen: [
-      'Not for independent review, reviewed commits or user-retained root work.',
+      'Not for read-only discovery or research assignments, independent review, reviewed commits or user-retained root work.',
     ],
     escalateWhen: [
       'Return product or architecture choices, missing evidence and scope conflicts to root.',
     ],
     toolGovernance: [
-      'research-only assignments never mutate the workspace',
       'owns visual quality and creative verification when applicable',
       'may edit implementation and tests within the assigned surface',
       'validates shared behavior against related code and call sites',
       'does not delegate further',
     ],
     verification: [
-      'reports sources, gaps, focused checks, visual QA and relevant edge-case evidence',
+      'reports focused checks, visual QA and relevant edge-case evidence',
     ],
   },
 ] as const satisfies readonly AgentRoleContract[];
@@ -250,6 +277,12 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
   },
   specialistDirectory: [
     {
+      role: 'explorer',
+      selectWhen: 'Parallel/noisy read-only discovery: repo flow, vendor/web.',
+      rejectWhen:
+        'Edits, quick lookups, hard no-write needs it cannot enforce.',
+    },
+    {
       role: 'oracle',
       selectWhen:
         'Gates, persistent bugs, architecture/security, conflicting evidence.',
@@ -258,8 +291,8 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
     {
       role: 'worker',
       selectWhen:
-        'Bounded discovery, research, design, visual quality, logic, implementation and tests.',
-      rejectWhen: 'Independent gate judgment.',
+        'Bounded design, visual quality, logic, implementation and tests.',
+      rejectWhen: 'Read-only discovery or independent gate judgment.',
     },
   ],
   rules: [
@@ -322,6 +355,7 @@ const WRITER_RETURN_FIELDS = [
 
 export const AGENT_RETURN_CONTRACT = {
   orchestrator: HANDOFF_RETURN_FIELDS,
+  explorer: DISCOVERY_RETURN_FIELDS,
   oracle: [...DISCOVERY_RETURN_FIELDS, 'nextAction?'],
   worker: WRITER_RETURN_FIELDS,
 } as const satisfies Record<AgentRoleName, readonly string[]>;
@@ -349,6 +383,16 @@ export const AGENT_PACK_CONTRACT: AgentPackContract = {
   returnContract: cloneReturnContract(AGENT_RETURN_CONTRACT),
   verificationProtocol: [...VERIFICATION_PROTOCOL],
 };
+
+/** Roles with a shipped definition on the harness (Explorer is Pi-only). */
+export function getShippedAgentRoles(
+  harness: HarnessId,
+): readonly AgentRoleContract[] {
+  return AGENT_ROLES.filter(
+    (role: AgentRoleContract) =>
+      !role.shippedHarnesses || role.shippedHarnesses.includes(harness),
+  );
+}
 
 export function getAgentRole(name: AgentRoleName): AgentRoleContract {
   const role = AGENT_ROLES.find((candidate) => candidate.name === name);
@@ -399,7 +443,9 @@ export function renderSpecialistResultContract(
     'Omit empty ?; absent≠safe/none: not supplied. Note unknowns/unrun checks';
   const markdown = `${role === 'oracle' ? 'Markdown; no approval' : 'Markdown'}: ${AGENT_RETURN_CONTRACT[role].join(', ')}. ${optionality}`;
   if (role !== 'oracle') {
-    return `${markdown}. List changes by file. Give each check’s command or method (including visual/manual) and result; give reasons for skipped checks.`;
+    return role === 'explorer'
+      ? markdown
+      : `${markdown}. List changes by file. Give each check’s command or method (including visual/manual) and result; give reasons for skipped checks.`;
   }
   const contract = SPECIALIST_RESULT_CONTRACT;
   const properties: Record<string, ResultFieldSchema> = {

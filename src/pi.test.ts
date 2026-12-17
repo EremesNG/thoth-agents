@@ -21,7 +21,7 @@ function capturePiHandlers(): Map<string, PiHandler> {
   return handlers;
 }
 
-const PI_SPECIALIST_ROLES = ['oracle', 'worker'] as const;
+const PI_SPECIALIST_ROLES = ['explorer', 'oracle', 'worker'] as const;
 
 function seedPackageSpecialists(packageRoot: string): void {
   mkdirSync(join(packageRoot, 'pi', 'agents'), { recursive: true });
@@ -230,6 +230,7 @@ describe('native Pi extension', () => {
         const path = join(cwd, '.pi/subagents.json');
         const other = {
           explorer: { tools: { add: ['ignored'] } },
+          'thoth-explorer': { tools: { add: ['research_only'] } },
           custom: { model: 'model' },
           'thoth-oracle': { tools: { remove: ['foo'] } },
         };
@@ -242,11 +243,10 @@ describe('native Pi extension', () => {
           agents: {
             ...other,
             'thoth-worker': worker,
-            'thoth-explorer': {
+            'thoth-designer': {
               model: 'legacy',
               tools: { add: [name, 'shared*', name], remove: ['read'] },
             },
-            'thoth-designer': { tools: { add: ['shared*'] } },
           },
         });
         mkdirSync(dirname(path), { recursive: true });
@@ -268,7 +268,7 @@ describe('native Pi extension', () => {
               ...worker,
               tools: { ...worker.tools, add: ['shared*', name] },
             },
-            'thoth-explorer': { model: 'legacy' },
+            'thoth-designer': { model: 'legacy' },
           },
         });
         const backups = readdirSync(dirname(path)).filter((name) =>
@@ -410,7 +410,7 @@ describe('native Pi extension', () => {
       expect(
         readFileSync(join(piRoot, 'agents/thoth-worker.md'), 'utf8'),
       ).not.toContain('startup_search');
-      expect(notify).toHaveBeenCalledWith(
+      expect(notify).not.toHaveBeenCalledWith(
         expect.stringContaining(local),
         'warning',
       );

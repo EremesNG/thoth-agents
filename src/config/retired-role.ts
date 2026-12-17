@@ -5,6 +5,10 @@ export const RETIRED_ROLES = [
   'designer',
 ] as const;
 export type RetiredRole = (typeof RETIRED_ROLES)[number];
+/** Pi still ships the read-only Explorer; only these Pi roles are retired. */
+export const PI_RETIRED_ROLES = RETIRED_ROLES.filter(
+  (role): role is Exclude<RetiredRole, 'explorer'> => role !== 'explorer',
+);
 export const RETIRED_ROLE_WARNING_PREFIX = 'Ignored retired role ';
 
 export function isRetiredRole(role: string): role is RetiredRole {

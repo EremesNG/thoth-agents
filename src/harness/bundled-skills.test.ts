@@ -122,7 +122,9 @@ describe('bundled thoth-init', () => {
       );
       expect(governance).toContain('Native authority and human choice');
       expect(governance).toContain('Root works directly by default');
-      expect(governance).toMatch(/Worker for bounded\s+design and implementation/);
+      expect(governance).toMatch(
+        /Worker for bounded\s+design and implementation/,
+      );
       expect(governance).toMatch(/independent read-only Oracle/);
       expect(governance).toMatch(/Pi\s+ships Explorer/);
       expect(governance).not.toMatch(/\bDesigner\b/);
@@ -641,10 +643,10 @@ Check the expected line in the source fixture.
       /isolate large\/noisy context/i,
     ])
       expect.soft(explore).toMatch(rule);
-    expect(explore).toMatch(/Worker.*read-only/i);
-    expect([sdd, explore, implement].join(' ')).not.toMatch(
-      /\b(?:Explorer|Designer)\b/i,
+    expect(explore).toMatch(
+      /read-only explorer.*Pi Explorer.*native explorer/is,
     );
+    expect([sdd, explore, implement].join(' ')).not.toMatch(/\bDesigner\b/i);
     expect(explore).not.toMatch(
       /specific discovery ownership|known-source question|unlocated discovery path/i,
     );

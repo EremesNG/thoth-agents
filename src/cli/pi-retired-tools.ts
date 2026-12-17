@@ -13,11 +13,7 @@ const RETIRED_DIGESTS = new Map([
     'thoth-librarian',
     '4fb255ec6310a63fa28529c0af5f1ba6a3c0a40f29ba2cddbdaeda90efb2d76c',
   ],
-  // v0.21.0
-  [
-    'thoth-explorer',
-    '94b26f2114948978516a0f7e7807ad79012d0b6e14fda9ccfbf03ead32924ec2',
-  ],
+  // v0.21.0 (Explorer stays a live Pi specialist)
   [
     'thoth-designer',
     'f21ed98b330491da96e54096d1227202727e662d6ba4982ddaa236f672b02834',
@@ -42,14 +38,6 @@ export function retiredDefinition(filename: string) {
 // v0.21.0 prompt bodies, excluding frontmatter and its closing delimiter.
 // Operators configure tools and model preferences in the mutable header.
 const WORKER_SOURCES = new Map<string, string[]>([
-  [
-    'thoth-explorer',
-    [
-      '37ccfac67974f7496d03bb6249a88d4a68d4245ecc89c6488876e322dcc8ecaf',
-      // Direct-first routing (8f8a853d), before Explorer was retired.
-      'a12da2a40f912c088852592b68b8c545c3a999943f7ba42334b514c621b00fde',
-    ],
-  ],
   [
     'thoth-designer',
     ['429f7b88fdc4498ff95568dac1605c1df97a3a80d3824a4acb32b578431a4bfd'],

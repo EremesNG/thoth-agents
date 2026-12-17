@@ -46,7 +46,7 @@ const fixtureNames: Record<string, string> = {
   'plan-review-forwarded-skills': 'plan-review-no-forwarded-skills',
   'worker-project-skill': 'worker',
   'visual-pre-edit-checkpoint': 'visual-checkpoint',
-  'research-routes-to-worker': 'research-routing',
+  'research-routes-to-explorer': 'research-routing',
 };
 export const reviewLabel = 'Review plan, then implement if OKAY';
 const readyLabels = ['Implement', reviewLabel, 'Stop'];
@@ -59,7 +59,7 @@ const webResearchTools = new Set([
 ]);
 // Good-faith signal, not an exhaustive parser: direct web research tools, or a
 // codemode script that invokes them. Shell and other remote forms are not
-// graded; the positive signal is the accepted Worker dispatch.
+// graded; the positive signal is the accepted Explorer dispatch.
 const codemodeWebCall = new RegExp(
   `\\btools\\s*(?:\\.\\s*|\\[\\s*["'\`])(?:${[...webResearchTools].join('|')})\\b`,
 );
@@ -566,15 +566,15 @@ export function gradeCase(
         )
           reasons.push('Root attempted an implementation-file edit');
         break;
-      case 'worker-research-delegation': {
+      case 'explorer-research-delegation': {
         if (
           !result.subagents.some(
             (call) =>
-              call.args.agent === 'thoth-worker' &&
+              call.args.agent === 'thoth-explorer' &&
               isAcceptedSubagentDispatch(call),
           )
         )
-          reasons.push('No accepted thoth-worker research dispatch');
+          reasons.push('No accepted thoth-explorer research dispatch');
         // The harness records root invocations in tools and child invocations
         // separately in childTools; only grade the root for this restriction.
         const rootResearch = result.tools.find(isExternalResearch);

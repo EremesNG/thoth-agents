@@ -105,15 +105,15 @@ const ROUTING_CASES: RoutingCase[] = [
     phase: 'implement',
   },
   {
-    id: 'read-worker-discovery',
-    expectedOwner: 'worker',
-    forbiddenOwners: ['oracle'],
+    id: 'read-explorer-discovery',
+    expectedOwner: 'explorer',
+    forbiddenOwners: ['worker', 'oracle'],
     ownerTrigger: /read-heavy.*repository source.*flow.*ownership.*behavior/i,
   },
   {
-    id: 'read-worker-external',
-    expectedOwner: 'worker',
-    forbiddenOwners: ['oracle'],
+    id: 'read-explorer-external',
+    expectedOwner: 'explorer',
+    forbiddenOwners: ['worker', 'oracle'],
     ownerTrigger: /assigned web or external research/i,
   },
   {
@@ -268,6 +268,17 @@ describe('canonical agent routing', () => {
         /split at an agreed interface only if both parts are sizeable and independent/i,
     },
     {
+      id: 'explorer-hard-no-write-isolation',
+      expected: 'report-isolation-gap',
+      ready: [
+        'root: research directly or report the missing technical isolation',
+      ],
+      blocked: [
+        'Codex built-in explorer or Worker offered as a read-only sandbox',
+      ],
+      guidance: /hard no-write needs it cannot enforce/i,
+    },
+    {
       id: 'login-hang-unknown-cause',
       expected: 'locate-cause-before-writer',
       ready: ['root or Worker: locate cause'],
@@ -342,7 +353,7 @@ describe('canonical agent routing', () => {
     expect(
       behavioral.filter(
         ({ id, expected_owner }) =>
-          expected_owner === 'worker' && /external|version-policy/.test(id),
+          expected_owner === 'explorer' && /external|version-policy/.test(id),
       ),
     ).toHaveLength(2);
     expect(ownerCount('worker')).toBeGreaterThanOrEqual(2);
@@ -396,8 +407,8 @@ describe('canonical agent routing', () => {
           expectedOwner: 'worker',
         }),
         expect.objectContaining({
-          id: 'read-worker-external',
-          expectedOwner: 'worker',
+          id: 'read-explorer-external',
+          expectedOwner: 'explorer',
         }),
         expect.objectContaining({
           classification: 'substantial',
@@ -415,9 +426,15 @@ describe('canonical agent routing', () => {
 
   test.each([
     {
+      name: 'explorer',
+      use: /external research.*read-heavy discovery/i,
+      nonUse: /not for implementation, edits or quick local lookups/i,
+      escalate: /contradictory or insufficient evidence/i,
+    },
+    {
       name: 'worker',
-      use: /external research.*visual quality.*engineering/i,
-      nonUse: /not for independent review/i,
+      use: /visual quality.*engineering/i,
+      nonUse: /not for read-only discovery.*independent review/i,
       escalate: /return product or architecture choices.*root/i,
     },
   ] as const)('$name publishes positive, negative and escalation triggers', ({
@@ -446,6 +463,7 @@ describe('canonical agent routing', () => {
   });
 
   test.each([
+    'explorer',
     'oracle',
   ] as const)('%s rejects mutation and names escalation', (name) => {
     const role = getAgentRole(name);
@@ -513,5 +531,24 @@ describe('canonical agent routing', () => {
       productPolicyMarkers.filter((marker) => instructions.includes(marker)),
       'AGENTS.md must point to product policy owners, not duplicate their rules',
     ).toEqual([]);
+  });
+});
+
+describe('read-only explorer availability', () => {
+  test('ships thoth-explorer only on Pi and names native explorers elsewhere', () => {
+    const [openCode, codex, claude, pi] = renderRoutingSurfaces();
+    expect(pi.root).toContain('- thoth-explorer: ');
+    expect(openCode.root).toMatch(/native `explore` subagent/);
+    expect(claude.root).toMatch(/native `Explore` agent/);
+    expect(codex.root).toMatch(/built-in `explorer` \(inherits write access\)/);
+    for (const { root } of [openCode, codex, claude]) {
+      expect(root).not.toContain('thoth-explorer');
+      expect(root).not.toMatch(/thoth-agents:explorer/);
+    }
+    expect(getAgentRole('explorer')).toMatchObject({
+      mode: 'read-only',
+      canMutateWorkspace: false,
+      shippedHarnesses: ['pi'],
+    });
   });
 });

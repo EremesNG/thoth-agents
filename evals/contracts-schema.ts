@@ -63,7 +63,7 @@ const common = {
             'worker-project-skill',
             'checkpoint-before-first-edit',
             'decisive-owner-delegation',
-            'worker-research-delegation',
+            'explorer-research-delegation',
           ]),
         )
         .min(1),

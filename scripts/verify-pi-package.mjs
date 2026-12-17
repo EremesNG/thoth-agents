@@ -130,7 +130,7 @@ try {
     );
   if (
     JSON.stringify(agents) !==
-    JSON.stringify(['thoth-oracle.md', 'thoth-worker.md'])
+    JSON.stringify(['thoth-explorer.md', 'thoth-oracle.md', 'thoth-worker.md'])
   )
     throw new Error(
       `Packed specialist inventory is invalid: ${agents.join(', ')}`,

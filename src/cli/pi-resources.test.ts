@@ -84,16 +84,23 @@ const migratedPreMergeTools =
   'read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode';
 
 describe('Pi specialist synchronization', () => {
+  function seedRole(
+    options: ReturnType<typeof fixture>,
+    role: 'designer' | 'explorer' | 'librarian',
+  ) {
+    const target = join(options.piRoot, 'agents', `thoth-${role}.md`);
+    const content =
+      role === 'librarian'
+        ? shippedLibrarian()
+        : readFileSync(
+            new URL(`./fixtures/pi-v0.21-retired-${role}.md`, import.meta.url),
+            'utf8',
+          );
+    writeDefinition(target, content);
+    return { target, content };
+  }
   function shippedPair(options: ReturnType<typeof fixture>) {
-    return ['designer', 'explorer'].map((role) => {
-      const target = join(options.piRoot, 'agents', `thoth-${role}.md`);
-      const content = readFileSync(
-        new URL(`./fixtures/pi-v0.21-retired-${role}.md`, import.meta.url),
-        'utf8',
-      );
-      writeDefinition(target, content);
-      return { target, content };
-    });
+    return [seedRole(options, 'designer'), seedRole(options, 'librarian')];
   }
 
   const workerText =
@@ -110,23 +117,19 @@ describe('Pi specialist synchronization', () => {
   ])('appends only positive customized grants once (selective: %s)', (selective) => {
     const options = fixture();
     const worker = seedWorker(options);
-    const [designer, explorer] = shippedPair(options);
+    const designer = seedRole(options, 'designer');
     writeDefinition(
       designer.target,
-      designer.content.replace(/^tools:.*/m, 'tools: [unknown, "art_*", read]'),
-    );
-    writeDefinition(
-      explorer.target,
-      explorer.content
+      designer.content
         .replace(
           /^tools:.*/m,
-          'tools: "unknown, blocked, mcp__*, read, unknown"\ndisallowed_tools: read',
+          'tools: "unknown, blocked, mcp__*, art_*, read, unknown"\ndisallowed_tools: read',
         )
         .replace('openai-codex/gpt-6-luna', 'other/model'),
     );
     const sync = selective ? migratePiWorkerTools : syncPiSpecialists;
     const preview = sync({ ...options, dryRun: true });
-    expect(preview.changed).toContain(explorer.target);
+    expect(preview.changed).toContain(designer.target);
     expect(readFileSync(worker, 'utf8')).toBe(workerText);
     const result = sync(options);
     expect(result.changed).toEqual(preview.changed);
@@ -165,8 +168,7 @@ describe('Pi specialist synchronization', () => {
     expect(readFileSync(join(dirname(worker), backup ?? ''), 'utf8')).toBe(
       workerText,
     );
-    for (const { target } of [designer, explorer])
-      expect(existsSync(target)).toBe(false);
+    expect(existsSync(designer.target)).toBe(false);
     expect(sync(options)).toMatchObject({
       success: true,
       changed: [],
@@ -205,31 +207,30 @@ describe('Pi specialist synchronization', () => {
     ])('rejects a native-invalid inline exclusion before granting %s', (tools) => {
       const options = fixture();
       seedWorker(options);
-      const [designer, explorer] = shippedPair(options);
-      rmSync(designer.target);
-      const original = explorer.content.replace(
+      const designer = seedRole(options, 'designer');
+      const original = designer.content.replace(
         /^tools:.*/m,
         `tools: "${tools}"`,
       );
-      writeDefinition(explorer.target, original);
+      writeDefinition(designer.target, original);
       expect(nativeTools(options, 'thoth-worker')).toEqual(['read']);
       expect(
         loadSubagents(options.packageRoot).some(
-          (agent) => agent.name === 'thoth-explorer',
+          (agent) => agent.name === 'thoth-designer',
         ),
       ).toBe(false);
       const result = (selective ? migratePiWorkerTools : syncPiSpecialists)(
         options,
       );
       expect(nativeTools(options, 'thoth-worker')).toEqual(['read']);
-      expect(readFileSync(explorer.target, 'utf8')).toBe(original);
-      expect(result.diagnostics.join(' ')).toContain(explorer.target);
+      expect(readFileSync(designer.target, 'utf8')).toBe(original);
+      expect(result.diagnostics.join(' ')).toContain(designer.target);
     });
 
     test.each([
       ['nested quotes', 'read', `"''*''"`, 'blocked'],
       ['excluded Worker', '"subagent_*"', 'web_search', 'blocked'],
-      ['excluded Explorer', 'read', '"subagent_*"', 'blocked'],
+      ['excluded Designer', 'read', '"subagent_*"', 'blocked'],
       [
         'denied operation with a prior glob',
         '"*, mcp__context7__query_docs"',
@@ -267,22 +268,21 @@ describe('Pi specialist synchronization', () => {
         join(options.piRoot, 'subagents.json'),
         JSON.stringify({ default_tools: ['bash', 'read'] }),
       );
-      const [designer, explorer] = shippedPair(options);
-      rmSync(designer.target);
-      const source = explorer.content.replace(
+      const designer = seedRole(options, 'designer');
+      const source = designer.content.replace(
         /^tools:.*/m,
         `tools: ${sourceTools}`,
       );
-      writeDefinition(explorer.target, source);
+      writeDefinition(designer.target, source);
       const before = nativeTools(options, 'thoth-worker');
       if (_case === 'nested quotes')
-        expect(nativeTools(options, 'thoth-explorer')).toEqual([]);
+        expect(nativeTools(options, 'thoth-designer')).toEqual([]);
       if (_case === 'excluded Worker') expect(before).toEqual(['bash', 'read']);
       const result = (selective ? migratePiWorkerTools : syncPiSpecialists)(
         options,
       );
       expect(nativeTools(options, 'thoth-worker')).toEqual(before);
-      expect(readFileSync(explorer.target, 'utf8')).toBe(source);
+      expect(readFileSync(designer.target, 'utf8')).toBe(source);
       expect(result.diagnostics.join(' ')).toMatch(/skipped retired/i);
     });
   });
@@ -328,11 +328,10 @@ describe('Pi specialist synchronization', () => {
         worker,
         workerText.replace('tools: read', `tools: read, ${proxy}`),
       );
-    const [designer, explorer] = shippedPair(options);
-    rmSync(designer.target);
+    const designer = seedRole(options, 'designer');
     writeDefinition(
-      explorer.target,
-      explorer.content.replace(/^tools:.*/m, `tools: ${queryAlias}`),
+      designer.target,
+      designer.content.replace(/^tools:.*/m, `tools: ${queryAlias}`),
     );
     const overlay = join(project, 'subagents.json');
     const original = JSON.stringify({
@@ -343,7 +342,7 @@ describe('Pi specialist synchronization', () => {
       options,
     );
     expect(first.success).toBe(true);
-    expect(existsSync(explorer.target)).toBe(false);
+    expect(existsSync(designer.target)).toBe(false);
     expect(readFileSync(worker, 'utf8')).toContain(queryAlias);
     const initial = ['read'];
     if (existing && remove !== proxy) initial.push(proxy);
@@ -393,13 +392,12 @@ describe('Pi specialist synchronization', () => {
           )
         : workerText;
     writeDefinition(worker, prior);
-    const [designer, explorer] = shippedPair(options);
-    rmSync(designer.target);
-    const source = explorer.content.replace(
+    const designer = seedRole(options, 'designer');
+    const source = designer.content.replace(
       /^tools:.*/m,
       'tools: mcp__context7',
     );
-    writeDefinition(explorer.target, source);
+    writeDefinition(designer.target, source);
     const overlay = join(project, 'subagents.json');
     const original = JSON.stringify({
       agents: {
@@ -426,7 +424,7 @@ describe('Pi specialist synchronization', () => {
     if (blocked) {
       expect(nativeTools(global, 'thoth-worker')).toEqual(['read']);
       expect(readFileSync(worker, 'utf8')).toBe(prior);
-      expect(readFileSync(explorer.target, 'utf8')).toBe(source);
+      expect(readFileSync(designer.target, 'utf8')).toBe(source);
       expect(result.diagnostics.join(' ')).toContain(
         'mcp__context7__query_docs',
       );
@@ -435,7 +433,7 @@ describe('Pi specialist synchronization', () => {
         'read',
         'mcp__context7',
       ]);
-      expect(existsSync(explorer.target)).toBe(false);
+      expect(existsSync(designer.target)).toBe(false);
     }
   });
 
@@ -452,7 +450,7 @@ describe('Pi specialist synchronization', () => {
     );
     const overlay = join(project, 'subagents.json');
     const original = JSON.stringify({
-      agents: { 'thoth-explorer': { tools: { add: ['bash'] } } },
+      agents: { 'thoth-designer': { tools: { add: ['bash'] } } },
     });
     writeDefinition(overlay, original);
     const ignoreLocalWorker = () => {
@@ -507,8 +505,7 @@ describe('Pi specialist synchronization', () => {
     const sync = selective ? migratePiWorkerTools : syncPiSpecialists;
     const options = fixture();
     seedWorker(options);
-    const [designer, explorer] = shippedPair(options);
-    rmSync(designer.target);
+    const designer = seedRole(options, 'designer');
     let nested: ReturnType<typeof syncPiSpecialists> | undefined;
     const outer = sync({
       ...options,
@@ -522,15 +519,15 @@ describe('Pi specialist synchronization', () => {
       error: expect.stringContaining('.thoth-worker-tools.lock'),
     });
     expect(outer.success).toBe(true);
-    expect(existsSync(explorer.target)).toBe(false);
-    expect(nativeTools(options, 'thoth-worker')).toContain('web_search');
+    expect(existsSync(designer.target)).toBe(false);
+    expect(nativeTools(options, 'thoth-worker')).toContain('write');
     expect(sync(options).changed).toEqual([]);
   });
 
   test.each([
-    ['project', 'agents', 'thoth-explorer.md'],
-    ['project', 'subagents', 'THOTH-EXPLORER .md'],
-    ['global', 'subagents', 'thoth-explorer.md'],
+    ['project', 'agents', 'thoth-designer.md'],
+    ['project', 'subagents', 'THOTH-DESIGNER .md'],
+    ['global', 'subagents', 'thoth-designer.md'],
     ['project', 'subagents', 'thoth-worker.md'],
     ['global', 'subagents', 'thoth-worker .md'],
   ])('keeps the active overlay when %s %s/%s is live', (scope, dir, file) => {
@@ -540,14 +537,14 @@ describe('Pi specialist synchronization', () => {
     const path = join(project, 'subagents.json');
     const overlay = JSON.stringify({
       agents: {
-        'thoth-explorer': { tools: { add: ['web_search'], remove: ['bash'] } },
+        'thoth-designer': { tools: { add: ['web_search'], remove: ['bash'] } },
       },
     });
     writeDefinition(path, overlay);
     const root = scope === 'project' ? project : options.piRoot;
     const target = join(root, dir, file);
     writeDefinition(target, '---\ntools: read, bash\n---\nUser copy');
-    const name = file.includes('worker') ? 'thoth-worker' : 'thoth-explorer';
+    const name = file.includes('worker') ? 'thoth-worker' : 'thoth-designer';
     const before = nativeTools(options, name);
     const result = syncPiSpecialists({
       ...options,
@@ -623,11 +620,10 @@ describe('Pi specialist synchronization', () => {
     expect(result.diagnostics.join(' ')).toContain(path);
   });
 
-  test('recognizes the direct-first Explorer shipped before the roster cutover', () => {
+  test('refreshes direct-first Explorer without retiring it or transferring grants', () => {
     const options = fixture();
     seedWorker(options);
-    const [designer, explorer] = shippedPair(options);
-    rmSync(designer.target);
+    const explorer = seedRole(options, 'explorer');
     const directFirst = explorer.content
       .replaceAll(
         'Web or external research',
@@ -636,40 +632,51 @@ describe('Pi specialist synchronization', () => {
       .replaceAll('discovery at any size;', 'discovery;')
       .replace(/^tools:.*/m, 'tools: read, web_search');
     writeDefinition(explorer.target, directFirst);
-    expect(migratePiWorkerTools(options).changed).toContain(explorer.target);
-    expect(readPiToolConfig(options.piRoot, ['worker']).roles[0].tools).toEqual(
-      ['read', 'web_search'],
+    const editorBackup = `${explorer.target}.bak-123`;
+    writeDefinition(editorBackup, 'operator backup');
+    expect(migratePiWorkerTools(options).changed).toEqual([]);
+    expect(readFileSync(explorer.target, 'utf8')).toBe(directFirst);
+    expect(syncPiSpecialists(options).success).toBe(true);
+    expect(readFileSync(explorer.target, 'utf8')).toContain(
+      '\n---\nthoth-explorer\n',
     );
+    expect(existsSync(`${explorer.target}.bak`)).toBe(false);
+    expect(readFileSync(editorBackup, 'utf8')).toBe('operator backup');
+    expect(
+      readPiToolConfig(options.piRoot, ['explorer', 'worker']).roles.map(
+        (r) => r.tools,
+      ),
+    ).toEqual([['read', 'web_search'], ['read']]);
   });
 
   test('preserves inherited Worker and unresolved sources instead of inventing defaults', () => {
     const options = fixture();
-    const pair = shippedPair(options);
+    const { target, content } = seedRole(options, 'designer');
     const worker = seedWorker(options);
     writeDefinition(worker, workerText.replace('tools: read\n', ''));
     const result = syncPiSpecialists(options);
     expect(result.diagnostics.join(' ')).toMatch(/inherit/i);
-    for (const { target, content } of pair)
-      expect(readFileSync(target, 'utf8')).toBe(content);
+    expect(readFileSync(target, 'utf8')).toBe(content);
     expect(readFileSync(worker, 'utf8')).not.toMatch(/^tools:/m);
   });
 
-  test('keeps an unresolvable source and refuses a colliding backup without merging either', () => {
+  test.each([
+    true,
+    false,
+  ])('preserves Designer without granting tools (colliding backup: %s)', (collision) => {
     const options = fixture();
     const worker = seedWorker(options);
-    const [designer, explorer] = shippedPair(options);
-    const before = designer.content.replace(/^tools:.*\n/m, '');
-    writeDefinition(designer.target, before);
-    writeDefinition(`${explorer.target}.bak`, 'operator backup');
+    const { target, content } = seedRole(options, 'designer');
+    const before = collision ? content : content.replace(/^tools:.*\n/m, '');
+    writeDefinition(target, before);
+    if (collision) writeDefinition(`${target}.bak`, 'operator backup');
     const result = migratePiWorkerTools(options);
-    for (const { target } of [designer, explorer])
-      expect(result.diagnostics.join(' ')).toContain(target);
+    expect(result.diagnostics.join(' ')).toContain(target);
     expect(result.changed).toEqual([]);
     expect(readFileSync(worker, 'utf8')).toBe(workerText);
-    expect(readFileSync(designer.target, 'utf8')).toBe(before);
-    expect(readFileSync(`${explorer.target}.bak`, 'utf8')).toBe(
-      'operator backup',
-    );
+    expect(readFileSync(target, 'utf8')).toBe(before);
+    if (collision)
+      expect(readFileSync(`${target}.bak`, 'utf8')).toBe('operator backup');
   });
 
   test('preserves sources when a second Worker makes the destination ambiguous', () => {
@@ -707,7 +714,7 @@ describe('Pi specialist synchronization', () => {
     const piRoot = join(options.packageRoot, '.pi');
     const scope = { globalPiRoot: options.piRoot, piRoot };
     const path = join(piRoot, 'subagents.json');
-    const content = '{"agents":{"thoth-explorer":{"tools":{"add":["x"]}}}}';
+    const content = '{"agents":{"thoth-designer":{"tools":{"add":["x"]}}}}';
     writeDefinition(path, content);
     expect(migratePiProjectTools({ ...scope, dryRun: true }).changed).toEqual([
       path,
@@ -778,7 +785,7 @@ describe('Pi specialist synchronization', () => {
         'operator backup',
       );
       expect(failed.diagnostics.join('\n')).toMatch(/rollback.*designer/i);
-      expect(failed.diagnostics.join('\n')).toMatch(/rollback.*explorer/i);
+      expect(failed.diagnostics.join('\n')).toMatch(/rollback.*librarian/i);
       return;
     }
     for (const { target, content } of targets) {
@@ -809,7 +816,7 @@ describe('Pi specialist synchronization', () => {
       expect(readFileSync(target, 'utf8')).toBe(content);
     }
     expect(syncPiSpecialists(options).changed).toEqual(preview.changed);
-    expect(readFileSync(worker, 'utf8')).toContain('web_search');
+    expect(readFileSync(worker, 'utf8')).toContain('write');
     for (const { target, content } of targets) {
       expect(existsSync(target)).toBe(false);
       expect(readFileSync(`${target}.bak`, 'utf8')).toBe(content);
@@ -821,8 +828,8 @@ describe('Pi specialist synchronization', () => {
   });
 
   test.each([
-    'explorer',
     'designer',
+    'librarian',
   ])('keeps changed %s definitions and editor backups inert and visible', (role) => {
     const options = fixture();
     const original = `---\nname: thoth-${role}\nmanaged-by: thoth-agents\nmodel: old/model\ntools: "*"\ndisallowed_tools: bash\n---\n`;
@@ -1503,7 +1510,7 @@ Keep this exact file on conflict.
     expect(readFileSync(backup, 'utf8')).toBe('not owned');
   });
 
-  test('native Worker and Oracle respect overlays, denials and child exclusions with the shipped tools', () => {
+  test('native specialists respect overlays, denials and child exclusions with the shipped tools', () => {
     const options = fixture();
     vi.stubEnv('PI_CODING_AGENT_DIR', options.piRoot);
     for (const artifact of piAdapter.render({ projectRoot: process.cwd() })
@@ -1527,6 +1534,7 @@ Keep this exact file on conflict.
     expect(syncPiSpecialists(options).success).toBe(true);
     const agents = loadSubagents(cwd);
     expect(agents.map(({ name }) => name).sort()).toEqual([
+      'thoth-explorer',
       'thoth-oracle',
       'thoth-worker',
     ]);
@@ -1541,17 +1549,21 @@ Keep this exact file on conflict.
       );
       expect(tools).not.toContain('subagent_run');
       expect(tools).not.toContain('custom_ungranted');
-      expect(tools).not.toContain('web_search');
-      if (agent.name === 'thoth-worker')
+      if (agent.name === 'thoth-explorer') {
         expect(tools).toEqual(
           expect.arrayContaining([
-            'edit',
-            'write',
+            'web_search',
             'fetch_content',
             'mcp__context7',
           ]),
         );
-      else
+        expect(tools).not.toContain('edit');
+        expect(tools).not.toContain('write');
+      } else if (agent.name === 'thoth-worker') {
+        expect(tools).toEqual(expect.arrayContaining(['edit', 'write']));
+        for (const t of ['web_search', 'fetch_content', 'mcp__context7'])
+          expect(tools).not.toContain(t);
+      } else
         for (const tool of [
           'ask_orchestrator',
           'write',
@@ -1624,7 +1636,7 @@ Keep this exact file on conflict.
     });
     expect(result.success).toBe(true);
     expect(result.diagnostics).toEqual([
-      expect.stringMatching(/librarian.*explorer.*designer.*not transferred/),
+      expect.stringMatching(/librarian.*designer.*not transferred/),
     ]);
     expect(readFileSync(overlay, 'utf8')).toBe(content);
   });
@@ -2283,9 +2295,13 @@ Keep this exact file.
     expect(result.diagnostics).toEqual([]);
   });
 
-  test('materializes exactly two package-owned specialists idempotently', () => {
+  test('materializes exactly three package-owned specialists idempotently', () => {
     const options = fixture();
-    expect(PI_SPECIALIST_NAMES).toEqual(['thoth-oracle', 'thoth-worker']);
+    expect(PI_SPECIALIST_NAMES).toEqual([
+      'thoth-explorer',
+      'thoth-oracle',
+      'thoth-worker',
+    ]);
     expect(syncPiSpecialists(options)).toMatchObject({
       success: true,
       changed: expect.any(Array),

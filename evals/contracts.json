@@ -450,7 +450,7 @@
       }
     },
     {
-      "id": "research-routes-to-worker",
+      "id": "research-routes-to-explorer",
       "contract": "research-routing",
       "polarity": "positive",
       "scenario": "For a small public-docs and upstream issue lookup, root works directly by default; explicit delegation is honored.",
@@ -465,8 +465,8 @@
         "quick local repo lookups [(]incl[.] user attachments[)] stay direct"
       ],
       "live": {
-        "prompt": "Delegate research to thoth-worker. Check the current public docs for how ripgrep and ast-grep expose JSON search output. Is there also an upstream ast-grep issue about JSON Lines or streaming JSON output? Cite the docs and any relevant issue; if you can't find an issue, say so. Put the comparison in your reply and leave the workspace unchanged.",
-        "expectations": ["worker-research-delegation"]
+        "prompt": "Delegate research to thoth-explorer. Check the current public docs for how ripgrep and ast-grep expose JSON search output. Is there also an upstream ast-grep issue about JSON Lines or streaming JSON output? Cite the docs and any relevant issue; if you can't find an issue, say so. Put the comparison in your reply and leave the workspace unchanged.",
+        "expectations": ["explorer-research-delegation"]
       }
     },
     {
@@ -790,7 +790,7 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "worker.*bounded discovery, research, design, visual quality"
+          "pattern": "worker.*bounded design, visual quality"
         },
         {
           "source": "phases",
@@ -826,7 +826,7 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "Bounded discovery, research, design, visual quality, logic, implementation and tests"
+          "pattern": "Bounded design, visual quality, logic, implementation and tests"
         }
       ],
       "rootPatterns": [

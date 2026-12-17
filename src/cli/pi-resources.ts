@@ -10,7 +10,7 @@ import {
 import { basename, dirname, join, resolve } from 'node:path';
 import { isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml';
 import { previousOpenAIPresets } from '../config/constants';
-import { RETIRED_ROLES, retiredRoleWarning } from '../config/retired-role';
+import { PI_RETIRED_ROLES, retiredRoleWarning } from '../config/retired-role';
 import {
   PI_SPECIALIST_ROLES,
   piSpecialistName,
@@ -176,7 +176,7 @@ export function retiredPiSettingsWarnings(piRoot: string): string[] {
           ),
         ),
       );
-      const retired = RETIRED_ROLES.filter(
+      const retired = PI_RETIRED_ROLES.filter(
         (role) => agents.has(role) || agents.has(`thoth-${role}`),
       );
       if (retired.length)

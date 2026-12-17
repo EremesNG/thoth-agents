@@ -50,7 +50,7 @@ export async function registerAgents(
       });
     }
     editor.default('orchestrator');
-    editor.remove('explore');
+    // Keep the host's read-only `explore`: thoth ships no OpenCode Explorer.
     editor.remove('general');
   });
 }

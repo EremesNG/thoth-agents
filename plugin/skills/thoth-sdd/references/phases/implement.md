@@ -54,8 +54,8 @@ fresh final judgment.
   Root may implement directly or delegate when worthwhile: parallel independent work,
   context isolation, independent judgment or a unique capability.
 - Locate unknown causes first. When delegation helps, give Worker the relevant
-  skills for the bounded outcome: research, design, visual quality, logic or
-  correctness (including authoritative rules in UI code), implementation and tests.
+  skills for the bounded outcome: design, visual quality, logic or correctness
+  (including authoritative rules in UI code), implementation and tests.
   The user/root specification owns system rules and balance.
 - Give a mixed unit one owner. Split at an agreed interface only if both parts
   are sizeable and independent. Never use Oracle as a fallback writer.

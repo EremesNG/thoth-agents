@@ -490,7 +490,7 @@ describe('OpenCode agent registration', () => {
       variant: 'max',
     });
     expect(editor.default).toHaveBeenCalledExactlyOnceWith('orchestrator');
-    expect(editor.remove.mock.calls).toEqual([['explore'], ['general']]);
+    expect(editor.remove.mock.calls).toEqual([['general']]);
     for (const [id, agent] of Object.entries(registered)) {
       expect(agent.system).toBe(deps.agents[id].prompt);
       expect(agent.description).toBe(deps.agents[id].description);

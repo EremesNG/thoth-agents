@@ -8,8 +8,8 @@ import {
   type PluginConfig,
   SUBAGENT_NAMES,
 } from '../config';
+import type { BuiltinAgentName } from '../config/role-names';
 import {
-  type AgentRoleName,
   getAgentRole,
   renderAgentRoutingDescription,
 } from '../harness/core/agent-pack';
@@ -37,7 +37,7 @@ type PermissionConfigObject = Exclude<
 
 type BuiltinPermissionPreset = NonNullable<SDKAgentConfig['permission']>;
 
-type BuiltinPermissionPresetName = AgentRoleName;
+type BuiltinPermissionPresetName = BuiltinAgentName;
 
 type AgentOverrideWithPermission = AgentOverrideConfig & {
   permission?: SDKAgentConfig['permission'];

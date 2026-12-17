@@ -30,6 +30,7 @@ import {
   writePiPackageReceipt,
 } from './pi-package-receipt';
 import { PI_SPECIALIST_NAMES } from './pi-resources';
+import { readPiToolConfig } from './pi-tool-config';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -226,11 +227,12 @@ describe('Pi setup', () => {
     }
     expect(existsSync(global)).toBe(false);
     expect(readFileSync(`${global}.bak`, 'utf8')).toBe(retired);
-    expect(readFileSync(globalExplorer, 'utf8')).toBe(globalContent);
-    for (const diagnostics of [preview.diagnostics, result.diagnostics])
-      expect(diagnostics).toContainEqual(
-        expect.stringContaining(globalExplorer),
-      );
+    const refreshed = readFileSync(globalExplorer, 'utf8');
+    expect(refreshed).toContain('You are explorer.');
+    expect(
+      readPiToolConfig(dirname(dirname(globalExplorer)), ['explorer']).roles[0],
+    ).toMatchObject({ tools: ['read'], disallowedTools: ['fetch_content'] });
+    expect(existsSync(`${globalExplorer}.bak`)).toBe(false);
     expect(readFileSync(overlay, 'utf8')).toBe(config);
     if (local) expect(readFileSync(local, 'utf8')).toBe(localContent);
   });
@@ -1255,6 +1257,7 @@ describe('Pi setup', () => {
       'settings',
       'settings',
       'mcp',
+      'agent',
       'agent',
       'agent',
     ]);

@@ -3,6 +3,7 @@ import {
   AGENT_ROLE_NAMES,
   getAgentPackContract,
   getAgentRole,
+  getShippedAgentRoles,
   renderSpecialistResultContract,
 } from './agent-pack';
 
@@ -18,15 +19,31 @@ describe('agent-pack contract', () => {
     );
   });
 
-  test('exposes the three-role adaptive roster', () => {
+  test('exposes three shared roles and the Pi-only Explorer', () => {
     expect(getAgentPackContract().roles.map(({ name }) => name)).toEqual([
       'orchestrator',
+      'explorer',
       'oracle',
       'worker',
     ]);
-    expect(AGENT_ROLE_NAMES).toHaveLength(3);
+    expect(AGENT_ROLE_NAMES).toHaveLength(4);
     expect(getAgentRole('worker').scope).toMatch(
-      /research.*design.*implementation.*test/i,
+      /design.*implementation.*test/i,
+    );
+    expect(getAgentRole('worker').scope).not.toMatch(/research/i);
+    expect(getAgentRole('explorer')).toMatchObject({
+      mode: 'read-only',
+      canMutateWorkspace: false,
+      shippedHarnesses: ['pi'],
+    });
+    for (const harness of ['opencode', 'codex', 'claude'] as const)
+      expect(getShippedAgentRoles(harness).map(({ name }) => name)).toEqual([
+        'orchestrator',
+        'oracle',
+        'worker',
+      ]);
+    expect(getShippedAgentRoles('pi').map(({ name }) => name)).toContain(
+      'explorer',
     );
   });
 

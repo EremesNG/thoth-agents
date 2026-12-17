@@ -4,8 +4,8 @@ import {
   PI_PROMPT_DIALECT,
 } from '../../agents/prompt-dialects';
 import {
-  CONFIRMED_OPENAI_SUBAGENT_PRESET,
   getPrimaryModelId,
+  PI_OPENAI_SPECIALIST_PRESET,
   type PluginConfig,
 } from '../../config';
 import {
@@ -62,7 +62,7 @@ function roleArtifacts(config?: PluginConfig): HarnessArtifact[] {
   return getAgentPackContract().roles.flatMap((role) => {
     if (!isPiSpecialistRole(role.name)) return [];
     const specialist = piSpecialistName(role.name);
-    const preset = CONFIRMED_OPENAI_SUBAGENT_PRESET[role.name];
+    const preset = PI_OPENAI_SPECIALIST_PRESET[role.name];
     const override = getPrimaryModelId(config?.agents?.[role.name]?.model);
     const model =
       override === 'inherit'
@@ -99,8 +99,9 @@ function roleArtifacts(config?: PluginConfig): HarnessArtifact[] {
               : []),
             '- Optional brief `notify_orchestrator({ message: "…" })` progress/checkpoint updates return immediately, are recorded on this task, and do not trigger a root turn; root still owns progress tracking.',
             '- If available, use `notify_orchestrator({ message, kind: "problem" })` for task or environment problems (missing file, broken credential, silently failing tool, environment blocker), not progress; keep working without waiting for a reply.',
-            ...(role.name === 'worker'
+            ...(role.name === 'explorer'
               ? [
+                  '- Questions and progress report facts only: include options and evidence without recommending fixes, designs, defaults, or next actions.',
                   '- Before claiming research evidence, verify that the Context7, web-access, or MCP provider is loaded and that every required tool is registered.',
                   '- Use the pi-web-access default tool names: call `web_search` with `workflow: "none"` for delegated research, use `fetch_content` for retrieval, `get_search_content` for selected or paginated results, and `source_check` for claim checks. Operator aliases or disabled tools can make these defaults unavailable; report provider or tool failures instead of claiming evidence.',
                 ]

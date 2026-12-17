@@ -14,12 +14,12 @@
     {
       "path": "agents/orchestrator.md",
       "kind": "agent-config",
-      "sha256": "sha256:cce02885887e76dc969bc259b4223dc7290586bcf888dfe349bb587d4e615793"
+      "sha256": "sha256:05c7ef93044084cb8442bc9fa901a22c772c66f0513a53de1ec8ed197b45fec0"
     },
     {
       "path": "agents/worker.md",
       "kind": "agent-config",
-      "sha256": "sha256:c5b75bcdd548adb645b959fc84b1ad59271779abac8bdf6e0c0d9e24354de987"
+      "sha256": "sha256:20cd65fd40f8509939a0f27782d24b3a92aa71a0624537ba58a478f1620d0d58"
     },
     {
       "path": "claude-hooks/hooks.json",

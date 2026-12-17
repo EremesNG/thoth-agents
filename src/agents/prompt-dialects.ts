@@ -50,6 +50,11 @@ export interface HarnessPromptDialect {
   renderRoleInvocation(role: AgentPromptRole): string;
 }
 
+// Only Pi ships thoth-explorer; other hosts provide a native read-only explorer.
+const OPENCODE_NATIVE_EXPLORER = 'native `explore` subagent';
+const CLAUDE_CODE_NATIVE_EXPLORER = 'native `Explore` agent';
+const CODEX_NATIVE_EXPLORER = 'built-in `explorer` (inherits write access)';
+
 const OPENCODE_CAPABILITIES: HarnessCapabilities = {
   agentDefinitions: 'supported',
   delegatedExecution: 'supported',
@@ -172,7 +177,10 @@ export const OPENCODE_PROMPT_DIALECT: HarnessPromptDialect = {
         'continue or clarify with subagent and the same sessionID; never ask for status',
       enforcement: 'runtime-supported',
     },
-    roleReference: (role) => `subagent agent:"${role}"`,
+    roleReference: (role) =>
+      role === 'explorer'
+        ? OPENCODE_NATIVE_EXPLORER
+        : `subagent agent:"${role}"`,
   },
   capabilities: supportedCapabilityProfile(OPENCODE_CAPABILITIES),
   dispatchLabel(method) {
@@ -184,7 +192,9 @@ export const OPENCODE_PROMPT_DIALECT: HarnessPromptDialect = {
     }
   },
   renderRoleInvocation(role) {
-    return `subagent agent:"${role}"`;
+    return role === 'explorer'
+      ? OPENCODE_NATIVE_EXPLORER
+      : `subagent agent:"${role}"`;
   },
 };
 
@@ -216,7 +226,8 @@ export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
       sameSessionProbe: 'collaboration.list_agents on the same task path',
       enforcement: 'runtime-supported',
     },
-    roleReference: (role) => `${role} role agent`,
+    roleReference: (role) =>
+      role === 'explorer' ? CODEX_NATIVE_EXPLORER : `${role} role agent`,
   },
   capabilities: {
     capabilities: CODEX_PROMPT_CAPABILITIES,
@@ -231,6 +242,7 @@ export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
     }
   },
   renderRoleInvocation(role) {
+    if (role === 'explorer') return CODEX_NATIVE_EXPLORER;
     return role === 'orchestrator'
       ? 'orchestrator role agent'
       : `${role} subagent`;
@@ -273,7 +285,9 @@ export const CLAUDE_CODE_PROMPT_DIALECT: HarnessPromptDialect = {
     roleReference: (role) =>
       role === 'orchestrator'
         ? 'the main-thread orchestrator'
-        : `Agent(subagent_type: ${claudeCodeSubagentType(role)})`,
+        : role === 'explorer'
+          ? CLAUDE_CODE_NATIVE_EXPLORER
+          : `Agent(subagent_type: ${claudeCodeSubagentType(role)})`,
   },
   capabilities: {
     capabilities: CLAUDE_CODE_PROMPT_CAPABILITIES,
@@ -290,6 +304,7 @@ export const CLAUDE_CODE_PROMPT_DIALECT: HarnessPromptDialect = {
   renderRoleInvocation(role) {
     // Plugin subagents are namespaced: delegate with subagent_type
     // `thoth-agents:<role>`. The orchestrator is the main thread, not a delegate.
+    if (role === 'explorer') return CLAUDE_CODE_NATIVE_EXPLORER;
     return role === 'orchestrator'
       ? 'main-thread orchestrator'
       : claudeCodeSubagentType(role);

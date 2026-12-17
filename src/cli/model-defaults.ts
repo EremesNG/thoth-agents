@@ -1,14 +1,15 @@
 import {
   ALL_AGENT_NAMES,
-  CONFIRMED_OPENAI_SUBAGENT_PRESET,
   getDefaultOpenCodeModel,
   getDefaultOpenCodeVariant,
+  PI_OPENAI_SPECIALIST_PRESET,
   SUBAGENT_NAMES,
 } from '../config';
 import {
   CLAUDE_CODE_SUBAGENT_DEFAULT_EFFORTS,
   CLAUDE_CODE_SUBAGENT_DEFAULT_MODELS,
 } from '../harness/adapters/claude-code';
+import { PI_SPECIALIST_ROLES } from '../harness/pi-specialists';
 import type { HarnessId } from '../harness/types';
 import type { ModelRoleInput } from './operations/types';
 
@@ -23,18 +24,20 @@ export function getShippedModelRoles(harness: HarnessId): ModelRoleInput[] {
     }));
   }
 
-  return SUBAGENT_NAMES.map((role) => {
-    if (harness === 'claude') {
-      return {
-        role,
-        model: CLAUDE_CODE_SUBAGENT_DEFAULT_MODELS[role],
-        effort: {
-          kind: 'effort',
-          value: CLAUDE_CODE_SUBAGENT_DEFAULT_EFFORTS[role],
-        },
-      };
-    }
-    const preset = CONFIRMED_OPENAI_SUBAGENT_PRESET[role];
+  if (harness === 'claude') {
+    return SUBAGENT_NAMES.map((role) => ({
+      role,
+      model: CLAUDE_CODE_SUBAGENT_DEFAULT_MODELS[role],
+      effort: {
+        kind: 'effort',
+        value: CLAUDE_CODE_SUBAGENT_DEFAULT_EFFORTS[role],
+      },
+    }));
+  }
+
+  // Pi also ships the read-only Explorer.
+  return PI_SPECIALIST_ROLES.map((role) => {
+    const preset = PI_OPENAI_SPECIALIST_PRESET[role];
     return {
       role,
       model: `openai-codex/${preset.model}`,

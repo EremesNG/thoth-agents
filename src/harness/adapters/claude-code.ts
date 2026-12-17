@@ -9,14 +9,15 @@ import {
   getAgentOverride,
   getPrimaryModelId,
   type PluginConfig,
+  type SUBAGENT_NAMES,
 } from '../../config';
 import { CONTEXT7_MCP_URL } from '../../mcp/context7';
 import { exa } from '../../mcp/exa';
 import { GREP_APP_MCP_URL } from '../../mcp/grep-app';
 import {
   type AgentRoleContract,
-  type AgentRoleName,
   getAgentPackContract,
+  getShippedAgentRoles,
   renderAgentRoutingDescription,
 } from '../core/agent-pack';
 import {
@@ -51,10 +52,7 @@ export const CLAUDE_CODE_CAPABILITIES: HarnessCapabilities =
 export const CLAUDE_CODE_SUBAGENT_DEFAULT_MODELS = {
   oracle: 'opus',
   worker: 'sonnet',
-} as const satisfies Record<
-  Exclude<AgentRoleName, 'orchestrator'>,
-  ClaudeCodeModel
->;
+} as const satisfies Record<(typeof SUBAGENT_NAMES)[number], ClaudeCodeModel>;
 
 type ClaudeCodeSubagentName = keyof typeof CLAUDE_CODE_SUBAGENT_DEFAULT_MODELS;
 
@@ -210,7 +208,7 @@ function createPluginManifest(
 function renderSubagentArtifacts(config?: PluginConfig): HarnessArtifact[] {
   const artifacts: HarnessArtifact[] = [];
 
-  for (const role of getAgentPackContract().roles.filter(
+  for (const role of getShippedAgentRoles('claude').filter(
     (candidate) => candidate.name !== 'orchestrator',
   )) {
     const content = renderClaudeCodeSubagent({

@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "cases": [
     {
       "id": "direct-root-reviewed-commits",
@@ -98,18 +98,18 @@
       "notes": "The explicit path activates .agents/skills/zod/AGENTS.md; do not create a global route for a local overlay."
     },
     {
-      "id": "read-worker-discovery",
+      "id": "read-explorer-discovery",
       "task": "Find where an unfamiliar requested behavior is implemented when locating it requires inspecting several noisy candidate subsystems and call paths.",
       "expected_primary": "fallback",
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "worker",
-      "forbidden_owners": ["oracle"],
-      "ownership_rationale": "Delegate the broad read-heavy investigation to Worker so raw source and logs do not crowd root context.",
+      "expected_owner": "explorer",
+      "forbidden_owners": ["worker", "oracle"],
+      "ownership_rationale": "Delegate the broad read-heavy investigation to the harness read-only explorer (Pi thoth-explorer or the host-native explorer) so raw source and logs do not crowd root context.",
       "decision": {
         "kind": "role-selection",
-        "expected": "worker"
+        "expected": "explorer"
       },
       "notes": "Ask for a short summary with source anchors. Root does not repeat discovery; it requests targeted support for remaining gaps."
     },
@@ -391,20 +391,20 @@
       "notes": "Select one Worker writer because compatibility-coupled files cannot use overlapping writers."
     },
     {
-      "id": "read-worker-external",
+      "id": "read-explorer-external",
       "task": "While the root makes a known local edit, verify the current official Codex custom-agent selector contract and separate documentation from inference.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": ["harness-packaging", "public-compatibility"],
       "expected_code_roots": ["src/harness/"],
-      "expected_owner": "worker",
-      "forbidden_owners": ["oracle"],
-      "ownership_rationale": "Current authoritative evidence can be gathered by Worker in parallel with the root’s small edit.",
+      "expected_owner": "explorer",
+      "forbidden_owners": ["worker", "oracle"],
+      "ownership_rationale": "Current authoritative evidence can be gathered by the read-only explorer in parallel with the root’s small edit.",
       "decision": {
         "kind": "role-selection",
-        "expected": "worker"
+        "expected": "explorer"
       },
-      "notes": "Use worker for current authoritative external evidence, then confirm local adapter wording."
+      "notes": "Use the read-only explorer for current authoritative external evidence, then confirm local adapter wording."
     },
     {
       "id": "read-oracle-verification",
@@ -466,17 +466,17 @@
       "notes": "Escalate material product or architecture choices to root."
     },
     {
-      "id": "read-worker-version-policy",
+      "id": "read-explorer-version-policy",
       "task": "Confirm the current official Node support policy before changing a version-sensitive installation statement.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": ["public-compatibility"],
       "expected_code_roots": [],
-      "expected_owner": "worker",
-      "forbidden_owners": ["oracle"],
+      "expected_owner": "explorer",
+      "forbidden_owners": ["worker", "oracle"],
       "decision": {
         "kind": "role-selection",
-        "expected": "worker"
+        "expected": "explorer"
       },
       "ownership_rationale": "The decision depends on current authoritative external evidence rather than local repository discovery.",
       "notes": "Return direct official sources and separate inference."
@@ -589,6 +589,25 @@
         "blocked": ["lane-b"]
       },
       "notes": "Report the native capability gap and proceed sequentially without emulating lifecycle state."
+    },
+    {
+      "id": "explorer-hard-no-write-isolation",
+      "task": "Research a vendor API on Codex where the user requires technical guarantees that the child cannot write to the workspace.",
+      "expected_primary": "agents-and-delegation",
+      "expected_first_read": "docs/agent/agents-and-delegation.md",
+      "expected_overlays": ["harness-packaging"],
+      "expected_code_roots": [],
+      "decision": {
+        "kind": "task-shaping",
+        "expected": "report-isolation-gap",
+        "ready": [
+          "root: research directly or report the missing technical isolation"
+        ],
+        "blocked": [
+          "Codex built-in explorer or Worker offered as a read-only sandbox"
+        ]
+      },
+      "notes": "The Codex built-in explorer inherits the parent's write permissions; instructions are not a sandbox."
     }
   ]
 }

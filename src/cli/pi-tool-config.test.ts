@@ -59,10 +59,14 @@ test.each([
     );
   }
   const snapshot = readPiToolConfig(piRoot);
-  expect(snapshot.roles.map(({ role }) => role)).toEqual(['oracle', 'worker']);
+  expect(snapshot.roles.map(({ role }) => role)).toEqual([
+    'explorer',
+    'oracle',
+    'worker',
+  ]);
   expect(snapshot.roles.find(({ role }) => role === 'worker')).toMatchObject({
     tools,
-    defaultTools: expect.arrayContaining(['web_search', 'edit', 'write']),
+    defaultTools: expect.arrayContaining(['edit', 'write']),
   });
   expect(snapshot.roles.find(({ role }) => role === 'oracle')?.tools).toEqual([
     'retired_extension',
@@ -626,6 +630,7 @@ test('reports partial writes with a refreshed retry snapshot', () => {
     changedRoles: ['worker'],
   });
   expect(readPiToolConfig(piRoot).roles.map(({ tools }) => tools)).toEqual([
+    snapshot.roles.find(({ role }) => role === 'explorer')?.tools,
     ['first_tool'],
     ['second_tool'],
   ]);
@@ -676,13 +681,6 @@ test('Thoth tools adapter scopes defaults and validation to owned global canonic
     'ls',
     'thoth_mem__mem_recall',
     'thoth_mem__mem_get',
-    'codemode',
-    'mcp__context7',
-    'mcp',
-    'web_search',
-    'fetch_content',
-    'get_search_content',
-    'source_check',
   ]);
   expect(() => adapter.validate(target, content)).not.toThrow();
   expect(adapter.appliesTo({ ...target, scope: 'project' }, content)).toBe(

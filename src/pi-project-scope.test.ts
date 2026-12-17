@@ -16,7 +16,7 @@ import piExtension, { type PiExtensionApi } from './pi';
 type PiHandler = Parameters<PiExtensionApi['on']>[1];
 
 const SOURCE = 'npm:thoth-agents@0.3.12';
-const ROLES = ['oracle', 'worker'] as const;
+const ROLES = ['explorer', 'oracle', 'worker'] as const;
 const roots: string[] = [];
 
 afterEach(() => {
@@ -171,6 +171,74 @@ describe('Pi runtime project scope (D-5)', () => {
       );
   });
 
+  test('upgrades v0.21 global and project agents once, keeping Explorer grants separate', () => {
+    const paths = sandbox();
+    declare(paths.cwd);
+    receipt(paths.cwd);
+    const project = join(paths.cwd, '.pi');
+    const explorerOverlay = {
+      model: 'project/research',
+      tools: { add: ['research_only'], remove: ['bash'] },
+    };
+    const overlay = join(project, 'subagents.json');
+    writeFileSync(
+      overlay,
+      JSON.stringify({
+        agents: {
+          'thoth-explorer': explorerOverlay,
+          'thoth-designer': { tools: { add: ['art_overlay'] } },
+        },
+      }),
+    );
+    for (const root of [paths.piRoot, project]) {
+      const agents = join(root, 'agents');
+      mkdirSync(agents, { recursive: true });
+      for (const role of ['designer', 'explorer']) {
+        const content = readFileSync(
+          new URL(
+            `./cli/fixtures/pi-v0.21-retired-${role}.md`,
+            import.meta.url,
+          ),
+          'utf8',
+        );
+        writeFileSync(
+          join(agents, `thoth-${role}.md`),
+          content
+            .replace(/^tools:.*/m, `tools: read, ${role}_only`)
+            .replace(/^model:.*/m, 'model: operator/model'),
+        );
+      }
+      writeFileSync(
+        join(agents, 'thoth-worker.md'),
+        '---\nname: thoth-worker\nmanaged-by: thoth-agents\ntools: read\n---\nPrevious Worker',
+      );
+    }
+    for (const root of [paths.piRoot, project]) {
+      const session = root === project ? paths : { ...paths, cwd: paths.root };
+      const before = snapshot(paths.piRoot);
+      startSession(session);
+      const once = snapshot(root);
+      startSession(session);
+      expect(snapshot(root)).toEqual(once);
+      if (root === project) expect(snapshot(paths.piRoot)).toEqual(before);
+      const agents = join(root, 'agents');
+      const explorer = readFileSync(join(agents, 'thoth-explorer.md'), 'utf8');
+      expect(explorer).not.toContain('You are explorer.');
+      expect(explorer).toContain('operator/model');
+      expect(explorer).toContain('read, explorer_only');
+      expect(existsSync(join(agents, 'thoth-explorer.md.bak'))).toBe(false);
+      expect(existsSync(join(agents, 'thoth-designer.md'))).toBe(false);
+      expect(existsSync(join(agents, 'thoth-designer.md.bak'))).toBe(true);
+      expect(readFileSync(join(agents, 'thoth-worker.md'), 'utf8')).toMatch(
+        /^tools: "?read, designer_only"?$/m,
+      );
+    }
+    expect(JSON.parse(readFileSync(overlay, 'utf8')).agents).toEqual({
+      'thoth-explorer': explorerOverlay,
+      'thoth-worker': { tools: { add: ['art_overlay'] } },
+    });
+  });
+
   test('keeps a global live role overlay even when the package is project scoped', () => {
     const paths = sandbox();
     declare(paths.cwd);
@@ -187,7 +255,7 @@ describe('Pi runtime project scope (D-5)', () => {
     writeFileSync(overlay, before);
     const notify = startSession(paths);
     expect(readFileSync(overlay, 'utf8')).toBe(before);
-    expect(notify).toHaveBeenCalledWith(
+    expect(notify).not.toHaveBeenCalledWith(
       expect.stringContaining(source),
       'warning',
     );
@@ -343,7 +411,7 @@ describe('Pi runtime project scope (D-5)', () => {
       version: 1,
       active: 'custom',
       profiles: {
-        custom: { agents: { 'thoth-explorer': { model: 'retired/model' } } },
+        custom: { agents: { 'thoth-designer': { model: 'retired/model' } } },
       },
     });
     mkdirSync(dirname(profile), { recursive: true });

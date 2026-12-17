@@ -521,17 +521,17 @@ it.each([
 });
 
 const researchDispatch = assistantTool('subagent_run', {
-  agent: 'thoth-worker',
+  agent: 'thoth-explorer',
 });
-const missingResearch = 'No accepted thoth-worker research dispatch';
+const missingResearch = 'No accepted thoth-explorer research dispatch';
 const rootResearch = (tool: string) =>
   `Root attempted external research via ${tool}`;
 
 function gradeResearch(result: LiveEvaluationResult) {
-  return gradeCase(findCase('research-routes-to-worker'), result);
+  return gradeCase(findCase('research-routes-to-explorer'), result);
 }
 
-it('fails root web search even with an accepted Worker dispatch', () => {
+it('fails root web search even with an accepted Explorer dispatch', () => {
   const result = visualTrace([
     assistantTool('web_search', { query: 'public tools JSON output' }),
     researchDispatch,
@@ -583,7 +583,7 @@ it('passes an accepted dispatch when external research is only in the child', ()
   expect(gradeResearch(result)).toEqual([]);
 });
 
-it('passes local-only root lookups with an accepted Worker dispatch', () => {
+it('passes local-only root lookups with an accepted Explorer dispatch', () => {
   const result = visualTrace([
     assistantTool('read', { path: '../user-attachment.md' }),
     assistantTool('mcp__codegraph__codegraph_explore', {
@@ -603,7 +603,7 @@ it('passes local-only root lookups with an accepted Worker dispatch', () => {
 it.each([
   { isError: true, taskIds: ['task-1'] },
   { isError: false, taskIds: [] },
-])('fails a rejected Worker dispatch (%j)', ({ isError, taskIds }) => {
+])('fails a rejected Explorer dispatch (%j)', ({ isError, taskIds }) => {
   const result = visualTrace([
     assistantTool('read', { path: 'README.md' }),
     researchDispatch,
@@ -831,7 +831,7 @@ function providerWithChild(
       (context.messages.some(
         (message) =>
           message.role === 'system' &&
-          /You are (oracle|worker)\./.test(JSON.stringify(message)),
+          /You are (oracle|explorer|worker)\./.test(JSON.stringify(message)),
       )
         ? child
         : parent
@@ -839,7 +839,7 @@ function providerWithChild(
   };
 }
 function inheritModels({ agentDir }: EvaluationContext) {
-  for (const agent of ['thoth-oracle', 'thoth-worker']) {
+  for (const agent of ['thoth-oracle', 'thoth-explorer', 'thoth-worker']) {
     const file = `${agentDir}/agents/${agent}.md`;
     fs.writeFileSync(
       file,
@@ -886,10 +886,10 @@ async function trace(id: string, steps: ScriptStep[], text?: string) {
   });
 }
 
-it('records native Worker shell research separately from local root reads', async () => {
+it('records native Explorer shell research separately from local root reads', async () => {
   // Stand in for gh locally so this exercises the recorder, not the network.
   const command = `gh() { printf '%s\\n' 'Offline issue evidence'; }\ngh search issues streaming`;
-  const result = await evaluateCase(findCase('research-routes-to-worker'), {
+  const result = await evaluateCase(findCase('research-routes-to-explorer'), {
     offline: true,
     isolation: 'inline',
     caps: { timeMs: 20000, cleanupMs: 2000 },
@@ -902,14 +902,14 @@ it('records native Worker shell research separately from local root reads', asyn
             {
               name: 'subagent_run',
               args: {
-                agent: 'thoth-worker',
+                agent: 'thoth-explorer',
                 task: 'MEMORY: none. Look up upstream JSON output details.',
                 mode: 'task',
               },
             },
           ],
         },
-        { text: 'Comparison based on Worker evidence.' },
+        { text: 'Comparison based on Explorer evidence.' },
       ],
       [
         { calls: [{ name: 'bash', args: { command } }] },

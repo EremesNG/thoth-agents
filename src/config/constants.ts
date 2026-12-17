@@ -1,8 +1,11 @@
 import {
   type BuiltinAgentName,
+  type EXPLORER_NAME,
   ORCHESTRATOR_NAME,
   SUBAGENT_NAMES,
 } from './role-names';
+
+type PresetRole = BuiltinAgentName | typeof EXPLORER_NAME;
 
 export {
   ALL_AGENT_NAMES,
@@ -22,23 +25,21 @@ export const SUBAGENT_DELEGATION_RULES: Record<AgentName, readonly string[]> = {
 
 /** Previous shipped defaults, retained only for upgrade comparison. */
 export const LEGACY_OPENAI_PRESET = {
+  explorer: { model: 'gpt-6-luna', effort: 'low' },
   oracle: { model: 'gpt-6-astra', effort: 'medium' },
   worker: { model: 'gpt-6-luna', effort: 'max' },
   orchestrator: { model: 'gpt-6-sol', effort: 'xhigh' },
-} as const satisfies Record<
-  BuiltinAgentName,
-  { model: string; effort: string }
->;
+} as const satisfies Record<PresetRole, { model: string; effort: string }>;
 
 /** Additional previous pairs for roles that changed in the GPT-6.2 update. */
 const PREVIOUS_OPENAI_PAIRS: Partial<
-  Record<BuiltinAgentName, { model: string; effort: string }>
+  Record<PresetRole, { model: string; effort: string }>
 > = {
   oracle: { model: 'gpt-6.1-sol', effort: 'xhigh' },
   orchestrator: { model: 'gpt-6.1-sol', effort: 'high' },
 };
 
-export function previousOpenAIPresets(role: BuiltinAgentName) {
+export function previousOpenAIPresets(role: PresetRole) {
   const previous = PREVIOUS_OPENAI_PAIRS[role];
   const legacy = LEGACY_OPENAI_PRESET[role];
   return previous ? [legacy, previous] : [legacy];
@@ -51,6 +52,12 @@ export const CONFIRMED_OPENAI_SUBAGENT_PRESET = {
   Exclude<BuiltinAgentName, 'orchestrator'>,
   { model: string; effort: string }
 >;
+
+/** Pi also ships the read-only Explorer (v0.21.0 defaults). */
+export const PI_OPENAI_SPECIALIST_PRESET = {
+  explorer: { model: 'gpt-6-luna', effort: 'max' },
+  ...CONFIRMED_OPENAI_SUBAGENT_PRESET,
+} as const;
 
 export const OPENCODE_OPENAI_ORCHESTRATOR_PRESET = {
   model: 'gpt-6.2-sol',

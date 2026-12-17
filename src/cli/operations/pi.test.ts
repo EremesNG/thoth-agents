@@ -232,7 +232,21 @@ describe('Pi operations', () => {
   test('keeps install and update complete while sync excludes packages/provider/ledger', () => {
     const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-op-'));
     roots.push(homeDir);
-    const context = { cwd: join(homeDir, 'project'), homeDir, env: {} };
+    const context: PiOperationContext = {
+      cwd: join(homeDir, 'project'),
+      homeDir,
+      env: {},
+      piCommandExecutor: (command, args) => ({
+        exitCode: 0,
+        stdout:
+          command === 'node'
+            ? 'v24.20.0'
+            : args[0] === '--version'
+              ? '1.5.0'
+              : '',
+        stderr: '',
+      }),
+    };
     const install = buildPiInstallPlan(context);
     const update = buildPiUpdatePlan(context);
     const sync = buildPiSyncPlan(context);
@@ -2001,7 +2015,7 @@ describe('Pi operations', () => {
   test.each([
     false,
     true,
-  ])('previews and blocks only unowned retired definitions (owned Explorer shadow: %s)', (owned) => {
+  ])('previews and blocks only unowned retired definitions (owned Designer shadow: %s)', (owned) => {
     const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-librarian-shadow-'));
     roots.push(homeDir);
     const packageRoot = join(homeDir, 'thoth-agents');
@@ -2009,18 +2023,18 @@ describe('Pi operations', () => {
     const source = writeLocalPiReceipt(homeDir, packageRoot);
     const piRoot = join(homeDir, '.pi', 'agent');
     const librarian = join(piRoot, 'agents/thoth-librarian.md');
-    const explorer = join(piRoot, 'agents/thoth-explorer.md');
-    const shadow = join(piRoot, 'subagents/thoth-explorer.md');
+    const designer = join(piRoot, 'agents/thoth-designer.md');
+    const shadow = join(piRoot, 'subagents/thoth-designer.md');
     const shipped = readFileSync(
       new URL('../fixtures/pi-v0.18-retired-librarian.md', import.meta.url),
       'utf8',
     );
-    const shadowContent = `---\nname: thoth-explorer\n${owned ? 'managed-by: thoth-agents\n' : ''}tools: read\n---\n`;
+    const shadowContent = `---\nname: thoth-designer\n${owned ? 'managed-by: thoth-agents\n' : ''}tools: read\n---\n`;
     for (const [path, content] of [
       [librarian, shipped],
       [
-        explorer,
-        '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\n---\n',
+        designer,
+        '---\nname: thoth-designer\nmanaged-by: thoth-agents\ntools: read\n---\n',
       ],
       [shadow, shadowContent],
     ] as const) {
@@ -2042,7 +2056,7 @@ describe('Pi operations', () => {
       const preview = buildPlan(context);
       if (owned) {
         expect(preview.blockerTargets).toEqual([]);
-        for (const path of [shadow, explorer])
+        for (const path of [shadow, designer])
           expect(preview.warnings).toContainEqual(
             expect.objectContaining({ message: expect.stringContaining(path) }),
           );
@@ -2052,8 +2066,8 @@ describe('Pi operations', () => {
     const result = applyPiPlan(buildPiSyncPlan(context));
     expect(result.applied, result.summary).toBe(owned);
     expect(readFileSync(shadow, 'utf8')).toBe(shadowContent);
-    expect(readFileSync(explorer, 'utf8')).toBe(
-      '---\nname: thoth-explorer\nmanaged-by: thoth-agents\ntools: read\n---\n',
+    expect(readFileSync(designer, 'utf8')).toBe(
+      '---\nname: thoth-designer\nmanaged-by: thoth-agents\ntools: read\n---\n',
     );
     expect(existsSync(librarian)).toBe(!owned);
     expect(readFileSync(owned ? `${librarian}.bak` : librarian, 'utf8')).toBe(

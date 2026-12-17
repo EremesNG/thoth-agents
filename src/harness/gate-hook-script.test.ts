@@ -426,6 +426,73 @@ describe('shared gate verdict hook runtime', () => {
     ]);
   });
 
+  test('Codex v1 preserves distinct status keys even for identical Oracle claims', () => {
+    // Neither a role-like path nor a valid envelope establishes who was assigned.
+    const thread = '0195b576-33a1-7000-8000-000000000001';
+    expect(
+      verdicts({
+        hook_event_name: 'PostToolUse',
+        cwd: dir,
+        tool_name: 'wait_agent',
+        tool_response: JSON.stringify({
+          status: {
+            [thread]: { completed: gateMessage },
+            '/root/oracle': { completed: gateMessage },
+          },
+          timed_out: false,
+        }),
+      }),
+    ).toMatchObject([
+      { agent: thread, valid: true },
+      { agent: '/root/oracle', valid: true },
+    ]);
+  });
+
+  test('Codex v2 or missing v1 hook: validate unchanged final text against the current assignment digest', () => {
+    const prefix = '# Review\n\n';
+    const digest = createHash('sha256').update(prefix).digest('hex');
+    const input = fence({
+      ...gateResult,
+      review: {
+        kind: 'final-verification',
+        verdict: 'PASS',
+        reviewedRecord: 'review.md',
+        reviewedRecordSha256: digest,
+      },
+    });
+    // Only the native root sees the sender. The fallback receives no wrapper.
+    function fallback(expected: string, text = input) {
+      return spawnSync(
+        process.execPath,
+        [
+          join(dir, 'skills/thoth-sdd/scripts/validate-result.mjs'),
+          '--review-kind',
+          'final-verification',
+          '--record-sha256',
+          expected,
+        ],
+        { input: text, cwd: dir, encoding: 'utf8', timeout: 5_000 },
+      );
+    }
+    writeFileSync(join(dir, 'review.md'), `${prefix}## Authorization\n`);
+    const result = fallback(digest);
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      valid: true,
+      record: 'review.md',
+      recordDigest: 'match',
+    });
+    expect(fallback(digest, `${input}\n${input}`).status).toBe(1);
+    const changed = '# Changed\n\n';
+    writeFileSync(join(dir, 'review.md'), `${changed}## Authorization\n`);
+    const stale = fallback(createHash('sha256').update(changed).digest('hex'));
+    expect(stale.status).toBe(1);
+    expect(JSON.parse(stale.stdout)).toMatchObject({
+      valid: false,
+      recordDigest: 'mismatch',
+    });
+  });
+
   test('emits separate valid and invalid verdicts keyed by Codex agent identity', () => {
     const payload = {
       hook_event_name: 'PostToolUse',

@@ -92,6 +92,7 @@ describe('Codex adapter v0.3', () => {
     expect(root).toContain('request_user_input');
     expect(root).toContain('thoth-sdd');
     expect(root).toContain('Mandatory final verification:');
+    expect(root).toMatch(/Before gates: follow thoth-sdd “Codex review”/);
     expect(root).toContain('small: focused root checks');
     expect(root).toContain('oracle');
     expect(root).not.toContain('delegate-first');

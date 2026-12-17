@@ -835,6 +835,26 @@ Check the expected line in the source fixture.
     }
   });
 
+  test('requires independent native Codex attribution before using even a valid verdict', () => {
+    const review =
+      readFileSync('skills/thoth-sdd/SKILL.md', 'utf8')
+        .split('### Codex review')[1]
+        ?.split('###')[0]
+        .replace(/\s+/g, ' ') ?? '';
+    for (const rule of [
+      /fresh.*distinct from every author/,
+      /assignment message.*Do not edit.*run mutating commands.*delegate.*approve your own work/,
+      /inherited write access.*not a sandbox/,
+      /Block.*known mutation.*required technical isolation/,
+      /`fork_context: false`.*returned thread ID.*`wait_agent`.*`completed`/,
+      /path.*native.*mapping.*ambiguous/,
+      /`fork_turns: "none"`.*returned task path.*native `FINAL_ANSWER` sender.*exactly/,
+      /mailbox activity.*quoted text.*role claims/,
+      /stale.*duplicate.*mismatched.*invalid.*never fall back/,
+    ])
+      expect.soft(review).toMatch(rule);
+  });
+
   test('declares the Codex v1 verdict path and v2 compact fallback', () => {
     const sdd = readFileSync('skills/thoth-sdd/SKILL.md', 'utf8').replace(
       /\s+/g,

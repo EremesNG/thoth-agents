@@ -124,6 +124,7 @@ function codexRuntimeGuidance(): string {
     '<codex-runtime>',
     '- The ambient session is root; no orchestrator TOML. Call collaboration tools directly, not inside `functions.exec`.',
     '- Omit `autoResolutionMs` for `request_user_input`. TOMLs set model/sandbox defaults; role permissions may be instruction-level.',
+    '- Before gates: follow thoth-sdd “Codex review”.',
     '</codex-runtime>',
   ].join('\n');
 }

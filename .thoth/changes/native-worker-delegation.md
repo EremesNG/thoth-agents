@@ -26,6 +26,8 @@ Sí, incluir la enmienda
 - Last answer explicitly includes the Principle 3 amendment in this plan, not its application yet. Screenshot: size alone does not justify a writer; parallel units need disjoint edits and a benefit over startup.
 - Baseline e82050a7: agent-pack.ts:228–234 mandates external/vendor routing; Codex adapter:175–216,298–306 binds role hooks and sandbox to registered TOMLs; codex-install.ts:406–437 tracks overrides; gate-verdict.mjs:52–75 parses status keys, not reviewer identity. Existing SessionStart already supplies root. Gentle AI 7a6af06a and Gentle Shell e9b304e3 are references, not API contracts or performance evidence.
 
+- S-8 clarification after S-1: «Porque tenemos esta pregunta, como lo hace gentle-ai con su verify? en todo caso, es una restricción el harness, se acepta invocar un agente aunque no se le pueda restringir los permisos, se hará mediante instrucciones en el mensaje». Codex CLI 0.177.4 (upstream 50c90d2e, core/src/agent/child_config.rs and multi_agents{,_v2}/spawn.rs) inherits parent permissions; fresh context is not a sandbox. Gentle AI 7a6af06a internal/assets/codex/orchestrator.md:203–205 uses an instructed odd-verify, not its separate external reviewer. Reclassified substantial: R-3 now includes behavioral-only write restrictions in Codex; other harness limits unchanged. Prior OKAY applied to original plan.
+
 ## Specs
 
 ### Intent
@@ -45,7 +47,7 @@ No replacement of SDD, memory provider, scheduler or Pi subagent engine; no new 
 - S-5: Pi package exposes one ambient root plus Worker and Oracle in both scopes. Worker uses one configured allowlist across assignments including supported research and writing tools by default; preserve denials and child exclusions. Research-only is behavioral, not a sandbox. Keep generic custom agents, continuation, lean context, tools and model editors functional.
 - S-6: Claude Code plugin supplies main orchestrator and two namespaced children via native discovery; OpenCode v2 registers the three roles through domain APIs. Neither needs extra global role files. Preserve native permissions, profiles, overrides and independent review delivery.
 - S-7: With trusted supported hooks and native tools, the Codex plugin supplies root and bounded task/reviewer instructions without CLI bootstrap, role TOMLs, global AGENTS.md or mandatory config edits. No dependency on custom agent_type. Preserve explicit model/effort where supported; show unavailable capabilities rather than pretending parity.
-- S-8: A Codex review requires a fresh, attributable, non-writing reviewer distinct from the author. Check assigned native identity, terminal delivery, validation and record binding. Reject impersonation, missing provenance, stale, duplicate, malformed or mismatched results. If enforceable restrictions or reliable identity are unavailable, block required review; never claim prompt-only isolation.
+- S-8: A Codex review requires a fresh, attributable, non-writing reviewer distinct from the author. Check assigned native identity, terminal delivery, validation and record binding. Reject impersonation, missing provenance, stale, duplicate, malformed or mismatched results. On Codex explicitly instruct the native reviewer in its assignment not to edit, run mutating commands, delegate or approve its own work. Inherited write capability alone does not block review; disclose the behavioral boundary. Reject known mutation, unconfirmed identity or a missing explicitly required technical control.
 - S-9: Install/update/sync/status/doctor/uninstall and dry-run agree on the new roster and ownership. No fresh Codex role files or automatic global tuning/trust. Legacy cleanup only for provably owned unchanged content with preview, backup, rollback and idempotence. Preserve modified, unowned, ambiguous and custom content and report conflicts including retired role settings without unioning privileges.
 - S-10: Generated bundles, docs, diagnostics and tests agree with clean and upgraded installs. Compare S-1 cases; simple work requires no child, an independent gate cannot be bypassed, and visual quality, checking, authorization and tool constraints remain covered. No claims of measured speedups from static checks.
 
@@ -54,13 +56,13 @@ No replacement of SDD, memory provider, scheduler or Pi subagent engine; no new 
 - Root retains orchestration identity internally. Worker is the single generalist; Pi option A accepted. Use skills for visual expertise. Read-only requests requiring enforcement cannot be assigned to an unrestricted Worker. Keep user tool restrictions even when that prevents a task.
 - Keep critical policy resident. Load specialized guidance on demand from existing native skills/resources, not a new loader unless proven necessary. Reuse a child only within an allowed same assignment; no shared reviewer context. No automatic model substitution or automatic mapping of retired preferences.
 - Install Codex via official plugin manager. Keep assisted setup and explicit consent for optional integrations separate. Do not replace TOMLs with another unmanaged file. Keep the generic Pi extension independent of shipped Thoth roles.
-- Sequence behavior changes before structural removal. Keep old installation readable for migration only. Do not use current host availability as evidence for other versions. If safe Codex verification cannot be supported on the target runtime, stop before retiring its working path and reopen design, not a silent security downgrade.
+- Sequence behavior changes before structural removal. Keep old installation readable for migration only. Do not use current host availability as evidence for other versions. Use native Codex delegation, not a separate exec process. No per-child permission guarantee is assumed or required by default. Preserve any stronger host restrictions. Stop before cutover if independent attribution or validation cannot be supported.
 
 ## Risks
 
 - R-1: Policy and constitution divergence could drop human approvals, independent checks or role boundaries (S-2, S-3, S-4).
 - R-2: Generalist permissions or migrated profiles could broaden access, silently change model/effort or expose parent-only context (S-4, S-5, S-6, S-9).
-- R-3: Removing TOMLs could break trusted prompt delivery, erase native write restrictions or allow a writer to forge approval across Codex v1/v2 (S-7, S-8).
+- R-3: Removing TOMLs could break trusted prompt delivery, leave an instructed Codex reviewer technically capable of writes or allow a writer to forge approval across Codex v1/v2 (S-7, S-8).
 - R-4: CLI cleanup could remove personal files, trust hooks implicitly, corrupt scope or lose settings during failure or rerun (S-9).
 - R-5: Generated/native packages may retain removed selectors or silently miss required skills, roles or gate hooks (S-5, S-6, S-7, S-10).
 
@@ -92,7 +94,7 @@ No replacement of SDD, memory provider, scheduler or Pi subagent engine; no new 
   - GIVEN web tools disabled; WHEN research is requested; THEN no fabricated evidence.
 - `RENAMED multi-harness-agent-pack FROM Keep discovery roles evidence-only` **Bound discovery assignments** — Discovery-only assignments MUST return bounded evidence, gaps and relevant uncertainties without editing; Worker tool access is not a read-only sandbox.
   - GIVEN a hard no-write boundary; WHEN no constrained execution is available; THEN report the gap rather than offering an unrestricted Worker.
-- `MODIFIED multi-harness-agent-pack` **Deliver Codex orchestration through plugin hooks** — Codex MUST inject root via trusted shell-independent SessionStart on startup, resume, clear and compact; provide child instructions through native assignments and packaged resources without named SubagentStart matches, global AGENTS.md or role TOMLs; disclose unavailable delivery.
+- `MODIFIED multi-harness-agent-pack` **Deliver Codex orchestration through plugin hooks** — Codex MUST inject root via trusted shell-independent SessionStart on startup, resume, clear and compact; provide child instructions through native assignments and packaged resources without named SubagentStart matches, global AGENTS.md or role TOMLs; disclose unavailable delivery. Oracle assignments MUST prohibit mutations and further delegation in the message; inherited permissions do not bar review unless technical isolation is explicitly required. Never claim sandbox enforcement; reject observed writes and unverified provenance.
   - GIVEN a native generic child; WHEN delegated; THEN task scope and relevant skills travel without a custom selector.
 - `MODIFIED multi-harness-agent-pack` **Native OpenCode v2 plugin integration** — OpenCode v2 MUST register orchestrator, Worker, Oracle, tools, MCP, /thoth-init and skills via domain APIs with native subagent dispatch and permission boundaries, without per-request prompt/tool/history rewriting except stable appended Oracle verdicts.
   - GIVEN a reloaded completed gate; WHEN delivered; THEN the original verdict remains stable.
@@ -130,10 +132,10 @@ Root owns the record, acceptance, integration and local commits. Order below; st
   - Owner: root
   - Writes: evals/ contract cases and associated tests only
   - Check: run relevant offline fixtures at baseline and capture observed outcomes here, distinguishing prompt assertions from live behavior.
-- [ ] S-8: Prove a TOML-free Codex review path before switching the installer.
+- [x] S-8: Prove a TOML-free Codex review path before switching the installer.
   - Owner: root
   - Writes: plugin/thoth-hooks/gate-verdict.mjs canonical source or its generator, src/harness/adapters/codex.ts and focused hook tests
-  - Check: simulate v1 wait status and v2 unchanged-result fallback, absent/untrusted hooks, identity mismatch, self-review and invalid digests. Demonstrate restricted reviewer capability and assigned identity on target host before removal; otherwise stop and replan.
+  - Check: simulate v1 wait status and v2 unchanged-result fallback, absent/untrusted hooks, identity mismatch, self-review and invalid digests. Test explicit no-write and no-delegation instructions, inherited write permissions allowed, hard isolation requests blocked when unsupported, known writes rejected, and native attribution independent of role claims. V1 uses assigned thread identity, v2 checks returned path and native final sender, never mailbox activity alone. Stop if identity cannot be verified.
 - [ ] S-2: Amend Principle 3 and the initialization template under explicit user direction.
   - Owner: root
   - Writes: .thoth/constitution.md, skills/thoth-constitution/templates/constitution.md and initialization tests
@@ -180,6 +182,8 @@ Root owns the record, acceptance, integration and local commits. Order below; st
 **Plan review**: OKAY
 **Implementation**: AUTHORIZED
 
+The fresh independent review approved the amended S-8/R-3 under the user's conditional authorization.
+
 ## Verification
 
 **Oracle envelope**:
@@ -189,7 +193,8 @@ PENDING
 ```
 
 - S-1: PASS | pnpm exec vitest run evals/contracts.test.ts | 77 passed. Eight routing cases × five renderings: local direct, web/vendor mandatory Explorer, cohesive mixed ownership, isolation, parallel independence, single writer, fresh Oracle. JS string lengths: OpenCode 8908, Codex 9532, Codex hook 9455, Claude 8942, Pi 9598. Static evidence only; actual duplicate reads, calls, cost, time and tokens unmeasured.
-- S-2, S-3, S-4, S-5, S-6, S-7, S-8, S-9, S-10: PENDING | focused checks | evidence after authorization
+- S-8: PASS | offline review contract, actual hook and unchanged-result validator fixtures, prompt rendering, bundled skills and baseline | 411 passed. Status keys preserved, structural validation does not identify authors. Native identity and no-mutation checks are Root obligations, not programmatic enforcement. No live delegation: S-7 must still check native v1 mapping and v2 sender availability or block ambiguous deliveries.
+- S-2, S-3, S-4, S-5, S-6, S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:6792081c230a680e8ad49be0f28818f4c3eafce4c498839221dfba10451249b0
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:750616305c6040a018630803e2735a691391b149e1b3bf3bce4b5566c1c219e1
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:8345b666f3b28ad9f140bd8582ced7112db248674ff21d12062fe2e844423400

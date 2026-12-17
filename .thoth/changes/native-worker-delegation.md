@@ -136,7 +136,7 @@ Root owns the record, acceptance, integration and local commits. Order below; st
   - Owner: root
   - Writes: plugin/thoth-hooks/gate-verdict.mjs canonical source or its generator, src/harness/adapters/codex.ts and focused hook tests
   - Check: simulate v1 wait status and v2 unchanged-result fallback, absent/untrusted hooks, identity mismatch, self-review and invalid digests. Test explicit no-write and no-delegation instructions, inherited write permissions allowed, hard isolation requests blocked when unsupported, known writes rejected, and native attribution independent of role claims. V1 uses assigned thread identity, v2 checks returned path and native final sender, never mailbox activity alone. Stop if identity cannot be verified.
-- [ ] S-2: Amend Principle 3 and the initialization template under explicit user direction.
+- [x] S-2: Amend Principle 3 and the initialization template under explicit user direction.
   - Owner: root
   - Writes: .thoth/constitution.md, skills/thoth-constitution/templates/constitution.md and initialization tests
   - Check: preserve 2026-06-16 ratification, refresh amendment date and Sync Impact Report; node skills/thoth-constitution/scripts/validate.mjs --constitution .thoth/constitution.md --json and existing-governance preservation tests pass.
@@ -194,7 +194,8 @@ PENDING
 
 - S-1: PASS | pnpm exec vitest run evals/contracts.test.ts | 77 passed. Eight routing cases × five renderings: local direct, web/vendor mandatory Explorer, cohesive mixed ownership, isolation, parallel independence, single writer, fresh Oracle. JS string lengths: OpenCode 8908, Codex 9532, Codex hook 9455, Claude 8942, Pi 9598. Static evidence only; actual duplicate reads, calls, cost, time and tokens unmeasured.
 - S-8: PASS | offline review contract, actual hook and unchanged-result validator fixtures, prompt rendering, bundled skills and baseline | 411 passed. Status keys preserved, structural validation does not identify authors. Native identity and no-mutation checks are Root obligations, not programmatic enforcement. No live delegation: S-7 must still check native v1 mapping and v2 sender availability or block ambiguous deliveries.
-- S-2, S-3, S-4, S-5, S-6, S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
+- S-2: PASS | constitution validator 14.0.0; bundled-skills.test.ts | 23 passed including initial role policy and byte-preserving reinit. Existing project ratification retained.
+- S-3, S-4, S-5, S-6, S-7, S-9, S-10: PENDING | focused checks | evidence after authorization
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:6792081c230a680e8ad49be0f28818f4c3eafce4c498839221dfba10451249b0
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:750616305c6040a018630803e2735a691391b149e1b3bf3bce4b5566c1c219e1
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:8345b666f3b28ad9f140bd8582ced7112db248674ff21d12062fe2e844423400

@@ -45,14 +45,21 @@ Provider memory is independent of project records.
 
 ### III. Bounded ownership and verification
 
-Research and review assignments are read-only. With the full plugin, use
-Explorer for delegated research and Oracle for independent gates. When work is
-delegated, route it by decisive difficulty: Designer for visual quality and Worker
-for logic or correctness, or a capable native agent when using only the skills.
-A mixed unit has one owner; split it only when both parts are sizeable and
-independent. Root may write directly. Delegation depth is one and each mutable
-surface has one writer. Root accepts terminal dependency results before releasing
-consumers.
+Root works directly by default, including research, design and implementation.
+Delegate for useful parallelism, context isolation, independent judgment,
+a required capability or user direction, not just size, domain or phase.
+Keep a cohesive behavior, tests and documentation together. Split concurrent
+writing only at independent interfaces with disjoint edits. Delegation depth
+is one, each mutable surface has one writer, and no writer approves their own work.
+Research-only assignments and reviews MUST NOT mutate the workspace. Preserve
+available restrictions; instructions alone are not a sandbox. If technical
+isolation is explicitly required but unavailable, report the gap and stop
+the affected work.
+
+With the full plugin, use Worker for bounded assignments across domains and
+a fresh independent read-only Oracle for initial gate judgments. In skills-only
+mode use capable native agents when appropriate. Root accepts terminal
+dependency results before releasing consumers.
 
 For substantial work in the full plugin, unless the request or goal already
 authorizes implementation, root MUST ask one ready decision: `Implement`, `Review plan,

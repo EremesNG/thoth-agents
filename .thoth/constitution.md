@@ -1,17 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: 13.0.0 -> 13.1.0
-- Modified principles: Principle 3 routes delegated implementation by where the difficulty lies (designer when it is producing or judging visual quality; worker when it is logic or correctness, even in UI code), gives a mixed delegated unit one owner by its decisive difficulty, and splits it at an agreed interface only when both parts are sizeable and independent.
+- Version change: 13.1.0 -> 14.0.0
+- Modified principles: Principle 3 replaces mandatory domain routing and five roles with direct-first Root, generalist Worker and independent Oracle.
 - Added sections: None
 - Removed sections: None
-- Templates: ⏳ skills/thoth-constitution/templates/constitution.md, root prompts and specialist contracts (src/harness/core/agent-pack.ts), skills/thoth-sdd/**, docs and generated plugin/Pi assets (propagated by change delegation-calibration)
-- Follow-up TODOs: Complete propagation in change delegation-calibration
+- Templates: updated skills/thoth-constitution/templates/constitution.md
+- Follow-up TODOs: propagate native-worker-delegation to prompts, skills, adapters, docs, bundles and declared specs.
 -->
 # thoth-agents Project Constitution
 
-**Version**: 13.1.0<br>
+**Version**: 14.0.0<br>
 **Ratified**: 2026-06-16<br>
-**Last amended**: 2026-12-12
+**Last amended**: 2026-12-16
 
 ## Principles
 
@@ -62,15 +62,18 @@ auto-incremented as part of workflow execution.
 
 ### 3. Bounded roles and authorization
 
-The pack contains `orchestrator`, `explorer`, `oracle`, `designer`, and
-`worker`. Explorer (local and external evidence) and Oracle are read-only;
-when work is delegated, root routes it by where the difficulty lies: designer
-when it is producing or judging visual quality in any medium, worker when it is
-logic or correctness of any size, including authoritative rules in UI code. A
-mixed unit has one owner chosen by its decisive difficulty and is split at an
-agreed interface only when both parts are sizeable and independent; root may
-instead write directly. Delegation depth
+The pack contains `orchestrator` (Root), `worker` and `oracle`. Use Worker for bounded assignments across research, design and implementation, and a fresh independent read-only Oracle for initial gate judgments.
+
+Root works directly by default, including research, design and implementation.
+Delegate for useful parallelism, context isolation, independent judgment,
+a required capability or user direction, not just size, domain or phase.
+Keep a cohesive behavior, tests and documentation together. Split concurrent
+writing only at independent interfaces with disjoint edits. Delegation depth
 is one, each mutable surface has one writer, and no writer approves their own work.
+Research-only assignments and reviews MUST NOT mutate the workspace. Preserve
+available restrictions; instructions alone are not a sandbox. If technical
+isolation is explicitly required but unavailable, report the gap and stop
+the affected work.
 
 For substantial work, unless the request or goal already authorizes
 implementation, root MUST ask one ready decision: `Implement`, `Review plan,

@@ -116,9 +116,15 @@ describe('bundled thoth-init', () => {
       expect(constitutionValidation.status, constitutionValidation.stderr).toBe(
         0,
       );
-      expect(
-        readFileSync(join(project, '.thoth', 'constitution.md'), 'utf8'),
-      ).toContain('Native authority and human choice');
+      const governance = readFileSync(
+        join(project, '.thoth', 'constitution.md'),
+        'utf8',
+      );
+      expect(governance).toContain('Native authority and human choice');
+      expect(governance).toContain('Root works directly by default');
+      expect(governance).toMatch(/Worker for bounded assignments/);
+      expect(governance).toMatch(/independent read-only Oracle/);
+      expect(governance).not.toMatch(/\b(Explorer|Designer)\b/);
 
       const second = runInit(script, project, unrelatedCwd);
       expect(second.status, second.stderr).toBe(0);

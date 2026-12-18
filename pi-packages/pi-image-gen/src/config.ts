@@ -34,6 +34,7 @@ import type {
 const SETTINGS_KEY = 'pi-image-gen';
 export const IMAGE_CONFIG_VERSION = 2;
 
+// @migration-sunset 2027-03-17 image-settings
 export function validateImageConfigVersion(version: unknown): void {
   if (version !== undefined && version !== 1 && version !== IMAGE_CONFIG_VERSION) {
     throw new ImageGenError('Unsupported pi-image-gen config version. This extension supports unversioned/version 1 and version 2 settings; upgrade the extension before using a newer format.', 'unsupported image config version');

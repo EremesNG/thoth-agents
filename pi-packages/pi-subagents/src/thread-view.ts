@@ -1275,6 +1275,7 @@ function malformedItemText(item: unknown): string {
   return 'malformed thread item';
 }
 
+// @migration-sunset 2027-03-17 subagent-history
 function closesLegacyAttempt(item: SubagentThreadItem): boolean {
   if (item.type === 'error') return true;
   if (item.type !== 'assistant') return false;

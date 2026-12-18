@@ -260,6 +260,7 @@ function readConfigFile(configPath: string): Partial<AgyConfig> {
 	return {};
 }
 
+// @migration-sunset 2027-03-17 agy-acp-bin
 /** Retire only the old key, preserving minimal configs and dotfile symlinks. */
 export function removeLegacyAcpBin(configPath: string = CONFIG_PATH): boolean {
 	const file = readConfigFile(configPath) as Record<string, unknown>;

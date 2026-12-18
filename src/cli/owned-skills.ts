@@ -191,6 +191,7 @@ function validateCanonicalSkill(entry: OpenCodeOwnedSkillSyncEntry): void {
   }
 }
 
+// @migration-sunset 2027-03-17 opencode-skills
 export interface LegacyOpenCodeSkillMove {
   sourcePath: string;
   destinationPath: string;

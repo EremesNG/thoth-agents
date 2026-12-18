@@ -36,6 +36,7 @@ import {
   uniqueMessages,
 } from './managed-state-io';
 
+// @migration-sunset 2027-03-17 codex-retired-flag
 export const CODEX_MODEL_GUIDANCE =
   'Codex role TOMLs are retired. Choose model and effort in the native Codex session or assignment where supported. Legacy preferences are not transferred.';
 export const CODEX_REPLACEMENT_RETIRED =
@@ -101,6 +102,7 @@ export interface CodexApplyResult {
   error?: string;
 }
 
+// @migration-sunset 2027-03-17 codex-roles
 // Historical values only. The retired writer sometimes folded a hand-edited
 // effort into its last digest, even when configuredEfforts was empty.
 const legacyEfforts: Record<CodexRoleName, readonly string[]> = {
@@ -254,6 +256,7 @@ export function buildCodexSetupPlan(
   const items: CodexSetupPlanItem[] = [];
   const diagnostics: string[] = [];
   const roles: CodexChange[] = [];
+  // @migration-sunset 2027-03-17 codex-root-trust
   for (const key of state.ownedHookTrustKeys ?? []) {
     if (key.includes(':subagent_start:'))
       diagnostics.push(
@@ -338,6 +341,7 @@ export function buildCodexSetupPlan(
       );
     }
   }
+  // @migration-sunset 2027-03-17 codex-capacity
   const prior = state.priorThreadsValue;
   const restore = prior !== undefined && readCodexThreadsValue(text) === '6';
   if (prior !== undefined && !restore)

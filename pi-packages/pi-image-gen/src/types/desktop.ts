@@ -98,6 +98,7 @@ export type BuiltInProviderOverride = {
 export type ImageRouteSelection = { provider: string; model: string };
 
 export type ImageGenSettings = {
+  // @migration-sunset 2027-03-17 image-settings
   /** Namespace schema version. Missing/version 1 are legacy; version 2 is current. */
   version?: 1 | 2;
   /**

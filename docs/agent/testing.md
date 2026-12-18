@@ -559,6 +559,26 @@ For packed local candidates, also record the relative configured source returned
 by `pi list --no-approve` and its resolved absolute path; byte-equality with the
 absolute install command is not valid Pi package identity evidence.
 
+## Migration sunset
+
+All code that only migrates, cleans up, preserves or reports state from an
+earlier thoth-agents version or layout expires on **2027-03-17**. Each unit is
+listed in `src/migration-sunset.ts` (id, files, symbols, what it handles) and
+carries one `// @migration-sunset 2027-03-17 <id>` marker in every listed file.
+`src/migration-sunset.test.ts` (part of `pnpm test`) checks that:
+
+- markers and registry entries match in both directions and use the one date;
+- every exported name containing migrate, retire or legacy in root `src`,
+  `scripts` and package `src` trees is registered or listed in `NOT_MIGRATION`
+  with a reason (current product code such as operator retire actions);
+- from 2027-03-17 (UTC) on, the suite fails and lists the remaining units.
+
+When adding a migration, register it and mark it; do not choose another date.
+On expiry, delete each unit with its callers, tests, fixtures and docs, then
+its markers and registry entry. Upgrades from versions older than the sunset
+are then unsupported: users install fresh or upgrade through a release that
+still carries the migration.
+
 ## Common failures
 
 - Running the full suite repeatedly hides the signal from a focused test.

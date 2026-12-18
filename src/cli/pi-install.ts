@@ -460,6 +460,7 @@ function piPreservedPackageRecovery(
   return `${diagnostic} Inspect pi list --no-approve and the configured package manifests; resolve the package identity or source ambiguity, then rerun setup.`;
 }
 
+// @migration-sunset 2027-03-17 pi-replaced-packages
 const PI_INCUMBENT_TODO_NAME = '@juicesharp/rpiv-todo';
 const PI_INCUMBENT_QUESTIONS_NAME = '@juicesharp/rpiv-ask-user-question';
 const PI_REPLACED_PACKAGES = [

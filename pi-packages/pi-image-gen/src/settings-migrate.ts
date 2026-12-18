@@ -1,3 +1,4 @@
+// @migration-sunset 2027-03-17 image-settings
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, readFile, rename, unlink } from 'node:fs/promises';

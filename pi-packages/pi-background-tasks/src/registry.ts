@@ -143,6 +143,7 @@ export function inspectMeta(id: string): MetaInspection {
         metaCache.delete(id);
         return { id, found: true, readable: false, error: `invalid metadata: ${invalid}` };
       }
+      // @migration-sunset 2027-03-17 bg-shell
       // Normalize persisted pre-enum jobs before exposing or caching them.
       const legacyShell: unknown = meta.shell;
       if (legacyShell === false) meta.shell = 'none';

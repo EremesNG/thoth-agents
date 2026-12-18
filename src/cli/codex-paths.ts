@@ -4,6 +4,7 @@ import { SUBAGENT_NAMES } from '../config/role-names';
 
 export type CodexInstallScope = 'project' | 'user';
 export const CODEX_ROLE_NAMES = SUBAGENT_NAMES;
+// @migration-sunset 2027-03-17 codex-roles
 // Cleanup is a closed historical allowlist, never expanded by a future roster.
 const LEGACY_ROLE_NAMES = [
   'oracle',

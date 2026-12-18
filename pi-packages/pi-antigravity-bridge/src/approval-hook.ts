@@ -19,6 +19,7 @@
 // into a live pi turn. The private file is ours alone: no merge, no
 // foreign-file backup dance.
 //
+// @migration-sunset 2027-03-17 agy-workspace-hooks
 // Legacy: 1.6.x staged into the shared workspace `.agents/hooks.json`.
 // sweepWorkspaceGateGroups() removes gate groups left there by sessions
 // whose pid is dead; groups of live sessions and foreign groups are never

@@ -21,6 +21,7 @@ import type { HarnessArtifact, HarnessDiagnostic } from './types';
 
 const SHARED_PLUGIN_ROOT = 'plugin';
 const PI_ASSET_ROOT = 'pi';
+// @migration-sunset 2027-03-17 integration-layout
 const LEGACY_INTEGRATIONS_ROOT = 'integrations';
 const LEGACY_INTEGRATION_ROOTS = [
   join(LEGACY_INTEGRATIONS_ROOT, 'codex'),

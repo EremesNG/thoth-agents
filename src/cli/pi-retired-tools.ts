@@ -1,3 +1,4 @@
+// @migration-sunset 2027-03-17 pi-retired-defs
 import { createHash } from 'node:crypto';
 
 export const PI_WORKER_MIGRATION_LOCK = '.thoth-worker-tools.lock';

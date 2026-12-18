@@ -121,6 +121,7 @@ export function syncOpenCodeProfile(
     store.setActive(scope, 'openai');
 }
 
+// @migration-sunset 2027-03-17 opencode-presets
 export function withoutLegacyPresets(
   config: Record<string, unknown>,
 ): Record<string, unknown> {

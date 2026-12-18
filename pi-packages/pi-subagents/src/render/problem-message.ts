@@ -38,6 +38,7 @@ export function sendSubagentProblemMessage(
 
 const COLLAPSED_REPORT_LINES = 3;
 
+// @migration-sunset 2027-03-17 subagent-history
 // Messages saved before `details.report` existed carry the report only in the
 // model-facing content, after the header's blank line.
 function legacyReport(content: unknown): string {

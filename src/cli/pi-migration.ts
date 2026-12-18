@@ -1,3 +1,4 @@
+// @migration-sunset 2027-03-17 pi-root-skills
 import {
   copyFileSync,
   existsSync,

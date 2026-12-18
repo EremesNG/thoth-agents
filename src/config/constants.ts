@@ -23,6 +23,7 @@ export const SUBAGENT_DELEGATION_RULES: Record<AgentName, readonly string[]> = {
   worker: [],
 };
 
+// @migration-sunset 2027-03-17 openai-pairs
 /** Previous shipped defaults, retained only for upgrade comparison. */
 export const LEGACY_OPENAI_PRESET = {
   explorer: { model: 'gpt-6-luna', effort: 'low' },

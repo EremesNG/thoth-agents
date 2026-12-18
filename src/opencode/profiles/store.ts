@@ -94,6 +94,7 @@ export function parseNamedModelProfile(
     throw new Error('Profile must contain an agents object');
   const agents: NamedModelProfile['agents'] = {};
   for (const [role, override] of Object.entries(value.agents)) {
+    // @migration-sunset 2027-03-17 retired-profiles
     if (isRetiredRole(role)) {
       warn?.(retiredRoleWarning(role));
       continue;

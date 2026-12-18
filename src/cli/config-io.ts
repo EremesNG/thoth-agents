@@ -152,6 +152,7 @@ function mergeOpenCodeMainConfig(
   update: OpenCodeMainConfigUpdate,
 ): OpenCodeConfig {
   if (update.ensurePlugin) {
+    // @migration-sunset 2027-03-17 opencode-plugin
     const legacy = pluginEntries(config.plugin).filter(
       (entry) => !isManagedOpenCodePlugin(entry),
     );

@@ -230,6 +230,7 @@ export function validatePiSpecialistTools(tools: readonly string[]): void {
   }
 }
 
+// @migration-sunset 2027-03-17 pi-worker-tools
 function parseToolsField(
   mapping: YAMLMap,
   source: string,
@@ -407,6 +408,7 @@ export function readNativePiWorker(content: string): PiSpecialistToolOverrides {
 }
 
 export const CONTEXT7_PROXY = 'mcp__context7';
+// @migration-sunset 2027-03-17 pi-context7
 export const RETIRED_CONTEXT7_GRANTS = new Set([
   'mcp__context7__query_docs',
   'mcp__context7__resolve_library_id',

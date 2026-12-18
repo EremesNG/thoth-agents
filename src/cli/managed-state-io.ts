@@ -96,6 +96,7 @@ const managedModelStateSchema = z
   })
   .passthrough();
 
+// @migration-sunset 2027-03-17 model-state
 /** Released pre-digest state: only the original version/models fields. */
 export function isLegacyManagedModelState(
   value: unknown,

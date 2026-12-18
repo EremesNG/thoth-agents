@@ -240,6 +240,7 @@ function hasCodexPackageRoot(
   );
 }
 
+// @migration-sunset 2027-03-17 codex-frozen-agents
 /** @internal Exact pre-hook rendering, retained only for ownership attribution. */
 export function renderLegacyCodexAgentArtifacts(): HarnessArtifact[] {
   return LEGACY_CODEX_AGENT_ARTIFACTS.map((artifact) => ({ ...artifact }));

@@ -15,6 +15,7 @@ const MARKETPLACE_NAME = 'thoth-plugins';
 const MARKETPLACE_SOURCE = 'https://github.com/EremesNG/thoth-plugins.git';
 export const CODEX_PLUGIN_ID = `${PLUGIN_NAME}@${MARKETPLACE_NAME}`;
 const PLUGIN_ID = CODEX_PLUGIN_ID;
+// @migration-sunset 2027-03-17 codex-marketplace
 const LEGACY_MARKETPLACE_SOURCE =
   'https://github.com/EremesNG/thoth-agents.git';
 const LEGACY_MARKETPLACE_NAMES = [PLUGIN_NAME, `${PLUGIN_NAME}-codex`];

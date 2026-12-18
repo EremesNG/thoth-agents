@@ -1,3 +1,4 @@
+// @migration-sunset 2027-03-17 codex-frozen-agents
 // Frozen 0.7.0 full-prompt TOMLs for legacy ownership attribution. Never regenerate from current prompts.
 export const LEGACY_CODEX_AGENT_ARTIFACTS = [
   {

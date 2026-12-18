@@ -16,6 +16,7 @@ import {
 } from './pi-retired-tools';
 import { assertPiProxySafe, readNativePiWorker } from './pi-tool-config';
 
+// @migration-sunset 2027-03-17 pi-project-tools
 export interface PiProjectToolMigrationOptions extends PiToolMigrationOptions {
   /** Global definitions are still visible to a project-local package. */
   globalPiRoot: string;

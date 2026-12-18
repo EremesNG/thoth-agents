@@ -37,6 +37,7 @@ linked document.
 | Verification | Selecting proportional local-closeout checks, release-tooling triggers, or CI/build/test scope | [`testing.md`](testing.md) |
 | Project QA evaluations | Contract cases, offline Pi harness/grader tests, opt-in live `eval:pi` configuration/results, or offline OpenCode host E2E | [`testing.md#project-qa-evaluation-suite`](testing.md#project-qa-evaluation-suite) (`evals/`, `vitest.evals.live.config.ts`); [OpenCode mock E2E lane](testing.md#opencode-mock-e2e-lane) (`evals/opencode/`) |
 | Public compatibility | CLI, schema, generated package, or published docs change | README, public docs, schema, writer tests |
+| Migration sunset | Adding, changing or removing code that handles state from earlier versions | [`testing.md#migration-sunset`](testing.md#migration-sunset) (`src/migration-sunset.ts`) |
 | Zod | A schema under `.agents/skills/zod/` changes | Its local `AGENTS.md` only |
 
 ## Fallback

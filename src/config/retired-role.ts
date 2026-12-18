@@ -1,3 +1,4 @@
+// @migration-sunset 2027-03-17 retired-roles
 export const RETIRED_RESEARCH_ROLE = 'librarian';
 export const RETIRED_ROLES = [
   RETIRED_RESEARCH_ROLE,

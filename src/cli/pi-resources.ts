@@ -44,8 +44,10 @@ import {
 } from './pi-tool-config';
 export { migratePiProjectTools };
 
+// @migration-sunset 2027-03-17 pi-retired-defs
 export const PI_RETIRED_MIGRATION_PLANNED =
   'Planned migration for retired role ';
+// @migration-sunset 2027-03-17 pi-obsolete
 const OBSOLETE_PI_SPECIALIST_NAMES = ['thoth-quick', 'thoth-deep'] as const;
 
 interface PiRetiredSource {
@@ -456,6 +458,7 @@ function preserveOverrides(
   if (skills !== undefined)
     frontmatter = replaceField(frontmatter, 'skills', JSON.stringify(skills));
 
+  // @migration-sunset 2027-03-17 pi-model-shape
   const oldModel = installedModel(document.get('model', true));
   const oldEffort = installedEffort(
     document.get('effort', true) ??
@@ -497,6 +500,7 @@ function preserveOverrides(
   return `${frontmatter}${next.slice(end)}`;
 }
 
+// @migration-sunset 2027-03-17 pi-tool-aliases
 const RENAMED_TOOLS = new Map([
   ['bg_task_spawn', 'bg_tasks__spawn'],
   ['bg_task_watch', 'bg_tasks__watch'],
@@ -620,6 +624,7 @@ function migrateManagedTools(
     : replaceDenials(content, denied);
 }
 
+// @migration-sunset 2027-03-17 pi-context7
 function migrateContext7Grants(
   content: string,
   tools: readonly string[],
@@ -699,6 +704,7 @@ function refreshManagedRole(
   return migrated;
 }
 
+// @migration-sunset 2027-03-17 pi-worker-tools
 function appendWorkerGrants(
   content: string,
   incoming: readonly string[],

@@ -11,6 +11,7 @@ const MARKETPLACE_NAME = 'thoth-plugins';
 const MARKETPLACE_SOURCE = 'https://github.com/EremesNG/thoth-plugins.git';
 const MARKETPLACE_INSTALL_SOURCE = MARKETPLACE_SOURCE;
 const PLUGIN_ID = `${PLUGIN_NAME}@${MARKETPLACE_NAME}`;
+// @migration-sunset 2027-03-17 claude-marketplace
 const LEGACY_MARKETPLACE_SOURCE =
   'https://github.com/EremesNG/thoth-agents.git';
 const LEGACY_MARKETPLACE_NAMES = [PLUGIN_NAME, `${PLUGIN_NAME}-claude`];

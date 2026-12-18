@@ -601,6 +601,7 @@ function hasSelectedNamedProfile(
   );
 }
 
+// @migration-sunset 2027-03-17 opencode-roster
 function hasLegacySevenAgentRoster(
   config: OpenCodeConfig | null,
   target: OpenCodePathScope,

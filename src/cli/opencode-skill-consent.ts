@@ -1,3 +1,4 @@
+// @migration-sunset 2027-03-17 opencode-skills
 import { createInterface } from 'node:readline/promises';
 import {
   getLegacyOpenCodeSkillBackupRoot,

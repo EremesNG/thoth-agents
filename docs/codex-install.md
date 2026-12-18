@@ -107,6 +107,26 @@ tree rather than creating a duplicate store. Phase references and validators
 stay in the installed `thoth-sdd` plugin skill. Init does not install agents
 or change global settings.
 
+## Optional role models (custom agents)
+
+By default, Thoth's Codex children inherit the session model and effort. To give
+the roles their own, run `$thoth-codex-agents` in Codex. The skill asks whether
+to keep the agents globally (`~/.codex/agents/`) or in the project
+(`.codex/agents/`), then a model family and effort per role, recommending
+Explorer luna max, Worker sol medium and Oracle astra high. It resolves each
+family to the newest model Codex lists (no version numbers to update) and writes
+only `thoth-explorer.toml`, `thoth-worker.toml` and `thoth-oracle.toml`, backing
+up files it replaces. Run it again to change models. Codex creates these files at
+your request; the thoth-agents CLI and plugin never write them, and uninstall
+keeps them.
+
+Root prefers a listed `thoth-*` agent for its role and otherwise uses Codex's
+`explorer` or default children; every child still gets the packaged role
+instructions. Custom agents inherit the session's permissions: they do not
+create a read-only sandbox, so Explorer and Oracle stay read-only by
+instruction. See the
+[Codex subagents guide](https://learn.chatgpt.com/docs/agent-configuration/subagents).
+
 ## Delegation and proportional SDD
 
 **Explore → resolve uncertainty → classify → plan → implement task by task →
@@ -187,8 +207,9 @@ npx thoth-agents@latest uninstall --agent=codex
 ```
 
 Doctor is read-only. Check plugin version and enablement, hook capability and
-trust (`trusted`, `untrusted`, `modified`), Node on PATH, native capacity and
-legacy-file diagnostics. See [surface validation](codex-surface-validation.md)
+trust (`trusted`, `untrusted`, `modified`), Node on PATH, `thoth-*` custom
+agents per scope (model and effort), native capacity and legacy-file
+diagnostics. See [surface validation](codex-surface-validation.md)
 for runtime checks.
 
 Uninstall uses the native plugin manager, removes the Codex install-ledger

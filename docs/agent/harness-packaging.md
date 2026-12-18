@@ -33,7 +33,16 @@
   by Claude. Node >=22.19 must be on PATH. Root passes instructions to default
   native children; packaged Worker and Oracle resources do not register roles.
   No named child hook, role TOML, global root file or automatic capacity/feature
-  tuning is needed. Legacy markers alone do not prove ownership. Preserve
+  tuning is needed. The Codex manifest reads `plugin/codex-skills/` (the six
+  shared skills from `skills/` plus Codex-only skills from repository-root
+  `codex-skills/`, outside Pi's `./skills`); Claude reads `plugin/skills/`.
+  The Codex-only `thoth-codex-agents` skill lets Codex write user-owned
+  `thoth-explorer`/`thoth-worker`/`thoth-oracle` custom agents (model, effort,
+  short deferring instructions, no session keys); root prefers listed ones and
+  falls back to native children with the same assignment, gates included
+  (thoth-sdd "Codex review"). Doctor reports them; CLI and uninstall never write
+  or remove them (`src/cli/codex-custom-agents.ts`). Codex root/payload budgets
+  are 9,750/9,650 characters. Legacy markers alone do not prove ownership. Preserve
   edited or ambiguous files and report them for manual review.
   Reviewers inherit permissions: include explicit no-mutation instructions and
   block when a required technical boundary cannot be enforced.

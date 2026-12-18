@@ -328,14 +328,59 @@ describe('prompt audit findings', () => {
   });
 
   test.each(MUST_SHRINK)('%s is shorter than its baseline', (surface) => {
-    expect(render(surface).length).toBeLessThan(BASELINE[surface]);
+    expect(
+      render(surface).length - fileEditRuleAllowance(render(surface)),
+    ).toBeLessThan(BASELINE[surface]);
   });
 
   test.each(
     (Object.keys(BASELINE) as Surface[]).filter(
       (key) => !MUST_SHRINK.includes(key),
     ),
-  )('%s does not grow', (surface) => {
-    expect(render(surface).length).toBeLessThanOrEqual(BASELINE[surface]);
+  )('%s does not grow beyond the file-edit rule', (surface) => {
+    const prompt = render(surface);
+    expect(prompt.length - fileEditRuleAllowance(prompt)).toBeLessThanOrEqual(
+      BASELINE[surface],
+    );
+  });
+});
+
+const FILE_EDIT_RULE = /Modify files only with .*; the shell runs commands/;
+
+/** The file-edit rule was added after the audit; nothing else may grow. */
+function fileEditRuleAllowance(prompt: string): number {
+  const rule = prompt.split('\n').find((line) => FILE_EDIT_RULE.test(line));
+  return rule === undefined ? 0 : rule.length + 1;
+}
+const FILE_EDIT_TOOLS: Record<string, string> = {
+  pi: '`edit`/`write`',
+  opencode: '`edit`/`write`',
+  claude: '`Edit`/`Write`',
+  codex: '`apply_patch`',
+};
+
+describe('file edits use the harness edit tools', () => {
+  test.each([
+    ...ROOTS,
+    ...WRITER_CHILDREN,
+  ])('%s modifies files only with its edit tools', (surface) => {
+    const prompt = render(surface);
+    const tools = FILE_EDIT_TOOLS[surface.split(':')[0]];
+    expect(count(prompt, FILE_EDIT_RULE)).toBe(1);
+    expect(prompt).toContain(
+      `Modify files only with ${tools}; the shell runs commands, never writes files.`,
+    );
+  });
+
+  test.each(READ_ONLY_CHILDREN)('%s gets no file-edit rule', (surface) => {
+    expect(render(surface)).not.toMatch(FILE_EDIT_RULE);
+  });
+
+  test('Pi codemode batches or chains any tool, not only retrieval', () => {
+    const root = render('pi:root');
+    expect(root).not.toContain('batch independent retrieval');
+    expect(root).toContain(
+      '`codemode`: batch/chain any tool calls, incl. edits; not `subagent_*`/questions.',
+    );
   });
 });

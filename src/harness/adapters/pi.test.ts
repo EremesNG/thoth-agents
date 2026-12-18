@@ -214,7 +214,7 @@ describe('Pi adapter', () => {
   test('batches independent codemode work while keeping control calls direct', () => {
     const root = renderPiRootInstructions();
     expect(root).toContain(
-      '`codemode`: batch independent retrieval, not `subagent_*` or questions.',
+      '`codemode`: batch/chain any tool calls, incl. edits; not `subagent_*`/questions.',
     );
     expect(root.match(/codemode/g)).toHaveLength(1);
   });

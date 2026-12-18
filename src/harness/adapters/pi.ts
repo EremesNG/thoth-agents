@@ -40,7 +40,7 @@ export const PI_CAPABILITIES: HarnessCapabilities = PI_PROMPT_CAPABILITIES;
 function piRuntimeGuidance(): string {
   return [
     '<pi-runtime>',
-    '- `codemode`: batch independent retrieval, not `subagent_*` or questions.',
+    '- `codemode`: batch/chain any tool calls, incl. edits; not `subagent_*`/questions.',
     '- `subagent_status`/`subagent_result`/`subagent_cancel`: known `task_id` only; get result before accepting.',
     '- `subagent-attention`: `subagent_extend` only with evidenced progress; recover timeout partials.',
     '- Nonterminal `subagent-question`: `subagent_reply({ task_id, request_id?, message })` (`request_id` if several pending); ask the human first for their decisions.',

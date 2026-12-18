@@ -118,6 +118,8 @@ const RESPONSE_BUDGET_RULE =
 
 const TOOL_EXECUTION_RULE =
   'Same-message tool calls may run concurrently; emit dependent calls in a later message after the needed result or side effect.';
+const FILE_EDIT_RULE =
+  'Modify files only with {{fileEditTools}}; the shell runs commands, never writes files.';
 const TOOL_EXECUTION_SECTION = roleText(`<tool-execution>
 - ${TOOL_EXECUTION_RULE}
 </tool-execution>`);
@@ -174,6 +176,7 @@ Answer first; cite evidence/uncertainty.
 - Delegation depth ≤${policy.maxDelegationDepth}; one writer per surface. Preserve unrelated edits.
 - {{progressInstruction}}
 - ${TOOL_EXECUTION_RULE}
+- ${FILE_EDIT_RULE}
 </execution>
 ${renderImplementationOwnershipPolicy(policy.implementationOwnership)}
 <routing>
@@ -386,6 +389,7 @@ function renderSubagentRules(
     ...(section.writer === false
       ? []
       : [
+          `- ${FILE_EDIT_RULE.replace('{{fileEditTools}}', dialect.tools.fileEditTools)}`,
           '- Use focused edit checks. Freeze relevant inputs before final validation; rerun only checks later edits invalidate. Reuse fresh evidence, not full suites per child, for unchanged inputs.',
         ]),
     '- Native command completion only; no status/log polling just to wait. Batch independent short reads/checks if supported; no process wrappers.',
@@ -460,6 +464,7 @@ function renderRoleText(
         '',
     )
     .replaceAll('{{userQuestionTool}}', dialect.tools.userQuestionTool)
+    .replaceAll('{{fileEditTools}}', dialect.tools.fileEditTools)
     .replaceAll(
       '{{progressInstruction}}',
       dialect.tools.progressTool

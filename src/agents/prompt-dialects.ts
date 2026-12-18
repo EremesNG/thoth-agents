@@ -27,6 +27,8 @@ export interface ToolNomenclature {
   backgroundStatusTool?: string;
   backgroundWaitInstruction?: string;
   userQuestionTool: string;
+  /** Native file-edit tools, rendered in the file-edit rule. */
+  fileEditTools: string;
   progressTool?: string;
   progressStatusInstruction?: string;
   hostStatusSurface?: string;
@@ -157,6 +159,7 @@ export const OPENCODE_PROMPT_DIALECT: HarnessPromptDialect = {
     delegationTool: 'subagent',
     backgroundDelegationTool: 'subagent(background:true)',
     userQuestionTool: 'question',
+    fileEditTools: '`edit`/`write`',
     progressTool: 'todowrite',
     hostStatusSurface: 'native subagent completion messages',
     lifecycle: {
@@ -208,6 +211,7 @@ export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
     backgroundDelegationTool: 'collaboration.spawn_agent',
     backgroundStatusTool: 'collaboration.wait_agent',
     userQuestionTool: 'request_user_input',
+    fileEditTools: '`apply_patch`',
     progressTool: 'functions.update_plan',
     hostStatusSurface: 'collaboration.list_agents',
     lifecycle: {
@@ -270,6 +274,7 @@ export const CLAUDE_CODE_PROMPT_DIALECT: HarnessPromptDialect = {
     backgroundDelegationTool: 'Agent(run_in_background=true)',
     backgroundStatusTool: 'TaskOutput',
     userQuestionTool: 'AskUserQuestion',
+    fileEditTools: '`Edit`/`Write`',
     progressTool: 'TodoWrite',
     hostStatusSurface: 'TodoWrite',
     lifecycle: {
@@ -323,6 +328,7 @@ export const PI_PROMPT_DIALECT: HarnessPromptDialect = {
     backgroundWaitInstruction:
       'Omit `mode` (background by default). End the turn while waiting; native terminal notifications wake the parent.',
     userQuestionTool: 'ask_user_question',
+    fileEditTools: '`edit`/`write`',
     progressTool: 'todo',
     progressStatusInstruction:
       'session-owned; may mark several items in_progress',

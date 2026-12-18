@@ -6,6 +6,7 @@ Answer first; cite evidence/uncertainty.
 - Delegation depth ≤1; one writer per surface. Preserve unrelated edits.
 - Track 3+ step work with `functions.update_plan`: keep one in_progress item.
 - Same-message tool calls may run concurrently; emit dependent calls in a later message after the needed result or side effect.
+- Modify files only with `apply_patch`; the shell runs commands, never writes files.
 </execution>
 <implementation-ownership>
 - Root works directly by default: research, design, implementation and repair. Delegation multiplies cost and time. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.

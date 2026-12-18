@@ -94,7 +94,7 @@ describe('native Pi extension', () => {
     expect(systemPromptOptions.appendSystemPrompt).toContain(PI_ROOT_END);
     expect(systemPromptOptions.appendSystemPrompt).toContain('<pi-runtime>');
     expect(systemPromptOptions.appendSystemPrompt).toContain(
-      '`codemode`: batch independent retrieval, not `subagent_*` or questions.',
+      '`codemode`: batch/chain any tool calls, incl. edits; not `subagent_*`/questions.',
     );
     expect(systemPromptOptions.customPrompt).toBe('user replacement prompt');
     expect(systemPromptOptions).not.toHaveProperty('forceSystemPrompt');

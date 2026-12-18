@@ -23,13 +23,13 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/root.md",
       "reference": "./codex-hooks/payloads/root.md",
-      "sha256": "sha256:1d230ef7e42bbe63231ef4681d2d8e278c8e1f175b3dfbea92d49fd3190b1086"
+      "sha256": "sha256:8aff0ff12ccd2877d7ffef3cb9635352fe7c4f52a9f863f1679889a05d315988"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/worker.md",
       "reference": "./codex-hooks/payloads/worker.md",
-      "sha256": "sha256:e9a25f83ec978e08f7768c7c46063ea76e5d1e22afb40167625678f84937e563"
+      "sha256": "sha256:d2176003582710f00bfd009a0619cfd906ed83d2068840565248e2b784d088ae"
     },
     {
       "field": "mcpServers",

@@ -78,7 +78,8 @@ describe('Codex adapter v0.3', () => {
   test('renders a compact Codex root coordinator', () => {
     const root = renderCodexRootInstructions();
 
-    expect(root.length).toBeLessThanOrEqual(9_600);
+    // Raised from 9,600 for the file-edit rule (user-approved, 2026-12-17).
+    expect(root.length).toBeLessThanOrEqual(9_700);
     expect(root).toContain('Root:');
     expect(root).toContain('Delegate when worthwhile:');
     expect(root).toContain('<implementation-ownership>');

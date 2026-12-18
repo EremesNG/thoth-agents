@@ -34,6 +34,11 @@ Claude or Gemini; none for other models) follows the model that actually serves
 each root run, child attempt or request; see
 [harness packaging](harness-packaging.md). Specialist bodies stay child-facing:
 routing ("Use when") lives in root directories and frontmatter descriptions.
+Roots and Worker modify files only with the harness edit tools (`edit`/`write`,
+Claude Code `Edit`/`Write`, Codex `apply_patch`; `fileEditTools` in
+`src/agents/prompt-dialects.ts`); the shell runs commands. Pi's `codemode` may
+batch or chain any tool calls, including edits, except `subagent_*` and questions.
+The Codex root budget is 9,700 characters to fit this rule.
 
 ## Product contract ownership
 

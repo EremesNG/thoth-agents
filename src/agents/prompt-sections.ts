@@ -11,9 +11,6 @@ import {
 } from '../harness/core/agent-pack';
 import { FINAL_REPAIR_RULE, getSddWorkflowContract } from '../harness/core/sdd';
 import type { AgentPromptRole, HarnessPromptDialect } from './prompt-dialects';
-import type { ModelEntry } from './prompt-utils';
-
-type ModelFamily = 'openai';
 
 export type SemanticMemoryAccess = 'dispatch-scoped';
 export type ReadOnlyAgentRole = 'explorer' | 'oracle';
@@ -49,12 +46,6 @@ export interface StepBudgetSection {
   role?: string;
 }
 
-export interface ModelFamilySection {
-  kind: 'model-family';
-  role: AgentPromptRole;
-  family: ModelFamily;
-}
-
 export interface RoleTextSection {
   kind: 'role-text';
   template: string;
@@ -66,7 +57,6 @@ export type PromptSection =
   | ReasoningDisciplineSection
   | ResponseBudgetSection
   | StepBudgetSection
-  | ModelFamilySection
   | RoleTextSection;
 
 export type RolePromptSection = PromptSection;
@@ -117,34 +107,6 @@ export function createStepBudgetSection(
   }
 
   return { kind: 'step-budget', steps, role };
-}
-
-function getPrimaryModelId(model?: string | ModelEntry[]): string | undefined {
-  if (Array.isArray(model)) {
-    const first = model[0];
-    return typeof first === 'string' ? first : first?.id;
-  }
-
-  return model;
-}
-
-export function detectModelFamilyFromModel(
-  model?: string | ModelEntry[],
-): ModelFamily | undefined {
-  const id = getPrimaryModelId(model)?.toLowerCase();
-
-  if (!id) return undefined;
-  if (id.includes('gpt') || id.startsWith('openai/')) return 'openai';
-
-  return undefined;
-}
-
-export function createModelFamilySection(
-  role: AgentPromptRole,
-  model?: string | ModelEntry[],
-): ModelFamilySection | undefined {
-  const family = detectModelFamilyFromModel(model);
-  return family ? { kind: 'model-family', role, family } : undefined;
 }
 
 function roleText(template: string): RoleTextSection {
@@ -464,31 +426,6 @@ function renderStepBudget(section: StepBudgetSection): string {
 </step-budget>`;
 }
 
-function getRoleModelProfile(role: AgentPromptRole): string {
-  switch (role) {
-    case 'orchestrator':
-      return 'Choose ownership proportionally; honor explicit direct-work requests.';
-    case 'explorer':
-      return 'Navigate from broad uncertainty to exact repository anchors.';
-    case 'oracle':
-      return 'Challenge assumptions and return evidence-backed judgment.';
-    case 'worker':
-      return 'Verify visual intent and edge cases as applicable.';
-  }
-}
-
-function renderModelFamily(section: ModelFamilySection): string {
-  const familyGuidance: Record<ModelFamily, string> = {
-    openai:
-      'Plan briefly, then act with explicit tool targets and return shapes.',
-  };
-
-  return `<model-profile family="${section.family}">
-- ${familyGuidance[section.family]}
-- ${getRoleModelProfile(section.role)}
-</model-profile>`;
-}
-
 function renderRoleText(
   section: RoleTextSection,
   dialect: HarnessPromptDialect,
@@ -578,8 +515,6 @@ export function renderPromptSection(
       return renderResponseBudget();
     case 'step-budget':
       return renderStepBudget(section);
-    case 'model-family':
-      return renderModelFamily(section);
     case 'role-text':
       return renderRoleText(section, dialect);
   }

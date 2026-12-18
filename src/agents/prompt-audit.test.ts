@@ -10,6 +10,7 @@ import {
 import { renderOpenCodeAgentConfigs } from '../harness/adapters/opencode';
 import { piAdapter, renderPiRootInstructions } from '../harness/adapters/pi';
 import type { HarnessAdapter } from '../harness/types';
+import { OVERLAY_FAMILIES, renderModelFamilyOverlay } from './model-family';
 
 // Character lengths at baseline 392143b8 (model-profile blocks excluded).
 // Pi and OpenCode prompts must shrink below these; Claude Code and Codex must not grow.
@@ -291,6 +292,22 @@ describe('prompt audit findings', () => {
     )?.[1];
     expect(contract).toBeDefined();
     expect(contract).not.toMatch(/\n\n/);
+  });
+
+  test.each(
+    OVERLAY_FAMILIES,
+  )('%s overlay repeats no shared sentence', (family) => {
+    const prompts = (Object.keys(BASELINE) as Surface[]).map(render).join('\n');
+    for (const bullet of renderModelFamilyOverlay(family)
+      .split('\n')
+      .filter((line) => line.startsWith('- '))) {
+      for (const sentence of bullet
+        .slice(2)
+        .split(/(?<=[.;:])\s+/)
+        .map((part) => part.replace(/[.;:]$/, '').trim())
+        .filter((part) => part.length > 12))
+        expect(prompts.toLowerCase()).not.toContain(sentence.toLowerCase());
+    }
   });
 
   test.each(MUST_SHRINK)('%s is shorter than its baseline', (surface) => {

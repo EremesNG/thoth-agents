@@ -58,11 +58,6 @@ Markdown: conclusion, changedFiles?, verification?, evidence?, risks?, openQuest
 For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty; omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.
 </return-contract>
 
-<model-profile family="openai">
-- Plan briefly, then act with explicit tool targets and return shapes.
-- Verify visual intent and edge cases as applicable.
-</model-profile>
-
 Limit work to authorized writes. For discovery only, make no edits and return evidence, gaps and uncertainty.
 
 Permissions are inherited; these instructions do not enforce a sandbox. Preserve stronger restrictions.

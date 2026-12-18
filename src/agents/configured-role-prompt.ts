@@ -3,7 +3,6 @@ import { getAgentOverride, loadAgentPrompt } from '../config';
 import type { AgentRoleName } from '../harness/core/agent-pack';
 import type { HarnessPromptDialect } from './prompt-dialects';
 import {
-  createModelFamilySection,
   createRolePromptSections,
   createStepBudgetSection,
   renderPromptSection,
@@ -24,16 +23,12 @@ export function renderConfiguredRolePrompt({
 }): string {
   const promptOverrides = loadAgentPrompt(role);
   const override = getAgentOverride(config, role);
-  const modelSection = createModelFamilySection(role, model);
   const stepSection = createStepBudgetSection(override?.steps, role);
   const basePrompt = renderRolePrompt(createRolePromptSections(role), dialect);
   const prompt = composeAgentPrompt({
     basePrompt,
     customPrompt: promptOverrides.prompt,
-    customAppendPrompt: appendPromptSections(
-      modelSection ? renderPromptSection(modelSection, dialect) : undefined,
-      promptOverrides.appendPrompt,
-    ),
+    customAppendPrompt: promptOverrides.appendPrompt,
   });
 
   return appendPromptSections(

@@ -4,11 +4,7 @@ import {
   createOrchestratorPromptSections,
   renderRolePrompt,
 } from './prompt-sections';
-import {
-  appendPromptSections,
-  composeAgentPrompt,
-  getModelFamilyPromptSection,
-} from './prompt-utils';
+import { composeAgentPrompt } from './prompt-utils';
 
 export interface AgentDefinition {
   name: string;
@@ -31,10 +27,7 @@ export function createOrchestratorAgent(
   const prompt = composeAgentPrompt({
     basePrompt: ORCHESTRATOR_PROMPT,
     customPrompt,
-    customAppendPrompt: appendPromptSections(
-      getModelFamilyPromptSection('orchestrator', model),
-      customAppendPrompt,
-    ),
+    customAppendPrompt,
   });
 
   const definition: AgentDefinition = {

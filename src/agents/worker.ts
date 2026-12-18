@@ -4,11 +4,7 @@ import {
   createWriteCapableSpecialistPromptSections,
   renderRolePrompt,
 } from './prompt-sections';
-import {
-  appendPromptSections,
-  composeAgentPrompt,
-  getModelFamilyPromptSection,
-} from './prompt-utils';
+import { composeAgentPrompt } from './prompt-utils';
 
 const WORKER_PROMPT = renderRolePrompt(
   createWriteCapableSpecialistPromptSections('worker'),
@@ -23,10 +19,7 @@ export function createWorkerAgent(
   const prompt = composeAgentPrompt({
     basePrompt: WORKER_PROMPT,
     customPrompt,
-    customAppendPrompt: appendPromptSections(
-      getModelFamilyPromptSection('worker', model),
-      customAppendPrompt,
-    ),
+    customAppendPrompt,
   });
 
   return {

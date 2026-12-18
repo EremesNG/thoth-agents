@@ -3,7 +3,6 @@ import {
   OPENCODE_PROMPT_DIALECT,
 } from './prompt-dialects';
 import {
-  createModelFamilySection,
   createQuestionProtocolSection,
   createResponseBudgetSection,
   createStepBudgetSection,
@@ -18,7 +17,6 @@ export type {
   ToolNomenclature,
 } from './prompt-dialects';
 export type {
-  ModelFamilySection,
   PromptSection,
   PromptSectionRenderer,
   QuestionProtocolSection,
@@ -70,19 +68,6 @@ export function getStepBudgetPromptSection(
   role?: string,
 ): string | undefined {
   const section = createStepBudgetSection(steps, role);
-
-  if (!section) {
-    return undefined;
-  }
-
-  return renderPromptSection(section, OPENCODE_PROMPT_DIALECT);
-}
-
-export function getModelFamilyPromptSection(
-  role: AgentPromptRole,
-  model?: string | ModelEntry[],
-): string | undefined {
-  const section = createModelFamilySection(role, model);
 
   if (!section) {
     return undefined;

@@ -30,7 +30,6 @@ import {
   createOrchestratorPromptSections,
   createReadOnlySpecialistPromptSections,
   createWriteCapableSpecialistPromptSections,
-  detectModelFamilyFromModel,
   renderRolePrompt,
 } from './prompt-sections';
 import { composeAgentPrompt } from './prompt-utils';
@@ -521,14 +520,14 @@ describe('AI-first prompt rendering', () => {
     );
   });
 
-  test('OpenAI Worker profile verifies creative intent and style without named tools', () => {
+  test('Worker verifies creative intent and style without named tools', () => {
     const prompt = renderConfiguredRolePrompt({
       role: 'worker',
       dialect: OPENCODE_PROMPT_DIALECT,
       model: 'openai/gpt-5.6-sol',
     });
     expect(prompt).toContain(
-      'Verify visual intent and edge cases as applicable.',
+      'Self-check creative assets for intent/style consistency.',
     );
     expect(prompt).not.toMatch(/codex_generate_image|blender[_-]\w+/i);
   });
@@ -743,9 +742,21 @@ describe('AI-first prompt rendering', () => {
     expect(prompt).toContain('Confirm termination before replacing writers.');
   });
 
-  test('special-cases only the built-in OpenAI model family', () => {
-    expect(detectModelFamilyFromModel('openai/gpt-5.6-sol')).toBe('openai');
-    expect(detectModelFamilyFromModel('kimi-for-coding/k2p5')).toBeUndefined();
+  test('renders no static model-family profile on any harness', () => {
+    for (const dialect of [...DIALECTS, PI_PROMPT_DIALECT])
+      for (const role of [
+        'orchestrator',
+        'explorer',
+        'oracle',
+        'worker',
+      ] as const)
+        expect(
+          renderConfiguredRolePrompt({
+            role,
+            dialect,
+            model: 'openai/gpt-6.3-astra',
+          }),
+        ).not.toContain('<model-profile');
   });
 
   test.each(

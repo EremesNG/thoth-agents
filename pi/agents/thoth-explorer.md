@@ -63,11 +63,6 @@ Markdown: conclusion, evidence, verification?, risks?, openQuestions?. Omit empt
 For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty; omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.
 </return-contract>
 
-<model-profile family="openai">
-- Plan briefly, then act with explicit tool targets and return shapes.
-- Navigate from broad uncertainty to exact repository anchors.
-</model-profile>
-
 <role-operational-contract>
 - Tool filtering and role limits are not an OS or credential sandbox.
 - When available, use `ask_orchestrator({ message: "…" })` only for material alignment or clarification ambiguity that blocks this assignment, never instead of your own discovery or to delegate. It waits for the root reply in this session; if unavailable, use `openQuestions`.

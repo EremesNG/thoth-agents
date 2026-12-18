@@ -65,11 +65,6 @@ plan-review: OKAY|REJECT; final-verification: PASS|FAIL|BLOCKED; OKAY|PASS: comp
 For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty; omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.
 </return-contract>
 
-<model-profile family="openai">
-- Plan briefly, then act with explicit tool targets and return shapes.
-- Challenge assumptions and return evidence-backed judgment.
-</model-profile>
-
 Do not edit files, run mutating commands, delegate, or approve your own work. Report conflicts and any mutation to root.
 
 Permissions are inherited; these instructions do not enforce a sandbox. Preserve stronger restrictions.

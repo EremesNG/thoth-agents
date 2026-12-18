@@ -4,11 +4,7 @@ import {
   createReadOnlySpecialistPromptSections,
   renderRolePrompt,
 } from './prompt-sections';
-import {
-  appendPromptSections,
-  composeAgentPrompt,
-  getModelFamilyPromptSection,
-} from './prompt-utils';
+import { composeAgentPrompt } from './prompt-utils';
 
 const ORACLE_PROMPT = renderRolePrompt(
   createReadOnlySpecialistPromptSections('oracle'),
@@ -23,10 +19,7 @@ export function createOracleAgent(
   const prompt = composeAgentPrompt({
     basePrompt: ORACLE_PROMPT,
     customPrompt,
-    customAppendPrompt: appendPromptSections(
-      getModelFamilyPromptSection('oracle', model),
-      customAppendPrompt,
-    ),
+    customAppendPrompt,
   });
 
   return {

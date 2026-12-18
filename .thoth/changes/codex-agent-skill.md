@@ -24,6 +24,7 @@ Sigamos las pautas de https://learn.chatgpt.com/docs/agent-configuration/subagen
 - Local evidence: `~/.codex/models_cache.json` lists models with `slug`, `visibility` (`list`/`hide`) and supported reasoning levels (e.g. `gpt-6.3-astra` low…ultra, `gpt-6.2-sol`, `gpt-6-luna` low…max). Retired TOMLs used built-in names (`explorer`, `worker`, `oracle`) and `sandbox_mode`, which the vendor says does not apply. The Codex plugin manifest documents `skills` only as one path string (`"./skills/"`); Claude auto-discovers the shared `plugin/skills/`, so a Codex-only skill needs its own Codex skills tree. The Codex root is 9,663 of 9,700 characters.
 - Answers (2026-12-17): names `thoth-*`; roles explorer, worker, oracle; recommendations Explorer luna max, Worker sol medium, Oracle astra high; families suggested without version numbers so Codex resolves the newest; scope asked to the user (global or project); follow the vendor guide above. No concrete prior plugin repo was identified.
 - Plan flow: first answer «Detener» (2026-12-17); then «Ya podemos retomar revisando con oracle» → plan review by an independent Oracle; a valid OKAY is conditional consent to implement (same flow as change B).
+- Plan review round 1 REJECT (subtask_thoth-oracle_1797568414578_856c14bd), repaired: (1) S-1/R-3 a canonical skill under `skills/` is discovered by Pi (`package.json` `pi.skills: ["./skills"]`) and breaks the packed exact-six inventory (scripts/verify-pi-package.mjs) → the source moves to repository-root `codex-skills/thoth-codex-agents/` (not in `pi.skills`, not shipped by npm `files`) and is generated only into `plugin/codex-skills/`; Pi, OpenCode and Claude inventories stay at six. (2) S-1/S-8 two generated trees contradict the unchanged "Publish shared plugin bundles" requirement (one copy of the six skills) → added an exact-title MODIFIED delta: one canonical source, per-harness generated trees, each harness discovers each shared skill exactly once. (3) S-6/R-2 thoth-sdd "Codex review" mandates a native default child for gates and excludes custom-agent results from approvals (skills/thoth-sdd/SKILL.md:296-324,362-368) → S-6 now edits that section and its tests: for a gate, root spawns a fresh listed `thoth-oracle` when the native spawn tool exposes an agent selector, else the default child, with the same full Oracle assignment and unchanged V1/V2 sender binding; added an exact-title MODIFIED "Structured specialist results" delta distinguishing a root-assigned Thoth role agent from user-defined custom agents.
 
 ## Specs
 
@@ -37,12 +38,12 @@ No TOMLs written by the CLI, installer, bundle or hooks; no `[agents]` or other 
 
 ### Acceptance
 
-- S-1: A Codex-only skill `thoth-codex-agents` ships in the Codex bundle and in no Claude Code, Pi or OpenCode skill surface; the Codex manifest still exposes every shared Thoth skill.
+- S-1: A Codex-only skill `thoth-codex-agents`, sourced outside Pi's `./skills` root, ships only in the generated Codex skills tree; Claude Code, Pi (including the packed inventory) and OpenCode still discover exactly the six shared skills, and the Codex manifest exposes each shared skill once plus the new skill.
 - S-2: Invoked, the skill asks scope (global `~/.codex/agents/` or project `.codex/agents/`) and, per role (explorer, worker, oracle), a model family (luna, sol, astra) and effort, recommending Explorer luna max, Worker sol medium and Oracle astra high; it names families without version numbers.
 - S-3: The skill resolves each family to the newest visible model the client lists (models cache or client model list), accepts only efforts that model supports, and asks the user when it cannot resolve or validate; the skill text contains no versioned model ids.
 - S-4: The skill writes only `thoth-explorer.toml`, `thoth-worker.toml` and `thoth-oracle.toml` in the chosen scope with `name` equal to the filename stem, a short role `description`, a short `developer_instructions` that defers to the Thoth assignment (Explorer and Oracle: no edits; Oracle: no delegation or self-approval), `model` and `model_reasoning_effort`; no `sandbox_mode` or other session keys; before replacing an existing file it shows the change and keeps a backup.
 - S-5: Re-invoked with existing files, the skill shows current role models and efforts and changes only what the user selects, preserving unrelated keys and other agent files.
-- S-6: The Codex root prefers a listed `thoth-explorer`, `thoth-worker` or `thoth-oracle` custom agent for that role, otherwise keeps today's fallback (listed `explorer`, then default children); role instructions, scope and skills still travel in every assignment; root never claims sandbox enforcement from custom agents; Codex root stays within its budget.
+- S-6: The Codex root and the thoth-sdd "Codex review" procedure prefer a listed `thoth-explorer`, `thoth-worker` or `thoth-oracle` custom agent for that role when the native spawn tool exposes an agent selector, otherwise keep today's fallback (listed `explorer`, then default children; default child for gates); every assignment still carries the full role instructions, scope and skills; gates still spawn a fresh reviewer with unchanged V1/V2 sender binding, and a root-assigned `thoth-oracle` gate result is validated like any Oracle gate while user-defined custom agents stay free-format non-approvals; root never claims sandbox enforcement; Codex root stays within its budget.
 - S-7: `thoth-agents doctor --agent=codex` reports, read-only, which `thoth-*` custom agents exist per scope with model and effort, and points to `$thoth-codex-agents` when none exist; uninstall never touches them.
 - S-8: Generated plugin assets, specs, docs and tests agree; local closeout passes per docs/agent/testing.md.
 - S-9: After user confirmation of model consumption, a short live Codex check in a scratch project creates project-scope agents through the skill and shows a root delegation using `thoth-explorer`; outcomes logged without cost claims.
@@ -53,18 +54,22 @@ No TOMLs written by the CLI, installer, bundle or hooks; no `[agents]` or other 
 - Instructions stay single-sourced: TOML `developer_instructions` is a short role identity plus "follow the Thoth role instructions and scope in your assignment"; full role text keeps coming from `codex-hooks/payloads/{worker,oracle}.md` through the assignment.
 - No `sandbox_mode`: the vendor says it does not override the parent; Oracle and Explorer no-write stays instruction-level and disclosed.
 - Model resolution by family alias (user choice): the skill reads the client's model list and picks the newest visible `gpt-*-<family>`; versioned ids never appear in the skill.
-- Packaging: a generated Codex-only skills tree (`plugin/codex-skills/` holding the shared Thoth skills plus `thoth-codex-agents`) referenced by the Codex manifest's single `skills` path; `plugin/skills/` stays the Claude tree.
+- Packaging: canonical source `codex-skills/thoth-codex-agents/` at the repository root (outside Pi's `./skills` and npm `files`); generation writes `plugin/codex-skills/` (the six shared skills plus `thoth-codex-agents`) referenced by the Codex manifest's single documented `skills` path; `plugin/skills/` stays the Claude tree with the six shared skills.
 - Scope question at runtime (user choice); doctor reads both scopes for the current project.
 - Live Codex check consumption requires explicit user confirmation at S-9.
 
 ## Risks
 
 - R-1: The skill writes outside the three `thoth-*` files, overwrites user edits without backup, sets session keys or pins wrong or stale model ids or unsupported efforts (S-2, S-3, S-4, S-5).
-- R-2: Root dispatch to custom agents drops role instructions, scope or skills, contradicts the Oracle/Explorer no-write disclosure, breaks the fallback when no files exist, or exceeds the Codex root budget (S-6).
-- R-3: Packaging leaks the Codex-only skill into Claude Code, Pi or OpenCode or hides shared skills from Codex (S-1).
+- R-2: Root dispatch to custom agents drops role instructions, scope or skills, weakens gate freshness or V1/V2 sender binding, lets an ordinary custom-agent return count as approval, contradicts the Oracle/Explorer no-write disclosure, breaks the fallback when no files exist, or exceeds the Codex root budget (S-6).
+- R-3: Packaging leaks the Codex-only skill into Claude Code, Pi (including the packed inventory) or OpenCode, duplicates or hides shared skills in Codex, or drifts the two generated trees from the canonical source (S-1).
 
 ## Deltas
 
+- `MODIFIED multi-harness-agent-pack` **Publish shared plugin bundles** — The repository and npm package MUST contain one versioned shared `plugin/` bundle with Codex and Claude manifests, generated from one canonical source of the six owned skills into a Claude skills tree and a Codex skills tree; each harness MUST discover each owned skill exactly once, and only the Codex tree MAY add the Codex custom-agent skill. Marketplace catalogs remain in the separately versioned `EremesNG/thoth-plugins` repository; this package MUST NOT generate project-local marketplace files. Generated plugin versions MUST equal the root package version.
+  - GIVEN a built distribution; WHEN the shared bundle is inspected; THEN Claude and Codex each discover all six owned skills including final-verifier exactly once, Codex additionally discovers only the custom-agent skill, and specialist counts are unchanged.
+- `MODIFIED multi-harness-agent-pack` **Structured specialist results** — Only Oracle results that gate SDD transitions (plan review and final verification) MUST end with exactly one fenced `thoth-result` JSON envelope conforming to the gate contract, and root MUST accept the result only from exactly one valid delivery verdict produced by the bundled validator for that result (or, when no verdict was delivered, from the bundled validator run explicitly) before recording plan-review OKAY or final-verification PASS, treat a missing or malformed envelope as no approval, allow at most one format-only repair, and still judge the content; a gate assigned by root to a Thoth role agent (including a user-created Codex `thoth-oracle`) is an Oracle gate result; other Thoth specialist results use compact fields judged by root, other user-defined agent results keep their own free format, and neither is rejected for format nor counts as an approval.
+  - GIVEN a root-assigned gate spawned as a Codex `thoth-oracle` and an unrelated user custom agent returning a PASS-like text; WHEN root evaluates both; THEN only the validated `thoth-oracle` envelope can record approval and the other result is judged on content.
 - `MODIFIED multi-harness-agent-pack` **Generate the shared plugin from canonical source** — The shared bundle MUST generate Claude agents and separate explicitly referenced manifest, MCP, hook and Codex skills resources from canonical sources with one owned skills source, no cross-discovered hooks/hooks.json and no Codex role TOMLs in bundle or CLI output; the Codex skills tree MUST add only the Codex custom-agent skill to the shared Thoth skills.
   - GIVEN a fresh build; WHEN inspected; THEN Claude discovers two specialists and no Codex-only skill, and Codex requires no role files and lists every shared Thoth skill plus the custom-agent skill.
 - `MODIFIED multi-harness-agent-pack` **Deliver Codex orchestration through plugin hooks** — Codex MUST inject root via trusted shell-independent SessionStart on startup, resume, clear and compact; provide child instructions through native assignments and packaged resources without named SubagentStart matches, global AGENTS.md or Thoth-written role TOMLs; prefer a listed user-created `thoth-explorer`, `thoth-worker` or `thoth-oracle` custom agent for its role, else native fallbacks, sending the same assignment either way; disclose unavailable delivery. Oracle assignments MUST prohibit mutations and further delegation in the message; inherited permissions do not bar review unless technical isolation is explicitly required. Never claim sandbox enforcement; reject observed writes and unverified provenance.
@@ -78,28 +83,28 @@ Root owns the record, specs, root prompt, packaging, doctor, skill text and comm
 
 - [ ] S-1: Generate a Codex-only skills tree with the new skill.
   - Owner: root
-  - Writes: src/harness/core/owned-skills.ts, src/harness/generate-integration-packages.ts, src/harness/adapters/codex.ts, plugin/.codex-plugin/plugin.json, plugin/codex-skills/**, colocated tests
-  - Check: generation tests prove Codex manifest points at the Codex tree holding every shared skill plus `thoth-codex-agents`, and Claude, Pi and OpenCode skill surfaces exclude it.
+  - Writes: codex-skills/thoth-codex-agents/ (placeholder SKILL.md until S-2), src/harness/core/owned-skills.ts, src/harness/generate-integration-packages.ts, src/harness/adapters/codex.ts, src/harness/adapters/codex-surfaces.ts, src/harness/writers/codex-plugin-package.ts, plugin/.codex-plugin/plugin.json, plugin/codex-skills/**, colocated tests
+  - Check: generation tests prove the Codex manifest points at `plugin/codex-skills/` holding each shared skill once plus `thoth-codex-agents`, `plugin/skills/` holds only the six, both trees match canonical bytes; `verify:pi-package` still reports exactly six skills and OpenCode/Pi skill surfaces exclude the new skill.
 - [ ] S-2: Skill asks scope, role families and efforts with recommendations.
   - Owner: root
-  - Writes: skills/thoth-codex-agents/SKILL.md, src/harness/bundled-skills.test.ts
+  - Writes: codex-skills/thoth-codex-agents/SKILL.md, src/harness/bundled-skills.test.ts
   - Check: bundled-skill tests pin the scope question, the three roles and the luna max / sol medium / astra high recommendations with no versioned ids.
 - [ ] S-3: Skill resolves families from the client model list.
   - Owner: root
-  - Writes: skills/thoth-codex-agents/SKILL.md, src/harness/bundled-skills.test.ts
+  - Writes: codex-skills/thoth-codex-agents/SKILL.md, src/harness/bundled-skills.test.ts
   - Check: tests pin newest-visible resolution, supported-effort validation and asking the user when resolution fails.
 - [ ] S-4: Skill writes only the three role files with the agreed fields.
   - Owner: root
-  - Writes: skills/thoth-codex-agents/SKILL.md, src/harness/bundled-skills.test.ts
+  - Writes: codex-skills/thoth-codex-agents/SKILL.md, src/harness/bundled-skills.test.ts
   - Check: tests pin the three filenames, required fields, deferring instructions, no `sandbox_mode` or session keys, show-change and backup before replacement.
 - [ ] S-5: Skill edits existing role files in place.
   - Owner: root
-  - Writes: skills/thoth-codex-agents/SKILL.md, src/harness/bundled-skills.test.ts
+  - Writes: codex-skills/thoth-codex-agents/SKILL.md, src/harness/bundled-skills.test.ts
   - Check: tests pin showing current values and changing only selected roles while preserving other keys and files.
 - [ ] S-6: Prefer listed `thoth-*` custom agents in the Codex root.
   - Owner: root
-  - Writes: src/agents/prompt-dialects.ts, src/harness/adapters/codex.ts, src/agents/prompt-audit.test.ts, src/agents/prompt-rendering.test.ts, src/harness/adapters/codex.test.ts, evals/contracts.*
-  - Check: rendered Codex root names `thoth-explorer`/`thoth-worker`/`thoth-oracle` with fallbacks, keeps assignment and no-sandbox rules, stays ≤9,700 characters; other harnesses unchanged.
+  - Writes: src/agents/prompt-dialects.ts, src/harness/adapters/codex.ts, skills/thoth-sdd/SKILL.md ("Codex review" and specialist-results paragraph), src/harness/bundled-skills.test.ts, src/agents/prompt-audit.test.ts, src/agents/prompt-rendering.test.ts, src/harness/adapters/codex.test.ts, evals/contracts.*
+  - Check: rendered Codex root and the thoth-sdd Codex review name `thoth-*` selectors with fallbacks when a selector is exposed, keep full assignments, fresh gate reviewers, unchanged V1/V2 sender binding and no-sandbox disclosure; bundled-skill tests pin root-assigned `thoth-oracle` gates as Oracle results and other custom agents as non-approvals; Codex root ≤9,700 and payload ≤9,600 characters; other harnesses unchanged.
 - [ ] S-7: Report `thoth-*` custom agents in Codex doctor.
   - Owner: root
   - Writes: src/cli/codex-lifecycle.ts (or its doctor helper), src/cli/codex-lifecycle.test.ts

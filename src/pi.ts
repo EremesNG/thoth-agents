@@ -105,9 +105,26 @@ function withoutRootBlock(prompt: string): string {
   return `${prompt.slice(0, start)}${prompt.slice(end + PI_ROOT_END.length)}`.trimEnd();
 }
 
-export function injectPiRoot(systemPrompt: string): string {
+export function injectPiRoot(systemPrompt: string, modelId?: string): string {
   const hostPrompt = withoutRootBlock(systemPrompt);
-  return [hostPrompt, renderPiRootInstructions()].filter(Boolean).join('\n\n');
+  return [hostPrompt, renderPiRootInstructions(undefined, modelId)]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** Replaces a stale root block in place, keeping text other extensions appended. */
+function withRootBlock(append: string, rootBlock: string): string {
+  if (append.includes(rootBlock)) return append;
+  const start = append.indexOf(PI_ROOT_START);
+  const end = append.indexOf(PI_ROOT_END, start + PI_ROOT_START.length);
+  if (start < 0 || end < 0)
+    return [append, rootBlock].filter(Boolean).join('\n\n');
+  return `${append.slice(0, start)}${rootBlock.trimEnd()}${append.slice(end + PI_ROOT_END.length)}`;
+}
+
+function servingModelId(ctx: unknown): string | undefined {
+  const model = (ctx as { model?: { id?: unknown } } | undefined)?.model;
+  return typeof model?.id === 'string' ? model.id : undefined;
 }
 
 function globalPiRoot(options: PiExtensionOptions): string {
@@ -163,7 +180,8 @@ export default function thothAgentsPiExtension(
         [],
     );
   });
-  pi.on('before_agent_start', (event) => {
+  pi.on('before_agent_start', (event, ctx) => {
+    const modelId = servingModelId(ctx);
     if (
       event.systemPromptOptions &&
       typeof event.systemPromptOptions === 'object'
@@ -171,19 +189,17 @@ export default function thothAgentsPiExtension(
       const promptOptions = event.systemPromptOptions as {
         appendSystemPrompt?: string;
       };
-      const rootBlock = renderPiRootInstructions();
-      const append = promptOptions.appendSystemPrompt ?? '';
-      if (!append.includes(rootBlock)) {
-        promptOptions.appendSystemPrompt = [append, rootBlock]
-          .filter(Boolean)
-          .join('\n\n');
-      }
+      promptOptions.appendSystemPrompt = withRootBlock(
+        promptOptions.appendSystemPrompt ?? '',
+        renderPiRootInstructions(undefined, modelId),
+      );
       return;
     }
     // Older Pi versions lack mutable prompt options, so retain forced-prompt injection.
     return {
       systemPrompt: injectPiRoot(
         typeof event.systemPrompt === 'string' ? event.systemPrompt : '',
+        modelId,
       ),
     };
   });

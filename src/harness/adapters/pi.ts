@@ -1,4 +1,5 @@
 import { renderConfiguredRolePrompt } from '../../agents/configured-role-prompt';
+import { modelFamilyOverlayFor } from '../../agents/model-family';
 import {
   PI_PROMPT_CAPABILITIES,
   PI_PROMPT_DIALECT,
@@ -45,7 +46,11 @@ function piRuntimeGuidance(): string {
   ].join('\n');
 }
 
-export function renderPiRootInstructions(config?: PluginConfig): string {
+/** Root block for the serving model; the family overlay follows `modelId`. */
+export function renderPiRootInstructions(
+  config?: PluginConfig,
+  modelId?: string,
+): string {
   return renderPiRootBlock(
     [
       renderConfiguredRolePrompt({
@@ -54,7 +59,10 @@ export function renderPiRootInstructions(config?: PluginConfig): string {
         config,
       }),
       piRuntimeGuidance(),
-    ].join('\n\n'),
+      modelFamilyOverlayFor(modelId),
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
   );
 }
 

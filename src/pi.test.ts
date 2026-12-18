@@ -156,6 +156,63 @@ describe('native Pi extension', () => {
     ).toHaveLength(1);
     expect(systemPromptOptions.appendSystemPrompt).toBe(expectedAppend);
   });
+  test('carries one model-family overlay for the serving model and replaces it on a model switch', async () => {
+    const handlers = new Map<
+      string,
+      (event: Record<string, unknown>, ctx?: unknown) => unknown
+    >();
+    piExtension({ on: (name, handler) => handlers.set(name, handler) });
+    const injectRoot = handlers.get('before_agent_start');
+    const systemPromptOptions = { appendSystemPrompt: 'before\n' };
+    const openai = { model: { provider: 'openai-codex', id: 'gpt-6-luna' } };
+    const claude = {
+      model: { provider: 'claude-bridge', id: 'claude-opus-5-5-high' },
+    };
+
+    await injectRoot?.({ systemPrompt: 'host', systemPromptOptions }, openai);
+    expect(systemPromptOptions.appendSystemPrompt).toContain(
+      '<model-profile family="openai">',
+    );
+    systemPromptOptions.appendSystemPrompt += '\n\nother extension append';
+    await injectRoot?.({ systemPrompt: 'host', systemPromptOptions }, claude);
+    const append = systemPromptOptions.appendSystemPrompt;
+    expect(append.match(/<model-profile /g)).toHaveLength(1);
+    expect(append).toContain('<model-profile family="claude">');
+    expect(append.match(new RegExp(PI_ROOT_START, 'g'))).toHaveLength(1);
+    expect(append.startsWith('before\n')).toBe(true);
+    expect(append.endsWith('other extension append')).toBe(true);
+    expect(append.indexOf('<model-profile')).toBeLessThan(
+      append.indexOf(PI_ROOT_END),
+    );
+
+    await injectRoot?.({ systemPrompt: 'host', systemPromptOptions }, {});
+    expect(systemPromptOptions.appendSystemPrompt).not.toContain(
+      '<model-profile',
+    );
+    expect(systemPromptOptions.appendSystemPrompt).toContain(PI_ROOT_END);
+  });
+  test('legacy forced-prompt path also follows the serving model', async () => {
+    const handlers = new Map<
+      string,
+      (event: unknown, ctx?: unknown) => unknown
+    >();
+    piExtension({ on: (name, handler) => handlers.set(name, handler) });
+    const injectRoot = handlers.get('before_agent_start');
+    const first = (await injectRoot?.(
+      { systemPrompt: 'host prompt' },
+      { model: { provider: 'antigravity', id: 'gemini-3.1-pro' } },
+    )) as { systemPrompt: string };
+    expect(first.systemPrompt).toContain('<model-profile family="gemini">');
+    const second = (await injectRoot?.(
+      { systemPrompt: first.systemPrompt },
+      { model: { provider: 'google', id: 'gemma-4-31b-it' } },
+    )) as { systemPrompt: string };
+    expect(second.systemPrompt).not.toContain('<model-profile');
+    expect(
+      second.systemPrompt.match(new RegExp(PI_ROOT_START, 'g')),
+    ).toHaveLength(1);
+    expect(second.systemPrompt).toContain('host prompt');
+  });
   test('falls back to one returned adaptive-root block when older Pi omits prompt options', async () => {
     const handlers = new Map<string, (event: unknown) => unknown>();
     const api = {

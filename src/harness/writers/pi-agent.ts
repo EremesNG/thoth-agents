@@ -1,3 +1,4 @@
+import type { OverlayFamily } from '../../agents/model-family';
 import { type AgentRoleContract, getAgentRole } from '../core/agent-pack';
 import { type PiSpecialistRole, piSpecialistName } from '../pi-specialists';
 
@@ -12,6 +13,8 @@ export interface PiAgentDefinitionInput {
   model?: string;
   effort?: string;
   skills?: readonly string[];
+  /** Optional per-family overlays; capable pi-subagents append the serving one. */
+  modelFamilyOverlays?: Partial<Record<OverlayFamily, string>>;
 }
 
 const EXPLORER_RESEARCH_TOOLS = [
@@ -57,6 +60,9 @@ export function renderPiAgentDefinition(input: PiAgentDefinitionInput): string {
     ...(input.skills !== undefined
       ? [`skills: ${JSON.stringify(input.skills)}`]
       : []),
+    ...Object.entries(input.modelFamilyOverlays ?? {}).map(
+      ([family, overlay]) => `model_family_${family}: ${yamlScalar(overlay)}`,
+    ),
     `managed-by: ${PI_MANAGED_OWNER}`,
     '---',
     '',

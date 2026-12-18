@@ -2328,6 +2328,28 @@ Keep this exact file.
     expect(readFileSync(target, 'utf8')).toContain('effort: high');
   });
 
+  test('refreshes packaged model-family fields while keeping operator header fields', () => {
+    const options = fixture();
+    writeFileSync(
+      join(options.packageRoot, 'pi', 'agents', 'thoth-worker.md'),
+      '---\nname: thoth-worker\nmanaged-by: thoth-agents\nmodel: "openai-codex/gpt-5.6-sol"\neffort: "medium"\nmodel_family_claude: "<model-profile family=\\"claude\\">\\n- new\\n</model-profile>"\n---\nfresh\n',
+    );
+    const target = join(options.piRoot, 'agents', 'thoth-worker.md');
+    mkdirSync(join(options.piRoot, 'agents'), { recursive: true });
+    writeFileSync(
+      target,
+      '---\nname: thoth-worker\nmanaged-by: thoth-agents\nmodel: custom/model\neffort: high\nmodel_family_claude: "<model-profile family=\\"claude\\">\\n- old\\n</model-profile>"\nmodel_family_openai: "stale"\n---\nstale\n',
+    );
+    expect(syncPiSpecialists(options).success).toBe(true);
+    const refreshed = readFileSync(target, 'utf8');
+    expect(refreshed).toContain('model: custom/model');
+    expect(refreshed).toContain('effort: high');
+    expect(refreshed).toContain('- new');
+    expect(refreshed).not.toContain('- old');
+    expect(refreshed).not.toContain('model_family_openai');
+    expect(refreshed).toMatch(/---\nfresh\n$/);
+  });
+
   test('preserves max and inheritance across edit, sync, and model reread', () => {
     const options = fixture();
     for (const artifact of piAdapter.render({ projectRoot: process.cwd() })

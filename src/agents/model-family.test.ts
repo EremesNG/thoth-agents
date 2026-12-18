@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { detectModelFamily as detectInPiSubagents } from '../../pi-packages/pi-subagents/src/model-family';
 import {
   detectModelFamily,
   modelFamilyOverlayFor,
@@ -14,6 +15,8 @@ const CASES = JSON.parse(
 describe('detectModelFamily', () => {
   test.each(CASES)('$id → $family ($note)', ({ id, family }) => {
     expect(detectModelFamily(id)).toBe(family);
+    // pi-subagents selects child overlays with its own copy of the detector.
+    expect(detectInPiSubagents(id)).toBe(family);
   });
 
   test('treats a missing model as generic', () => {

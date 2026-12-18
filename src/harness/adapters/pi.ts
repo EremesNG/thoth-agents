@@ -1,5 +1,9 @@
 import { renderConfiguredRolePrompt } from '../../agents/configured-role-prompt';
-import { modelFamilyOverlayFor } from '../../agents/model-family';
+import {
+  modelFamilyOverlayFor,
+  OVERLAY_FAMILIES,
+  renderModelFamilyOverlay,
+} from '../../agents/model-family';
 import {
   PI_PROMPT_CAPABILITIES,
   PI_PROMPT_DIALECT,
@@ -87,6 +91,12 @@ function roleArtifacts(config?: PluginConfig): HarnessArtifact[] {
           model,
           effort: override ? undefined : preset.effort,
           skills: config?.agents?.[role.name]?.skills,
+          modelFamilyOverlays: Object.fromEntries(
+            OVERLAY_FAMILIES.map((family) => [
+              family,
+              renderModelFamilyOverlay(family),
+            ]),
+          ),
           description: renderAgentRoutingDescription(role),
           instructions: [
             renderConfiguredRolePrompt({

@@ -40,6 +40,8 @@ Answers to root questions (2026-12-17, change B): depth «Capa corta por familia
 
 - Plan review round 2 REJECT (same task): the three round-1 blockers are repaired, but the capability guard cannot protect shared on-disk definitions from an older pi-subagents process reloading them, and sync reads packaged files (src/cli/pi-resources.ts, src/cli/pi-install.ts) outside the declared writes. Repair: family overlays move to optional frontmatter fields `model_family_openai`, `model_family_claude` and `model_family_gemini` (JSON string scalars); current pi-subagents ignores unknown frontmatter keys (pi-packages/pi-subagents/src/config.ts definition loading keeps only known fields), so legacy readers send the unchanged body (generic behavior) while capable readers append the matching overlay. The capability guard is dropped; sync code joins S-6 writes.
 - Plan review round 3 OKAY (same task): frontmatter fields resolve the mixed-version blocker; no cautions.
+- S-6 Worker (subtask_thoth-worker_1797559134787_677f13d3) implemented pi-subagents selection uncommitted; root review moved the prompt report for definitions without overlays back before the first attempt (unchanged behavior) and kept the overlay report after child-local resolution. Stale prompt/transcript are cleared before a fallback attempt for overlay-carrying definitions. pi-subagents suite 2961 passed, 2 skipped.
+- S-9 live smoke (user confirmed «Sí, las tres familias», 2026-12-17): one `pi -p` session per family in scratch projects under %TEMP%/thoth-smoke, each pinning thoth-explorer through a project profile and calling it once in task mode to read a marker file; a temporary `-e` probe logged `ctx.getSystemPrompt()` at each turn_start and the pi-subagents history DB supplied the child system prompt. antigravity no longer lists gemini-3.1-pro, so antigravity/gemini-4-neon was used. Results: openai-codex/gpt-6-luna root turns 0-1 `[openai]`, child `system_prompt` `[openai]`, reply `ibis-openai`; claude-bridge/claude-sonnet-5-5 root `[claude]`, child `[claude]`, reply `ibis-claude`; antigravity/gemini-4-neon root `[gemini]`, child `[gemini]`, reply `ibis-gemini`. Each prompt held exactly one overlay. Evidence is Pi's system prompt; bridge wire payloads were not captured.
 
 ## Specs
 
@@ -164,7 +166,13 @@ PENDING
 Record concrete PASS evidence for every S-n; a row can cover multiple outcomes,
 for example `- S-1, S-2: PASS | check | evidence`.
 
-- S-1: PENDING | check | evidence
+- S-1, S-2: PASS | src/agents/prompt-audit.test.ts pins spec rules and per-surface baselines | 875b6343; Pi/OpenCode prompts shorter, Claude Code/Codex not longer
+- S-3, S-4: PASS | src/agents/model-family.test.ts runs model-family-cases.json against both detectors; audit test rejects shared sentences in overlays | acb58171, da5d50b4, 60a3f7be
+- S-5: PASS | src/pi.test.ts model switch, no model and legacy forced-prompt cases | d4cd916b
+- S-6: PASS | pi-subagents suite 2961 passed; src/harness/writers/pi-agent.test.ts capable/legacy reader; src/cli/pi-resources.test.ts field refresh | b8481998, 60a3f7be
+- S-7: PASS | src/opencode/cache-stability.test.ts family part and stable prefixes; src/index.test.ts no default temperature | 3a9eef0c
+- S-8: PASS | integration:sync clean, check:ci, typecheck, build, verify:pi-package (3 specialists), pnpm test 4013/4013, test:pi-extensions 20/20 | d2c026d5
+- S-9: PASS | live Pi smoke per family, Log entry | root and child each held exactly one matching overlay; all three returned the marker
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:1727d29e88f385800f518e43ff89cd17e9789848aa7633bf96b7993af07841e0
 - Source: .thoth/specs/pi-ecosystem/spec.md | sha256:321ebfb1128a8a549d7d48b4b1201fce6fc6b73ae4eeb92fed5422162e9c51e2
 

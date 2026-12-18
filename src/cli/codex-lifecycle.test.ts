@@ -789,3 +789,65 @@ it('does not remove a newer operator-approved hash merely because its hook slot 
   expect(uninstallCodex(f.context).success).toBe(true);
   expect(readFileSync(f.config, 'utf8')).toContain(hash);
 });
+
+function writeThothAgent(dir: string, name: string, extra = ''): string {
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${name}.toml`);
+  writeFileSync(
+    path,
+    `name = "${name}"\ndescription = "d"\ndeveloper_instructions = "i"\n${extra}`,
+  );
+  return path;
+}
+
+it('reports user-created thoth-* custom agents per scope without writing', () => {
+  const f = fixture();
+  const project = join(f.home, 'project');
+  const global = writeThothAgent(
+    join(f.context.codexHome, 'agents'),
+    'thoth-oracle',
+    'model = "gpt-x-astra"\nmodel_reasoning_effort = "high"\n',
+  );
+  const local = writeThothAgent(
+    join(project, '.codex', 'agents'),
+    'thoth-worker',
+    'model = "gpt-x-sol"\n',
+  );
+  const before = [global, local].map((path) => readFileSync(path, 'utf8'));
+  const text = doctorCodex({ ...f.context, cwd: project }).messages.join('\n');
+  expect(text).toContain(
+    'Custom agent global thoth-oracle: model=gpt-x-astra, effort=high',
+  );
+  expect(text).toContain(
+    'Custom agent project thoth-worker: model=gpt-x-sol, effort=inherited',
+  );
+  expect(text).not.toContain('$thoth-codex-agents');
+  expect([global, local].map((path) => readFileSync(path, 'utf8'))).toEqual(
+    before,
+  );
+});
+
+it('suggests the skill when no thoth-* custom agents exist, without failing', () => {
+  const f = fixture();
+  const result = doctorCodex(f.context);
+  expect(result.messages.join('\n')).toContain(
+    'Thoth custom agents: none (optional); run $thoth-codex-agents in Codex to choose role models',
+  );
+  expect(
+    result.messages.find((message) =>
+      message.startsWith('Thoth custom agents'),
+    ),
+  ).not.toContain('Fix:');
+});
+
+it('uninstall never touches user-created thoth-* custom agents', () => {
+  const f = fixture();
+  const path = writeThothAgent(
+    join(f.context.codexHome, 'agents'),
+    'thoth-worker',
+    'model = "gpt-x-sol"\n',
+  );
+  const before = readFileSync(path, 'utf8');
+  expect(uninstallCodex(f.context, false).success).toBe(true);
+  expect(readFileSync(path, 'utf8')).toBe(before);
+});

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { parseCodexToml, readCodexThreadsValue } from './codex-config-io';
+import { inspectThothCodexAgents } from './codex-custom-agents';
 import { codexHookSource } from './codex-hook-trust';
 import {
   assertCodexOwnership,
@@ -294,6 +295,23 @@ export function doctorCodex(
       node,
       'Install Node.js >=22.19 and restart Codex with Node on PATH.',
     );
+
+    // Optional, user-owned: report only; never a failure or a write.
+    const agents = inspectThothCodexAgents({
+      projectRoot: context.cwd,
+      homeDir: context.homeDir,
+      codexHome: context.codexHome,
+    });
+    if (!agents.length)
+      messages.push(
+        'Thoth custom agents: none (optional); run $thoth-codex-agents in Codex to choose role models',
+      );
+    for (const agent of agents)
+      messages.push(
+        agent.error
+          ? `Custom agent ${agent.scope} ${agent.name}: unreadable (${agent.error}); review ${agent.path}`
+          : `Custom agent ${agent.scope} ${agent.name}: model=${agent.model ?? 'inherited'}, effort=${agent.effort ?? 'inherited'}`,
+      );
 
     for (const message of plan.conflicts)
       finding(message, false, `Back up and review manually; ${fix}.`);

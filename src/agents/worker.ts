@@ -28,7 +28,6 @@ export function createWorkerAgent(
       'Handles bounded discovery, research, design, implementation, tests and visual QA.',
     config: {
       model,
-      temperature: 0.1,
       prompt,
       color: 'secondary',
       // steps: 80,

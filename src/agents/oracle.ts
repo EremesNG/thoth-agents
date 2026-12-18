@@ -28,7 +28,6 @@ export function createOracleAgent(
       'Read-only strategic advisor for debugging, architecture, focused plan review, and independent verification.',
     config: {
       model,
-      temperature: 0.1,
       prompt,
       color: 'warning',
     },

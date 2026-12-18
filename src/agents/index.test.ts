@@ -101,6 +101,11 @@ describe('OpenCode v0.3 defaults', () => {
     expect(rendered).not.toHaveProperty('variant');
   });
 
+  test('generated agents set no default sampling temperature', () => {
+    for (const agent of Object.values(getAgentConfigs()))
+      expect(agent).not.toHaveProperty('temperature');
+  });
+
   test('keeps shipped effort when overrides do not change the model', () => {
     expect(
       getAgentConfigs({

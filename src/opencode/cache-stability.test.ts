@@ -331,6 +331,46 @@ describe('real v2 setup cache-stability guard', () => {
     ).toBe(cachedBytes);
   });
 
+  it('appends one deterministic model-family part for Thoth agents only', async () => {
+    const h = await host();
+    const request = (agent: string, id: string) => ({
+      sessionID: 'ses_family',
+      agent,
+      model: { providerID: 'p', id },
+      ...prefix(),
+    });
+    const claude = request('worker', 'claude-sonnet-5-5');
+    await h.call('session.context', claude);
+    expect(claude.system).toHaveLength(2);
+    expect(claude.system[0]).toEqual({ text: 'Host system prefix' });
+    expect(claude.system[1]).toMatchObject({ type: 'text' });
+    expect(claude.system[1].text).toMatch(/^<model-profile family="claude">/);
+    expect(claude.messages).toEqual(prefix().messages);
+    expect(claude.tools).toEqual(prefix().tools);
+    const bytes = JSON.stringify(claude);
+
+    // Same model: byte-identical request; repeated hook runs do not duplicate.
+    const again = request('worker', 'claude-sonnet-5-5');
+    await h.call('session.context', again);
+    expect(JSON.stringify(again)).toBe(bytes);
+    await h.call('session.context', again);
+    expect(again.system).toHaveLength(2);
+
+    // A fallback retry on another family swaps the part.
+    const fallback = request('orchestrator', 'gemini-3.1-pro');
+    await h.call('session.context', fallback);
+    expect(fallback.system).toHaveLength(2);
+    expect(fallback.system[1].text).toMatch(/family="gemini"/);
+
+    for (const untouched of [
+      request('build', 'claude-sonnet-5-5'),
+      request('oracle', 'gemma-4-31b-it'),
+    ]) {
+      await h.call('session.context', untouched);
+      expect(untouched.system).toEqual(prefix().system);
+    }
+  });
+
   it('keeps retry and permission decisions out of the cached prefix', async () => {
     const h = await host();
     const retry = {

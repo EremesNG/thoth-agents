@@ -3,6 +3,7 @@ import { ForegroundFallbackManager } from '../hooks/foreground-fallback';
 import { createOracleGateVerdictHook } from '../hooks/oracle-gate-verdict';
 import { log } from '../utils/logger';
 import type { OpenCodeDependencies } from './context';
+import { createModelFamilyHook } from './model-family-hook';
 import { SessionState } from './session-state';
 
 export async function registerSessionHooks(
@@ -42,13 +43,16 @@ export async function registerSessionHooks(
       ],
     });
   });
-  await ctx.session.hook(
-    'context',
-    createOracleGateVerdictHook({
-      directory: deps.directory,
-      storage: ctx.storage,
-    }),
-  );
+  // One context registration: frozen Oracle verdicts, then the family part.
+  const verdicts = createOracleGateVerdictHook({
+    directory: deps.directory,
+    storage: ctx.storage,
+  });
+  const modelFamily = createModelFamilyHook(names);
+  await ctx.session.hook('context', async (input) => {
+    await verdicts(input);
+    modelFamily(input);
+  });
 
   // The v2 promise adapter owns/auto-closes these iterators on plugin unload.
   // No detached timers, watchers, or process-level listeners are installed.

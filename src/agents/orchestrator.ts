@@ -35,7 +35,6 @@ export function createOrchestratorAgent(
     description:
       'Root owns intent, decisions, acceptance and synthesis; works directly by default and delegates when worthwhile.',
     config: {
-      temperature: 0.1,
       prompt,
       color: 'primary',
       // steps: 100,

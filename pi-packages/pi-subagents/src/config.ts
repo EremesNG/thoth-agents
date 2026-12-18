@@ -7,6 +7,10 @@ import {
   parseFrontmatter as parseYamlFrontmatter,
 } from '@earendil-works/pi-coding-agent';
 import { writeSubagentsDebugLog } from './debug.js';
+import {
+  type ModelFamilyInstructions,
+  OVERLAY_FAMILIES,
+} from './model-family.js';
 import type {
   ModelRef,
   SubagentDefinition,
@@ -659,6 +663,11 @@ export function loadSubagentsFromDir(
         onBlocked?.({ name, filePath, issues: [DISALLOWED_TOOLS_ISSUE] });
         return [];
       }
+      const modelFamilyInstructions: ModelFamilyInstructions = {};
+      for (const family of OVERLAY_FAMILIES) {
+        const text = data[`model_family_${family}`];
+        if (typeof text === 'string') modelFamilyInstructions[family] = text;
+      }
       const description = String(data.description || `${name} subagent`).trim();
       const tools = sanitizeTools(
         Array.isArray(data.tools) ? data.tools.map(String) : [],
@@ -669,6 +678,9 @@ export function loadSubagentsFromDir(
           description,
           filePath,
           instructions: body.trim(),
+          ...(Object.keys(modelFamilyInstructions).length
+            ? { modelFamilyInstructions }
+            : {}),
           model: parseModel(data.model),
           fallback_models: parseModelList(data.fallback_models),
           effort: parseEffort(

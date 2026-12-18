@@ -1884,6 +1884,9 @@ export class SubagentManager {
       dropped_tools: undefined,
       notify_orchestrator_available: undefined,
       transcript: undefined,
+      ...(definition.modelFamilyInstructions
+        ? { system_prompt: undefined }
+        : {}),
       model: modelRefLabel(effectiveProfile.model.value),
       effort: effectiveProfile.effort.value,
       model_source: effectiveProfile.model.source,
@@ -2287,6 +2290,12 @@ export class SubagentManager {
             fallbackAttempts.push(transition.failedAttemptRecord);
             task.fallback_attempts = [...fallbackAttempts];
             task.attempt = transition.nextAttempt;
+            // The next host may only learn its serving model after startup.
+            // Do not advertise the failed model's prompt in the meantime.
+            if (definition.modelFamilyInstructions) {
+              delete task.system_prompt;
+              delete task.transcript;
+            }
             task.cleanup_diagnostics = startupDiagnostics;
             retention.attempt = transition.nextAttempt;
             const liveState = this.liveStates.get(id);

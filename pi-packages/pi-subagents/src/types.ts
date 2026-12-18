@@ -1,5 +1,6 @@
 import type { Usage } from '@earendil-works/pi-ai';
 import type { SubagentInteractionRequest } from './interaction-channel.js';
+import type { ModelFamilyInstructions } from './model-family.js';
 
 export type SubagentMode = 'task' | 'background';
 export type SubagentStatus =
@@ -82,6 +83,7 @@ export type SubagentDefinition = {
   description: string;
   filePath: string;
   instructions: string;
+  modelFamilyInstructions?: ModelFamilyInstructions;
   model?: ModelRef;
   fallback_models?: ModelRef[];
   effort?: ThinkingEffort;

@@ -25,9 +25,11 @@ afterEach(() => {
 });
 
 it.each([
-  'inline',
-  'process',
-] as const)('reopens the persisted session after a mid-turn provider failure (%s)', async (isolation) => {
+  { isolation: 'inline', resources: 'lean' },
+  { isolation: 'process', resources: 'lean' },
+  { isolation: 'inline', resources: 'full' },
+] as const)('switches prompts on mid-turn fallback ($isolation, $resources)', async (options) => {
+  const { isolation, resources } = options;
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-subagents-fallback-'));
   const agentDir = path.join(root, 'agent');
   const cwd = path.join(root, 'workspace');
@@ -40,9 +42,11 @@ it.each([
       '---',
       'name: worker',
       'description: fallback worker',
-      'model: fallback-fixture/one',
+      'model: fallback-fixture/gpt-5',
       'fallback_models:',
-      '  - fallback-fixture/two',
+      '  - fallback-fixture/claude-sonnet',
+      'model_family_openai: OpenAI only',
+      'model_family_claude: Claude only',
       'tools:',
       '  - read',
       '---',
@@ -53,6 +57,7 @@ it.each([
     path.join(cwd, '.pi', 'subagents.json'),
     JSON.stringify({
       isolation,
+      session_resources: resources,
       enable_ask_orchestrator: false,
       enable_notify_orchestrator: false,
       stall_timeout_ms: 20_000,
@@ -100,6 +105,11 @@ it.each([
   const history = new SubagentHistoryStore();
   const manager = new SubagentManager(undefined, history);
   try {
+    const prompts: {
+      attempt?: number;
+      system?: string;
+      transcript?: string;
+    }[] = [];
     const snapshots: SubagentThreadSnapshot[] = [];
     const run = await manager.run(
       { agent: 'worker', task: 'Summarize notes.txt', mode: 'task' },
@@ -111,6 +121,12 @@ it.each([
       },
       undefined,
       ([task]) => {
+        if (task?.system_prompt)
+          prompts.push({
+            attempt: task.attempt,
+            system: task.system_prompt,
+            transcript: task.transcript,
+          });
         if (task?.thread_snapshot?.source === 'events')
           snapshots.push(task.thread_snapshot);
       },
@@ -120,7 +136,7 @@ it.each([
     expect(task.status).toBe('completed');
     expect(task.result).toBe('finished on two');
     expect(task).toMatchObject({
-      model: 'fallback-fixture/two',
+      model: 'fallback-fixture/claude-sonnet',
       model_source: 'fallback',
       fallback_used: true,
       attempt: 2,
@@ -128,7 +144,7 @@ it.each([
     expect(task.fallback_attempts).toEqual([
       expect.objectContaining({
         attempt: 1,
-        model: 'fallback-fixture/one',
+        model: 'fallback-fixture/gpt-5',
         category: 'provider_api_error',
       }),
     ]);
@@ -136,8 +152,8 @@ it.each([
     // One history row per model attempt, both on the same session file.
     const attempts = history.listTaskAttempts(cwd, task.id);
     expect(attempts.map((a) => [a.attempt, a.model, a.status])).toEqual([
-      [1, 'fallback-fixture/one', 'failed'],
-      [2, 'fallback-fixture/two', 'completed'],
+      [1, 'fallback-fixture/gpt-5', 'failed'],
+      [2, 'fallback-fixture/claude-sonnet', 'completed'],
     ]);
     expect(attempts[0].error_metadata?.category).toBe('provider_api_error');
     const sessionPath = attempts[1].nested_session_path;
@@ -160,8 +176,8 @@ it.each([
 
     // The persisted session holds turns from both models.
     const sessionText = fs.readFileSync(sessionPath!, 'utf8');
-    expect(sessionText).toContain('"model":"one"');
-    expect(sessionText).toContain('"model":"two"');
+    expect(sessionText).toContain('"model":"gpt-5"');
+    expect(sessionText).toContain('"model":"claude-sonnet"');
     expect(sessionText).toContain('NOTES-CONTENT-123');
 
     // The fallback model saw the earlier tool activity and the short
@@ -172,14 +188,32 @@ it.each([
       .split('\n')
       .map((line) => JSON.parse(line));
     expect(traces.map((t) => t.event)).toEqual([
-      'stream:one',
-      'stream:one',
-      'stream:two',
+      'stream:gpt-5',
+      'stream:gpt-5',
+      'stream:claude-sonnet',
     ]);
-    const contextForTwo = JSON.stringify(traces[2].payload);
+    if (isolation === 'process')
+      expect(traces.every((t) => t.pid !== process.pid)).toBe(true);
+    for (const [index, family] of ['OpenAI', 'Claude'].entries()) {
+      const sent = traces[index * 2].payload.systemPrompt;
+      expect(sent.split(`${family} only`)).toHaveLength(2);
+      if (resources === 'lean')
+        expect(sent).toContain(`You are a worker.\n\n${family} only`);
+      else expect(sent).not.toContain('You are a worker.');
+      expect(sent).not.toContain(index ? 'OpenAI only' : 'Claude only');
+      const updates = prompts.filter((p) => p.attempt === index + 1);
+      expect(updates.length).toBeGreaterThan(0);
+      expect(updates.every((p) => p.system === sent)).toBe(true);
+      expect(
+        updates.some((p) =>
+          p.transcript?.includes(`# system prompt\n\n${sent}`),
+        ),
+      ).toBe(true);
+    }
+    const contextForTwo = JSON.stringify(traces[2].payload.messages);
     expect(contextForTwo).toContain('NOTES-CONTENT-123');
     expect(contextForTwo).toContain('call_notes');
-    expect(contextForTwo).toContain('fallback-fixture/two');
+    expect(contextForTwo).toContain('fallback-fixture/claude-sonnet');
     expect(contextForTwo.split('Summarize notes.txt')).toHaveLength(2);
   } finally {
     await manager.close();

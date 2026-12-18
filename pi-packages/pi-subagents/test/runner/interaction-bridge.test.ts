@@ -789,6 +789,73 @@ describe('subagent runner interaction-required bridge', () => {
     );
   });
 
+  it.each([
+    'virtual',
+    'unresolved',
+  ] as const)('does not infer a family from %s child model references', async (kind) => {
+    vi.resetModules();
+    const ref = { provider: 'test', id: 'gpt-5' };
+    const session = {
+      model: kind === 'virtual' ? { ...ref, api: 'pi-virtual' } : undefined,
+      getAllTools: () => [{ name: 'read' }],
+      subscribe: () => () => {},
+      prompt: vi.fn(async () => undefined),
+      messages: [{ role: 'assistant', content: 'done' }],
+      dispose: async () => undefined,
+    };
+    vi.doMock('@earendil-works/pi-coding-agent', () => ({
+      ...emptyFullResourceSdk,
+      SessionManager: { inMemory: () => ({}) },
+      createAgentSession: () => ({ session }),
+    }));
+    const { runSdkSubagent } = await import('../../src/runner/sdk-runner.js');
+    const activities: string[] = [];
+    const run = runSdkSubagent(
+      {
+        definition: {
+          name: 'worker',
+          description: 'worker',
+          filePath: '/tmp/worker.md',
+          instructions: 'Body',
+          modelFamilyInstructions: { openai: 'Not applicable' },
+          tools: ['read'],
+          model: ref,
+        },
+        task: 'work',
+        cwd: '/workspace',
+        ctx: {
+          modelRuntime: {
+            getModel: () => session.model,
+            refresh: async () => {},
+          },
+        },
+        config: {
+          timeout_ms: 10000,
+          stall_timeout_ms: 10000,
+          max_concurrency: 1,
+          default_tools: ['read'],
+        },
+        signal: new AbortController().signal,
+        onActivity: (activity) => {
+          if (activity.system_prompt) activities.push(activity.system_prompt);
+        },
+      },
+      {},
+    );
+    if (kind === 'unresolved') {
+      await expect(run).rejects.toMatchObject({
+        error_metadata: {
+          category: 'provider_api_error',
+          source: { model: 'test/gpt-5' },
+        },
+      });
+      expect(session.prompt).not.toHaveBeenCalled();
+    } else {
+      expect((await run).system_prompt).toBe('Body');
+    }
+    expect(activities.join('')).not.toContain('Not applicable');
+  });
+
   it('reports unresolved profile models with the subagent name and selected model', async () => {
     vi.resetModules();
     vi.doMock('@earendil-works/pi-coding-agent', () => ({

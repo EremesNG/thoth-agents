@@ -285,6 +285,36 @@ it('uses subagents.json default_fallback_models when nothing else configures a c
   expect(run.results![0].status).toBe('completed');
 });
 
+it('does not reuse a previous family prompt if continuation model resolution fails', async () => {
+  writeAgent('model_family_claude: Claude only');
+  writeConfig();
+  const { manager } = createManager(async (input) => {
+    if (input.continuation) throw failure('provider_api_error');
+    return {
+      result: 'done',
+      nested_session_path: sessionFile,
+      system_prompt: 'Previous prompt',
+      model: modelOf(input),
+      fallback_used: false,
+    };
+  });
+  const run = await manager.run(
+    { agent: 'worker', task: 'work', mode: 'task' },
+    { cwd: tmp },
+  );
+  const resumed = await manager.continueTask(
+    {
+      task_id: run.task_ids[0],
+      prompt: 'continue',
+      model: 'missing/claude',
+      mode: 'task',
+    },
+    { cwd: tmp },
+  );
+  expect(resumed.results?.[0].status).toBe('failed');
+  expect(resumed.results?.[0].system_prompt).toBeUndefined();
+});
+
 it('disables the chain for an explicit subagent_continue model override but keeps it otherwise', async () => {
   writeAgent();
   writeConfig();

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import {
   type AssistantMessage,
   createAssistantMessageEventStream,
+  getCurrentSystemPrompt,
 } from '@earendil-works/pi-ai';
 import type {
   ExtensionAPI,
@@ -9,13 +10,17 @@ import type {
 } from '@earendil-works/pi-coding-agent';
 
 /**
- * Faux provider for model fallback regression tests. Model `one` calls the
+ * Faux provider for model fallback regression tests. Model `gpt-5` calls the
  * `read` tool on its first turn, then fails the provider request on the next
- * turn. Model `two` records the full context it receives and finishes.
+ * turn. Model `claude-sonnet` records the full context it receives and finishes.
  */
 function record(event: string, payload?: unknown): void {
   const file = process.env.PI_SUBAGENTS_FALLBACK_TRACE;
-  if (file) fs.appendFileSync(file, `${JSON.stringify({ event, payload })}\n`);
+  if (file)
+    fs.appendFileSync(
+      file,
+      `${JSON.stringify({ event, payload, pid: process.pid })}\n`,
+    );
 }
 
 function fallbackProvider(): ProviderConfig {
@@ -32,7 +37,7 @@ function fallbackProvider(): ProviderConfig {
     api: 'openai-completions',
     apiKey: 'not-used',
     baseUrl: 'https://fixture.invalid',
-    models: [model('one'), model('two')],
+    models: [model('gpt-5'), model('claude-sonnet')],
     streamSimple(m, context) {
       const stream = createAssistantMessageEventStream();
       const message: AssistantMessage = {
@@ -52,11 +57,14 @@ function fallbackProvider(): ProviderConfig {
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
       };
-      record(`stream:${m.id}`, context.messages);
+      record(`stream:${m.id}`, {
+        messages: context.messages,
+        systemPrompt: getCurrentSystemPrompt(context.messages),
+      });
       const sawToolResult = context.messages.some(
         (entry: any) => entry.role === 'toolResult',
       );
-      if (m.id === 'one' && !sawToolResult) {
+      if (m.id === 'gpt-5' && !sawToolResult) {
         message.stopReason = 'toolUse';
         message.content = [
           {
@@ -67,7 +75,7 @@ function fallbackProvider(): ProviderConfig {
           },
         ];
         stream.push({ type: 'done', reason: 'toolUse', message });
-      } else if (m.id === 'one') {
+      } else if (m.id === 'gpt-5') {
         message.stopReason = 'error';
         message.errorMessage = 'Fixture model rejected the request';
         stream.push({ type: 'error', reason: 'error', error: message });

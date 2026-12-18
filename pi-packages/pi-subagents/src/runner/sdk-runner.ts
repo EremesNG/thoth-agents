@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
+  AgentSession,
   EventBus,
   LoadExtensionsResult,
   SessionManager as PiSessionManager,
@@ -14,6 +15,10 @@ import {
 } from '../config.js';
 import { SubagentStructuredError } from '../error-metadata.js';
 import { resolveSubagentsHistoryHome } from '../history.js';
+import {
+  appendModelFamilyInstructions,
+  modelFamilyOverlayFor,
+} from '../model-family.js';
 import { resolveEffectiveSubagentProfile } from '../profile-resolver.js';
 import { budgetPrompt } from '../time-budget.js';
 import {
@@ -556,6 +561,34 @@ function selectedBuiltinExtensionFactories(
   ];
 }
 
+function applyModelFamilyInstructions(
+  session: AgentSession,
+  body: string,
+  overlays: NonNullable<SubagentDefinition['modelFamilyInstructions']>,
+  lean: boolean,
+) {
+  const { model, resourceLoader } = session;
+  if (!model || model.api === 'pi-virtual') return;
+  if (lean) {
+    const instructions = appendModelFamilyInstructions(
+      body,
+      overlays,
+      model.id,
+    );
+    if (instructions === body) return;
+    resourceLoader.getSystemPrompt = () => instructions;
+  } else {
+    // Full sessions retain Pi's own prompt and resource addenda.
+    const overlay = modelFamilyOverlayFor(overlays, model.id);
+    if (overlay === undefined) return;
+    const append = resourceLoader.getAppendSystemPrompt();
+    resourceLoader.getAppendSystemPrompt = () => [...append, overlay];
+  }
+  // Pi caches the prompt before session_start. Rebuild it through the public
+  // tool API without reloading extensions or changing the loadout.
+  session.setActiveToolsByName(session.getActiveToolNames());
+}
+
 // The opt-in standalone host shares this construction path, but owns no history.
 export async function createSession(
   model: any,
@@ -578,6 +611,7 @@ export async function createSession(
   mcpSelection?: { tools: string[]; exclusions: string[] },
   standalone?: { extensionPaths: string[]; customTools: ToolDefinition[] },
   deferredModel?: { ref: ModelRef; virtual?: boolean },
+  overlays?: SubagentDefinition['modelFamilyInstructions'],
 ) {
   const piSdk = await loadPiSdkModule();
   const { createAgentSession, SessionManager } = piSdk;
@@ -884,6 +918,13 @@ export async function createSession(
       await created.session.setModel(selected);
       if (effort) created.session.setThinkingLevel(effort);
     }
+    if (overlays)
+      applyModelFamilyInstructions(
+        created.session,
+        systemPrompt,
+        overlays,
+        config.session_resources === 'lean',
+      );
   } catch (error) {
     await teardownSubagentSession(created.session);
     throw error;
@@ -1069,19 +1110,23 @@ export async function runSdkSubagent(
   const mcpSelection = mcpTools.some(isMcpSelector)
     ? { tools: mcpTools, exclusions }
     : undefined;
-  const systemPrompt = definition.instructions;
+  const { instructions, modelFamilyInstructions } = definition;
   const basePrompt =
     continuation?.prompt ?? buildPrompt(definition, task, context, tools);
-  onActivity?.({
-    persist: true,
-    message: continuation
-      ? 'continuation prompt prepared'
-      : 'orchestrator prompt prepared',
-    prompt: basePrompt,
-    system_prompt: systemPrompt,
-    transcript: `# system prompt\n\n${systemPrompt}\n\n# ${continuation ? 'continuation prompt' : 'delegated prompt'}\n\n${basePrompt}\n`,
-    effort,
-  });
+  function reportPrompt(systemPrompt: string) {
+    onActivity?.({
+      persist: true,
+      message: continuation
+        ? 'continuation prompt prepared'
+        : 'orchestrator prompt prepared',
+      prompt: basePrompt,
+      system_prompt: systemPrompt,
+      transcript: `# system prompt\n\n${systemPrompt}\n\n# ${continuation ? 'continuation prompt' : 'delegated prompt'}\n\n${basePrompt}\n`,
+      effort,
+    });
+  }
+  // Without family overlays the prompt is known before any attempt starts.
+  if (!modelFamilyInstructions) reportPrompt(instructions);
 
   async function attempt(model: any) {
     onActivity?.({
@@ -1089,7 +1134,7 @@ export async function runSdkSubagent(
       notify_orchestrator_available: false,
       message: `starting ${definition.name} with model ${modelLabel(model) ?? modelRefLabel(deferredModel?.ref) ?? 'unknown'}${effort ? ` effort ${effort}` : ''}`,
       prompt: basePrompt,
-      system_prompt: systemPrompt,
+      ...(!modelFamilyInstructions ? { system_prompt: instructions } : {}),
       effort,
     });
     const {
@@ -1104,7 +1149,7 @@ export async function runSdkSubagent(
       effort,
       config,
       ctx,
-      systemPrompt,
+      instructions,
       nested_session_path,
       onActivity,
       orchestratorChannel,
@@ -1112,6 +1157,7 @@ export async function runSdkSubagent(
       mcpSelection,
       undefined,
       deferredModel,
+      modelFamilyInstructions,
     );
     const abortBridge = createSessionAbortBridge(session, signal);
     let unregisterInteractionSession = () => {};
@@ -1139,7 +1185,8 @@ export async function runSdkSubagent(
       const effectiveSystemPrompt =
         typeof session.systemPrompt === 'string'
           ? session.systemPrompt
-          : systemPrompt;
+          : instructions;
+      if (modelFamilyInstructions) reportPrompt(effectiveSystemPrompt);
       // Read at the point of use, after child session startup. Inline uses a
       // live getter; process hosts refresh their initial snapshot over IPC.
       const refreshed =

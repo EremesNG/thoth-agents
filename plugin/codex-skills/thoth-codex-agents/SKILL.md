@@ -44,7 +44,8 @@ update it, and let the user rename or remove it.
 For each matching file, show the role's current model and effort and ask which
 roles to change; change only the roles the user changes. For each role to
 change, ask the user to keep or change the model and the effort separately.
-Set up missing roles fully; if no file exists, set up all three.
+If no role file exists, set up all three. Otherwise, offer each absent role as an optional addition and create it only if the user selects it.
+A skipped mismatched file is not absent: never create or replace it.
 
 ## 3. Choose model families and efforts
 

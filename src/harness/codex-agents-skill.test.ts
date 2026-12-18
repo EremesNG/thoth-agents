@@ -130,6 +130,15 @@ describe('thoth-codex-agents skill', () => {
     expect(body).toMatch(/never upgrade a kept model/i);
   });
 
+  test('S-5: creates a missing role on re-invocation only when selected (final FAIL round 2)', () => {
+    expect(body).not.toMatch(/set up missing roles fully/i);
+    expect(body).toMatch(/if no role file exists, set up all three/i);
+    expect(body).toMatch(
+      /otherwise, offer each absent role as an optional addition and create it only if the user selects it/i,
+    );
+    expect(body).toMatch(/a skipped mismatched file is not absent/i);
+  });
+
   test('S-4: leaves files whose name does not match the filename untouched (final FAIL R-1)', () => {
     expect(body).toMatch(
       /`name` is missing or differs from the filename stem[^.]*leave that file untouched/i,

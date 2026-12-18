@@ -32,15 +32,15 @@
       "sha256": "sha256:d2176003582710f00bfd009a0619cfd906ed83d2068840565248e2b784d088ae"
     },
     {
+      "field": "skills",
+      "path": ".codex-plugin/codex-skills/",
+      "reference": "./codex-skills/"
+    },
+    {
       "field": "mcpServers",
       "path": ".codex-plugin/codex.mcp.json",
       "reference": "./codex.mcp.json",
       "sha256": "sha256:dc8257883af56113f909c858874dfdbbd498f25972fe4f995dda36c67bfe7280"
-    },
-    {
-      "field": "skills",
-      "path": ".codex-plugin/skills/",
-      "reference": "./skills/"
     }
   ]
 }

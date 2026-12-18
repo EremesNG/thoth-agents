@@ -244,9 +244,11 @@ describe('Codex adapter v0.3', () => {
       String(artifact(result.artifacts, '.codex-plugin/plugin.json')?.content),
     ) as Record<string, unknown>;
 
-    expect(manifest.skills).toBe('./skills/');
+    expect(manifest.skills).toBe('./codex-skills/');
     expect(
-      result.artifacts.some((entry) => entry.path === '.codex-plugin/skills/'),
+      result.artifacts.some(
+        (entry) => entry.path === '.codex-plugin/codex-skills/',
+      ),
     ).toBe(false);
   });
 });

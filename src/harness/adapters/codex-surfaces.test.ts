@@ -72,8 +72,8 @@ describe('Codex surface validation', () => {
       {
         id: 'plugin-skills-directory',
         status: 'validated',
-        path: '.codex-plugin/skills/{skill}/SKILL.md',
-        fields: ['skills', './skills/'],
+        path: '.codex-plugin/codex-skills/{skill}/SKILL.md',
+        fields: ['skills', './codex-skills/'],
       },
       {
         id: 'plugin-hooks-json',
@@ -111,7 +111,7 @@ describe('Codex surface validation', () => {
         id: 'plugin-skills-directory',
         target: 'skill-directory',
         artifactKind: 'skill',
-        path: '.codex-plugin/skills/{skill}/SKILL.md',
+        path: '.codex-plugin/codex-skills/{skill}/SKILL.md',
       },
       {
         id: 'plugin-hooks-json',

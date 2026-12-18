@@ -1,0 +1,44 @@
+# Plan
+
+For substantial work, root translates settled intent into a compact technical
+approach in `.thoth/changes/<id>.md`. Root alone creates, edits, validates and
+corrects the record; specialists provide context, not record authorship. Capture
+interfaces, mutable surfaces, decisions, dependencies, focused verification
+seams, and declared durable deltas checked against the canonical baselines.
+Name high risks as `- R-n: description (S-n)` citing accepted outcomes, or use
+`- None.` if there are none.
+
+Use one checkbox row `- [ ] S-n: ...` per independently acceptable task in Plan.
+Cover every accepted outcome; repeat an S number when separate units contribute.
+Indent only relevant details. For a delegated work unit, specify exact known
+entrypoints; `SKILLS` (names and absolute `SKILL.md` paths or `none`); accepted
+inputs and dependencies; output; owner, owned writes and interface boundaries;
+focused checks with PASS evidence; and return milestone and stop condition. Use
+`none` for read-only writes. Split separately acceptable outcomes, not files;
+keep tiny cohesive work together. Root accepts producer
+outputs before consumers start. Avoid duplicate discovery and auxiliary artifacts.
+
+## Ready checkpoint
+
+Audit the one record for measurable acceptance, consistency, and risk coverage.
+Root repairs gaps and reruns affected checks; unresolved material gaps block
+implementation. Run `node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --through plan --json`
+on the complete plan including task rows. For skills-only work prepare the record
+and add its matching `--review-mode` per [workflow mode](../../SKILL.md#workflow-mode).
+Passing is necessary, not sufficient: review the approach and scope before
+ready. Material changes reopen understanding and classification.
+
+At substantial `ready`, show a concise plan summary (goal, acceptance, units,
+risks, record path). In skills-only work follow the
+[plan advice and direct authorization procedure](../../../plan-reviewer/SKILL.md#skills-only-plan-advice).
+In the full plugin, unless the request or goal already authorizes implementation,
+ask one ready question: `Implement` / `Review plan, then implement if OKAY` /
+`Stop`. Recommend review when named high risks exist, otherwise Implement.
+Explicitly choosing review is conditional consent: a validated `OKAY` proceeds
+without another question. With an unanswered ready question, root may run a
+read-only review, but its `OKAY` leaves implementation authorization pending.
+Cancellation, denial, and `Stop` prevail, including after authorization.
+Use `plan-reviewer` for the optional read-only gate inside plan. Repair `REJECT`
+under bounded gate retries. Record `Plan review: OKAY` or
+`Plan review: NOT_REQUESTED`, and `Implementation: AUTHORIZED` only once authorized.
+See the [autonomy rule](../../SKILL.md#ownership-and-decisions) for unanswered choices.

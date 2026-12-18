@@ -230,11 +230,11 @@ export const CODEX_SURFACES = [
     target: 'skill-directory',
     status: 'validated',
     artifactKind: 'skill',
-    path: '.codex-plugin/skills/{skill}/SKILL.md',
-    fields: ['skills', './skills/'],
+    path: '.codex-plugin/codex-skills/{skill}/SKILL.md',
+    fields: ['skills', './codex-skills/'],
     diagnosticCode: 'codex.surface.plugin_skills.validated',
     summary:
-      'Codex plugin packages can bundle skills under plugin-root skills/.',
+      'Codex plugin packages bundle skills under plugin-root codex-skills/, separate from the Claude skills/ tree.',
     evidence:
       'OpenAI Codex plugin docs describe plugin-bundled skills referenced from plugin.json using plugin-root relative paths.',
   },

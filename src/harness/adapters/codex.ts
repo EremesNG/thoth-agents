@@ -298,8 +298,9 @@ export const codexAdapter: HarnessAdapter = {
         {
           surfaceId: 'plugin-skills-directory',
           manifestField: 'skills',
-          path: '.codex-plugin/skills/',
-          description: 'Codex plugin-bundled skill directory.',
+          path: '.codex-plugin/codex-skills/',
+          description:
+            'Codex plugin-bundled skill directory: shared Thoth skills plus Codex-only skills.',
         },
         {
           surfaceId: 'plugin-mcp-json',

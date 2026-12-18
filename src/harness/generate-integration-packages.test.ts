@@ -13,7 +13,10 @@ import { join, relative, sep } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { claudeCodeAdapter } from './adapters/claude-code';
 import { piAdapter } from './adapters/pi';
-import { THOTH_OWNED_SKILL_NAMES } from './core/owned-skills';
+import {
+  CODEX_ONLY_SKILL_NAMES,
+  THOTH_OWNED_SKILL_NAMES,
+} from './core/owned-skills';
 import { renderGateHookScript } from './gate-hook-script';
 import {
   formatIntegrationDiagnostic,
@@ -106,7 +109,7 @@ describe('generateIntegrationPackages', () => {
       expect(codexManifest).toMatchObject({
         name: 'thoth-agents',
         version: packageVersion,
-        skills: './skills/',
+        skills: './codex-skills/',
         mcpServers: './codex.mcp.json',
       });
       expect(
@@ -173,6 +176,35 @@ describe('generateIntegrationPackages', () => {
           existsSync(join(pluginRoot, 'skills', skill, 'SKILL.md')),
           `Shared bundle ${skill}`,
         ).toBe(true);
+      }
+      // Claude reads skills/ (six shared skills); Codex reads codex-skills/
+      // (the same six once, plus Codex-only skills), both from one source.
+      expect(readdirSync(join(pluginRoot, 'skills')).sort()).toEqual(
+        [...THOTH_OWNED_SKILL_NAMES].sort(),
+      );
+      expect(readdirSync(join(pluginRoot, 'codex-skills')).sort()).toEqual(
+        [...THOTH_OWNED_SKILL_NAMES, ...CODEX_ONLY_SKILL_NAMES].sort(),
+      );
+      for (const skill of THOTH_OWNED_SKILL_NAMES)
+        for (const file of listFiles(join(pluginRoot, 'skills', skill)))
+          expect(
+            readFileSync(join(pluginRoot, 'codex-skills', skill, file)),
+            `${skill}/${file}`,
+          ).toEqual(readFileSync(join(pluginRoot, 'skills', skill, file)));
+      for (const skill of CODEX_ONLY_SKILL_NAMES) {
+        expect(
+          readFileSync(
+            join(pluginRoot, 'codex-skills', skill, 'SKILL.md'),
+            'utf8',
+          ),
+        ).toBe(
+          readFileSync(
+            join(process.cwd(), 'codex-skills', skill, 'SKILL.md'),
+            'utf8',
+          ),
+        );
+        // Pi discovers ./skills directly; Codex-only sources stay outside it.
+        expect(existsSync(join(process.cwd(), 'skills', skill))).toBe(false);
       }
       expect(
         existsSync(

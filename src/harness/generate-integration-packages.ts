@@ -15,7 +15,10 @@ import { claudeCodeAdapter } from './adapters/claude-code';
 import { codexAdapter } from './adapters/codex';
 import { piAdapter } from './adapters/pi';
 import { codexPluginRootArtifactPath } from './codex-plugin-paths';
-import { THOTH_OWNED_SKILL_NAMES } from './core/owned-skills';
+import {
+  CODEX_ONLY_SKILL_NAMES,
+  THOTH_OWNED_SKILL_NAMES,
+} from './core/owned-skills';
 import { renderGateHookScript } from './gate-hook-script';
 import type { HarnessArtifact, HarnessDiagnostic } from './types';
 
@@ -39,18 +42,22 @@ function writeArtifact(
   return targetPath;
 }
 
-function canonicalSkillsRoot(projectRoot: string): string {
+function canonicalRoot(
+  projectRoot: string,
+  directory: string,
+  probe: string,
+): string {
   const candidates = [
-    join(projectRoot, 'skills'),
-    fileURLToPath(new URL('../../skills/', import.meta.url)),
-    join(process.cwd(), 'skills'),
+    join(projectRoot, directory),
+    fileURLToPath(new URL(`../../${directory}/`, import.meta.url)),
+    join(process.cwd(), directory),
   ];
   const root = candidates.find((candidate) =>
-    existsSync(join(candidate, 'thoth-init', 'SKILL.md')),
+    existsSync(join(candidate, probe, 'SKILL.md')),
   );
 
   if (!root) {
-    throw new Error('Could not locate the canonical bundled skills directory.');
+    throw new Error(`Could not locate the canonical ${directory} directory.`);
   }
   return root;
 }
@@ -207,14 +214,27 @@ export function generateIntegrationPackages({
     }),
   );
 
-  const skillsRoot = canonicalSkillsRoot(projectRoot);
-  for (const skillName of THOTH_OWNED_SKILL_NAMES) {
+  // Claude discovers skills/; Codex reads codex-skills/ through its manifest.
+  // Both hold each shared skill once; only Codex adds Codex-only skills.
+  const skillsRoot = canonicalRoot(projectRoot, 'skills', 'thoth-init');
+  for (const tree of ['skills', 'codex-skills'])
+    for (const skillName of THOTH_OWNED_SKILL_NAMES)
+      copySkillTree(
+        join(skillsRoot, skillName),
+        join(projectRoot, SHARED_PLUGIN_ROOT, tree, skillName),
+        written,
+      );
+  const codexSkillsRoot = canonicalRoot(
+    projectRoot,
+    'codex-skills',
+    CODEX_ONLY_SKILL_NAMES[0],
+  );
+  for (const skillName of CODEX_ONLY_SKILL_NAMES)
     copySkillTree(
-      join(skillsRoot, skillName),
-      join(projectRoot, SHARED_PLUGIN_ROOT, 'skills', skillName),
+      join(codexSkillsRoot, skillName),
+      join(projectRoot, SHARED_PLUGIN_ROOT, 'codex-skills', skillName),
       written,
     );
-  }
 
   const piFiles: Record<string, string> = {};
   for (const artifact of piRender.artifacts) {

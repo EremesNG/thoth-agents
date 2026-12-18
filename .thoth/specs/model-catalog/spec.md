@@ -58,7 +58,7 @@ The system MUST preserve supported manual model definitions and their explicitly
 
 ### Requirement: Apply role-specific specialist effort
 
-Built-in OpenAI defaults MUST retain Worker gpt-6-luna max and Oracle gpt-6.2-sol xhigh where supported, OpenCode root gpt-6.2-sol high, ambient roots elsewhere and native Claude aliases; advance only previous defaults, preserve operator overrides and never silently downgrade effort.
+Built-in OpenAI defaults MUST retain Worker and Pi Explorer gpt-6-luna max and Oracle gpt-6.2-sol xhigh where supported, OpenCode root gpt-6.2-sol high, ambient roots elsewhere and native Claude aliases; advance only previous defaults, preserve operator overrides and never silently downgrade effort.
 
 #### Scenario: Apply role-specific specialist effort
 

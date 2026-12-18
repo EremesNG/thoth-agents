@@ -10,7 +10,7 @@ Assisted Pi installations MUST provide simplify, tdd, progressive-context-router
 
 - **GIVEN** an empty isolated home
 - **WHEN** applying Pi setup
-- **THEN** all four external skills and the two shipped specialists Worker and Oracle are available
+- **THEN** all four external skills and the three shipped specialists Explorer, Worker and Oracle are available
 
 ### Requirement: Preserve one canonical source
 
@@ -36,11 +36,11 @@ After setup the native Pi package MUST supply its extension and workflow contrac
 
 - **GIVEN** an installed package
 - **WHEN** a turn starts offline
-- **THEN** one ambient root, manifest skills and two attributable specialists resolve without CLI provisioning
+- **THEN** one ambient root, manifest skills and three attributable specialists resolve without CLI provisioning
 
 ### Requirement: Preserve harness-native discovery
 
-Pi MUST discover six owned skills from the package, Worker and Oracle in the selected global or project agent scope, one injected root, and four required external skills from canonical sources in assisted setup; no runtime network/CLI, duplicate root or removal of uncertain legacy files.
+Pi MUST discover six owned skills from the package, Explorer, Worker and Oracle in the selected global or project agent scope, one injected root, and four required external skills from canonical sources in assisted setup; no runtime network/CLI, duplicate root or removal of uncertain legacy files.
 
 #### Scenario: Preserve harness-native discovery
 

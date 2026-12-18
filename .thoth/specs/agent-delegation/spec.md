@@ -36,7 +36,7 @@ Every canonical dispatch MUST support `none`, `recall`, or `observe` authorizati
 
 ### Requirement: Root delegates when worthwhile
 
-Root MUST work directly by default, including web/vendor discovery, delegating for useful parallelism, context isolation, necessary capability, independent judgment or user direction; required gates and explicit limits prevail.
+Root MUST work directly by default, including web/vendor discovery, delegating for useful parallelism, context isolation, necessary capability, independent judgment or user direction, preferring the harness's read-only explorer for delegated read-only discovery; required gates and explicit limits prevail.
 
 #### Scenario: Root delegates when worthwhile
 

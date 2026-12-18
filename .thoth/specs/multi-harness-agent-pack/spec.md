@@ -10,17 +10,17 @@ Support MUST remain limited to OpenCode (default), Codex, Claude Code and Pi wit
 
 - **GIVEN** Pi
 - **WHEN** installed
-- **THEN** one ambient root and two shipped children are available
+- **THEN** one ambient root and three shipped children (Explorer, Worker, Oracle) are available
 
-### Requirement: Use three functional roles
+### Requirement: Use three shared roles and a Pi Explorer
 
-Canonical responsibilities MUST be orchestrator, Worker and independent read-only Oracle; no built-in Explorer, Designer, librarian, tier aliases or Pi orchestrator child; preserve ownership, memory, effort and result contracts.
+Canonical responsibilities MUST be orchestrator, Worker and independent read-only Oracle on every harness, plus a read-only Explorer shipped only in Pi; Claude Code, Codex and OpenCode use their native read-only explorers; no built-in Designer, librarian, tier aliases or Pi orchestrator child; preserve ownership, memory, effort and result contracts.
 
-#### Scenario: Use three functional roles
+#### Scenario: Use three shared roles and a Pi Explorer
 
-- **GIVEN** a design task
+- **GIVEN** a Pi research assignment
 - **WHEN** delegated
-- **THEN** Worker receives relevant design skills
+- **THEN** thoth-explorer receives it without edit or write tools
 
 ### Requirement: Use adaptive-root delegation
 
@@ -44,13 +44,13 @@ The Pi extension and specialist definitions MUST apply the strongest native root
 
 ### Requirement: Publish a native Pi package with runtime-autonomous assets
 
-The Pi npm package MUST declare one compiled extension and six owned skills, ship Worker and Oracle to the effective scope and inject one ambient root without duplicate APPEND_SYSTEM.md or runtime CLI/network dependencies.
+The Pi npm package MUST declare one compiled extension and six owned skills, ship Explorer, Worker and Oracle to the effective scope and inject one ambient root without duplicate APPEND_SYSTEM.md or runtime CLI/network dependencies.
 
 #### Scenario: Publish a native Pi package with runtime-autonomous assets
 
 - **GIVEN** a clean offline runtime
 - **WHEN** loaded
-- **THEN** both definitions and packaged skills resolve
+- **THEN** all three definitions and packaged skills resolve
 
 ### Requirement: Publish shared plugin bundles
 
@@ -94,7 +94,7 @@ Pi installation MUST install and verify the exact executing thoth-agents package
 
 ### Requirement: Distinguish capability gaps from generation failure
 
-Pi MUST distinguish missing, conflicting, configured, loadable, observed-at-install, unobserved and unavailable evidence, requiring a real subprocess observing expected source, skills, both effective definitions and runtime for observed success.
+Pi MUST distinguish missing, conflicting, configured, loadable, observed-at-install, unobserved and unavailable evidence, requiring a real subprocess observing expected source, skills, all three effective specialist definitions and runtime for observed success.
 
 #### Scenario: Distinguish capability gaps from generation failure
 
@@ -204,13 +204,13 @@ Pi root guidance MUST use one direct subagent_run with explicit canonical agent 
 
 ### Requirement: Expose routable role contracts
 
-Root MUST explain direct execution, useful bounded Worker assignments and fresh non-writing Oracle judgment; size, domain and SDD phase alone MUST NOT trigger delegation.
+Root MUST explain direct execution, optional read-only exploration (Pi Explorer or the host-native explorer), useful bounded Worker assignments and fresh non-writing Oracle judgment; size, domain and SDD phase alone MUST NOT trigger delegation.
 
 #### Scenario: Expose routable role contracts
 
-- **GIVEN** mixed UI and logic
-- **WHEN** one feature is assigned
-- **THEN** one owner retains tests and docs
+- **GIVEN** parallel independent read-only questions
+- **WHEN** root chooses to delegate
+- **THEN** it uses the read-only explorer available on that harness
 
 ### Requirement: Use the strongest truthful native role selector
 
@@ -244,7 +244,7 @@ Pi root instructions MUST use the session-local task-list tool for useful multi-
 
 ### Requirement: Expose complementary Pi web tools
 
-Pi Worker guidance MUST support web_search, fetch_content, get_search_content and source_check subject to configured tools, exclude obsolete web_fetch, web_*_exa and exa_research_* defaults and report missing providers.
+Pi Explorer guidance MUST support web_search, fetch_content, get_search_content and source_check subject to configured tools, exclude obsolete web_fetch, web_*_exa and exa_research_* defaults and report missing providers.
 
 #### Scenario: Expose complementary Pi web tools
 
@@ -284,13 +284,13 @@ The adopted runtime MUST produce Atelier-compatible session references, usage me
 
 ### Requirement: Bound discovery assignments
 
-Discovery-only assignments MUST return bounded evidence, gaps and relevant uncertainties without editing; Worker tool access is not a read-only sandbox.
+Discovery-only assignments MUST return bounded evidence, gaps and relevant uncertainties without editing. Pi Explorer lacks edit and write tools but its shell is instruction-limited; Worker and the Codex native explorer are not read-only sandboxes.
 
 #### Scenario: Bound discovery assignments
 
 - **GIVEN** a hard no-write boundary
 - **WHEN** no constrained execution is available
-- **THEN** report the gap rather than offering an unrestricted Worker
+- **THEN** report the gap rather than offering an unrestricted child
 
 ### Requirement: Own session-scoped Pi background shell jobs
 
@@ -472,15 +472,15 @@ Default root and specialist instructions for every supported harness MUST state 
 - **WHEN** it is inspected
 - **THEN** it contains the same-message tool-call dependency guidance
 
-### Requirement: Merge retired Pi tool grants by scope
+### Requirement: Merge retired Designer tool grants by scope
 
-Pi MUST append unique positive tool entries of identifiable live Thoth Explorer and Designer definitions and overlays to Worker in their own scope, preserving Worker restrictions, backing up and verifying the result before retirement. Preserve unrelated settings, ambiguous or invalid inputs with diagnostics, avoid replay and recover from failed removal. No transfer of source denials, models, Librarian or OpenCode permissions. OpenCode MUST continue preserving and reporting retired settings without applying them.
+Pi MUST append unique positive tool entries of identifiable live Thoth Designer definitions and overlays to Worker in their own scope, preserving Worker restrictions, backing up and verifying the result before retirement. Explorer is live and never merged or retired. Preserve unrelated settings, ambiguous or invalid inputs with diagnostics, avoid replay and recover from failed removal. No transfer of source denials, models, Librarian or OpenCode permissions. OpenCode MUST continue preserving and reporting retired settings without applying them.
 
-#### Scenario: Merge retired Pi tool grants by scope
+#### Scenario: Merge retired Designer tool grants by scope
 
-- **GIVEN** global and project-specific grants
+- **GIVEN** v0.21.0 Explorer and Designer with project grants
 - **WHEN** a project is activated twice
-- **THEN** only its own grants extend the project Worker once without widening global access
+- **THEN** only Designer grants extend the project Worker once and Explorer keeps its own overlay
 
 ### Requirement: Carry the user request to specialists
 

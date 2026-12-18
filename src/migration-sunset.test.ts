@@ -12,6 +12,8 @@ import {
 const SOURCE_FILE =
   /^(?:(?:src|scripts)\/|(?:pi|opencode)-packages\/[^/]+\/src\/)(?:.*\/)?[^/]+\.ts$/;
 const EXCLUDED = /(?:\.test\.ts$|\/(?:__fixtures__|fixtures)\/)/;
+/** The registry itself names migrations without being one. */
+const REGISTRY_FILE = 'src/migration-sunset.ts';
 
 /** Exported names that look like migrations but are current product code. */
 const NOT_MIGRATION: Record<string, string> = {
@@ -31,11 +33,27 @@ const SUSPICIOUS_NAME = /migrat|retire|legacy/i;
 function sourceFiles(): string[] {
   return execFileSync(
     'git',
-    ['ls-files', '--', 'src', 'scripts', 'pi-packages', 'opencode-packages'],
+    // Tracked plus new untracked files, so unstaged additions are guarded too.
+    [
+      'ls-files',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '--',
+      'src',
+      'scripts',
+      'pi-packages',
+      'opencode-packages',
+    ],
     { encoding: 'utf8' },
   )
     .split('\n')
-    .filter((file) => SOURCE_FILE.test(file) && !EXCLUDED.test(file));
+    .filter(
+      (file) =>
+        SOURCE_FILE.test(file) &&
+        !EXCLUDED.test(file) &&
+        file !== REGISTRY_FILE,
+    );
 }
 
 const files = new Map(

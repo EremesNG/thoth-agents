@@ -110,13 +110,13 @@ evidence as supported, degraded, or unsupported.
 
 ### Requirement: Use OpenAI as the only OpenCode built-in profile
 
-OpenCode MUST keep only openai built in with orchestrator, Worker and Oracle in the chosen scope, preserving user profiles and supported overrides.
+OpenCode MUST keep only openai built in with orchestrator, Worker and Oracle in the chosen scope, preserving user profiles and supported overrides; generated agents MUST NOT set a default sampling temperature.
 
 #### Scenario: Use OpenAI as the only OpenCode built-in profile
 
 - **GIVEN** a user profile
-- **WHEN** updated
-- **THEN** it is not replaced by generated defaults
+- **WHEN** agents render
+- **THEN** the profile is not replaced by generated defaults and no generated agent sets temperature
 
 ### Requirement: Bundle the proportional SDD contract
 
@@ -404,13 +404,13 @@ Each harness integration MUST validate Oracle gate envelopes at native result de
 
 ### Requirement: Native OpenCode v2 plugin integration
 
-OpenCode v2 MUST register orchestrator, Worker, Oracle, tools, MCP, /thoth-init and skills via domain APIs with native subagent dispatch and permission boundaries, without per-request prompt/tool/history rewriting except stable appended Oracle verdicts.
+OpenCode v2 MUST register orchestrator, Worker, Oracle, tools, MCP, /thoth-init and skills via domain APIs with native subagent dispatch and permission boundaries, without per-request prompt/tool/history rewriting except stable appended Oracle verdicts and one deterministic model-family system part appended for Thoth agents, which leaves host system parts, tools and history unchanged.
 
 #### Scenario: Native OpenCode v2 plugin integration
 
-- **GIVEN** a reloaded completed gate
+- **GIVEN** a reloaded completed gate on a Claude-served Thoth agent
 - **WHEN** delivered
-- **THEN** the original verdict remains stable
+- **THEN** the original verdict remains stable and the request carries exactly one Claude family part after the host system parts
 
 ### Requirement: Manage OpenCode subagent model profiles
 
@@ -541,3 +541,13 @@ Oracle instructions on every harness MUST state that a consult answers the decis
 - **GIVEN** an Oracle consult asking which of two approaches to take
 - **WHEN** the Oracle answers
 - **THEN** it leads with a recommendation, decisive risks and what would change it, and emits no gate envelope
+
+### Requirement: Adapt Pi and OpenCode prompts to the serving model family
+
+Pi and OpenCode MUST add exactly one short overlay for the OpenAI, Claude or Gemini family of the model serving each request (Pi root per run, Pi children per attempt, OpenCode per request, including fallbacks), MUST add none for other models, MUST keep overlays free of rules that repeat or contradict shared text, and Claude Code and Codex MUST NOT receive overlays.
+
+#### Scenario: Adapt Pi and OpenCode prompts to the serving model family
+
+- **GIVEN** a Pi root switched from an OpenAI to a Claude model
+- **WHEN** the next run starts
+- **THEN** its system prompt holds one Claude overlay and no OpenAI overlay

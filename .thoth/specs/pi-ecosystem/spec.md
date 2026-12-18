@@ -985,3 +985,13 @@ The optional sticky prompt MUST follow the user turn at the top of fullscreen sc
 - **GIVEN** a supported chat with or without sidebar
 - **WHEN** scrolling away from the bottom past a prompt start
 - **THEN** one clickable contextual line follows that turn and disappears at its start or the live bottom
+
+### Requirement: Select model-family instruction blocks per child attempt
+
+pi-subagents MUST read optional `model_family_openai`, `model_family_claude` and `model_family_gemini` definition fields and append only the one matching the model family each attempt actually serves, selecting after any child-local model resolution and before the first model request, append none when the family is generic, the model is virtual or unresolved, or the field is absent, and leave the definition body otherwise unchanged.
+
+#### Scenario: Select model-family instruction blocks per child attempt
+
+- **GIVEN** a definition with OpenAI and Claude fields
+- **WHEN** the first attempt fails over to a Claude model
+- **THEN** the retry's system prompt is the body plus only the Claude overlay

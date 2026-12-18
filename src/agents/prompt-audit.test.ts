@@ -292,6 +292,10 @@ describe('prompt audit findings', () => {
     )?.[1];
     expect(contract).toBeDefined();
     expect(contract).not.toMatch(/\n\n/);
+    // Spec: denials are registry filtering; role limits are instruction-level.
+    expect(contract).toMatch(
+      /registry-filtered; behavioral role limits are instruction-level/,
+    );
   });
 
   test.each(
@@ -308,6 +312,19 @@ describe('prompt audit findings', () => {
         .filter((part) => part.length > 12))
         expect(prompts.toLowerCase()).not.toContain(sentence.toLowerCase());
     }
+  });
+
+  test.each(
+    OVERLAY_FAMILIES,
+  )('%s overlay keeps the mandatory plan checkpoint', (family) => {
+    // Roots must state classification and plan before the first edit or
+    // writer dispatch; an overlay may not tell the model to withhold plans.
+    for (const root of ['pi:root', 'opencode:orchestrator'] as const)
+      expect(render(root)).toMatch(/state classification[^.]*plan/i);
+    for (const bullet of renderModelFamilyOverlay(family)
+      .split('\n')
+      .filter((line) => /\bplans?\b/i.test(line)))
+      expect(bullet).toMatch(/\brequire/i);
   });
 
   test.each(MUST_SHRINK)('%s is shorter than its baseline', (surface) => {

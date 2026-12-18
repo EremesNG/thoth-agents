@@ -371,6 +371,38 @@ describe('real v2 setup cache-stability guard', () => {
     }
   });
 
+  it('never removes or mutates host parts that resemble a family overlay', async () => {
+    const h = await host();
+    const house = {
+      text: '<model-profile family="house">\n- host rule\n</model-profile>\nMore host instructions',
+    };
+    const hostSystem = [{ text: 'Host system prefix' }, house];
+    const request = {
+      sessionID: 'ses_collide',
+      agent: 'worker',
+      model: { providerID: 'p', id: 'claude-sonnet-5-5' },
+      ...prefix(),
+      system: hostSystem,
+    };
+    await h.call('session.context', request);
+    expect(hostSystem).toEqual([{ text: 'Host system prefix' }, house]);
+    expect(request.system.slice(0, 2)).toEqual(hostSystem);
+    expect(request.system).toHaveLength(3);
+    expect(request.system[2].text).toMatch(/^<model-profile family="claude">/);
+
+    // Same request object, switched model: the Thoth part is replaced once.
+    request.model = { providerID: 'p', id: 'gemini-4-neon' };
+    await h.call('session.context', request);
+    expect(request.system.slice(0, 2)).toEqual(hostSystem);
+    expect(request.system).toHaveLength(3);
+    expect(request.system[2].text).toMatch(/^<model-profile family="gemini">/);
+
+    // Generic model: only the Thoth part goes; host parts stay.
+    request.model = { providerID: 'p', id: 'gemma-4-31b-it' };
+    await h.call('session.context', request);
+    expect(request.system).toEqual(hostSystem);
+  });
+
   it('keeps retry and permission decisions out of the cached prefix', async () => {
     const h = await host();
     const retry = {

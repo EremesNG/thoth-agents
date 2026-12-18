@@ -111,7 +111,12 @@ describe('Pi adapter', () => {
       'only for material alignment or clarification ambiguity that blocks this assignment',
     );
     expect(contract).toContain(
-      'never instead of your own discovery or to delegate',
+      'never instead of your own discovery, to delegate or to request other agents',
+    );
+    expect(contract).toContain('Keep questions concise.');
+    expect(contract).toContain('runtime registry-filtered');
+    expect(contract).toContain(
+      'behavioral role limits are instruction-level, not an OS or credential sandbox',
     );
     expect(contract).toContain('waits for the root reply in this session');
     expect(contract).toContain('if unavailable, use `openQuestions`');

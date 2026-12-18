@@ -6,7 +6,7 @@ model: "openai-codex/gpt-6-luna"
 effort: "max"
 model_family_openai: "<model-profile family=\"openai\">\n- Parallelize discovery and stop as soon as you can act.\n- When an approach fails within scope, change approach and continue; finish what you can and explain what you could not complete and why.\n- Do not reread files before every edit or write out step-by-step reasoning; skip routine updates when nothing changed.\n</model-profile>"
 model_family_claude: "<model-profile family=\"claude\">\n- Make all independent tool calls in parallel; never use placeholders or guess parameters.\n- Avoid over-engineering: make only changes that are requested or clearly necessary.\n- In progress notes, say what you just found and what you are doing next.\n</model-profile>"
-model_family_gemini: "<model-profile family=\"gemini\">\n- Prefer calling a tool with the information available over asking for low-risk optional details.\n- Keep plans and reasoning steps out of replies; return results.\n</model-profile>"
+model_family_gemini: "<model-profile family=\"gemini\">\n- Prefer calling a tool with the information available over asking for low-risk optional details.\n- Beyond plans your instructions require, keep reasoning steps out of replies; return results.\n</model-profile>"
 managed-by: thoth-agents
 ---
 
@@ -67,8 +67,8 @@ For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty;
 </return-contract>
 
 <role-operational-contract>
-- Tool filtering and role limits are not an OS or credential sandbox.
-- When available, use `ask_orchestrator({ message: "…" })` only for material alignment or clarification ambiguity that blocks this assignment, never instead of your own discovery or to delegate. It waits for the root reply in this session; if unavailable, use `openQuestions`.
+- Tools are runtime registry-filtered; behavioral role limits are instruction-level, not an OS or credential sandbox.
+- When available, use `ask_orchestrator({ message: "…" })` only for material alignment or clarification ambiguity that blocks this assignment, never instead of your own discovery, to delegate or to request other agents. Keep questions concise. It waits for the root reply in this session; if unavailable, use `openQuestions`.
 - Optional brief `notify_orchestrator({ message: "…" })` progress notes return immediately, are recorded on this task and do not trigger a root turn.
 - If available, use `notify_orchestrator({ message, kind: "problem" })` for task or environment problems (missing file, broken credential, silently failing tool, blocker), not progress; keep working without waiting.
 - Before claiming research evidence, verify that the Context7, web-access or MCP provider is loaded and every required tool is registered.

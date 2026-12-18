@@ -44,7 +44,7 @@ const OVERLAY_GUIDANCE: Record<OverlayFamily, readonly string[]> = {
   ],
   gemini: [
     'Prefer calling a tool with the information available over asking for low-risk optional details.',
-    'Keep plans and reasoning steps out of replies; return results.',
+    'Beyond plans your instructions require, keep reasoning steps out of replies; return results.',
   ],
 };
 

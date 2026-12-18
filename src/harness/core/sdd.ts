@@ -325,7 +325,7 @@ export const SDD_PHASE_PROTOCOLS = [
       'Implementation writers start only after authorization; never write .thoth/changes/ records.',
       'Root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a unique capability. Weigh benefits against overhead, not size, domain, price or phase alone.',
       DELEGATION_COST_RULE,
-      'Locate unknown causes first. Work directly by default; delegate bounded research, design, implementation and verification to Worker when warranted.',
+      'Locate unknown causes first. Work directly by default; when warranted, delegate read-only discovery to the explorer and bounded design, implementation and verification to Worker.',
       'Mixed work has one owner; split at an agreed interface only if both parts are sizeable and independent. The user/root spec owns system rules and balance.',
       COHESIVE_WORK_RULE,
       USER_OWNERSHIP_DIRECTION_RULE,

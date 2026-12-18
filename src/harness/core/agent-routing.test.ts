@@ -281,13 +281,13 @@ describe('canonical agent routing', () => {
     {
       id: 'login-hang-unknown-cause',
       expected: 'locate-cause-before-writer',
-      ready: ['root or Worker: locate cause'],
+      ready: ['root or explorer: locate cause'],
       blocked: [
         'implementation until the cause is located',
         'routing by visible symptom alone',
       ],
       guidance:
-        /find unknown causes first.*specify read-only research or authorized writes/i,
+        /find unknown causes first\. explorer: read-only discovery; worker: bounded outcomes with relevant skills and authorized writes/i,
     },
   ])('$id follows task-shaping prerequisites in every harness', ({
     id,
@@ -540,7 +540,17 @@ describe('read-only explorer availability', () => {
     expect(pi.root).toContain('- thoth-explorer: ');
     expect(openCode.root).toMatch(/native `explore` subagent/);
     expect(claude.root).toMatch(/native `Explore` agent/);
-    expect(codex.root).toMatch(/built-in `explorer` \(inherits write access\)/);
+    expect(codex.root).toMatch(
+      /listed `explorer`, else read-only default child \(inherits write access\)/,
+    );
+    expect(claude.root).toContain(
+      '`subagent_type` `Explore` for read-only discovery, else the namespaced Worker/Oracle role above',
+    );
+    for (const { root } of [openCode, codex, claude, pi]) {
+      expect(root).not.toMatch(
+        /specify read-only research|read-only research or authorized writes/i,
+      );
+    }
     for (const { root } of [openCode, codex, claude]) {
       expect(root).not.toContain('thoth-explorer');
       expect(root).not.toMatch(/thoth-agents:explorer/);

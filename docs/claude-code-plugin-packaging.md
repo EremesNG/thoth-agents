@@ -45,8 +45,8 @@ is deprecated. Verify activation and launch `claude --agent thoth-agents:orchest
 if needed. The Claude manifest points to `claude-hooks/hooks.json` for
 `PostToolUse` on `Agent` and `UserPromptSubmit` gate handling.
 
-Root works directly by default. The native `Explore` agent handles optional
-read-only discovery; `thoth-agents:worker` handles bounded design,
+Root works directly by default. The native `Explore` agent (unnamespaced
+`subagent_type`) handles optional read-only discovery; `thoth-agents:worker` handles bounded design,
 implementation and verification; `thoth-agents:oracle` gives independent
 judgment. Both deny `Agent`. Oracle also denies `Write`, `Edit` and `NotebookEdit`.
 For parallel delegation, send independent ready units within native `Agent`

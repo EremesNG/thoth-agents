@@ -699,7 +699,7 @@ describe('AI-first prompt rendering', () => {
   )('routes bounded work to Worker in %s', (_harness, render) => {
     const prompt = render();
     for (const rule of [
-      /find unknown causes first.*worker with relevant skills/i,
+      /find unknown causes first\. explorer: read-only discovery; worker: bounded outcomes with relevant skills/i,
       /mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent/i,
       /user\/root spec owns system\/game rules & balance/i,
       /oracle is never a fallback writer/i,
@@ -1399,7 +1399,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "ddb36a6a8a8de899cfe2d651e18b8fa2b41beaca8ea1f3bba55532c873e19766",
+          "41171395433e7be0c7a2661df9eccb2b71489ff635ea6c26a036e04812a2957c",
           "13101c7927e5a5b7d8048bd50a875c90ee632c989716e9e4fe851695440b64e2",
           "130b00c99ce0dc514493856d782550946f716c8d5149085d086802a02f8976f8",
         ],
@@ -1407,7 +1407,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "0cb6ce0981455cb79d55d36e4a2ad6c7db08203e40e9453f75f59b155c16fd55",
+          "86d6082d351a47bf43ab942587d8de7ef33ad64c475459efa90331900131cc80",
           "a83e7d56823aaebb3bcfcf0932eff09ceb239915969bb2581977c81d364bdb35",
           "3f8836fd4ff915d618dad7b27afb4b8614bd96da55e995fb397494e0d57ffb2c",
         ],
@@ -1415,7 +1415,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "672ed50ba99af2f0e9fd917a3ca549842172308bab0a71bd4fb7bf0515ecc562",
+          "4a8009226ecb051f94f0551c63769b2bac190e8d81ad5e3c320105f934fcb2c5",
           "c798d7aa30d9da5d7af5f7e7bff192fdba60036c643877d922f2e7eed8c4ce72",
           "e6cb1cb985fb5c3bbcaac04978241b64041ee617abd8d2bc059782f5999df0b1",
         ],
@@ -1428,15 +1428,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'ebbf6e65c96144324ebc2820947ce18af9b68031cff1e979b7618df8af9d59d2',
+    '5e77f5772010f27a4e18de06ac0ea987b0f4c574e846e44e339fa1b2628877ed',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'd2d31a16bb57d3641cf0bd12aecd3a1ae6c689509ef7c9e2b2aba3161b846b4c',
+    'f98c25696ad2963f185b73eac8b9f18517b77431120f3e45e42dae068514c640',
   ],
   [
     PI_PROMPT_DIALECT,
-    'a328bf4c461b8bbacd417326af8506860174aa9ac7597f5389a96a7c532eb3ce',
+    'f1682b15a1df7f3795b2eb75b6af20342e1b1655c1dae306a1121c72d9bb99a4',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>

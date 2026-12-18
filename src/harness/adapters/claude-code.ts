@@ -142,7 +142,7 @@ export function renderClaudeCodeRootInstructions(
   return [
     rootPrompt,
     '<claude-code-runtime>',
-    '- Use `Agent` with `subagent_type` set to the namespaced role above. Child tool denials are not a sandbox. Path scope, research-only assignments and non-mutation via shell or MCP are instruction-level.',
+    '- Use `Agent` with `subagent_type` `Explore` for read-only discovery, else the namespaced Worker/Oracle role above. Child tool denials are not a sandbox. Path scope, research-only assignments and non-mutation via shell or MCP are instruction-level.',
     '</claude-code-runtime>',
   ].join('\n');
 }

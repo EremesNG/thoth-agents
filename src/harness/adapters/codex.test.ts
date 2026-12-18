@@ -117,7 +117,7 @@ describe('Codex adapter v0.3', () => {
     const root = renderCodexRootInstructions();
     for (const rule of [
       /default child/,
-      /message.*role instructions/,
+      /default children get role instructions/,
       /codex-hooks\/payloads/,
       /Oracle.*no edits.*mutating commands.*delegation.*self-approval/,
       /not sandbox/,

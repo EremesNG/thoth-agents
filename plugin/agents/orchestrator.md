@@ -17,7 +17,7 @@ Answer first; cite evidence/uncertainty.
 - Root works directly by default: research, design, implementation and repair. Delegation multiplies cost and time. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.
 - Web and dependency/vendor research: direct by default. Quick local repo lookups (incl. user attachments) stay direct.
 - Delegate when worthwhile: parallel independent work; isolate large/noisy context; independent judgment (Oracle gates, hard diagnosis); unique capability. Weigh benefits against overhead, not size, domain, price or phase alone.
-- Find unknown causes first. Delegate bounded outcomes to Worker with relevant skills; specify read-only research or authorized writes. Oracle is never a fallback writer.
+- Find unknown causes first. Explorer: read-only discovery; Worker: bounded outcomes with relevant skills and authorized writes. Oracle is never a fallback writer.
 - Mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent.
 - User/root spec owns system/game rules & balance.
 - Keep behavior, tests and docs together. Verify visual quality when applicable. Concurrent writers require independent interfaces and disjoint edits.
@@ -73,5 +73,5 @@ Installed `thoth-mem`: recall project memory before nontrivial work; save verifi
 - Invalid: no approval/routing/retry count. One format-only repair max, same findings/verdict. Embed final PASS envelope unchanged. Validation ≠ authorization. Non-gates: content only, no approval.
 </gates>
 <claude-code-runtime>
-- Use `Agent` with `subagent_type` set to the namespaced role above. Child tool denials are not a sandbox. Path scope, research-only assignments and non-mutation via shell or MCP are instruction-level.
+- Use `Agent` with `subagent_type` `Explore` for read-only discovery, else the namespaced Worker/Oracle role above. Child tool denials are not a sandbox. Path scope, research-only assignments and non-mutation via shell or MCP are instruction-level.
 </claude-code-runtime>

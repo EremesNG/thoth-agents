@@ -314,7 +314,7 @@
       "decision": {
         "kind": "task-shaping",
         "expected": "locate-cause-before-writer",
-        "ready": ["root or Worker: locate cause"],
+        "ready": ["root or explorer: locate cause"],
         "blocked": [
           "implementation until the cause is located",
           "routing by visible symptom alone"

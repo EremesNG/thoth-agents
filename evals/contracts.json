@@ -481,7 +481,7 @@
         },
         {
           "source": "phases",
-          "pattern": "delegate bounded research, design, implementation and verification to Worker"
+          "pattern": "delegate read-only discovery to the explorer and bounded design, implementation and verification to Worker"
         }
       ],
       "rootPatterns": [
@@ -801,7 +801,7 @@
         "root works directly by default",
         "not size, domain, price or phase alone",
         "worker.*visual quality",
-        "delegate bounded outcomes to Worker with relevant skills",
+        "Worker: bounded outcomes with relevant skills",
         "mixed work: one owner"
       ],
       "input": {

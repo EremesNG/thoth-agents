@@ -160,7 +160,7 @@ describe('proportional SDD phase protocols', () => {
       /root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a unique capability/i,
     );
     expect(implement).toMatch(
-      /work directly by default.*research, design, implementation and verification to Worker/i,
+      /work directly by default.*delegate read-only discovery to the explorer and bounded design, implementation and verification to Worker/i,
     );
     expect(implement).toMatch(/locate unknown causes first/i);
     expect(implement).toMatch(

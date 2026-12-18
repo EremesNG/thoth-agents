@@ -53,7 +53,8 @@ export interface HarnessPromptDialect {
 // Only Pi ships thoth-explorer; other hosts provide a native read-only explorer.
 const OPENCODE_NATIVE_EXPLORER = 'native `explore` subagent';
 const CLAUDE_CODE_NATIVE_EXPLORER = 'native `Explore` agent';
-const CODEX_NATIVE_EXPLORER = 'built-in `explorer` (inherits write access)';
+const CODEX_NATIVE_EXPLORER =
+  'listed `explorer`, else read-only default child (inherits write access)';
 
 const OPENCODE_CAPABILITIES: HarnessCapabilities = {
   agentDefinitions: 'supported',

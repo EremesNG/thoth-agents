@@ -6,8 +6,10 @@ Three shared roles plus a Pi-only Explorer share the work:
 
 - `orchestrator` (Root) owns user agreement, direct execution and acceptance.
 - `explorer` does read-only discovery and research. Only Pi ships it; Claude
-  Code (`Explore`), Codex (built-in `explorer`, inherits write access) and
-  OpenCode (`explore`) use their native explorer.
+  Code (unnamespaced `Explore`), Codex (built-in `explorer` when listed, else a
+  default child with read-only instructions; both inherit write access) and
+  OpenCode (`explore`) use their native explorer. Root routes delegated
+  discovery there, never to Worker.
 - `worker` handles bounded design, implementation and checks.
 - `oracle` provides independent read-only judgments and advice.
 

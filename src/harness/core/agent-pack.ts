@@ -230,7 +230,7 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   ],
   directWork: DELEGATION_COST_RULE,
   writerRouting: [
-    'Find unknown causes first. Delegate bounded outcomes to Worker with relevant skills; specify read-only research or authorized writes. Oracle is never a fallback writer.',
+    'Find unknown causes first. Explorer: read-only discovery; Worker: bounded outcomes with relevant skills and authorized writes. Oracle is never a fallback writer.',
     'Mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent.',
     'User/root spec owns system/game rules & balance.',
     COHESIVE_WORK_RULE,

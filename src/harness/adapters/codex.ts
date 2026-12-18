@@ -123,7 +123,7 @@ function codexRuntimeGuidance(config?: PluginConfig): string {
   return [
     '<codex-runtime>',
     '- Call native tools directly as root. Omit `autoResolutionMs` for `request_user_input`.',
-    '- Worker/Oracle default children get role instructions from plugin codex-hooks/payloads/{worker|oracle}.md, scope and absolute skill paths. Worker: authorized writes. Oracle: no edits, mutating commands, delegation or self-approval (instructions, not sandbox). Reject Oracle writes; preserve stronger controls.',
+    '- Worker/Oracle children (custom or default) get codex-hooks/payloads/{worker|oracle}.md, scope and absolute skill paths. Worker: authorized writes. Oracle: no edits, mutating commands, delegation or self-approval (instructions, not sandbox). Reject Oracle writes; preserve stronger controls.',
     '- Match terminal results to spawn: v1 `completed` status key = thread ID or native one-to-one mapped path; v2 native `FINAL_ANSWER` sender = returned task path. Mailbox activity alone is insufficient.',
     '- Missing tools, required isolation, payload or verified terminal sender: report and block affected delegation. No exec fallback. Apply explicit native overrides; report unsupported model/effort.',
     ...preferences,

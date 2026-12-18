@@ -540,8 +540,9 @@ describe('read-only explorer availability', () => {
     expect(pi.root).toContain('- thoth-explorer: ');
     expect(openCode.root).toMatch(/native `explore` subagent/);
     expect(claude.root).toMatch(/native `Explore` agent/);
+    // Codex may list a user-created thoth-explorer custom agent; Thoth ships none.
     expect(codex.root).toMatch(
-      /listed `explorer`, else read-only default child \(inherits write access\)/,
+      /listed `thoth-explorer`\/`explorer`, else read-only default child \(inherits write access\)/,
     );
     expect(claude.root).toContain(
       '`subagent_type` `Explore` for read-only discovery, else the namespaced Worker/Oracle role above',
@@ -551,10 +552,13 @@ describe('read-only explorer availability', () => {
         /specify read-only research|read-only research or authorized writes/i,
       );
     }
-    for (const { root } of [openCode, codex, claude]) {
+    for (const { root } of [openCode, claude]) {
       expect(root).not.toContain('thoth-explorer');
       expect(root).not.toMatch(/thoth-agents:explorer/);
     }
+    // Codex names thoth-explorer only as an optional listed custom agent.
+    expect(codex.root.match(/thoth-explorer/g)).toHaveLength(1);
+    expect(codex.root).not.toMatch(/thoth-agents:explorer/);
     expect(getAgentRole('explorer')).toMatchObject({
       mode: 'read-only',
       canMutateWorkspace: false,

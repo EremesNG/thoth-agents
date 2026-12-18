@@ -297,8 +297,9 @@ result.
 
 For each initial gate judgment spawn a fresh native reviewer distinct from every
 author, never a resumed worker. For gates these instructions override generic
-role and lifecycle defaults: use the native default child with the packaged
-`codex-hooks/payloads/oracle.md` instructions in the message. Give the child
+role and lifecycle defaults: use a fresh listed `thoth-oracle` when the native
+spawn tool can select it, else the native default child, with the packaged
+`codex-hooks/payloads/oracle.md` instructions in the message either way. Give the child
 the absolute `SKILL.md` path for plan-reviewer or final-verifier, scope, current evidence,
 record binding and expected result contract. Include in the assignment message:
 “You are the independent Oracle. Do not edit files, run mutating commands,
@@ -362,9 +363,10 @@ plan-review. Without `--no-record`, final verification requires both fields.
   Do not provision replacements mid-workflow.
 
 Other Thoth specialist returns use compact markdown fields and are judged on content,
-not validated for format. User-defined custom agents retain their own free format;
-neither ordinary specialist results nor custom agents are rejected for format or
-count as approvals. Oracle `diagnosis` and `advice` never authorize implementation
+not validated for format. A gate root assigns to a Thoth role agent, including a
+user-created Codex `thoth-oracle`, is an Oracle gate result. Other user-defined
+custom agents retain their own free format; neither ordinary specialist results
+nor those custom agents are rejected for format or count as approvals. Oracle `diagnosis` and `advice` never authorize implementation
 or archiving and return compact markdown, not envelopes. Approval comes only from
 the validated gate review field, never free text; validation itself is not user authorization.
 

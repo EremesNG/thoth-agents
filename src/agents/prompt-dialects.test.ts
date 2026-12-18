@@ -46,7 +46,7 @@ describe('prompt dialects', () => {
       'orchestrator role agent',
     );
     expect(CODEX_PROMPT_DIALECT.renderRoleInvocation('worker')).toBe(
-      'worker subagent',
+      'listed `thoth-worker`, else default child',
     );
     expect(CODEX_PROMPT_DIALECT.dispatchLabel('task')).toBe(
       'collaboration.spawn_agent',

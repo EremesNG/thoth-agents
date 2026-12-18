@@ -53,10 +53,11 @@ export interface HarnessPromptDialect {
 }
 
 // Only Pi ships thoth-explorer; other hosts provide a native read-only explorer.
+// Codex prefers user-created thoth-* custom agents (thoth-codex-agents skill).
 const OPENCODE_NATIVE_EXPLORER = 'native `explore` subagent';
 const CLAUDE_CODE_NATIVE_EXPLORER = 'native `Explore` agent';
 const CODEX_NATIVE_EXPLORER =
-  'listed `explorer`, else read-only default child (inherits write access)';
+  'listed `thoth-explorer`/`explorer`, else read-only default child (inherits write access)';
 
 const OPENCODE_CAPABILITIES: HarnessCapabilities = {
   agentDefinitions: 'supported',
@@ -250,7 +251,7 @@ export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
     if (role === 'explorer') return CODEX_NATIVE_EXPLORER;
     return role === 'orchestrator'
       ? 'orchestrator role agent'
-      : `${role} subagent`;
+      : `listed \`thoth-${role}\`, else default child`;
   },
 };
 

@@ -339,13 +339,22 @@ describe('prompt audit findings', () => {
     ),
   )('%s does not grow beyond the file-edit rule', (surface) => {
     const prompt = render(surface);
-    expect(prompt.length - fileEditRuleAllowance(prompt)).toBeLessThanOrEqual(
-      BASELINE[surface],
-    );
+    expect(
+      prompt.length -
+        fileEditRuleAllowance(prompt) -
+        (LATER_GROWTH[surface] ?? 0),
+    ).toBeLessThanOrEqual(BASELINE[surface]);
   });
 });
 
 const FILE_EDIT_RULE = /Modify files only with .*; the shell runs commands/;
+
+/** Deliberate growth after the audit, by change. */
+const LATER_GROWTH: Partial<Record<Surface, number>> = {
+  // codex-agent-skill: listed thoth-* custom agents with native fallbacks.
+  'codex:root': 51,
+  'codex:payload-root': 51,
+};
 
 /** The file-edit rule was added after the audit; nothing else may grow. */
 function fileEditRuleAllowance(prompt: string): number {

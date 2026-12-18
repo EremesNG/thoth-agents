@@ -790,6 +790,10 @@ Check the expected line in the source fixture.
     expect(sdd).toContain('installation drift');
     expect(sdd).toContain('ordinary delegations proceed');
     expect(sdd).toContain('custom agents');
+    // A root-assigned Codex thoth-oracle gate is an Oracle gate; others never approve.
+    expect(sdd.replace(/\s+/g, ' ')).toContain(
+      'A gate root assigns to a Thoth role agent, including a user-created Codex `thoth-oracle`, is an Oracle gate result.',
+    );
     expect(sdd).toContain('judged on content');
     expect(sdd).toContain('diagnosis` and `advice` never authorize');
 
@@ -852,7 +856,7 @@ Check the expected line in the source fixture.
         ?.split('###')[0]
         .replace(/\s+/g, ' ') ?? '';
     for (const rule of [
-      /native default child/,
+      /listed `thoth-oracle`.*spawn tool can select.*else the native default child/,
       /absolute.*SKILL\.md/,
       /fresh.*distinct from every author/,
       /assignment message.*Do not edit.*run mutating commands.*delegate.*approve your own work/,

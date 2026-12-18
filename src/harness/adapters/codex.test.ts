@@ -75,11 +75,27 @@ describe('Codex adapter v0.3', () => {
     ).toMatch(/untrusted.*root.*unavailable/i);
   });
 
+  test('prefers listed thoth-* custom agents with native fallbacks', () => {
+    const root = renderCodexRootInstructions();
+    expect(root).toContain(
+      'listed `thoth-explorer`/`explorer`, else read-only default child (inherits write access)',
+    );
+    for (const role of ['oracle', 'worker'])
+      expect(root).toContain(`listed \`thoth-${role}\`, else default child:`);
+    // Custom or default, every child gets the full packaged role assignment.
+    expect(root).toMatch(
+      /Worker\/Oracle children \(custom or default\) get codex-hooks\/payloads\/\{worker\|oracle\}\.md, scope and absolute skill paths/,
+    );
+    expect(root).toContain('(instructions, not sandbox)');
+    expect(root).toContain('Before gates: follow thoth-sdd “Codex review”.');
+  });
+
   test('renders a compact Codex root coordinator', () => {
     const root = renderCodexRootInstructions();
 
-    // Raised from 9,600 for the file-edit rule (user-approved, 2026-12-17).
-    expect(root.length).toBeLessThanOrEqual(9_700);
+    // Raised from 9,600 for the file-edit rule (user-approved) and to 9,750
+    // for thoth-* custom-agent routing (codex-agent-skill), 2026-12-17.
+    expect(root.length).toBeLessThanOrEqual(9_750);
     expect(root).toContain('Root:');
     expect(root).toContain('Delegate when worthwhile:');
     expect(root).toContain('<implementation-ownership>');
@@ -118,7 +134,7 @@ describe('Codex adapter v0.3', () => {
     const root = renderCodexRootInstructions();
     for (const rule of [
       /default child/,
-      /default children get role instructions/,
+      /children \(custom or default\) get codex-hooks\/payloads/,
       /codex-hooks\/payloads/,
       /Oracle.*no edits.*mutating commands.*delegation.*self-approval/,
       /not sandbox/,
@@ -215,7 +231,7 @@ describe('Codex adapter v0.3', () => {
         .replace(/^<!-- thoth-agents:codex-root:start -->\n/, '')
         .replace(/\n<!-- thoth-agents:codex-root:end -->\n$/, ''),
     );
-    expect(root.length).toBeLessThanOrEqual(9_600);
+    expect(root.length).toBeLessThanOrEqual(9_650);
     for (const rule of [
       'v1 `wait_agent` with enabled/trusted hooks',
       '`agent` is a status-map key, not provenance',

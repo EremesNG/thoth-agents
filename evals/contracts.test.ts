@@ -73,7 +73,7 @@ describe.each(
   });
 
   test('stays within the resident instruction budget', () => {
-    expect(prompt.length, host).toBeLessThanOrEqual(9700);
+    expect(prompt.length, host).toBeLessThanOrEqual(9750);
   });
 });
 

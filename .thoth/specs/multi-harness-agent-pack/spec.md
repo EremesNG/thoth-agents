@@ -54,13 +54,13 @@ The Pi npm package MUST declare one compiled extension and six owned skills, shi
 
 ### Requirement: Publish shared plugin bundles
 
-The repository and npm package MUST contain one versioned shared `plugin/` bundle with Codex and Claude manifests and one copy of the six canonical owned skills. Marketplace catalogs remain in the separately versioned `EremesNG/thoth-plugins` repository; this package MUST NOT generate project-local marketplace files. Generated plugin versions MUST equal the root package version.
+The repository and npm package MUST contain one versioned shared `plugin/` bundle with Codex and Claude manifests, generated from one canonical source of the six owned skills into a Claude skills tree and a Codex skills tree; each harness MUST discover each owned skill exactly once, and only the Codex tree MAY add the Codex custom-agent skill. Marketplace catalogs remain in the separately versioned `EremesNG/thoth-plugins` repository; this package MUST NOT generate project-local marketplace files. Generated plugin versions MUST equal the root package version.
 
 #### Scenario: Publish shared plugin bundles
 
 - **GIVEN** a built distribution
 - **WHEN** the shared bundle is inspected
-- **THEN** all six owned skills including final-verifier are available once without changing specialist counts
+- **THEN** Claude and Codex each discover all six owned skills including final-verifier exactly once, Codex additionally discovers only the custom-agent skill, and specialist counts are unchanged
 
 ### Requirement: Install the Codex plugin through its native manager
 
@@ -74,13 +74,13 @@ Assisted Codex setup MUST inspect JSON state, register the official EremesNG/tho
 
 ### Requirement: Generate the shared plugin from canonical source
 
-The shared bundle MUST generate Claude agents and separate explicitly referenced manifest, MCP and hook resources from canonical sources with one owned skills tree, no cross-discovered hooks/hooks.json and no Codex role TOMLs in bundle or CLI output.
+The shared bundle MUST generate Claude agents and separate explicitly referenced manifest, MCP, hook and Codex skills resources from canonical sources with one owned skills source, no cross-discovered hooks/hooks.json and no Codex role TOMLs in bundle or CLI output; the Codex skills tree MUST add only the Codex custom-agent skill to the shared Thoth skills.
 
 #### Scenario: Generate the shared plugin from canonical source
 
 - **GIVEN** a fresh build
 - **WHEN** inspected
-- **THEN** Claude discovers two specialists and Codex requires no role files
+- **THEN** Claude discovers two specialists and no Codex-only skill, and Codex requires no role files and lists every shared Thoth skill plus the custom-agent skill
 
 ### Requirement: Preserve native plugin-manager ownership
 
@@ -354,13 +354,13 @@ Lean Pi children MUST keep the specialist prompt and lean isolation while receiv
 
 ### Requirement: Structured specialist results
 
-Only Oracle results that gate SDD transitions (plan review and final verification) MUST end with exactly one fenced `thoth-result` JSON envelope conforming to the gate contract, and root MUST accept the result only from exactly one valid delivery verdict produced by the bundled validator for that result (or, when no verdict was delivered, from the bundled validator run explicitly) before recording plan-review OKAY or final-verification PASS, treat a missing or malformed envelope as no approval, allow at most one format-only repair, and still judge the content; other Thoth specialist results use compact fields judged by root, user-defined agent results keep their own free format, and neither is rejected for format nor counts as an approval.
+Only Oracle results that gate SDD transitions (plan review and final verification) MUST end with exactly one fenced `thoth-result` JSON envelope conforming to the gate contract, and root MUST accept the result only from exactly one valid delivery verdict produced by the bundled validator for that result (or, when no verdict was delivered, from the bundled validator run explicitly) before recording plan-review OKAY or final-verification PASS, treat a missing or malformed envelope as no approval, allow at most one format-only repair, and still judge the content; a gate assigned by root to a Thoth role agent (including a user-created Codex `thoth-oracle`) is an Oracle gate result; other Thoth specialist results use compact fields judged by root, other user-defined agent results keep their own free format, and neither is rejected for format nor counts as an approval.
 
 #### Scenario: Structured specialist results
 
-- **GIVEN** an Explorer answering a user question and an Oracle final verification whose delivery verdict reports an invalid envelope
+- **GIVEN** a root-assigned gate spawned as a Codex `thoth-oracle` and an unrelated user custom agent returning a PASS-like text
 - **WHEN** root evaluates both
-- **THEN** the Explorer result is judged on content without validation and the Oracle result records no approval
+- **THEN** only the validated `thoth-oracle` envelope can record approval and the other result is judged on content
 
 ### Requirement: Match progress concurrency to the native tool
 
@@ -384,13 +384,13 @@ The Pi subagent runtime MUST give each child its execution budget at launch and 
 
 ### Requirement: Deliver Codex orchestration through plugin hooks
 
-Codex MUST inject root via trusted shell-independent SessionStart on startup, resume, clear and compact; provide child instructions through native assignments and packaged resources without named SubagentStart matches, global AGENTS.md or role TOMLs; disclose unavailable delivery. Oracle assignments MUST prohibit mutations and further delegation in the message; inherited permissions do not bar review unless technical isolation is explicitly required. Never claim sandbox enforcement; reject observed writes and unverified provenance.
+Codex MUST inject root via trusted shell-independent SessionStart on startup, resume, clear and compact; provide child instructions through native assignments and packaged resources without named SubagentStart matches, global AGENTS.md or Thoth-written role TOMLs; prefer a listed user-created `thoth-explorer`, `thoth-worker` or `thoth-oracle` custom agent for its role, else native fallbacks, sending the same assignment either way; disclose unavailable delivery. Oracle assignments MUST prohibit mutations and further delegation in the message; inherited permissions do not bar review unless technical isolation is explicitly required. Never claim sandbox enforcement; reject observed writes and unverified provenance.
 
 #### Scenario: Deliver Codex orchestration through plugin hooks
 
-- **GIVEN** a native generic child
-- **WHEN** delegated
-- **THEN** task scope and relevant skills travel without a custom selector
+- **GIVEN** a listed `thoth-oracle` custom agent
+- **WHEN** root delegates a gate
+- **THEN** it spawns that agent with the full Oracle assignment and claims no sandbox
 
 ### Requirement: Delivery-time Oracle gate verdicts
 
@@ -551,3 +551,13 @@ Pi and OpenCode MUST add exactly one short overlay for the OpenAI, Claude or Gem
 - **GIVEN** a Pi root switched from an OpenAI to a Claude model
 - **WHEN** the next run starts
 - **THEN** its system prompt holds one Claude overlay and no OpenAI overlay
+
+### Requirement: Manage Codex custom agents through a user-invoked skill
+
+The Codex bundle MUST ship a skill that, when the user invokes it, asks scope and per-role model family and effort with Thoth recommendations, resolves families to the newest model the client lists, and creates or edits only `thoth-explorer`, `thoth-worker` and `thoth-oracle` custom agent files with backups, no session keys and instructions that defer to the Thoth assignment; Thoth's CLI and bundle MUST NOT write them, doctor MUST only report them and uninstall MUST NOT remove them.
+
+#### Scenario: Manage Codex custom agents through a user-invoked skill
+
+- **GIVEN** existing `thoth-*` files
+- **WHEN** the user changes only Worker's effort
+- **THEN** only `thoth-worker.toml` changes, a backup exists and the other files are byte-identical

@@ -1,0 +1,96 @@
+[
+  {
+    "id": "openai-codex/gpt-6-luna",
+    "family": "openai",
+    "note": "Pi openai-codex"
+  },
+  { "id": "gpt-6.2-sol", "family": "openai", "note": "bare id" },
+  {
+    "id": "openai/gpt-6.3-astra",
+    "family": "openai",
+    "note": "OpenCode openai"
+  },
+  { "id": "gpt-5.3-codex", "family": "openai", "note": "Codex model" },
+  { "id": "codex-mini-latest", "family": "openai", "note": "codex token" },
+  { "id": "o3-mini", "family": "openai", "note": "o-series" },
+  { "id": "o4", "family": "openai", "note": "o-series bare" },
+  {
+    "id": "github-copilot/gpt-4.1",
+    "family": "openai",
+    "note": "Copilot OpenAI model"
+  },
+  {
+    "id": "claude-bridge/claude-opus-5-5-high",
+    "family": "claude",
+    "note": "Pi claude-bridge"
+  },
+  { "id": "claude-sonnet-5-5", "family": "claude", "note": "bare id" },
+  {
+    "id": "anthropic/claude-haiku-5-5",
+    "family": "claude",
+    "note": "OpenCode anthropic"
+  },
+  {
+    "id": "antigravity/claude-sonnet-4-6",
+    "family": "claude",
+    "note": "Antigravity Claude"
+  },
+  {
+    "id": "github-copilot/claude-sonnet-4.5",
+    "family": "claude",
+    "note": "Copilot Claude"
+  },
+  {
+    "id": "anthropic.claude-3-5-sonnet-20241022-v2:0",
+    "family": "claude",
+    "note": "Bedrock-style id"
+  },
+  {
+    "id": "antigravity/gemini-3.1-pro",
+    "family": "gemini",
+    "note": "Pi antigravity"
+  },
+  {
+    "id": "google/gemini-3.6-flash-medium",
+    "family": "gemini",
+    "note": "OpenCode google"
+  },
+  {
+    "id": "github-copilot/gemini-2.5-pro",
+    "family": "gemini",
+    "note": "Copilot Gemini over an OpenAI API"
+  },
+  { "id": "opencode/gemini-3-pro", "family": "gemini", "note": "OpenCode Zen" },
+  {
+    "id": "google/gemma-4-31b-it",
+    "family": "generic",
+    "note": "Google Gemma is not Gemini"
+  },
+  { "id": "gemma-4-26b-a4b-it", "family": "generic", "note": "bare Gemma" },
+  {
+    "id": "github-copilot/grok-code-fast-1",
+    "family": "generic",
+    "note": "Copilot Grok over an OpenAI API"
+  },
+  {
+    "id": "antigravity/gpt-oss-120b-medium",
+    "family": "generic",
+    "note": "gpt-oss is not covered by OpenAI GPT guidance"
+  },
+  {
+    "id": "junie/kimi-k2",
+    "family": "generic",
+    "note": "Junie non-vendor model"
+  },
+  {
+    "id": "mistral/codestral-latest",
+    "family": "generic",
+    "note": "codestral is not codex"
+  },
+  {
+    "id": "openrouter/x-ai/grok-4",
+    "family": "generic",
+    "note": "unknown vendor"
+  },
+  { "id": "", "family": "generic", "note": "missing id" }
+]

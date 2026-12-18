@@ -335,6 +335,11 @@ unavailable, report the gap rather than claiming a pass. Read-only instructions
 are not a sandbox: shell and MCP tools may still permit writes. If you require
 technical isolation, do not delegate without it.
 
+On Pi and OpenCode, each root, child and request also gets a short guidance
+overlay for the model family actually serving it (OpenAI, Claude or Gemini;
+other models get none), so switching models with `/model` or falling back to
+another model adapts the instructions too.
+
 ## Proportional SDD
 
 The phases are **explore → resolve uncertainty → classify → plan → implement

@@ -82,6 +82,12 @@
   neutral `thoth-hooks/gate-verdict.mjs`, which imports the bundled canonical
   validator. Neither harness uses `plugin/hooks/hooks.json`; hook declarations are explicitly
   referenced from their own manifests, outside the other's auto-discovery path.
+- Model-family overlays (`src/agents/model-family.ts`, OpenAI, Claude, Gemini;
+  generic gets none) follow the serving model at runtime only: the Pi root block
+  gets the overlay for `ctx.model` at each `before_agent_start`, Pi specialist
+  files carry all three as optional `model_family_*` frontmatter fields that
+  pi-subagents applies per attempt (older runtimes ignore them), and OpenCode
+  appends one per request. Claude Code and Codex outputs carry no overlay.
 - Pi adds verdicts through `src/pi.ts` on completion notifications,
   `subagent_result`, and task-mode `subagent_run`. OpenCode's
   `src/hooks/oracle-gate-verdict/` appends a frozen verdict to each background

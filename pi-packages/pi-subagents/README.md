@@ -225,6 +225,7 @@ Supported frontmatter:
 | `disallowed_tools` | Manually configured exact tool names removed after allowlist resolution, for injected tools and trimming glob results. Accepts a comma-separated string or YAML list. Absent, empty string/value, or `[]` means no denial. Globs, non-string items, nested values, and ambiguous declarations fail definition loading with a source diagnostic. Uninstalled denied names are inert and produce no warning. |
 | `model` | Optional model as `provider/model-id`. |
 | `effort`, `thinking_level`, `thinkingLevel` | Optional thinking effort: `off`, `minimal`, `low`, `medium`, `high`, `xhigh`. |
+| `model_family_openai`, `model_family_claude`, `model_family_gemini` | Optional strings. After the child resolves its serving model (including fallback attempts and process hosts) and before the first request, the runner appends only the field matching that model's family, detected from the model id (`claude`, `gemini`, `gpt-<n>`, `o<n>` or `codex`). Other models, virtual or unresolved models and definitions without the fields get no addition; the recorded system prompt equals the one sent. Older runtimes ignore these fields. |
 
 ### `/subagents-tools`
 

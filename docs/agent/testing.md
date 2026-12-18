@@ -221,7 +221,11 @@ Focused delivery tests: `src/pi-gate-verdict.test.ts`, `src/pi.test.ts`,
 `src/harness/gate-hook-script.test.ts`. Prompt-rendering and bundled-skills tests
 cover root acceptance and fallback instructions; validator tests cover digest and
 CLI semantics. Regressions cover forged verdict markers, embedded OpenCode wrapper
-terminators, and input preservation. OpenCode's `session.context` hook appends
+terminators, and input preservation. `src/agents/prompt-audit.test.ts` pins
+spec-required prompt rules on every harness and fails if a Pi or OpenCode prompt
+grows past its recorded baseline or a Claude Code/Codex prompt grows;
+`src/agents/model-family.test.ts` runs `model-family-cases.json` against both
+the thoth-agents and pi-subagents detectors. OpenCode's `session.context` hook appends
 one frozen verdict to each background Oracle gate completion report in the
 parent request. Tests cover unchanged input, ignored non-gate reports, no
 duplicate append, persistence before delivery, and byte-identical verdicts

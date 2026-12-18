@@ -30,6 +30,11 @@ session ID and report message ID, so subsequent requests and plugin reloads
 reuse the same bytes. Running placeholders and non-gate results are unchanged.
 Only when no verdict was delivered does root run the explicit compact-validator
 fallback from the installed `thoth-sdd` skill on the unchanged report.
+The same single `session.context` registration then appends one deterministic
+`<model-profile family="…">` system part after the host parts for Thoth agents
+(`src/opencode/model-family-hook.ts`), chosen from the request model id
+(fallback retries included); other agents and generic models get none. Generated
+agents set no default temperature.
 The [OpenCode mock E2E lane](testing.md#opencode-mock-e2e-lane) checks delivery
 from native Oracle delegation to the parent request.
 

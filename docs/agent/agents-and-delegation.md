@@ -28,6 +28,13 @@ its own settings.
 Keep Worker denials; never transfer models or replay backups.
 See [installation](../installation.md) and [profiles](../provider-configurations.md).
 
+Prompts are shared across harnesses. On Pi and OpenCode, a short
+`<model-profile>` overlay (at most four vendor-grounded bullets for OpenAI,
+Claude or Gemini; none for other models) follows the model that actually serves
+each root run, child attempt or request; see
+[harness packaging](harness-packaging.md). Specialist bodies stay child-facing:
+routing ("Use when") lives in root directories and frontmatter descriptions.
+
 ## Product contract ownership
 
 Root owns intent, decisions, acceptance, and synthesis. Work directly by default,

@@ -135,7 +135,7 @@ test.each(
     'local lookup and attached files stay direct':
       /quick local repo lookups \(incl\. user attachments\) stay direct/i,
     'explicit user instructions override delegation':
-      /user-directed direct work\/no delegation wins/i,
+      /explicit user delegation or direct-work\/no-delegation direction wins/i,
     'delegation can supply a unique capability': /unique capability/i,
     'context isolation can justify discovery delegation':
       /isolate large\/noisy context/i,
@@ -157,7 +157,11 @@ test.each(
     );
   expect.soft(root).toMatch(/no checkpoint: read-only answers\/quick lookups/i);
   expect.soft(root).toMatch(/root works directly by default/i);
-  expect.soft(root).toMatch(/user-directed direct work\/no delegation wins/i);
+  expect
+    .soft(root)
+    .toMatch(
+      /explicit user delegation or direct-work\/no-delegation direction wins/i,
+    );
   expect.soft(root).toMatch(/not size, domain, price or phase alone/i);
   expect
     .soft(root)
@@ -261,6 +265,8 @@ const HARNESS_RENDERERS = [
     harness: 'Codex',
     roles: SHARED_SPECIALISTS,
     questionTool: 'request_user_input',
+    // Codex payloads are child instructions only; routing lives in the root directory.
+    routingDescription: false,
     render(role: SpecialistRole, config?: PluginConfig) {
       return renderAgentArtifact(
         codexAdapter,
@@ -529,11 +535,18 @@ describe('AI-first prompt rendering', () => {
 
   test.each(
     HARNESS_RENDERERS,
-  )('renders tool-agnostic creative ownership in $harness', ({ render }) => {
+  )('renders tool-agnostic creative ownership in $harness', ({
+    render,
+    routingDescription,
+  }) => {
     const prompt = render('worker');
-    expect(prompt).toMatch(/producing or judging visual quality/i);
-    expect(prompt).toMatch(/drag ordering.*on-screen clamping/i);
-    expect(prompt).toMatch(/3D scenes\/assets.*audio/i);
+    if (routingDescription !== false) {
+      expect(prompt).toMatch(/producing or judging visual quality/i);
+      expect(prompt).toMatch(/drag ordering.*on-screen clamping/i);
+      expect(prompt).toMatch(/3D scenes\/assets.*audio/i);
+    } else {
+      expect(prompt).not.toMatch(/Use when:/);
+    }
     expect(prompt).toMatch(/return product or architecture choices.*to root/i);
     expect(prompt).toContain(
       'Self-check creative assets for intent/style consistency',
@@ -561,11 +574,15 @@ describe('AI-first prompt rendering', () => {
     HARNESS_RENDERERS,
   )('renders authoritative engineering and visual quality together in $harness', ({
     render,
+    routingDescription,
   }) => {
     const prompt = render('worker');
     expect(prompt).not.toMatch(/regardless of complexity/i);
-    expect(prompt).toMatch(/even in UI code.*authoritative.*allowed ranges/i);
-    expect(prompt).toMatch(/producing or judging visual quality/i);
+    if (routingDescription !== false) {
+      expect(prompt).toMatch(/even in UI code.*authoritative.*allowed ranges/i);
+      expect(prompt).toMatch(/producing or judging visual quality/i);
+    }
+    expect(prompt).toMatch(/visual quality and engineering correctness/i);
     expect(prompt).toMatch(/do not delegate further/i);
   });
 
@@ -716,7 +733,9 @@ describe('AI-first prompt rendering', () => {
   )('bounds execution without overriding operator effort in %s', (_harness, render) => {
     const prompt = render();
     expect(prompt).toMatch(/root[^.\n]*keeps reviewed commits/i);
-    expect(prompt).toMatch(/user-directed direct work\/no delegation wins/i);
+    expect(prompt).toMatch(
+      /explicit user delegation or direct-work\/no-delegation direction wins/i,
+    );
     expect(prompt).toMatch(/keep operator-selected model\/effort/i);
     expect(prompt).toMatch(
       /native attention\/missed milestone\/two stalls: inspect; steer, narrow or stop/i,
@@ -783,13 +802,19 @@ describe('AI-first prompt rendering', () => {
   )('renders all specialists as native tasks in $harness', (dialect) => {
     for (const role of [...READ_ONLY_ROLES, ...WRITER_ROLES]) {
       const prompt = renderRolePrompt(sectionsFor(role), dialect);
-      expect(prompt).toContain(`Dispatch: ${dialect.dispatchLabel('task')}`);
+      // Dispatch syntax is root-facing; children see their mode and scope.
+      expect(prompt).not.toContain('Dispatch:');
+      expect(prompt).toMatch(/- Mode: (read-only|write-capable)/);
       expect(prompt).toContain('Do not delegate further');
       expect(prompt).not.toContain('synchronous task only');
-      expect(prompt).toContain(
-        'Freeze relevant inputs before final validation',
+      // Edit-check discipline applies to writers only.
+      const writerRule = (WRITER_ROLES as readonly string[]).includes(role);
+      expect(
+        prompt.includes('Freeze relevant inputs before final validation'),
+      ).toBe(writerRule);
+      expect(prompt.includes('rerun only checks later edits invalidate')).toBe(
+        writerRule,
       );
-      expect(prompt).toContain('rerun only checks later edits invalidate');
       expect(prompt).toContain('no status/log polling just to wait');
       expect(prompt).toContain(
         'Late notifications must keep the substantive handoff',
@@ -1033,8 +1058,9 @@ describe('AI-first prompt rendering', () => {
   ])('grounds Explorer evidence in $harness', (dialect) => {
     const prompt = renderRolePrompt(sectionsFor('explorer'), dialect);
     expect(prompt).toMatch(
-      /use when:.*assigned web or external research and dependency\/vendor code discovery/i,
+      /scope: repository discovery and external research/i,
     );
+    expect(prompt).not.toMatch(/^- Use when:/im);
     expect(prompt).toMatch(/do not mutate the workspace/i);
     expect(prompt).toMatch(/<evidence-only>/);
     expect(prompt).toContain('repository sources for project-owned questions');
@@ -1191,7 +1217,7 @@ describe('AI-first prompt rendering', () => {
           /nextAction|recommended default|next target/,
         );
         expect(questions).toContain(
-          'the question, the possible options and the facts for each option, without recommending one',
+          'the question, the possible options and the facts for each option.',
         );
         expect(questions).toContain(
           harness === 'Pi'
@@ -1399,25 +1425,25 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "41171395433e7be0c7a2661df9eccb2b71489ff635ea6c26a036e04812a2957c",
-          "13101c7927e5a5b7d8048bd50a875c90ee632c989716e9e4fe851695440b64e2",
-          "130b00c99ce0dc514493856d782550946f716c8d5149085d086802a02f8976f8",
+          "5fe39a8f3b416e309bbc5fb7f90c9cb8cae5a6903344fa8e493ce963d6bb5747",
+          "12f9b6422716466e40f81cad9189e406984e46021b7237c75f623cc60c59d51f",
+          "256fb91721e4e5d2449ec7c95d1ac5780ec056611aef2cca96bb0c0b02e001e8",
         ],
       ],
       [
         "codex",
         [
-          "86d6082d351a47bf43ab942587d8de7ef33ad64c475459efa90331900131cc80",
-          "a83e7d56823aaebb3bcfcf0932eff09ceb239915969bb2581977c81d364bdb35",
-          "3f8836fd4ff915d618dad7b27afb4b8614bd96da55e995fb397494e0d57ffb2c",
+          "611eb3ed18c7a66a15acab8f591703a7fc23e69eb6a7cf5c5cb7fc9205e9e6ac",
+          "718fd8e856895b246ae94d05baca25463136b1b0a3a6c53fdb202743edd92f23",
+          "894fd5814bf2db34bb1668cf36bb95e41190a1e83db550216f26e364c39a2d83",
         ],
       ],
       [
         "claude",
         [
-          "4a8009226ecb051f94f0551c63769b2bac190e8d81ad5e3c320105f934fcb2c5",
-          "c798d7aa30d9da5d7af5f7e7bff192fdba60036c643877d922f2e7eed8c4ce72",
-          "e6cb1cb985fb5c3bbcaac04978241b64041ee617abd8d2bc059782f5999df0b1",
+          "87ea3821b1e2a9ee587bc4f3bd9076ee077d14cebaafee9398f7e23f5c660de6",
+          "d2b5b9375171499bdcce77282849aab6838293ca2ad827913e3d68cf456ded63",
+          "be57263f0bcdd24e5fd747bf7183d2ef16eebec56117523e16379729021e42b9",
         ],
       ],
     ]
@@ -1428,15 +1454,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '5e77f5772010f27a4e18de06ac0ea987b0f4c574e846e44e339fa1b2628877ed',
+    'b440f4ff4bc36939d50d71583256b0cb2a9e43862e7165ba39db6c5bf8ab7db3',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'f98c25696ad2963f185b73eac8b9f18517b77431120f3e45e42dae068514c640',
+    'a8c366024f9212fb273f3b3216f028643eef3fe85b3e06502f232803464d858c',
   ],
   [
     PI_PROMPT_DIALECT,
-    'f1682b15a1df7f3795b2eb75b6af20342e1b1655c1dae306a1121c72d9bb99a4',
+    'ec7013921dcb48dce069fafb51d9b3be052da9a26e9c0380b36643fdc8aa8606',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>

@@ -17,19 +17,19 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/oracle.md",
       "reference": "./codex-hooks/payloads/oracle.md",
-      "sha256": "sha256:ed0216d5b063fdfd3db299d45ce415f928b566d3ac436add4e098728783e0759"
+      "sha256": "sha256:93e695f80f42825f9705be36e0715417f78bb23eb76d8e209bdb4ebcfd5df35a"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/root.md",
       "reference": "./codex-hooks/payloads/root.md",
-      "sha256": "sha256:f8eaef09a091d5a845cd735e92314475ae307c16289ae45f001afc2faee77a91"
+      "sha256": "sha256:1d230ef7e42bbe63231ef4681d2d8e278c8e1f175b3dfbea92d49fd3190b1086"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/worker.md",
       "reference": "./codex-hooks/payloads/worker.md",
-      "sha256": "sha256:99a5c87fb52c8cee607fb311c5f920d4772d1d7b40f4b17f4be9976f6bc40966"
+      "sha256": "sha256:4c6156ce7d78a9dc83f9fd6e45d1c97d8cd0bf93c3a59650058d3dfd5b86fb4e"
     },
     {
       "field": "mcpServers",

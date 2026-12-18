@@ -864,7 +864,7 @@
         "isolate large/noisy context",
         "unique capability",
         "no checkpoint: read-only answers/quick lookups",
-        "user-directed direct work/no delegation wins",
+        "explicit user delegation or direct-work/no-delegation direction wins",
         "Delegate when worthwhile",
         "root works directly by default.*research, design, implementation and repair",
         "prefer one subagent",

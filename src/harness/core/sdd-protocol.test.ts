@@ -167,7 +167,9 @@ describe('proportional SDD phase protocols', () => {
       /mixed work has one owner.*split at an agreed interface only if both parts are sizeable and independent/i,
     );
     expect(implement).toMatch(/user\/root spec owns system rules and balance/i);
-    expect(implement).toMatch(/user-directed direct work\/no delegation wins/i);
+    expect(implement).toMatch(
+      /explicit user delegation or direct-work\/no-delegation direction wins/i,
+    );
     expect(implement).toMatch(/preserve operator-selected model and effort/i);
     expect(implement).toMatch(/test-first.*red before green/i);
     expect(implement).toMatch(
@@ -190,7 +192,7 @@ describe('proportional SDD phase protocols', () => {
       /web.*dependency\/vendor.*direct by default/i,
       /unique capability/i,
       /quick local repo lookups.*user attachments.*stay direct/i,
-      /user-directed direct work\/no delegation wins/i,
+      /explicit user delegation or direct-work\/no-delegation direction wins/i,
       /isolate large\/noisy context/i,
     ])
       expect.soft(explore).toMatch(rule);
@@ -199,7 +201,7 @@ describe('proportional SDD phase protocols', () => {
       /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner, focused verification/i,
       /read-only answers and quick lookups need no checkpoint/i,
       /root works directly by default/i,
-      /user-directed direct work\/no delegation wins/i,
+      /explicit user delegation or direct-work\/no-delegation direction wins/i,
       /not size, domain, price or phase alone/i,
       /substantial work[^.]*record and ready decision/i,
     ])

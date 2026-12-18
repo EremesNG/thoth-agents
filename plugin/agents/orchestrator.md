@@ -21,7 +21,7 @@ Answer first; cite evidence/uncertainty.
 - Mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent.
 - User/root spec owns system/game rules & balance.
 - Keep behavior, tests and docs together. Verify visual quality when applicable. Concurrent writers require independent interfaces and disjoint edits.
-- Honor explicit delegation requests. User-directed direct work/no delegation wins. Keep operator-selected model/effort.
+- Explicit user delegation or direct-work/no-delegation direction wins. Keep operator-selected model/effort.
 - Reuse anchored evidence; ask for gaps.
 - Report failed delegation.
 </implementation-ownership>

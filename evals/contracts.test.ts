@@ -59,7 +59,10 @@ describe.each(
     ['cohesive UI and logic', /mixed work: one owner/i],
     ['broad discovery', /isolate large\/noisy context/i],
     ['two disjoint features', /parallel independent work/i],
-    ['explicit delegation', /honor explicit delegation requests/i],
+    [
+      'explicit delegation',
+      /explicit user delegation or direct-work\/no-delegation direction wins/i,
+    ],
     ['visual checks', /verify visual quality when applicable/i],
     ['cohesive checks', /keep behavior, tests and docs together/i],
     ['concurrent writers', /independent interfaces and disjoint edits/i],

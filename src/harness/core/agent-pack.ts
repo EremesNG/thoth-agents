@@ -213,7 +213,7 @@ export const COHESIVE_WORK_RULE =
   'Keep behavior, tests and docs together. Verify visual quality when applicable. Concurrent writers require independent interfaces and disjoint edits.';
 
 export const USER_OWNERSHIP_DIRECTION_RULE =
-  'Honor explicit delegation requests. User-directed direct work/no delegation wins.';
+  'Explicit user delegation or direct-work/no-delegation direction wins.';
 
 const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   eligibleOwners: ['orchestrator', 'worker'],

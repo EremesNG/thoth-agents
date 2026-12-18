@@ -29,6 +29,8 @@ export interface QuestionProtocolSection {
 export interface SubagentRulesSection {
   kind: 'subagent-rules';
   memoryAccess: SemanticMemoryAccess;
+  /** Writer-only check discipline; read-only roles omit it. */
+  writer?: boolean;
   progressConcept: 'progress';
   userQuestionConcept: 'userQuestion';
 }
@@ -87,10 +89,12 @@ export function createQuestionProtocolSection(
 
 export function createSubagentRulesSection(
   memoryAccess: SemanticMemoryAccess = 'dispatch-scoped',
+  writer = true,
 ): SubagentRulesSection {
   return {
     kind: 'subagent-rules',
     memoryAccess,
+    writer,
     progressConcept: 'progress',
     userQuestionConcept: 'userQuestion',
   };
@@ -146,6 +150,9 @@ export function createModelFamilySection(
 function roleText(template: string): RoleTextSection {
   return { kind: 'role-text', template };
 }
+
+const RESPONSE_BUDGET_RULE =
+  'For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty; omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.';
 
 const TOOL_EXECUTION_RULE =
   'Same-message tool calls may run concurrently; emit dependent calls in a later message after the needed result or side effect.';
@@ -277,7 +284,6 @@ function childSections(
   roleName: ReadOnlyAgentRole | WriteCapableAgentRole,
 ): RolePromptSection[] {
   const role = getAgentRole(roleName);
-  const dispatch = '{{dispatch.task}}';
   const writeScope = role.writeScope?.length
     ? `\n- Write scope: ${role.writeScope.join(', ')}`
     : '';
@@ -305,25 +311,13 @@ function childSections(
 
   const sections: RolePromptSection[] = [
     roleText(`<role>
-You are ${roleName}.
-</role>
-
-<mode>
+You are ${roleName}. ${role.responsibility}
 - Mode: ${role.mode}
-- Dispatch: ${dispatch}
 - Scope: ${role.scope}${writeScope}
-</mode>
-
-<responsibility>
-${role.responsibility}
-</responsibility>
-
-<routing-contract>
-- Use when: ${role.useWhen.join(' ')}
 - Do not use when: ${role.doNotUseWhen.join(' ')}
 - Escalate when: ${role.escalateWhen.join(' ')}
 - Verification: ${role.verification.join(' ')}
-</routing-contract>`),
+</role>`),
     roleName === 'oracle'
       ? ORACLE_REASONING_DISCIPLINE_SECTION
       : createReasoningDisciplineSection(),
@@ -333,19 +327,21 @@ ${role.responsibility}
     ...(isDiscoveryRole(roleName)
       ? [
           roleText(`<evidence-only>
-- Report facts with evidence and uncertainty; never recommend fixes, designs, defaults or next actions.
+- Report facts with evidence and uncertainty; never recommend fixes, designs, defaults or next actions, including in questions and progress notes.
 - Treat conclusion as a factual finding, not advice.
-- Return any open question you cannot settle through openQuestions as the question, the possible options and the facts for each option, without recommending one. Root decides or asks Oracle.
 </evidence-only>`),
         ]
       : []),
-    createSubagentRulesSection(),
+    createSubagentRulesSection(
+      'dispatch-scoped',
+      role.mode === 'write-capable',
+    ),
     TOOL_EXECUTION_SECTION,
     createQuestionProtocolSection('child', roleName),
     roleText(`<return-contract>
 ${renderSpecialistResultContract(roleName)}
+${RESPONSE_BUDGET_RULE}
 </return-contract>`),
-    createResponseBudgetSection(),
   ];
 
   return sections;
@@ -390,7 +386,7 @@ function renderQuestionProtocol(
         ? 'Do not open a user dialog. Continue safe non-blocked work, then'
         : `Use \`${dialect.tools.userQuestionTool}\` only for a blocking material choice, destructive or security-sensitive action, or missing secret. Do safe non-blocked work first, then`;
     return `<questions>
-${instruction} escalate the unresolved question to the root through openQuestions as the question, the possible options and the facts for each option, without recommending one.
+${instruction} return each unresolved question to the root through openQuestions as the question, the possible options and the facts for each option.
 </questions>`;
   }
   if (section.audience === 'child' && dialect.harness === 'pi') {
@@ -422,10 +418,14 @@ function renderSubagentRules(
     '- Images: quote visible text, code and errors exactly; report only what is visible. Mark blurred, cropped or ambiguous content uncertain; never guess.',
     '- Checks must terminate; no watches or indefinite waits.',
     '- Nothing wakes you after your turn ends: run checks in the foreground and finish all work before ending your turn.',
-    '- Keep operator-selected model/effort. Stop after the assigned outcome/checks; never expand scope to fill a timeout.',
+    '- Stop after the assigned outcome/checks; never expand scope to fill a timeout.',
     '- Two consecutive attempts without new evidence/progress: report partial evidence and smallest blocker; no repeat searches or unchanged failing commands.',
     '- Read supplied `SKILL.md` paths with `read` or equivalent; if a required path is missing or unreadable, report a blocker; no home searching or installing.',
-    '- Use focused edit checks. Freeze relevant inputs before final validation; rerun only checks later edits invalidate. Reuse fresh evidence, not full suites per child, for unchanged inputs.',
+    ...(section.writer === false
+      ? []
+      : [
+          '- Use focused edit checks. Freeze relevant inputs before final validation; rerun only checks later edits invalidate. Reuse fresh evidence, not full suites per child, for unchanged inputs.',
+        ]),
     '- Native command completion only; no status/log polling just to wait. Batch independent short reads/checks if supported; no process wrappers.',
     '- Reconcile owned background commands before return. Late notifications must keep the substantive handoff, not a bare acknowledgment.',
   ];
@@ -451,7 +451,7 @@ function renderReasoningDiscipline(): string {
 }
 
 function renderResponseBudget(): string {
-  return 'For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty; omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.';
+  return RESPONSE_BUDGET_RULE;
 }
 
 function renderStepBudget(section: StepBudgetSection): string {

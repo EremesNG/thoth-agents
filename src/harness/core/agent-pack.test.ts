@@ -73,7 +73,7 @@ describe('agent-pack contract', () => {
     });
     expect(ownership).not.toHaveProperty('defaultImplementationOwner');
     expect(ownership.userDirection).toMatch(
-      /user-directed direct work\/no delegation wins.*keep operator-selected model\/effort/i,
+      /explicit user delegation or direct-work\/no-delegation direction wins.*keep operator-selected model\/effort/i,
     );
     expect(ownership.insufficientSignals.join(' ')).toMatch(
       /file count.*targeted search/i,

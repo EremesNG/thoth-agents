@@ -146,10 +146,11 @@ describe('Codex adapter v0.3', () => {
     ).not.toContain('"model":');
   });
 
-  test('renders canonical routable descriptions for every specialist', () => {
+  test('renders child-facing role contracts for every specialist', () => {
     for (const name of ['oracle', 'worker']) {
       const content = agentContent(name);
-      expect(content, name).toContain('Use when:');
+      // Routing ("Use when") is root-facing and lives in the root directory.
+      expect(content, name).not.toContain('Use when:');
       expect(content, name).toContain('Do not use when:');
       expect(content, name).toContain('Escalate when:');
       expect(content, name).toContain('Verification:');

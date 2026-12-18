@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "owner": "thoth-agents",
   "files": {
-    "agents/thoth-explorer.md": "97b14eb0799762a0bac83a6d512b1153d4b6e5f9ecfc007fd690bc7cfc6666ad",
-    "agents/thoth-oracle.md": "527304b26cb02b250902f8b647e2250819b297844173d8554ec071fd71bf5b17",
-    "agents/thoth-worker.md": "2f15f17c525b63e35265d6cb7ffe1441b303d7005f9879fb360b724184904e82"
+    "agents/thoth-explorer.md": "f91293ee2c6b0ef6f7ec371b30c380f51a4248e580c600289b08c607b5f00e75",
+    "agents/thoth-oracle.md": "0f6b8ff74cbb0aed7fda4f1ad4d30697f63a05f40a6b89359a25043722a4ee19",
+    "agents/thoth-worker.md": "49092fa94187333855222958ca275019e3f3b74f80f1ed95134dfefc4f3b222c"
   }
 }

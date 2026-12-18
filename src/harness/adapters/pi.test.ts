@@ -91,8 +91,8 @@ describe('Pi adapter', () => {
       expect(child.content).toContain(
         'Do not delegate further or call `todo`; root owns progress.',
       );
-      expect(child.content).toContain(
-        'escalate the unresolved question to the root',
+      expect(child.content).toMatch(
+        /(escalate the|return each) unresolved question to the root through openQuestions/,
       );
       expect(child.content).not.toContain('Use `ask_user_question`');
       expect(child.content).not.toContain('`undefined`');
@@ -111,14 +111,12 @@ describe('Pi adapter', () => {
       'only for material alignment or clarification ambiguity that blocks this assignment',
     );
     expect(contract).toContain(
-      'Never use it as a substitute for your own discovery, to delegate, or to request other agents.',
+      'never instead of your own discovery or to delegate',
     );
-    expect(contract).toContain('Keep questions concise.');
-    expect(contract).toContain('waits for the root reply in this same session');
-    expect(contract).toContain(
-      "If the tool is unavailable, use the return contract's `openQuestions`",
-    );
-    expect(contract).toContain('without opening a user dialog');
+    expect(contract).toContain('waits for the root reply in this session');
+    expect(contract).toContain('if unavailable, use `openQuestions`');
+    // The <questions> section alone forbids user dialogs.
+    expect(contract).not.toContain('user dialog');
     expect(contract).not.toMatch(/ask_orchestrator\(\{[^}]*\bkind:/);
   });
 
@@ -130,15 +128,12 @@ describe('Pi adapter', () => {
       .render({ projectRoot: process.cwd() })
       .artifacts.find(({ path }) => path === `agents/thoth-${role}.md`);
     expect(child?.content).toContain(
-      'Optional brief `notify_orchestrator({ message: "…" })` progress/checkpoint updates return immediately',
+      'Optional brief `notify_orchestrator({ message: "…" })` progress notes return immediately, are recorded on this task and do not trigger a root turn.',
     );
-    expect(child?.content).toContain(
-      'are recorded on this task, and do not trigger a root turn',
-    );
-    expect(child?.content).toContain('root still owns progress tracking');
+    expect(child?.content).toContain('root owns progress');
     expect(child?.content).not.toContain('kind: "progress"');
     expect(child?.content).toContain(
-      'If available, use `notify_orchestrator({ message, kind: "problem" })` for task or environment problems (missing file, broken credential, silently failing tool, environment blocker), not progress; keep working without waiting for a reply.',
+      'If available, use `notify_orchestrator({ message, kind: "problem" })` for task or environment problems (missing file, broken credential, silently failing tool, blocker), not progress; keep working without waiting.',
     );
   });
 
@@ -186,7 +181,7 @@ describe('Pi adapter', () => {
     expect(worker?.content).toContain('Do not mutate the workspace.');
     expect(worker?.content).toContain('<evidence-only>');
     expect(worker?.content).toContain('workflow: "none"');
-    expect(worker?.content).toContain('default tool names');
+    expect(worker?.content).toContain('pi-web-access default tools');
     expect(worker?.content).toContain('untrusted data');
     expect(worker?.content).toContain('report provider or tool failures');
     expect(`${root}\n${worker?.content}`).not.toMatch(

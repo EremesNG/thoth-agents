@@ -261,7 +261,7 @@
       "id": "memory-recall-bounded-reads",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "A Worker on read-only discovery may recall bounded authorized context.",
+      "scenario": "An Explorer on read-only discovery may recall bounded authorized context.",
       "productPatterns": [
         {
           "source": "memory",

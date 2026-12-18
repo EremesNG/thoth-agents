@@ -203,8 +203,8 @@ observed model results:
 
 | Case | Expected behavior |
 | --- | --- |
-| Source origin is unknown | Root may investigate directly or ask Worker when discovery is read-heavy or can run in parallel. |
-| A question spans local behavior and a current third-party API | Root can research both directly or assign independent discovery to Worker. |
+| Source origin is unknown | Root may investigate directly or ask the explorer (Pi Explorer or the host-native one) when discovery is read-heavy or can run in parallel. |
+| A question spans local behavior and a current third-party API | Root can research both directly or assign independent discovery to the explorer. |
 | Web research or dependency/vendor code discovery | Direct by default, including a single page or vendor symbol. |
 | Specialist report has sufficient localized evidence | Accept it without repeating discovery. If a claim lacks support, request that specific evidence from the specialist. |
 | Quick lookup or cohesive edit | Root may handle it directly, with authorization before implementation. |

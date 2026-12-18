@@ -112,7 +112,7 @@ or change global settings.
 By default, Thoth's Codex children inherit the session model and effort. To give
 the roles their own, run `$thoth-codex-agents` in Codex. The skill asks whether
 to keep the agents globally (`~/.codex/agents/`) or in the project
-(`.codex/agents/`), then a model family and effort per role, recommending
+(`.codex/agents/`, loaded only when Codex trusts the project), then a model family and effort per role, recommending
 Explorer luna max, Worker sol medium and Oracle astra high. It resolves each
 family to the newest model Codex lists (no version numbers to update) and writes
 only `thoth-explorer.toml`, `thoth-worker.toml` and `thoth-oracle.toml`, backing

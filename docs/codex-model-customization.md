@@ -10,7 +10,9 @@ effort.
 To give each role its own model, run `$thoth-codex-agents` in Codex:
 
 1. Choose the scope: global (`~/.codex/agents/`) or this project
-   (`.codex/agents/`).
+   (`.codex/agents/`). Codex loads project agents only in trusted projects,
+   and its workspace-write sandbox protects `.codex/`, so approve the write
+   when Codex asks.
 2. For each role, pick a model family and effort. Thoth recommends Explorer
    luna max, Worker sol medium and Oracle astra high.
 3. Codex resolves each family to the newest model it lists, checks that the

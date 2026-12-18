@@ -65,6 +65,10 @@ describe('thoth-codex-agents skill', () => {
     expect(body).toContain('request_user_input');
     expect(body).toMatch(/global[^\n]*`~\/\.codex\/agents\/`/i);
     expect(body).toMatch(/project[^\n]*`\.codex\/agents\/`/i);
+    // Live S-9: Codex skips project config in untrusted projects and protects
+    // `.codex/` under the workspace-write sandbox.
+    expect(body).toMatch(/only in projects Codex trusts/);
+    expect(body).toMatch(/protects `\.codex\/`[^.]*approv/);
     for (const [name, role] of Object.entries(ROLES))
       expect(body, name).toMatch(
         new RegExp(`\\| \`${name}\` \\| ${role.family} \\| ${role.effort} \\|`),

@@ -27,6 +27,12 @@ Ask where to keep the agents:
 - **Global**: `~/.codex/agents/` (personal, every project).
 - **Project**: `.codex/agents/` in the current repository root (this project only).
 
+When offering Project, say that Codex loads project agents only in projects Codex trusts;
+in an untrusted project, root keeps using native children. Codex's
+workspace-write sandbox protects `.codex/`, so writing there needs the user's
+approval or broader permissions; if the write is refused, report it and write
+nothing else.
+
 ## 2. Show current agents
 
 Read `thoth-explorer.toml`, `thoth-worker.toml` and `thoth-oracle.toml` in the

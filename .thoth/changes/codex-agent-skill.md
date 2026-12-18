@@ -125,8 +125,10 @@ Accepted values: Plan review: `OKAY` or `NOT_REQUESTED`; Implementation:
 `NOT_REQUESTED` for the formal gate; plan advice is not Oracle OKAY and cannot
 satisfy conditional Oracle consent. Put notes on separate lines below the fields.
 
-**Plan review**: PENDING
-**Implementation**: PENDING
+**Plan review**: OKAY
+**Implementation**: AUTHORIZED
+
+User asked «Ya podemos retomar revisando con oracle» (2026-12-17); Oracle subtask_thoth-oracle_1797568414578_856c14bd returned a valid OKAY on round 2 after one REJECT repair.
 
 ## Verification
 

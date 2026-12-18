@@ -117,4 +117,23 @@ describe('thoth-codex-agents skill', () => {
     expect(body).toMatch(/preserve[^\n]*other keys/i);
     expect(body).toMatch(/never[^\n]*other agent files/i);
   });
+
+  test('S-5: changes only the fields the user selects (final FAIL R-1)', () => {
+    // Keep/change is asked per field, so an effort-only edit keeps the model.
+    expect(body).toMatch(/keep or change the model and the effort separately/i);
+    expect(body).toMatch(
+      /resolve the newest model only for a role whose family the user changes/i,
+    );
+    expect(body).toMatch(
+      /kept model, validate the new effort against that exact model/i,
+    );
+    expect(body).toMatch(/never upgrade a kept model/i);
+  });
+
+  test('S-4: leaves files whose name does not match the filename untouched (final FAIL R-1)', () => {
+    expect(body).toMatch(
+      /`name` is missing or differs from the filename stem[^.]*leave that file untouched/i,
+    );
+    expect(body).toMatch(/built-in agent such as `worker`/);
+  });
 });

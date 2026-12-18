@@ -36,9 +36,15 @@ nothing else.
 ## 2. Show current agents
 
 Read `thoth-explorer.toml`, `thoth-worker.toml` and `thoth-oracle.toml` in the
-chosen scope. If any exist, show each role's current model and effort and ask
-which roles to change; change only the roles the user changes. Otherwise set up
-all three.
+chosen scope. Codex identifies agents by `name`, not filename. If a file's
+`name` is missing or differs from the filename stem, leave that file untouched:
+report it (it may override a built-in agent such as `worker`), do not offer to
+update it, and let the user rename or remove it.
+
+For each matching file, show the role's current model and effort and ask which
+roles to change; change only the roles the user changes. For each role to
+change, ask the user to keep or change the model and the effort separately.
+Set up missing roles fully; if no file exists, set up all three.
 
 ## 3. Choose model families and efforts
 
@@ -55,6 +61,11 @@ Luna suits fast, narrow discovery; sol suits everyday implementation; astra
 suits complex, independent review. The user may pick any family and effort.
 
 ## 4. Resolve each family to the newest model
+
+Resolve the newest model only for a role whose family the user changes or for a
+new file. For a kept model, validate the new effort against that exact model's
+`supported_reasoning_levels`; if that model is no longer listed, ask the user
+before writing. Never upgrade a kept model.
 
 Read `~/.codex/models_cache.json`. Among entries whose `visibility` is `list`
 and whose `slug` is `gpt-<version>-<family>` with no other suffix, pick the
@@ -105,8 +116,8 @@ model = "<resolved astra model>"
 model_reasoning_effort = "high"
 ```
 
-When updating an existing file, change only `model` and
-`model_reasoning_effort` and preserve all other keys and comments.
+When updating an existing file, change only the `model` or
+`model_reasoning_effort` the user chose to change; preserve all other keys and comments.
 
 Never add `sandbox_mode`, `approval_policy`, `model_provider` or `mcp_servers`:
 Codex ignores them in custom agents, which inherit the parent session's

@@ -19,8 +19,9 @@ To give each role its own model, run `$thoth-codex-agents` in Codex:
    effort is supported, and writes `thoth-explorer.toml`, `thoth-worker.toml`
    and `thoth-oracle.toml`, backing up any file it replaces.
 
-Run the skill again to review or change models; it edits only the roles you
-change. Start a new Codex session so the agents are listed, then check them with
+Run the skill again to review or change models; it edits only the roles and
+fields you change, keeps a model you don't change, and leaves untouched any
+`thoth-*.toml` whose `name` does not match its filename. Start a new Codex session so the agents are listed, then check them with
 `npx thoth-agents@latest doctor --agent=codex`.
 
 These files belong to you. The thoth-agents CLI and plugin never write them,

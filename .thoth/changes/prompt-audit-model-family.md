@@ -98,43 +98,43 @@ No full per-family prompt variants; no overlays for Claude Code or Codex; no fal
 
 Root owns the record, shared prompt sources, OpenCode and Pi root integration, regeneration and commits. Start each behavior with a failing test, run focused checks, commit per verified unit. The pi-subagents selection (S-6, second unit) is independent at the frontmatter-field and detector interface, so one Worker implements it in parallel in its own package while root works on shared text; root reviews and commits it.
 
-- [ ] S-1: Pin spec-required prompt rules and record baseline sizes.
+- [x] S-1: Pin spec-required prompt rules and record baseline sizes.
   - Owner: root
   - Writes: src/agents/prompt-rendering.test.ts, src/harness/core/agent-routing.test.ts, src/harness/adapters/*.test.ts
   - Check: new pins pass on baseline; a size test fails until each Pi and OpenCode prompt shrinks below the Log baseline.
-- [ ] S-2: Fix audit findings in canonical prompt sources.
+- [x] S-2: Fix audit findings in canonical prompt sources.
   - Owner: root
   - Writes: src/agents/prompt-sections.ts, src/agents/prompt-dialects.ts, src/harness/core/agent-pack.ts, src/harness/core/sdd.ts, src/harness/core/memory-governance.ts, src/harness/adapters/{pi,opencode,claude-code,codex}.ts, src/agents/{orchestrator,worker,oracle,index}.ts and colocated tests
   - Check: S-1 pins and size test pass; Claude and Codex budgets hold; byte digests and snapshots updated only for intended text.
-- [ ] S-3: Write the three canonical family overlays.
+- [x] S-3: Write the three canonical family overlays.
   - Owner: root
   - Writes: src/agents/prompt-sections.ts, src/agents/configured-role-prompt.ts, src/agents/prompt-utils.ts and tests
   - Check: overlays ≤4 bullets, no sentence shared with base prompts and no role line (test).
-- [ ] S-4: Add the family detector and shared case table.
+- [x] S-4: Add the family detector and shared case table.
   - Owner: root
   - Writes: src/agents/model-family.ts (new), src/agents/model-family.test.ts, src/agents/model-family-cases.json (new)
   - Check: frozen case table covers every provider and bridge named in S-4 plus the negative cases; committed before the S-6 Worker starts.
-- [ ] S-6: Implement per-attempt family block selection in pi-subagents.
+- [x] S-6: Implement per-attempt family block selection in pi-subagents.
   - Owner: Worker (dispatched after S-4 is committed; skills: tdd; returns on green tests without committing)
   - Writes: pi-packages/pi-subagents/src/ (runner and a new model-family module), pi-packages/pi-subagents/test/
   - Check: pi-subagents typecheck and Vitest cover field parsing, selection, fallback attempt, a process-host child whose bridge provider registers child-locally (sent prompt equals transcript system prompt), virtual and unresolved models and definitions without fields; its detector passes src/agents/model-family-cases.json.
-- [ ] S-5: Render the Pi root overlay at runtime.
+- [x] S-5: Render the Pi root overlay at runtime.
   - Owner: root
   - Writes: src/pi.ts, src/harness/adapters/pi.ts and tests
   - Check: before_agent_start tests for model switch, missing model and legacy path.
-- [ ] S-6: Emit family frontmatter fields in Pi specialist definitions and refresh them on sync.
+- [x] S-6: Emit family frontmatter fields in Pi specialist definitions and refresh them on sync.
   - Owner: root
   - Writes: src/harness/adapters/pi.ts, src/harness/writers/pi-agent.ts, src/cli/pi-resources.ts, src/cli/pi-install.ts, pi/ generated assets and tests
   - Check: rendered files carry three fields and no overlay or static profile in the body; sync refreshes changed fields while preserving operator header fields; a root test loads one rendered file through the pi-subagents loader and selection (capable reader) and confirms the body alone is the legacy reader's prompt.
-- [ ] S-7: Apply OpenCode overlays per request and drop default temperature.
+- [x] S-7: Apply OpenCode overlays per request and drop default temperature.
   - Owner: root
   - Writes: src/opencode/session-hooks.ts, src/opencode/model-family-hook.ts (new), src/agents/{orchestrator,worker,oracle,index}.ts, src/opencode tests
   - Check: one context registration handles verdicts and the family part; tests cover Thoth and non-Thoth agents, fallback model, idempotence, part order after host parts, frozen-verdict stability and request-prefix stability (src/opencode/cache-stability.test.ts); generated configs omit temperature.
-- [ ] S-8: Regenerate outputs, update docs and evals, run closeout.
+- [x] S-8: Regenerate outputs, update docs and evals, run closeout.
   - Owner: root
   - Writes: plugin/, pi/, docs/agent/, README.md, evals/
   - Check: pnpm run integration:sync, pnpm run check:ci, pnpm run typecheck, pnpm run build, pnpm run verify:pi-package, pi-subagents tests, pnpm test.
-- [ ] S-9: Live smoke per family after user confirmation.
+- [x] S-9: Live smoke per family after user confirmation.
   - Owner: root
   - Writes: none (Log entry only)
   - Check: Pi sessions on openai-codex, claude-bridge and antigravity Gemini show the matching overlay in root and child prompts and finish a trivial assignment.
@@ -161,17 +161,88 @@ record only the matching standalone review receipt after a current PASS.
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. All three round-1 blockers are resolved. No blocking regressions were found in the repair diff.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "binding",
+      "locator": "53e22676..0203dd11; .thoth/changes/prompt-audit-model-family.md",
+      "claim": "HEAD matches the assigned repair commit. Independent raw-byte hashing and the bundled digest helper returned the assigned new prefix digest. Both specification source hashes remain unchanged.",
+      "basis": "observed",
+      "uncertainty": "None for the inspected binding."
+    },
+    {
+      "id": "E2",
+      "kind": "runtime-probe",
+      "locator": "src/opencode/model-family-hook.ts:7-40; src/opencode/cache-stability.test.ts:374-405",
+      "claim": "The repaired hook preserved host-owned lookalike parts, including trailing instructions, and left a frozen original array untouched. Repeated and switched requests produced the expected single overlay or none; ordinary host tools, frozen verdicts and non-Thoth requests remained unchanged.",
+      "basis": "observed",
+      "uncertainty": "Tested directly against the hook and verdict components, not a live OpenCode provider."
+    },
+    {
+      "id": "E3",
+      "kind": "rendered-prompt",
+      "locator": "src/agents/model-family.ts:45-48; src/agents/prompt-audit.test.ts:317-329",
+      "claim": "Both rendered Gemini roots retain the mandatory pre-edit classification and plan checkpoint. The overlay explicitly preserves required plans and no longer prohibits them.",
+      "basis": "observed",
+      "uncertainty": "Prompt compatibility verified offline."
+    },
+    {
+      "id": "E4",
+      "kind": "generated-assets",
+      "locator": "src/harness/adapters/pi.ts:115-118; src/harness/adapters/pi.test.ts:111-123; pi/agents/",
+      "claim": "All three generated definitions restore registry-filtering versus instruction-level boundaries. Worker and Explorer restore concise questions and the prohibition on requesting other agents; Oracle remains without ask_orchestrator. Generated bytes and manifest hashes match. Overlay-excluded sizes are Explorer 6049, Oracle 6387 and Worker 7103 characters, all below baseline.",
+      "basis": "observed",
+      "uncertainty": "Checked generated assets through the actual definition loader."
+    }
+  ],
+  "verification": [
+    {
+      "check": "Repair scope and record binding",
+      "method": "Git diff and diff --check; independent SHA-256 calculations",
+      "outcome": "pass",
+      "evidenceIds": ["E1"],
+      "reason": "The assigned repair and record binding match."
+    },
+    {
+      "check": "R-2/S-7 host preservation",
+      "method": "Direct composed-hook probes with colliding host text, frozen input, repeated execution, family transitions and persisted verdict",
+      "outcome": "pass",
+      "evidenceIds": ["E2"],
+      "reason": "The original collision and mutation reproductions no longer fail."
+    },
+    {
+      "check": "R-1/S-1/S-2 mandatory planning and Pi specialist boundaries",
+      "method": "Rendered both Gemini roots; loaded and compared all regenerated Pi definitions, contracts, hashes and size limits",
+      "outcome": "pass",
+      "evidenceIds": ["E3", "E4"],
+      "reason": "Both prompt regressions are repaired without exceeding the established budgets. Full suites and live smoke were not repeated."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root: validate the gate and proceed with archive checks.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/prompt-audit-model-family.md",
+    "reviewedRecordSha256": "f68815b04ac53d0fac9715615fb31943f07a9a4e12ca5c9c62ceff3972cd5284"
+  }
+}
 ```
 
 Record concrete PASS evidence for every S-n; a row can cover multiple outcomes,
 for example `- S-1, S-2: PASS | check | evidence`.
 
-- S-1, S-2: PASS | src/agents/prompt-audit.test.ts pins spec rules and per-surface baselines | 875b6343; Pi/OpenCode prompts shorter, Claude Code/Codex not longer
+- S-1, S-2: PASS | src/agents/prompt-audit.test.ts pins spec rules and per-surface baselines | 875b6343, repair 0203dd11; Pi/OpenCode prompts shorter, Claude Code/Codex not longer
 - S-3, S-4: PASS | src/agents/model-family.test.ts runs model-family-cases.json against both detectors; audit test rejects shared sentences in overlays | acb58171, da5d50b4, 60a3f7be
 - S-5: PASS | src/pi.test.ts model switch, no model and legacy forced-prompt cases | d4cd916b
 - S-6: PASS | pi-subagents suite 2961 passed; src/harness/writers/pi-agent.test.ts capable/legacy reader; src/cli/pi-resources.test.ts field refresh | b8481998, 60a3f7be
-- S-7: PASS | src/opencode/cache-stability.test.ts family part and stable prefixes; src/index.test.ts no default temperature | 3a9eef0c
+- S-7: PASS | src/opencode/cache-stability.test.ts family part, lookalike host part kept, stable prefixes; src/index.test.ts no default temperature | 3a9eef0c, repair 0203dd11
 - S-8: PASS | integration:sync clean, check:ci, typecheck, build, verify:pi-package (3 specialists), pnpm test 4013/4013, test:pi-extensions 20/20 | d2c026d5
 - S-9: PASS | live Pi smoke per family, Log entry | root and child each held exactly one matching overlay; all three returned the marker
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:1727d29e88f385800f518e43ff89cd17e9789848aa7633bf96b7993af07841e0

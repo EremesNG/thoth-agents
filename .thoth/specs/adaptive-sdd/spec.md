@@ -9,13 +9,13 @@ implementation, verification, and closeout.
 
 ### Requirement: Understand proportionally before classification
 
-Every change MUST explore, resolve uncertainty, then classify; resolving uncertainty covers intended outcome, non-goals, observable acceptance and material human-owned decisions without forcing a document, specialist or interview.
+Root MUST repeat explore and resolve as needed, investigate local or primary web evidence for material facts and interview only for open human decisions in dependency-ready rounds. Classification requires a complete settled round with intent, non-goals and observable acceptance.
 
 #### Scenario: Understand proportionally before classification
 
-- **GIVEN** a request with an unresolved material human-owned decision
-- **WHEN** root resolves uncertainty
-- **THEN** classification and implementation stay blocked until it is settled
+- **GIVEN** an answer opens a new factual dependency
+- **WHEN** root reassesses uncertainty
+- **THEN** investigate and resolve again before classification, without forcing questions for clear work
 
 ### Requirement: Classify by coordination, uncertainty, and risk
 
@@ -49,13 +49,13 @@ Substantial work MUST have a ready plan with task rows. Unless the request or go
 
 ### Requirement: Verify independently and archive declared deltas
 
-Final verification of substantial work MUST start with a fresh independent Oracle that judges the record's named R-n risks; its blocking findings MUST cite R-n or S-n, at most three per round. Small low-risk work MUST keep focused root verification, and a small change assigned to Oracle MUST keep the recordless mode without citation requirements. Archive MUST move the record to `.thoth/changes/archive/YYYY-MM-DD-<id>.md` and apply only declared deltas.
+Every change requires focused evidence. In the full plugin, explicitly tracked low-risk work without named risks may use root checks. Otherwise substantial work requires a fresh independent Oracle on named risks and affected regressions. Record-bound blockers cite S-n or R-n, at most three per round. Optional small reviews stay recordless. Archive only declared deltas in the dated archive after applicable verification.
 
 #### Scenario: Verify independently and archive declared deltas
 
-- **GIVEN** a record-bound final-verification FAIL whose blocking finding cites no R-n or S-n
-- **WHEN** root validates the envelope
-- **THEN** it is rejected as invalid, not recorded as FAIL, while a recordless small-change FAIL with an uncited blocking finding stays valid
+- **GIVEN** a named high risk even on a resumable change
+- **WHEN** root classifies and verifies it
+- **THEN** use a substantial record and an independent Oracle
 
 ### Requirement: Keep active governance in `.thoth`
 
@@ -100,13 +100,13 @@ The reviewed record digest MUST cover the exact bytes preceding the `## Authoriz
 
 ### Requirement: Closeout requires the validated Oracle envelope
 
-The `archive` validator stage and archive MUST require the record's Verification section to contain exactly one unchanged Oracle final-verification `thoth-result` envelope that the bundled validator accepts for this record's path and current prefix SHA-256 with verdict PASS; the envelope is the sole authority for verdict and reviewed digest, and every S-n MUST have evidence in at least one Verification row, where a row MAY cover several S-n. A missing, invalid, non-PASS or mismatched envelope MUST fail the archive stage.
+Outside explicit standalone modes and a declared low-risk root route, archive MUST require one valid independent final PASS bound to the current record path and prefix digest. Root checks MUST NOT claim independent approval. Every route requires authorization, completed tasks, current sources, concrete evidence for every S-n and archive readiness.
 
 #### Scenario: Closeout requires the validated Oracle envelope
 
-- **GIVEN** a record whose embedded Oracle envelope says FAIL or binds a different prefix digest
-- **WHEN** `archive` stage validation runs
-- **THEN** it fails and archive is refused, while a PASS envelope bound to the current digest with one evidence row covering S-1 and S-2 passes
+- **GIVEN** no Oracle result on a substantial record
+- **WHEN** archive runs in the full plugin
+- **THEN** refuse unless low risk and root verification are unambiguous and all common checks pass
 
 ### Requirement: Validate recordless small-change final verification
 
@@ -177,3 +177,13 @@ The sibling workflow bundle MUST expose final-verifier and support explicit skil
 - **GIVEN** a skills-only project allowing direct review
 - **WHEN** no independent reviewer is available
 - **THEN** a documented passing self-review can close the bound record only in explicit standalone mode
+
+### Requirement: Delegate recorded implementation by reference
+
+Root MUST identify the record, task and relevant S-n. Workers read those requirements before editing and report coverage with evidence. Without a record, preserve relevant human wording verbatim subject to secret redaction and exclusion of injected content.
+
+#### Scenario: Delegate recorded implementation by reference
+
+- **GIVEN** a corrected literal example in a linked requirement
+- **WHEN** a Worker implements the assigned task
+- **THEN** use the current example and report the covered ID with its check

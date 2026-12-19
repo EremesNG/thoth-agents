@@ -58,7 +58,7 @@ describe('proportional SDD classification', () => {
       classification: expected,
       planningRequired: expected === 'substantial',
       recordRequired: expected === 'substantial',
-      independentVerificationRequired: expected === 'substantial',
+      independentVerificationRequired: !riskContained || hasNamedHighRisk,
     });
   });
 
@@ -137,6 +137,21 @@ describe('proportional SDD classification', () => {
     expect(() => classify({ hasNamedHighRisk: undefined })).toThrow(
       /explicit resume-test and risk answers/i,
     );
+  });
+
+  test('separates tracking from independent verification without weakening risk', () => {
+    const tracked = classify({ resumableFromRequestAndDiff: false });
+    expect(tracked.recordRequired).toBe(true);
+    expect(getSddFinalVerificationDecision(tracked).owner).toBe('orchestrator');
+    expect(
+      getSddFinalVerificationDecision({ ...tracked, oracleSelected: true })
+        .owner,
+    ).toBe('oracle');
+    for (const decision of [
+      classify({ hasNamedHighRisk: true }),
+      classify({ riskContained: false }),
+    ])
+      expect(getSddFinalVerificationDecision(decision).owner).toBe('oracle');
   });
 
   test('keeps proportional understanding lightweight', () => {

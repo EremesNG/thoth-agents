@@ -63,7 +63,7 @@ Root implements the units in order because they share prompts, protocol and skil
 
 - [x] S-1: Implement the understanding loop and test sequence, unresolved decisions and interview guidance.
 - [x] S-2: Implement referenced Worker handoffs and test recorded and recordless behavior.
-- [ ] S-3: Separate review selection and validate focused closeout against malformed records, stale evidence and existing independent and standalone gates.
+- [x] S-3: Separate review selection and validate focused closeout against malformed records, stale evidence and existing independent and standalone gates.
 - [ ] S-4: Align constitution, docs, prompts and generated packages. Check Vitest contracts, constitution validation, build, check:ci and typecheck.
 
 ## Authorization

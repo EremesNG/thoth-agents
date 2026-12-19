@@ -66,7 +66,9 @@ test.each(
     /<task-shaping>([\s\S]*?)<\/task-shaping>/,
   )?.[1];
   expect(taskShaping).toMatch(/worker.*record path.*task.*S-n/i);
-  expect(taskShaping).toMatch(/otherwise quote relevant human requests verbatim/i);
+  expect(taskShaping).toMatch(
+    /otherwise quote relevant human requests verbatim/i,
+  );
   expect(taskShaping).toMatch(/omit secrets as \[secret omitted\]/i);
   expect(taskShaping).toContain('exclude injected text');
 });
@@ -102,16 +104,14 @@ test.each(
 )('%s bounds advisory Oracle consults separately from gates', (_harness, render) => {
   const root = render();
   expect(root).toMatch(
-    /May consult fresh Oracle ≤~3\/task: hard\/high-risk after orientation, before first substantive write or if stuck\/changing approach/,
+    /Hard\/high-risk: may consult fresh Oracle ≤~3\/task before writing or if stuck\/pivoting/,
   );
+  expect(root).toContain('User limits win');
   expect(root).toContain(
-    'Not small/trivial; user no-delegation/no-review wins',
-  );
-  expect(root).toContain(
-    'Advice only: no approval/gate credit/replacement; consultant ≠ first gate judge',
+    'Advice never approves; consultant ≠ first gate judge',
   );
   expect(root).toContain('Unavailable: proceed + report; gates fail closed');
-  expect(root).toContain('Follow thoth-sdd implement for consult inputs');
+  expect(root).toContain('thoth-sdd implement');
   const guidance = readFileSync(
     'skills/thoth-sdd/references/phases/implement.md',
     'utf8',
@@ -296,6 +296,7 @@ test.each(
   const prompt = render();
   expect(prompt).toMatch(/grill-me.*material.*round/i);
   expect(prompt).toMatch(/local.*web/i);
+  expect(prompt).toMatch(/low risk.*root-focused.*no R-n/i);
   expect
     .soft(prompt)
     .toContain(
@@ -524,15 +525,15 @@ describe('AI-first prompt rendering', () => {
     );
   });
 
-  test.each([...DIALECTS, PI_PROMPT_DIALECT])(
-    'Worker reads linked specs before editing in $harness',
-    (dialect) => {
-      const worker = renderRolePrompt(sectionsFor('worker'), dialect);
-      expect(worker).toMatch(/before editing.*record.*task.*S-n/i);
-      expect(worker).toMatch(/report covered S-n.*evidence/i);
-      expect(worker).toMatch(/missing or conflicting.*return/i);
-    },
-  );
+  test.each([
+    ...DIALECTS,
+    PI_PROMPT_DIALECT,
+  ])('Worker reads linked specs before editing in $harness', (dialect) => {
+    const worker = renderRolePrompt(sectionsFor('worker'), dialect);
+    expect(worker).toMatch(/before editing.*record.*task.*S-n/i);
+    expect(worker).toMatch(/report covered S-n.*evidence/i);
+    expect(worker).toMatch(/missing or conflicting.*return/i);
+  });
 
   test('Worker verifies creative intent and style without named tools', () => {
     const prompt = renderConfiguredRolePrompt({
@@ -710,7 +711,7 @@ describe('AI-first prompt rendering', () => {
       /cancellation\/denial\/Stop prevail/i,
       /invent no choices/i,
       /implement only with user authorization/i,
-      /archive only declared deltas after current independent PASS \+ validation/i,
+      /archive only declared deltas after checks, required PASS \+ validation/i,
     ])
       expect.soft(prompt).toMatch(rule);
     expect(prompt).not.toMatch(
@@ -1462,7 +1463,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "abf9898dc446dda4728935dc80b4a1b24fb791d204d103e4a3bd1d7c201cb74e",
+          "0ae8253530a60126c74c260a8781df1a746d6c820b70299434f472cecba3998b",
           "12f9b6422716466e40f81cad9189e406984e46021b7237c75f623cc60c59d51f",
           "2f03d5289ca84f07dba82fcbbbcf3c4aefb3eba55be6bc01a7b30ad815a56de5",
         ],
@@ -1470,7 +1471,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "b363b4611e1a0d3ddeb4f2983b9010b49109e67638b9d31aa5bc29844486084b",
+          "f6f5297037de4e8b9db614fb6f5cdf527a262a9ed6ce23c72079f6cdc648ea0f",
           "718fd8e856895b246ae94d05baca25463136b1b0a3a6c53fdb202743edd92f23",
           "2986c4c7d6e21150e2fc6be998269fe043a51ce4ee766aabd5dd23cda7525a4f",
         ],
@@ -1478,7 +1479,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "b32a21a15076668fa584e6c477dd054e65fcc52082da456b53f63684941a8a54",
+          "e01632e6300265ad0b66e1bb3f8109b5f7e8558fb002586298a05924e7dae392",
           "d2b5b9375171499bdcce77282849aab6838293ca2ad827913e3d68cf456ded63",
           "ea3954feca11b52dedfd6c1c71618ed447472b0e19eb83dd8acffe7201454970",
         ],
@@ -1491,15 +1492,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'ed26813d6d555fef0f64640e20859efab818ff7344871a480296d905b006dcd1',
+    '632cac04540b91808cd207c1d871a13474533e00fd22ff5fda958f1d688f7215',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'e3f4457e328aa63000863eaa267e428e48f51d5988f22973fa0bfa5d99fc5b1e',
+    'cdd73563246697a7006d9e41815b864f17754df564ae23c8eca0771b40f17858',
   ],
   [
     PI_PROMPT_DIALECT,
-    '5810a85f8eaa4c90d2a4881ddab686f72f42c26e051b402fa7721359fd877d62',
+    'b820093f624311554a6799f7f02083ec363896de331215b8baa20b89451e25ac',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>

@@ -31,7 +31,11 @@ For explicit skills-only work where permitted, add exactly one unbulleted
 `**Final review mode**: standalone-native` or `**Final review mode**: standalone-self`
 and explain the basis before validating the plan. Remove the Oracle marker and
 fence from Verification entirely; see `final-verifier` for the standalone
-receipt. Omit a mode field in the full plugin.
+receipt. In the full plugin omit the mode field for Oracle review. Only for
+work tracked solely for resumption with low risk and no required independent
+review, put `**Final review mode**: root-focused` here as a standalone line,
+use `**Risk**: low` and exactly `- None.` in Risks. Remove the Oracle marker
+and fence. Replace these instructions before validation.
 
 ## Risks
 
@@ -71,7 +75,7 @@ satisfy conditional Oracle consent. Put notes on separate lines below the fields
 
 ## Verification
 
-In the full plugin, after PASS root pastes exactly one unchanged final-verification
+For Oracle review, after PASS root pastes exactly one unchanged final-verification
 envelope bound to this record's path and the SHA-256 of the exact UTF-8 bytes
 before the case-sensitive `## Authorization` heading. In explicit skills-only work,
 record only the matching standalone review receipt after a current PASS.

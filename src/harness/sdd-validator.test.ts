@@ -159,6 +159,60 @@ function envelopeOnly(verification: string) {
   );
 }
 
+const focusedMode = '**Final review mode**: root-focused';
+function trackedRecord() {
+  const f = fixture('tracked', '- None.', {}, 'NOT_REQUESTED', null);
+  const text = (f.before + envelopeOnly(f.verification))
+    .replace('**Risk**: high', '**Risk**: low')
+    .replace('- R-1: Existing behavior could regress (S-1).', '- None.')
+    .replace('- Scope and behavior confirmed.', focusedMode)
+    .replace(`**Oracle envelope**:\n\n${f.envelope}`, '');
+  return { ...f, text };
+}
+
+describe('explicit root checks for low-risk tracked work', () => {
+  test('allows focused evidence without claiming independent approval', () => {
+    const { change, text } = trackedRecord();
+    writeFileSync(change, text);
+    for (const stage of ['plan', 'verify', 'archive'])
+      expect(validate(change, stage).report.errors).toEqual([]);
+  });
+
+  test.each([
+    ['**Risk**: low', '**Risk**: high'],
+    ['**Risk**: low', '**Risk**: medium'],
+    ['**Risk**: low', '**Risk**: low\n**Risk**: high'],
+    ['- None.', '- R-1: Public contract (S-1).'],
+    ['- None.', '- None.\n  - R-1: Public contract (S-1).'],
+    [focusedMode, ''],
+    [focusedMode, `${focusedMode}\n${focusedMode}`],
+    [focusedMode, `<!--\n${focusedMode}\n-->`],
+    [focusedMode, `${focusedMode}\n**Verdict**: PASS`],
+    [focusedMode, `${focusedMode}\n**Oracle envelope**:`],
+    [focusedMode, `${focusedMode}\n**Standalone review**:`],
+    ['## Risks', '<!--\n## Risks'],
+    ['**Implementation**: AUTHORIZED', '**Implementation**: PENDING'],
+    ['- [x] S-1:', '- [ ] S-1:'],
+    ['PASS | pnpm test | behavior observed', 'PASS | pnpm test | TBD'],
+    ['**Archive**: READY', '**Archive**: PENDING'],
+  ])('rejects ambiguous or incomplete evidence %s → %s', (from, to) => {
+    const { change, text } = trackedRecord();
+    writeFileSync(change, text.replace(from, to));
+    expect(validate(change, 'archive').report.valid).toBe(false);
+  });
+
+  test('rejects mixed Oracle outcomes and stale reviewed inputs', () => {
+    const { change, text, root, envelope } = trackedRecord();
+    writeFileSync(change, text + envelope.replace('PASS', 'FAIL'));
+    expect(validate(change, 'archive').report.valid).toBe(false);
+    writeFileSync(change, text);
+    writeFileSync(join(root, 'source.txt'), 'changed');
+    expect(validate(change, 'archive').report.errors).toContainEqual(
+      expect.objectContaining({ code: 'SDD-VERIFICATION-SOURCE' }),
+    );
+  });
+});
+
 function validate(change: string, through = 'plan') {
   const result = spawnSync(
     process.execPath,

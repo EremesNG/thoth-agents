@@ -21,6 +21,13 @@ keep tiny cohesive work together. Use the existing rows to show which tasks
 can overlap and which must wait for root to accept a producer's output.
 Avoid duplicate discovery and auxiliary artifacts.
 
+Choose the verification route now. In the full plugin, for low-risk work
+tracked only for resumption, declare `**Final review mode**: root-focused`
+in Decisions unless independent review is required or requested. Set
+`**Risk**: low`, keep only `- None.` under Risks and remove the Oracle marker
+and fence. Otherwise omit the mode and retain the Oracle gate. A new risk
+reopens planning. Explicit skills-only modes retain their own requirements.
+
 ## Ready checkpoint
 
 Audit the one record for measurable acceptance, consistency, and risk coverage.

@@ -5,7 +5,7 @@ against accepted outcomes. Load [final-verifier](../../../final-verifier/SKILL.m
 for the review procedure and supply its absolute `SKILL.md` path in `SKILLS`
 when assigning a reviewer. For small work use focused root verification, or an
 optional independent recordless review. In the full plugin use Oracle for that
-optional review. For substantial work in the full plugin the first final judgment
+optional review. For substantial work requiring Oracle review the first final judgment
 uses a fresh independent read-only Oracle, even if root wrote the change. Judge
 only the named R-n risks and regressions in what they touch; root closes other
 S-n outcomes with focused-check evidence.
@@ -22,6 +22,15 @@ plugin, no writer approves their own work. Report independent review as
 unavailable only if the user prohibits delegation or review,
 or no Oracle is available. Do not claim independent PASS or archive without
 required independent review.
+
+## Full plugin with focused root checks
+
+For a planned `root-focused` record, confirm risk remains low and no independent
+review is requested or required. Reclassify if that changes. Run `verify` as
+below, then record concrete PASS checks and evidence for every S-n and current
+Source baselines. Set `**Archive**: READY` only with complete evidence. Run
+`archive.mjs` without a mode flag. Skip the Oracle procedure below. This is
+verification by root, never independent approval or a fallback for a gate.
 
 ## Skills-only workflow
 

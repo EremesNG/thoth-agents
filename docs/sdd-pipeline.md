@@ -114,6 +114,15 @@ Push, PR, and merge require separate explicit authorization.
 
 Small work uses focused root verification or an optional recordless Oracle.
 Substantial work requires final verification even when root wrote the change.
+A change that spans sessions with contained low risk can use focused checks.
+Before plan validation, put `**Final review mode**: root-focused` in Decisions,
+use `**Risk**: low`, and put only `- None.` under Risks. Remove the Oracle marker
+and fence. Run the usual validator and archive commands without a mode flag.
+Root supplies evidence for every S-n, with no independent verdict.
+
+If the risk is higher, a risk is named, or independent review is required or
+requested, omit the mode field and retain the Oracle gate. Never switch to
+focused checks because a review failed or was unavailable.
 A fresh independent Oracle gives the first judgment on named R-n risks and
 regressions in what they touch. Give the Oracle the absolute
 [`final-verifier` skill](../skills/final-verifier/SKILL.md) path in `SKILLS`.
@@ -131,10 +140,10 @@ node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --throug
   authorization, and current reviewed sources. Run before final Oracle review.
 - `archive`: `archive.mjs` runs this validation itself; no separate pre-run is
   needed. It requires evidence for every S-n, current source baselines,
-  `Archive: READY`, and exactly one valid final Oracle PASS envelope bound to
-  the record path and current prefix digest.
+  and `Archive: READY`. The Oracle route also requires exactly one valid final
+  Oracle PASS envelope bound to the record path and current prefix digest.
 
-In Verification, paste the validated envelope unchanged. It is the sole authority
+For Oracle review, paste the validated envelope unchanged in Verification. It is the sole authority
 for the verdict and reviewed digest; do not copy these or add reviewer or
 independence fields. Record focused PASS evidence for every S-n, grouping them
 when one check covers several (for example, `- S-1, S-2: PASS | check | evidence`).

@@ -129,7 +129,7 @@ export const AGENT_ROLES = [
     ],
     verification: [
       'runs focused checks on accepted outcomes while final verification remains mandatory',
-      'delegates optional plan review and substantial final verification to an independent Oracle, fresh for each gate’s first judgment',
+      'delegates selected plan review and risk-required final verification to an independent Oracle, fresh for each gate’s first judgment',
       'consolidates summarized evidence returned by child agents',
     ],
   },
@@ -304,7 +304,7 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
   rules: [
     'Persistence and planning choices do not determine implementation ownership.',
     ...getImplementationOwnershipInstructions(IMPLEMENTATION_OWNERSHIP_POLICY),
-    'Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available. Do not claim independent PASS or archive without it.',
+    'Report independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available. Do not claim independent PASS or archive without a required review.',
     'Missing context or interfaces, ownership conflicts, or material scope growth returns bounded progress for root reassessment before expansion.',
     'On native attention or a missed agreed milestone, root inspects progress and steers, narrows, or stops safely; timeout is a safety ceiling, not a progress plan.',
     'After two consecutive attempts without new evidence or progress, return the smallest blocker instead of repeating. Use native notifications/waits without polling or custom timers.',
@@ -313,7 +313,7 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
     'A fresh subagent instance is the default when the objective, work unit, mutable surface, or independent judgment changes.',
     'Continue an existing subagent only to steer, complete, or clarify the same bounded assignment; completed agents are not a reusable role pool.',
     'The first judgment of each gate uses a fresh independent Oracle. After any gate repair, request an independent retry scoped to the prior findings ledger and repair-diff regressions; continue the same Oracle only when natively supported. Otherwise send the ledger to a fresh Oracle.',
-    'Final verification is mandatory: root owns small-change focused checks; independent Oracle judges substantial work even if root wrote it, on named R-n risks and regressions in what they touch.',
+    'Final verification is mandatory: root checks small and declared root-focused low-risk work. Independent Oracle judges other substantial work even if root wrote it, on named R-n risks and regressions in what they touch.',
     'Wait and status operations collect only the active nonterminal assignment and do not authorize later reuse.',
     'Child agents return distilled evidence instead of raw logs or file dumps.',
   ],

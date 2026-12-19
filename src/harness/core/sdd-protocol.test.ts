@@ -278,7 +278,7 @@ describe('proportional SDD phase protocols', () => {
     expect(verify).toMatch(/evidence for every S-n.*may group/i);
     const archive = getSddPhaseProtocol('archive');
     expect(archive.requiredInputs).toContain(
-      'Current, validated record-bound Oracle PASS',
+      'Focused root evidence for declared low risk, otherwise current record-bound Oracle PASS',
     );
     expect(instructions('archive')).toMatch(/fail-closed/i);
     expect(instructions('archive')).toMatch(

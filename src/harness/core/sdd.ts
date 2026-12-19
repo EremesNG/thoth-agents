@@ -289,6 +289,7 @@ export const SDD_PHASE_PROTOCOLS = [
       RECORD_AUTHORSHIP_RULE,
       `Only substantial work creates the \`${recordPath}\` record. Start Log with the verbatim request; state outcomes as S-n in Specs and scope each named high risk as an R-n citing S-n.`,
       'Capture decisions, interfaces, owned writes, declared durable deltas, and focused verification seams.',
+      'For contained low risk tracked solely for resumption, declare **Final review mode**: root-focused in Decisions and - None. in Risks unless independent review is selected or required.',
       'Keep one independently acceptable outcome per Plan task row, citing S-n. Include only relevant task details. For a delegated assignment specify concrete inputs, outputs, dependencies, owner, owned writes, interface boundaries, focused checks with PASS evidence, and a meaningful return milestone and stop condition. Use none for read-only writes.',
       'Cover every accepted outcome. Split separately acceptable outcomes and keep tiny cohesive mechanical work together; do not split by file count. Root accepts producer outputs before consumers start.',
       'Validate the complete plan including task rows before reaching ready, the plan checkpoint; optional plan review is a gate inside plan, not a phase.',
@@ -363,14 +364,15 @@ export const SDD_PHASE_PROTOCOLS = [
     ],
     instructions: [
       'Use focused root verification for small work or optional recordless Oracle verification; recordless findings do not require citations.',
-      'For substantial work, the first final judgment requires a fresh independent Oracle, even if root wrote the change. Judge only the named R-n risks and regressions in what they touch; prove other S-n outcomes with focused checks. No implementation writer may approve its own work.',
+      'For root-focused records, verify every S-n with focused evidence. Never claim independent PASS or substitute this route for unavailable or failed review.',
+      'For other substantial work, the first final judgment requires a fresh independent Oracle, even if root wrote the change. Judge only the named R-n risks and regressions in what they touch; prove other S-n outcomes with focused checks. No implementation writer may approve its own work.',
       BLOCKING_FINDINGS_RULE,
       FINAL_FAILURE_RULE,
       GATE_RETRY_RULE,
       INDEPENDENT_REVIEW_UNAVAILABLE_RULE,
       'Before record-bound review, validate implementation-relevant structure without requiring root-owned archive bookkeeping.',
       'Keep root-owned Verification bookkeeping after Authorization and out of the Oracle judgment. Bind the record-bound PASS to the exact bytes before the ## Authorization heading.',
-      'Paste the unchanged PASS envelope as the sole authority for verdict and digest. Record evidence for every S-n (rows may group linked outcomes), current Source baselines, and Archive: READY.',
+      'For Oracle gates paste the unchanged PASS envelope as the sole authority for verdict and digest. Record evidence for every S-n (rows may group linked outcomes), current Source baselines, and Archive: READY.',
     ],
     outputSchema: [
       'verdict',
@@ -391,7 +393,7 @@ export const SDD_PHASE_PROTOCOLS = [
       'Transactionally apply declared deltas and archive a verified record.',
     requiredInputs: [
       'Complete substantial record',
-      'Current, validated record-bound Oracle PASS',
+      'Focused root evidence for declared low risk, otherwise current record-bound Oracle PASS',
       'Current archive date',
     ],
     instructions: [
@@ -427,19 +429,19 @@ const workflow: SddWorkflowContract = {
     `${SMALL_PLAN_RULE} Test-first implementation and focused verification remain required.`,
     RECORD_AUTHORSHIP_RULE,
     `Substantial work creates one \`${recordPath}\` record after classification, with Log, Specs, Decisions, Risks, Deltas, Plan, Authorization, and Verification.`,
-    `Archive to \`${archivePath}\` after independent PASS. Preserve historical changes; collisions and symlinked ancestors fail closed.`,
+    `Archive to \`${archivePath}\` after applicable verification. Preserve historical changes; collisions and symlinked ancestors fail closed.`,
     'No aliases, extra per-change files, reports, evidence directories, process tools, wrappers, or temporary generators are created.',
-    'Durable requirement deltas target `.thoth/specs/<capability>/spec.md` and are applied only after independent verification.',
+    'Durable requirement deltas target `.thoth/specs/<capability>/spec.md` and are applied only after applicable verification.',
   ],
   verificationRules: [
     'Every change is verified; small work uses focused root verification or optional recordless Oracle verification.',
     'Plan review is an optional gate inside the single ready decision and never replaces final verification.',
-    'Substantial work requires a fresh independent Oracle for its first final judgment, even if root wrote the change, scoped to named R-n risks and regressions in what they touch. No implementation writer may approve its own work.',
+    'Tracked low-risk work with no named risks uses declared root-focused checks unless stricter review applies. Other substantial work requires a fresh independent Oracle for its first final judgment, even if root wrote the change, scoped to named R-n risks and regressions in what they touch. No implementation writer may approve its own work.',
     BLOCKING_FINDINGS_RULE,
     FINAL_FAILURE_RULE,
     GATE_RETRY_RULE,
     INDEPENDENT_REVIEW_UNAVAILABLE_RULE,
-    'Archive requires complete tasks, focused evidence, a validated record-bound PASS for the current digest, and archive bookkeeping after Authorization.',
+    'Archive requires complete tasks, focused evidence, a validated record-bound PASS for the current digest when independent review applies, and archive bookkeeping after Authorization.',
   ],
 };
 
@@ -531,7 +533,7 @@ export function classifySddChange(
     classification: substantial ? 'substantial' : 'small',
     planningRequired: substantial,
     recordRequired: substantial,
-    independentVerificationRequired: substantial,
+    independentVerificationRequired: !riskContained || hasNamedHighRisk,
     reasons,
   };
 }
@@ -599,12 +601,17 @@ export function canEnterSddPhase({
 
 export function getSddFinalVerificationDecision({
   classification,
+  independentVerificationRequired,
   oracleSelected = false,
 }: {
   classification: SddClassification;
+  independentVerificationRequired?: boolean;
   oracleSelected?: boolean;
 }): SddFinalVerificationDecision {
-  const independent = classification === 'substantial' || oracleSelected;
+  // A bare substantial classification lacks evidence of contained risk.
+  const independent =
+    oracleSelected ||
+    (independentVerificationRequired ?? classification === 'substantial');
   return {
     verificationRequired: true,
     independent,

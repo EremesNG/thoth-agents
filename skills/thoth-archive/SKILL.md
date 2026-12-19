@@ -1,6 +1,6 @@
 ---
 name: thoth-archive
-description: Applies declared .thoth/specs deltas and archives substantial SDD changes after an independent Oracle PASS or an explicitly selected standalone PASS, with archive-stage validation.
+description: Applies declared .thoth/specs deltas and archives substantial SDD changes after validated focused checks, independent Oracle PASS or explicit standalone PASS.
 license: MIT
 compatibility: Requires Node.js >=22.19 and installed sibling thoth-sdd skill.
 metadata:
@@ -11,15 +11,19 @@ metadata:
 # Thoth Archive
 
 Root archives only after implementation is finished, any delegated writer has
-terminated, and a current [final-verifier](../final-verifier/SKILL.md) PASS covers
-the record's named risks and regressions in what they touch. Complete
+terminated, and all applicable checks pass. When review is required, a current
+[final-verifier](../final-verifier/SKILL.md) PASS must cover the record's named
+risks and regressions in what they touch. Complete
 `## Verification` with evidence for every accepted outcome (rows may group
 outcomes), reviewed sources, and `**Archive**: READY`. For every affected
 canonical spec keep a SHA-256 `Source` baseline or an explicit `absent` entry.
 Structural validation does not establish provenance, scope, or authorization.
 Do not create a separate report.
 
-**Full plugin (default):** Require independent Oracle PASS with the
+**Full plugin (default):** For a declared `root-focused` record with low risk,
+exactly `- None.` under Risks and no independent review requirement, require
+focused evidence without an Oracle marker, envelope, or verdict. A missing
+or failed Oracle never enables this route. Otherwise require independent Oracle PASS with the
 unchanged, matching PASS envelope. The first judgment uses a fresh Oracle; retries follow
 `thoth-sdd`'s bounded same-gate retry rule. Run without a mode flag:
 

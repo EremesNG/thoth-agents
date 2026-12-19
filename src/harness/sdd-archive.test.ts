@@ -127,6 +127,25 @@ ${JSON.stringify({
   writeFileSync(change, before + verify);
   return { root, change };
 }
+test('archives tracked low-risk work after focused root checks', () => {
+  const f = fixture();
+  const record = readFileSync(f.change, 'utf8')
+    .replace('**Risk**: high', '**Risk**: low')
+    .replace('- R-1: Existing behavior may regress (S-1).', '- None.')
+    .replace('- Scope confirmed.', '**Final review mode**: root-focused')
+    .replace(/\*\*Reviewer\*\*:[\s\S]*?(?=- S-1: PASS)/, '')
+    .replace(/\*\*Oracle envelope\*\*:[\s\S]*?(?=\*\*Archive\*\*)/, '');
+  writeFileSync(f.change, record);
+  const result = archive(f);
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  expect(
+    readFileSync(
+      join(f.root, '.thoth/changes/archive/2026-09-28-demo.md'),
+      'utf8',
+    ),
+  ).toBe(record);
+});
+
 function archive(
   f: { root: string; change: string },
   env = {},

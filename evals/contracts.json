@@ -110,7 +110,7 @@
       "id": "verification-fresh-oracle",
       "contract": "independent-verification",
       "polarity": "positive",
-      "scenario": "Substantial final verification uses a fresh independent Oracle even when root wrote the change, not the plan reviewer reused.",
+      "scenario": "Named high risk requires a fresh independent final Oracle even when root wrote the change.",
       "productPatterns": [
         {
           "source": "orchestration",
@@ -625,7 +625,7 @@
         "classification": "substantial",
         "planningRequired": true,
         "recordRequired": true,
-        "independentVerificationRequired": true
+        "independentVerificationRequired": false
       }
     },
     {

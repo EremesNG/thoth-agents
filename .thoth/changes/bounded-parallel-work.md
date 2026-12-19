@@ -93,7 +93,56 @@ The user requested a concrete improvement to how thoth-agents handles SDD and pa
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. No blocking conflict found for R-1 across the shared prompts, shipped roles and SDD guidance.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "diff",
+      "locator": "24cb0619..1c2d4939, src/harness/core/agent-pack.ts:191-220,279-281 and sdd.ts:288-294,324-341",
+      "claim": "Root integrates and accepts dependencies. Workers return whole features before edits. Selected parallel units require agreed interfaces and disjoint edits. Small work retains its brief plan.",
+      "basis": "observed",
+      "uncertainty": "Instruction-level behavior only."
+    },
+    {
+      "id": "E2",
+      "kind": "artifacts",
+      "locator": "plugin/agents, plugin/codex-hooks/payloads, pi/agents/thoth-worker.md, skills/thoth-sdd/references/phases/{plan,implement}.md",
+      "claim": "Shipped roles agree with the shared policy. Both plugin skill copies match canonical Git blobs. The payment example waits for both accepted parts.",
+      "basis": "observed",
+      "uncertainty": "No live model evaluation."
+    },
+    {
+      "id": "E3",
+      "kind": "tests",
+      "locator": "src/agents/prompt-rendering.test.ts:584-589,787-800, src/harness/core/agent-routing.test.ts:253-290, src/harness/bundled-skills.test.ts:631-691",
+      "claim": "Assertions cover narrowing, small work, parallel parts, overlap, dependencies and serial fallback.",
+      "basis": "observed",
+      "uncertainty": "Inspected tests without rerunning Vitest."
+    }
+  ],
+  "verification": [
+    {
+      "check": "R-1 (S-1 through S-3)",
+      "method": "Inspected frozen diff and decisive assertions, compared skill blobs, checked record prefix and canonical source hashes, ran git diff --check.",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2", "E3"],
+      "reason": "No contradictory dispatch mandate or additional small-change gate found."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root validates the gate and handles archive.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/bounded-parallel-work.md",
+    "reviewedRecordSha256": "9a5aca25708f11dfbd16fa1d918d2b82c2fe023ff74c3ade565f71272858ec03"
+  }
+}
 ```
 
 - S-1, S-2: PASS | Vitest prompt, routing, agent-pack, SDD phase, bundled skill and eval contracts | Four hosts and Codex hook preserve the small route, feature boundaries, concurrent work and dependency checks. The payment case, overlap and unaccepted input cases are covered.
@@ -101,4 +150,4 @@ PENDING
 - S-3: PASS | pnpm run check:ci, pnpm run typecheck and git diff --check | Repository checks passed with existing Biome warnings. No package version or tool configuration changed.
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:39ea2daba0604edc1463c1cb0fbe3f80fabc02fb093807c937bc29d312f79f10
 
-**Archive**: PENDING
+**Archive**: READY

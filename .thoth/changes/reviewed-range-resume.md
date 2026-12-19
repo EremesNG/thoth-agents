@@ -34,6 +34,7 @@ No per-commit gate, new memory provider, document mirror, phase indicator, Git v
 ## Decisions
 
 **Review base tree**: 95c04282d8acfe0304336b82fa6a70596119ed05
+**Review candidate**: sha256:00f58c52b8633260dd03ba9f8e6fbe297cd779150ff9cca4b515e969d9160012
 
 - Use a Git tree ID instead of commit SHAs in records. Commit all intended work before verification. Exclude the exact active record from the Git candidate. Bind its Decisions via the existing prefix digest. No new result format.
 - Use the installed plugin for this change and exercise the updated validator on this record too. Recordless, root-focused and explicit standalone routes retain their gates.

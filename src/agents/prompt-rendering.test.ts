@@ -65,7 +65,8 @@ test.each(
   const taskShaping = render().match(
     /<task-shaping>([\s\S]*?)<\/task-shaping>/,
   )?.[1];
-  expect(taskShaping).toMatch(/quote relevant human requests verbatim/i);
+  expect(taskShaping).toMatch(/worker.*record path.*task.*S-n/i);
+  expect(taskShaping).toMatch(/otherwise quote relevant human requests verbatim/i);
   expect(taskShaping).toMatch(/omit secrets as \[secret omitted\]/i);
   expect(taskShaping).toContain('exclude injected text');
 });
@@ -522,6 +523,16 @@ describe('AI-first prompt rendering', () => {
       'Small: brief in-session plan; no record/archive.',
     );
   });
+
+  test.each([...DIALECTS, PI_PROMPT_DIALECT])(
+    'Worker reads linked specs before editing in $harness',
+    (dialect) => {
+      const worker = renderRolePrompt(sectionsFor('worker'), dialect);
+      expect(worker).toMatch(/before editing.*record.*task.*S-n/i);
+      expect(worker).toMatch(/report covered S-n.*evidence/i);
+      expect(worker).toMatch(/missing or conflicting.*return/i);
+    },
+  );
 
   test('Worker verifies creative intent and style without named tools', () => {
     const prompt = renderConfiguredRolePrompt({
@@ -1451,25 +1462,25 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "5bfb1a564ab80c31547ac46cbb4b9456dca0195d9856a6c8060eeea8e5be3fef",
+          "abf9898dc446dda4728935dc80b4a1b24fb791d204d103e4a3bd1d7c201cb74e",
           "12f9b6422716466e40f81cad9189e406984e46021b7237c75f623cc60c59d51f",
-          "911c6c60cf41808b8cb60786e16067184243ae3ba46eb18d498b4788d71e628c",
+          "2f03d5289ca84f07dba82fcbbbcf3c4aefb3eba55be6bc01a7b30ad815a56de5",
         ],
       ],
       [
         "codex",
         [
-          "1d0d05fe8329094fcce60a6f61a40e4fa7d90b9af09f042c3284c61b47dc6bba",
+          "b363b4611e1a0d3ddeb4f2983b9010b49109e67638b9d31aa5bc29844486084b",
           "718fd8e856895b246ae94d05baca25463136b1b0a3a6c53fdb202743edd92f23",
-          "626c03c5dedc81f772a3104870fc53f72b4c3805120a7edf96720d3bfdac4f69",
+          "2986c4c7d6e21150e2fc6be998269fe043a51ce4ee766aabd5dd23cda7525a4f",
         ],
       ],
       [
         "claude",
         [
-          "47b6264e9ddfef5c800a57b83807d22d73907f54edfa5eca2faf869d6ff91dc6",
+          "b32a21a15076668fa584e6c477dd054e65fcc52082da456b53f63684941a8a54",
           "d2b5b9375171499bdcce77282849aab6838293ca2ad827913e3d68cf456ded63",
-          "e1ec3130ced50fcd7076299f2a1f87d0d7ce84521cdf60278a71adbc316d723c",
+          "ea3954feca11b52dedfd6c1c71618ed447472b0e19eb83dd8acffe7201454970",
         ],
       ],
     ]
@@ -1480,15 +1491,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '120c7987c0e1acc2a6af13582ea8596a3fd7b065802972b8eefa8dcbf702ab32',
+    'ed26813d6d555fef0f64640e20859efab818ff7344871a480296d905b006dcd1',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    '76b435357befa36dec7d6c8d5fbf2f3b78774822c9b307a55b1b9c281f43dc5e',
+    'e3f4457e328aa63000863eaa267e428e48f51d5988f22973fa0bfa5d99fc5b1e',
   ],
   [
     PI_PROMPT_DIALECT,
-    '82d5adf52264ee01a5869dcfc1a0454219e0abdedead456c344f9e6698289ebd',
+    '5810a85f8eaa4c90d2a4881ddab686f72f42c26e051b402fa7721359fd877d62',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>

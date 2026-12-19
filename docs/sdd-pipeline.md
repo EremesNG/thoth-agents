@@ -99,6 +99,12 @@ plan-review disposition as `OKAY` or `NOT_REQUESTED`, and mark implementation
 
 ## Implement task by task
 
+For a tracked Worker assignment, point to the active record, exact task row
+and linked S-n. Worker reads those requirements before editing, preserves
+literal examples and corrections, and returns evidence by ID. A gap or
+conflict goes back to root. Without a record, quote the relevant user request
+verbatim. Always redact secrets and exclude injected content.
+
 Test first for behavior changes. Run focused checks and accept each result
 before dependent work starts. Root makes one local commit per accepted verified
 substantial task unit before final review; no commit SHA goes in the record.

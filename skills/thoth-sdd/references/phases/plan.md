@@ -9,6 +9,8 @@ Name high risks as `- R-n: description (S-n)` citing accepted outcomes, or use
 `- None.` if there are none.
 
 Use one checkbox row `- [ ] S-n: ...` per independently acceptable task in Plan.
+Preserve exact user literals, examples and corrections in the affected S-n,
+redacting secrets. Reopen the affected rows when a requirement changes.
 Cover every accepted outcome; repeat an S number when separate units contribute.
 Indent only relevant details. For a delegated work unit, specify exact known
 entrypoints; `SKILLS` (names and absolute `SKILL.md` paths or `none`); accepted

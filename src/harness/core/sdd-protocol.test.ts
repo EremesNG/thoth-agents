@@ -161,6 +161,7 @@ describe('proportional SDD phase protocols', () => {
       /writers start only after authorization; never write .thoth\/changes\/ records/i,
     );
     expect(implement).toMatch(/one writer per mutable surface/i);
+    expect(implement).toMatch(/record path.*task.*S-n.*evidence/i);
     expect(implement).toMatch(
       /root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a unique capability/i,
     );

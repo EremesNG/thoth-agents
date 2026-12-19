@@ -1,5 +1,9 @@
 # Plan
 
+When [resuming](../../SKILL.md#resume-an-interrupted-change), reconcile the
+selected record and inspect the plan validator's read-only `resume` hint.
+Preserve existing decisions, grants, and completed units still supported by evidence.
+
 For substantial work, root translates settled intent into a compact technical
 approach in `.thoth/changes/<id>.md`. Root alone creates, edits, validates and
 corrects the record; specialists provide context, not record authorship. Capture

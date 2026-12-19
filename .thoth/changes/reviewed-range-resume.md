@@ -56,7 +56,7 @@ No per-commit gate, new memory provider, document mirror, phase indicator, Git v
 Root owns all three units. Resume uses the validator and final prompts point to the accepted procedures. Test behavior first and run focused checks before each local commit.
 
 - [x] S-1: Add candidate verification and Git regression coverage to validation and archive.
-- [ ] S-2: Add resume guidance and a read-only plan summary with tested task and authorization handling.
+- [x] S-2: Add resume guidance and a read-only plan summary with tested task and authorization handling.
 - [ ] S-3: Simplify instructions, update contracts and docs, generate packages and run the local checks.
 
 ## Authorization
@@ -73,6 +73,7 @@ PENDING
 ```
 
 - S-1: PASS | Validator and archive Vitest suites | Four new Git cases failed before implementation. All 280 cases passed, including bookkeeping, deleted files, unrelated edits, index and committed drift.
+- S-2: PASS | Resume regression tests and live plan read | Seven new cases failed before implementation. All 222 validator tests passed. The active plan identified task 2 and S-2 before completion.
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:d5aafe95c572ef311d836a89bb3f99829a76950bb8838e650f66f1c92c145b8c
 
 **Archive**: PENDING

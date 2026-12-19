@@ -822,6 +822,86 @@ function fieldCandidates(text, labels) {
   });
 }
 
+function authorizationIssues(text, proof, strict, recordName) {
+  const errors = [];
+  const authorizationHeading = /^## Authorization$/m.exec(proof);
+  const auth = section(proof, 'Authorization') ?? '';
+  const reviewDisposition =
+    /^\*\*Plan review\*\*: (OKAY|NOT_REQUESTED|SKIPPED)$/m.exec(auth)?.[1];
+  const selectionLines =
+    auth.match(/^\*\*Plan review selection\*\*:.*$/gm) ?? [];
+  const reviewSelection =
+    selectionLines.length === 1
+      ? /^\*\*Plan review selection\*\*: (EXPLICIT_REVIEW|EXPLICIT_SKIP|DEFAULT_REVIEW_AFTER_3)$/.exec(
+          selectionLines[0],
+        )?.[1]
+      : undefined;
+  if (
+    !authorizationHeading ||
+    (strict &&
+      (fieldCandidates(text, ['**Implementation**:']).length !== 1 ||
+        fieldCandidates(text, ['**Plan review**:']).length !== 1 ||
+        fieldCandidates(text, ['**Plan review selection**:']).length !==
+          selectionLines.length)) ||
+    !reviewDisposition ||
+    !/^\*\*Implementation\*\*: AUTHORIZED$/m.test(auth)
+  ) {
+    errors.push(
+      issue(
+        'SDD-AUTHORIZATION',
+        'Plan-review disposition and separate implementation authorization are required',
+        recordName,
+      ),
+    );
+  }
+  // Only records using legacy selection bookkeeping need provenance.
+  const legacySelection =
+    selectionLines.length > 0 || reviewDisposition === 'SKIPPED';
+  if (
+    legacySelection &&
+    !(
+      (reviewDisposition === 'SKIPPED' &&
+        reviewSelection === 'EXPLICIT_SKIP') ||
+      (reviewDisposition === 'OKAY' &&
+        ['EXPLICIT_REVIEW', 'DEFAULT_REVIEW_AFTER_3'].includes(reviewSelection))
+    )
+  ) {
+    errors.push(
+      issue(
+        'SDD-REVIEW-SELECTION',
+        'Plan-review selection must support the recorded disposition',
+        recordName,
+      ),
+    );
+  }
+  return errors;
+}
+
+// Advisory only. Never decide whether the user's request is still in force.
+function resumeHint(text, recordName) {
+  const proof = Array.from(visibleMarkdownLines(text), ({ line }) => line).join(
+    '\n',
+  );
+  if (authorizationIssues(text, proof, true, recordName).length)
+    return { next: 'resolve-authorization' };
+  const tasks = (source) =>
+    section(source, 'Plan', { trim: false })?.match(/^- \[.*$/gm) ?? [];
+  const rows = tasks(text);
+  const visible = tasks(proof);
+  if (
+    !rows.length ||
+    rows.length !== visible.length ||
+    rows.some((row, index) => row !== visible[index])
+  )
+    return { next: 'reconcile-plan' };
+  const index = rows.findIndex((row) => row.startsWith('- [ ]'));
+  if (index < 0) return { next: 'verify' };
+  const acceptance = /^- \[ \] (S-\d+):/.exec(rows[index])?.[1];
+  return acceptance
+    ? { next: 'check-unit', task: index + 1, acceptance }
+    : { next: 'reconcile-plan' };
+}
+
 function validateCandidate(text, root, record, report) {
   const baseLabel = '**Review base tree**:';
   const candidateLabel = '**Review candidate**:';
@@ -1256,56 +1336,7 @@ ${usage}`);
     const proof = rootChecks
       ? Array.from(visibleMarkdownLines(text), ({ line }) => line).join('\n')
       : text;
-    const authorizationHeading = /^## Authorization$/m.exec(proof);
-    const auth = section(proof, 'Authorization') ?? '';
-    const reviewDisposition =
-      /^\*\*Plan review\*\*: (OKAY|NOT_REQUESTED|SKIPPED)$/m.exec(auth)?.[1];
-    const selectionLines =
-      auth.match(/^\*\*Plan review selection\*\*:.*$/gm) ?? [];
-    const reviewSelection =
-      selectionLines.length === 1
-        ? /^\*\*Plan review selection\*\*: (EXPLICIT_REVIEW|EXPLICIT_SKIP|DEFAULT_REVIEW_AFTER_3)$/.exec(
-            selectionLines[0],
-          )?.[1]
-        : undefined;
-    if (
-      !authorizationHeading ||
-      (rootChecks &&
-        (fieldCandidates(text, ['**Implementation**:']).length !== 1 ||
-          fieldCandidates(text, ['**Plan review**:']).length !== 1)) ||
-      !reviewDisposition ||
-      !/^\*\*Implementation\*\*: AUTHORIZED$/m.test(auth)
-    ) {
-      errors.push(
-        issue(
-          'SDD-AUTHORIZATION',
-          'Plan-review disposition and separate implementation authorization are required',
-          recordName,
-        ),
-      );
-    }
-    // Only records using legacy selection bookkeeping need provenance.
-    const legacySelection =
-      selectionLines.length > 0 || reviewDisposition === 'SKIPPED';
-    if (
-      legacySelection &&
-      !(
-        (reviewDisposition === 'SKIPPED' &&
-          reviewSelection === 'EXPLICIT_SKIP') ||
-        (reviewDisposition === 'OKAY' &&
-          ['EXPLICIT_REVIEW', 'DEFAULT_REVIEW_AFTER_3'].includes(
-            reviewSelection,
-          ))
-      )
-    ) {
-      errors.push(
-        issue(
-          'SDD-REVIEW-SELECTION',
-          'Plan-review selection must support the recorded disposition',
-          recordName,
-        ),
-      );
-    }
+    errors.push(...authorizationIssues(text, proof, rootChecks, recordName));
     const verificationText =
       section(proof, 'Verification', { trim: false }) ?? '';
     // Envelope contents are not record fields, AC rows, or reviewed source lines.
@@ -1486,6 +1517,10 @@ ${usage}`);
     deltas,
     specBaselines,
     candidateSha256,
+    resume:
+      through === 'plan' && !legacy && !archived && !errors.length
+        ? resumeHint(text, recordName)
+        : undefined,
   };
 }
 

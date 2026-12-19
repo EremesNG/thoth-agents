@@ -89,6 +89,15 @@ example, parser and installer investigations can yield independent evidence,
 while an investigation connecting the two consumes both results. Task shaping
 is owned by `src/harness/core/agent-pack.ts` and the change template.
 
+## Resumption
+
+Follow the [resume procedure](../../skills/thoth-sdd/SKILL.md#resume-an-interrupted-change).
+For a valid active flat plan the validator emits an advisory `resume` object.
+Use the one-based task position and S-n together. Never infer authorization
+from the hint or a memory pointer. Reconcile the requested feature, current
+authorization, local record, Git and checks before proceeding. Preserve the
+original Git review base. Never pick the latest memory by default.
+
 ## Verification
 
 For changed SDD contracts or skills, select relevant `src/harness/core/sdd*.test.ts`,

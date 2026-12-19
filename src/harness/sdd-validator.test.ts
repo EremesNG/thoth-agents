@@ -266,6 +266,63 @@ afterEach(() => {
     rmSync(root, { recursive: true, force: true });
 });
 
+describe('resume hints for the selected active record', () => {
+  test('identifies a repeated S-n by its position and sends complete work to verification', () => {
+    const f = fixture();
+    expect(validate(f.change).report).toMatchObject({
+      resume: { next: 'verify' },
+    });
+    writeFileSync(
+      f.change,
+      f.before.replace(
+        '## Authorization',
+        '- [ ] S-1: Reconcile the next unit.\n- [ ] S-1: Later unit.\n\n## Authorization',
+      ) + f.verification,
+    );
+    expect(validate(f.change).report).toMatchObject({
+      resume: { next: 'check-unit', task: 2, acceptance: 'S-1' },
+    });
+    expect(validate(f.change, 'verify').report).not.toHaveProperty('resume');
+  });
+
+  test.each([
+    ['pending', '**Implementation**: PENDING'],
+    ['denied', '**Implementation**: DENIED'],
+    ['conflict', '**Implementation**: AUTHORIZED\n**Implementation**: DENIED'],
+    ['hidden', '<!--\n**Implementation**: AUTHORIZED\n-->'],
+    [
+      'incompatible review',
+      '**Implementation**: AUTHORIZED\n**Plan review**: REJECT',
+    ],
+  ])('does not offer work with %s permission', (_label, auth) => {
+    const f = fixture();
+    writeFileSync(
+      f.change,
+      f.before
+        .replace('**Implementation**: AUTHORIZED', auth)
+        .replace('- [x]', '- [ ]'),
+    );
+    expect(validate(f.change).report).toMatchObject({
+      resume: { next: 'resolve-authorization' },
+    });
+  });
+
+  test('never treats hidden or malformed task rows as resumable', () => {
+    const f = fixture();
+    writeFileSync(
+      f.change,
+      f.before
+        .replace('- [x]', '<!--\n- [ ]')
+        .replace('## Authorization', '-->\n## Authorization'),
+    );
+    expect(validate(f.change).report).toMatchObject({
+      resume: { next: 'reconcile-plan' },
+    });
+    writeFileSync(f.change, f.before.replace('- [x]', '- [?]'));
+    expect(validate(f.change).report).not.toHaveProperty('resume');
+  });
+});
+
 describe('ID-named SDD validator', () => {
   test.each([
     ['## Oracle result', false],

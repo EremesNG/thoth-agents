@@ -20,10 +20,13 @@ The seven phases are **explore → resolve uncertainty → classify → plan →
 
 1. **Explore** proportionally to understand current behavior, constraints, and uncertainty.
    Follow the [explore phase](references/phases/explore.md) for direct discovery
-   and when to delegate.
+   and when to delegate. Explore and resolve form a loop. Investigate local
+   facts or current primary web sources as needed, respecting access limits.
 2. **Resolve uncertainty**: settle the intended outcome, non-goals, and observable
    acceptance. Use evidence or safe bounded assumptions that preserve intent. Ask
    only for material human-owned decisions that cannot safely be inferred.
+   Use [grill-me style rounds](references/phases/resolve.md) for those decisions.
+   Revisit exploration when answers expose gaps. Classify only once settled.
 3. **Classify** using the resume test. **Small** only if a new session could
    resume from the original request and `git diff` alone and risk is contained.
    Otherwise the work is **substantial**. Any named high risk forces substantial;
@@ -42,7 +45,7 @@ The seven phases are **explore → resolve uncertainty → classify → plan →
    reviewer required by the workflow mode, even if root wrote the change. The
    reviewer judges only named R-n risks and regressions in what they touch; root
    closes other S-n outcomes with focused-check evidence.
-7. **Archive** substantial work after a current PASS in the selected mode and
+7. **Archive** substantial work after passing checks, any required review and
    successful archive validation, applying only declared durable deltas.
 
 Explore and resolve themselves force no document, agent, or interview, but both
@@ -56,8 +59,16 @@ build a scheduler, state mirror, or process tooling.
 
 ## Workflow mode
 
-**Full plugin (default):** Keep Thoth specialist routing. For substantial work,
-the first final judgment uses a fresh independent Oracle, even if root wrote the
+**Full plugin (default):** Keep Thoth specialist routing. When the only reason
+for a record is resumption and risk is low, declare
+`**Final review mode**: root-focused` in Decisions before plan validation.
+Use `**Risk**: low` and exactly `- None.` under Risks. Remove the Oracle marker
+and fence. Root verifies every S-n with focused evidence. No mode flag or
+independent verdict applies. Never use this route for named risks, uncontained
+risk, an explicit independent review or stricter governance.
+
+For all other substantial work, omit the mode field and use the Oracle gate.
+The first final judgment uses a fresh independent Oracle, even if root wrote the
 change. No writer approves their own work. Missing or failed Oracle delivery,
 tools, or hooks never imply a mode change. If the Oracle is unavailable, report the gate
 blocked; use the compact fallback only to validate an actual unchanged Oracle
@@ -392,9 +403,15 @@ for the distinct receipt needed at archive.
 
 - In Verification, record PASS checks and evidence for every S-n (a row may
   cover several), keep the current `Source` baselines, and set `**Archive**: READY`.
-  Archive validation requires exactly one valid PASS envelope matching the record
-  path and prefix digest. The envelope is the sole authority for the verdict and
-  reviewed digest. `archive.mjs` runs this validation before moving the record.
+  With `root-focused`, run `verify`, confirm all checks still pass and run
+  `archive.mjs` directly. Reopen planning if risk changes. Never switch routes
+  to recover from a failed or unavailable review.
+
+### Oracle route
+
+Archive validation requires exactly one valid PASS envelope matching the
+record path and prefix digest. The envelope is the sole authority for the
+verdict and reviewed digest. `archive.mjs` validates before moving the record.
 
 Order: `verify` → fresh first final Oracle → root validates and embeds PASS → `archive.mjs` validates and archives.
 After accepting PASS, root pastes the unchanged final-verification envelope under

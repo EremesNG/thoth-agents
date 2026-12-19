@@ -1,6 +1,6 @@
 ---
 name: thoth-archive
-description: Applies declared .thoth/specs deltas and archives substantial SDD changes after validated focused checks, independent Oracle PASS or explicit standalone PASS.
+description: Applies declared .thoth/specs deltas and archives substantial SDD changes after focused checks, independent Oracle PASS or explicit standalone PASS, with archive-stage validation.
 license: MIT
 compatibility: Requires Node.js >=22.19 and installed sibling thoth-sdd skill.
 metadata:

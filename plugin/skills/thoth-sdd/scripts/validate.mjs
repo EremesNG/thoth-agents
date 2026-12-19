@@ -816,6 +816,36 @@ function fieldCandidates(text, labels) {
   });
 }
 
+const focusedMode = `${modeLabel} root-focused`;
+const oracleFields = [
+  oracleMarker,
+  '**Reviewer**:',
+  '**Independent from implementer**:',
+  '**Reviewed record SHA-256**:',
+  '**Verdict**:',
+];
+
+// Require an explicit planning decision. A missing gate result never selects it.
+function usesRootChecks(text, header, legacy, oracle, standalone) {
+  const declarations = fieldCandidates(text, [modeLabel]);
+  const risk = '**Risk**: low';
+  return (
+    !legacy &&
+    declarations.length === 1 &&
+    declarations[0] === focusedMode &&
+    section(text, 'Decisions')?.split(/\r?\n/).includes(focusedMode) &&
+    visibleMarkdownFields(text, (line) => line === focusedMode).length === 1 &&
+    fieldCandidates(text, ['**Risk**:']).length === 1 &&
+    header.split(/\r?\n/).includes(risk) &&
+    visibleMarkdownFields(text, (line) => line === risk).length === 1 &&
+    section(text, 'Risks') === '- None.' &&
+    visibleMarkdownFields(text, (line) => line === '## Risks').length === 1 &&
+    !fieldCandidates(text, [...oracleFields, standaloneMarker]).length &&
+    !standalone.fences.length &&
+    !oracle.fences.length
+  );
+}
+
 function validateStandaloneMode(text, extraction, reviewMode, legacy, report) {
   const declarations = fieldCandidates(text, [modeLabel]);
   const markers = fieldCandidates(text, [standaloneMarker]);
@@ -849,13 +879,6 @@ function validateStandaloneReview({
   expectedRecord,
   report,
 }) {
-  const oracleFields = [
-    oracleMarker,
-    '**Reviewer**:',
-    '**Independent from implementer**:',
-    '**Reviewed record SHA-256**:',
-    '**Verdict**:',
-  ];
   if (oracle.fences.length || fieldCandidates(text, oracleFields).length)
     report(
       'MIXED',
@@ -1127,18 +1150,26 @@ ${usage}`);
     standaloneMarker,
     standaloneFence,
   );
-  validateStandaloneMode(
-    text,
-    standalone,
-    reviewMode,
-    legacy,
-    reportStandalone,
-  );
-
-  const oracle =
-    complete || reviewMode !== undefined
-      ? scanReviewBlock(text, legacy, oracleMarker, 'thoth-result')
-      : undefined;
+  const oracle = scanReviewBlock(text, legacy, oracleMarker, 'thoth-result');
+  const rootChecks =
+    reviewMode === undefined &&
+    usesRootChecks(text, header, legacy, oracle, standalone);
+  if (!rootChecks && fieldCandidates(text, [modeLabel]).includes(focusedMode))
+    errors.push(
+      issue(
+        'SDD-ROOT-CHECKS',
+        'Declare root-focused once in Decisions only for low risk with Risks set to - None. Remove all review fields, receipts and mode flags.',
+        recordName,
+      ),
+    );
+  else if (!rootChecks)
+    validateStandaloneMode(
+      text,
+      standalone,
+      reviewMode,
+      legacy,
+      reportStandalone,
+    );
   // Archived records retain the original active path used for review.
   const expectedRecord = legacy
     ? `.thoth/changes/${id}/${id}.md`
@@ -1213,7 +1244,7 @@ ${usage}`);
     );
     const verified = verificationFields.trim();
     if (through === 'archive') {
-      if (reviewMode === undefined)
+      if (reviewMode === undefined && !rootChecks)
         validateOracleEnvelope({
           extraction,
           verificationFields,

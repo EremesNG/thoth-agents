@@ -407,8 +407,10 @@ for the distinct receipt needed at archive.
   `archive.mjs` directly. Reopen planning if risk changes. Never switch routes
   to recover from a failed or unavailable review.
 
-For the Oracle route, archive requires exactly one valid PASS envelope matching
-the record path and prefix digest. The envelope is the sole authority for the
+### Oracle route
+
+Archive validation requires exactly one valid PASS envelope matching the
+record path and prefix digest. The envelope is the sole authority for the
 verdict and reviewed digest. `archive.mjs` validates before moving the record.
 
 Order: `verify` → fresh first final Oracle → root validates and embeds PASS → `archive.mjs` validates and archives.

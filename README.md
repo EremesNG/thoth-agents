@@ -41,8 +41,8 @@ verification you can follow—without manually coordinating every agent.
   substantial work uses one ID-named record and proportionate verification.
 - **Delegation when it helps.** Run independent work in parallel, isolate
   noisy discovery or research, get independent judgment, or give a distinct
-  outcome to Worker. Substantial work always needs independent Oracle
-  verification, even when the Orchestrator wrote it.
+  outcome to Worker. Named high risks require independent Oracle verification,
+  even when the Orchestrator wrote the change.
 - **Models you can tune.** Use the model and effort controls your harness
   supports.
 - **Continuity between sessions.** Published CLI installs include setup of
@@ -347,10 +347,11 @@ another model adapts the instructions too.
 
 ## Proportional SDD
 
-The phases are **explore → resolve uncertainty → classify → plan → implement
+The phases are **explore ↔ resolve uncertainty → classify → plan → implement
 task by task → verify → archive**. The first two phases establish behavior,
 intent, non-goals, and acceptance without forcing a document, specialist, or
-interview. Unresolved material decisions block classification.
+interview. Check local or web evidence as needed, group independent human
+decisions in rounds, and revisit open questions before classifying.
 
 Use the resume test: small only if a new session can resume from the original
 request and `git diff` alone and risk is contained. A named high risk forces
@@ -370,10 +371,13 @@ After authorization, test first for behavior changes and verify each task unit.
 Root commits each accepted unit locally without recording its commit SHA in the
 record. Push, PR, and merge require separate explicit authorization.
 
-Final verification uses a fresh independent Oracle first to judge only named
-risks and regressions in what they touch; root checks other accepted outcomes.
-Root embeds the unchanged PASS envelope and records evidence for every outcome,
-grouping rows where one check covers several. `archive.mjs` validates the closeout,
+Workers read assigned requirements by record, task and S-n reference and
+return evidence by ID. For low-risk work tracked only for resumption, root
+can declare `root-focused` and verify every outcome directly. Other substantial
+changes require a fresh independent Oracle on named risks and their regressions.
+Root embeds the unchanged PASS envelope for those reviews. All routes require
+evidence for every outcome, grouping rows where one check covers several.
+`archive.mjs` validates the closeout,
 applies only declared durable updates to `.thoth/specs/`, and moves the record to
 `.thoth/changes/archive/YYYY-MM-DD-<id>.md`. See the [SDD guide](docs/sdd-pipeline.md)
 for record sections, validator stages, and bounded review retries.

@@ -28,11 +28,15 @@ for the end-to-end lifecycle.
 
 ## Product workflow ownership
 
-The phases are explore → resolve uncertainty → classify → plan → implement
+The phases are explore ↔ resolve uncertainty → classify → plan → implement
 task by task → verify → archive. The resume test classifies work as small only
 if the original request and `git diff` suffice and risk is contained. A named
 high risk forces substantial. Small work needs a brief in-session plan (scope,
 owner, focused verification), not a persistent record or archive.
+
+Repeat explore and resolve as new facts or answers reveal gaps. Investigate
+local or primary web evidence as needed. Interview only for material human
+decisions, grouping independent questions with settled prerequisites in rounds.
 
 For substantial work, root alone authors `.thoth/changes/<id>.md` at every stage;
 specialists supply planning context without writing SDD files. Root may gather
@@ -46,7 +50,12 @@ implementation: **Implement / Review plan, then implement if OKAY / Stop**.
 An explicit review choice is conditional consent. A fallback review while the
 ready question is unanswered never authorizes implementation, even on OKAY.
 Substantial work requires final verification even when root wrote the change.
-In the full plugin, root supplies `final-verifier` to the Oracle. A fresh independent Oracle gives the first judgment on named R-n risks and
+In the full plugin, a record needed only for resumption at low risk can use
+`**Final review mode**: root-focused` in Decisions with no mode flag and no
+Oracle fields. Require low risk, exactly `- None.` in Risks, all S-n evidence,
+authorization and current sources. Stricter governance still applies.
+For other substantial records, root supplies `final-verifier` to the Oracle.
+A fresh independent Oracle gives the first judgment on named R-n risks and
 regressions in what they touch; root closes other S-n outcomes with focused
 checks. The unchanged PASS envelope is the sole authority for verdict and digest.
 Evidence must cover every S-n but may be grouped. `archive.mjs` validates the

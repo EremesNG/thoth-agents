@@ -22,6 +22,14 @@ const template = join(
   process.cwd(),
   'skills/thoth-constitution/templates/constitution.md',
 );
+test('keeps research, tracked handoffs and the low-risk exception in new projects', () => {
+  const content = readFileSync(template, 'utf8').replace(/\s+/g, ' ');
+  expect(content).toMatch(/repeat explore and resolve.*material/i);
+  expect(content).toMatch(/record path.*task.*S-n/i);
+  expect(content).toMatch(/low risk.*root-focused/i);
+  expect(content).toMatch(/named high risk.*fresh independent Oracle/i);
+});
+
 function run(script: string, args: string[]) {
   return spawnSync(process.execPath, [script, ...args, '--json'], {
     windowsHide: true,

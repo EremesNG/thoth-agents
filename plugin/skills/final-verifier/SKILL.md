@@ -14,8 +14,9 @@ Review the implemented change, not the plan in isolation. The review is read-onl
 do not change source, repair findings, or write coordination artifacts. Root owns
 acceptance, record edits, and archive. Read [Verify](../thoth-sdd/references/phases/verify.md)
 for the root procedure and the [workflow mode](../thoth-sdd/SKILL.md#workflow-mode)
-before choosing a review path. The full plugin always uses the Oracle gate for
-substantial work. A missing tool, invalid verdict, or failed review never permits
+before choosing a review path. The full plugin uses the Oracle gate for
+substantial work except declared low-risk `root-focused` checks, which root
+handles directly. A missing tool, invalid verdict, or failed review never permits
 a downgrade to standalone.
 
 ## Review the frozen inputs

@@ -9,6 +9,8 @@ Name high risks as `- R-n: description (S-n)` citing accepted outcomes, or use
 `- None.` if there are none.
 
 Use one checkbox row `- [ ] S-n: ...` per independently acceptable task in Plan.
+Preserve exact user literals, examples and corrections in the affected S-n,
+redacting secrets. Reopen the affected rows when a requirement changes.
 Cover every accepted outcome; repeat an S number when separate units contribute.
 Indent only relevant details. For a delegated work unit, specify exact known
 entrypoints; `SKILLS` (names and absolute `SKILL.md` paths or `none`); accepted
@@ -18,6 +20,13 @@ focused checks with PASS evidence; and return milestone and stop condition. Use
 keep tiny cohesive work together. Use the existing rows to show which tasks
 can overlap and which must wait for root to accept a producer's output.
 Avoid duplicate discovery and auxiliary artifacts.
+
+Choose the verification route now. In the full plugin, for low-risk work
+tracked only for resumption, declare `**Final review mode**: root-focused`
+in Decisions unless independent review is required or requested. Set
+`**Risk**: low`, keep only `- None.` under Risks and remove the Oracle marker
+and fence. Otherwise omit the mode and retain the Oracle gate. A new risk
+reopens planning. Explicit skills-only modes retain their own requirements.
 
 ## Ready checkpoint
 

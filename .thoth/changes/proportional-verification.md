@@ -64,7 +64,7 @@ Root implements the units in order because they share prompts, protocol and skil
 - [x] S-1: Implement the understanding loop and test sequence, unresolved decisions and interview guidance.
 - [x] S-2: Implement referenced Worker handoffs and test recorded and recordless behavior.
 - [x] S-3: Separate review selection and validate focused closeout against malformed records, stale evidence and existing independent and standalone gates.
-- [ ] S-4: Align constitution, docs, prompts and generated packages. Check Vitest contracts, constitution validation, build, check:ci and typecheck.
+- [x] S-4: Align constitution, docs, prompts and generated packages. Check Vitest contracts, constitution validation, build, check:ci and typecheck.
 
 ## Authorization
 
@@ -79,7 +79,9 @@ Root implements the units in order because they share prompts, protocol and skil
 PENDING
 ```
 
-- S-1, S-2, S-3, S-4: PENDING | checks | evidence
+- S-1, S-2: PASS | SDD sequencing and prompt rendering | Repeated and partial rounds, four root renderers, worker requirements, recordless fallback and prompt budgets passed.
+- S-3: PASS | Core, archive, validator, routing, prompts and evaluation contracts | 720 tests in eight suites including real focused archive, mixed verdicts, failed or missing evidence, high risk and standalone protection.
+- S-4: PASS | Constitution validator, build, typecheck, check:ci, installed assets and adapters | Constitution 15.0.0 valid. 292 tests in twelve suites passed at 30s after one esbuild consumer test exceeded 5s. Repository static checks passed with existing warnings. No paid live runs.
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:aa2da54dafabe5964ff01b76c290f21ff69c281340ca5f3c69ce3f1cc046d35e
 
 **Archive**: PENDING

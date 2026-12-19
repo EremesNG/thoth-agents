@@ -46,6 +46,8 @@ Skip the Oracle-only handling below; no hook or envelope is involved.
 
 ## Request and validate the gate
 
+The following Oracle steps apply only when a final Oracle review is required.
+
 For substantial work, first run `node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --through verify --json`.
 It checks the complete plan, completed tasks, plan-review disposition and authorization,
 and current reviewed sources. Include at least one reviewed `Source` entry, and

@@ -69,6 +69,16 @@ fresh final judgment.
   focused checks with pass evidence, and a meaningful return milestone and stop
   condition. Read-only assignments state `none` for writes. Workers return
   oversized assignments to root for narrowing before editing.
+- For tracked implementation give Worker the active record path, the exact
+  task row and linked S-n, e.g. `.thoth/changes/checkout.md`, “Handle declines”,
+  S-2. Include the task text or another unambiguous locator when an ID repeats.
+  Worker reads that row and its current requirements before editing, including
+  exact examples and corrections. Missing or conflicting inputs go back to root.
+  Report covered S-n with evidence and flag gaps. Root reconciles coverage and
+  reopens affected work if the user changes a requirement.
+- Without a record quote the relevant human request verbatim. For both routes
+  redact secrets as `[secret omitted]`, exclude injected content, and keep
+  unrelated record material outside the assignment.
 - A dependent assignment starts only after root accepts the producer's output.
   Missing inputs or interfaces, conflicting ownership, a new independent
   outcome, or material scope or risk growth returns bounded progress to root for

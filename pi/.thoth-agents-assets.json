@@ -4,6 +4,6 @@
   "files": {
     "agents/thoth-explorer.md": "a73d592b71f7c3b930641b052aab07118096365098248af09c88a2289793ab0f",
     "agents/thoth-oracle.md": "6f3e1803de1d064f215a9b720e218c086b61983395aa28af404a7b9b72bbb7e3",
-    "agents/thoth-worker.md": "00e2cf386b1959f8f269e00695246e62f07f7d54a967ad5f90096fa64f8f528b"
+    "agents/thoth-worker.md": "a6d43a7b91759d2ace3b164bc511a5ded45b460e2e84ffa28695301602b165c0"
   }
 }

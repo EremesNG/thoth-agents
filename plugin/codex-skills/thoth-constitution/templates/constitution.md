@@ -123,8 +123,8 @@ Retry only prior findings and repair-diff regressions, in the same modality;
 continue the same delegated reviewer only via native same-gate continuation.
 After three consecutive REJECT or FAIL rounds on one gate, stop and escalate to
 the user. Archive to `.thoth/changes/archive/<date>-<id>.md` (ISO calendar date)
-only after complete evidence, a current record-bound PASS in the selected mode,
-and successful archive-stage validation.
+only after complete evidence and successful archive-stage validation. Require
+a current record-bound PASS only when review is required.
 
 ### IV. Durable governance
 

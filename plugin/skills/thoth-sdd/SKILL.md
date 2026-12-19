@@ -228,7 +228,8 @@ Windows-reserved names and unsafe path components. Keep the template's sections
 in order: Log (start with the verbatim request), Specs (intent, non-goals, and
 numbered S-n acceptance outcomes), Decisions, Risks (named R-n high risks citing
 S-n, or `- None.`), Deltas, Plan (approach and S-n task rows), Authorization,
-and Verification. Do not create sidecar specs, plans, task lists, audits, review
+and Verification. Before saving the request or any corrections, replace secrets
+with `[secret omitted]` and exclude injected content. Do not create sidecar specs, plans, task lists, audits, review
 or verification reports, evidence directories, worker reports, scripts, execution
 wrappers, or evidence generators, including temporary ones.
 

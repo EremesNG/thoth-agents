@@ -723,8 +723,7 @@ function verificationLineFields(line, inComment) {
   return { fields, inComment };
 }
 
-function visibleMarkdownFields(text, select) {
-  const rows = [];
+function* visibleMarkdownLines(text) {
   let inComment = false;
   let rawHtmlEnd;
   let fence;
@@ -758,9 +757,15 @@ function visibleMarkdownFields(text, select) {
       }
     }
     const visible = verificationLineFields(line, inComment);
-    if (!inComment && select(line)) rows.push(visible.fields);
+    if (!inComment) yield { line, fields: visible.fields };
     inComment = visible.inComment;
   }
+}
+
+function visibleMarkdownFields(text, select) {
+  const rows = [];
+  for (const { line, fields } of visibleMarkdownLines(text))
+    if (select(line)) rows.push(fields);
   return rows;
 }
 
@@ -1186,8 +1191,13 @@ ${usage}`);
     });
 
   if (complete) {
-    const authorizationHeading = /^## Authorization$/m.exec(text);
-    const auth = section(text, 'Authorization') ?? '';
+    // A focused record has no independent receipt. Keep Markdown state across
+    // headings so a comment or code sample cannot authorize work or prove it.
+    const proof = rootChecks
+      ? Array.from(visibleMarkdownLines(text), ({ line }) => line).join('\n')
+      : text;
+    const authorizationHeading = /^## Authorization$/m.exec(proof);
+    const auth = section(proof, 'Authorization') ?? '';
     const reviewDisposition =
       /^\*\*Plan review\*\*: (OKAY|NOT_REQUESTED|SKIPPED)$/m.exec(auth)?.[1];
     const selectionLines =
@@ -1200,6 +1210,9 @@ ${usage}`);
         : undefined;
     if (
       !authorizationHeading ||
+      (rootChecks &&
+        (fieldCandidates(text, ['**Implementation**:']).length !== 1 ||
+          fieldCandidates(text, ['**Plan review**:']).length !== 1)) ||
       !reviewDisposition ||
       !/^\*\*Implementation\*\*: AUTHORIZED$/m.test(auth)
     ) {
@@ -1234,7 +1247,7 @@ ${usage}`);
       );
     }
     const verificationText =
-      section(text, 'Verification', { trim: false }) ?? '';
+      section(proof, 'Verification', { trim: false }) ?? '';
     // Envelope contents are not record fields, AC rows, or reviewed source lines.
     const extraction = reviewMode === undefined ? oracle : standalone;
     const verificationFields = extraction.fences.reduce(
@@ -1253,7 +1266,11 @@ ${usage}`);
           errors,
           recordName,
         });
-      if (!hasVerificationCoverage(verificationText, ids, legacy)) {
+      // Preserve inline comment and code-span boundaries in the evidence parser.
+      const evidence = rootChecks
+        ? (section(text, 'Verification', { trim: false }) ?? '')
+        : verificationText;
+      if (!hasVerificationCoverage(evidence, ids, legacy)) {
         errors.push(
           issue(
             'SDD-VERIFICATION-COVERAGE',
@@ -1384,9 +1401,10 @@ ${usage}`);
     }
     if (
       through === 'archive' &&
-      !/^\*\*Archive\*\*: READY$/m.test(
-        legacy ? (section(text, 'Closeout') ?? '') : verificationFields,
-      )
+      ((rootChecks && fieldCandidates(text, ['**Archive**:']).length !== 1) ||
+        !/^\*\*Archive\*\*: READY$/m.test(
+          legacy ? (section(text, 'Closeout') ?? '') : verificationFields,
+        ))
     ) {
       errors.push(
         issue('SDD-ARCHIVE-READINESS', 'Archive must be READY', recordName),

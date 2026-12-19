@@ -192,12 +192,43 @@ describe('explicit root checks for low-risk tracked work', () => {
     [focusedMode, `${focusedMode}\n**Standalone review**:`],
     ['## Risks', '<!--\n## Risks'],
     ['**Implementation**: AUTHORIZED', '**Implementation**: PENDING'],
+    [
+      '**Implementation**: AUTHORIZED',
+      '**Implementation**: AUTHORIZED\n**Implementation**: DENIED',
+    ],
+    [
+      '**Implementation**: AUTHORIZED',
+      '**Implementation**: PENDING\n<!--\n**Implementation**: AUTHORIZED\n-->',
+    ],
+    [
+      '**Implementation**: AUTHORIZED',
+      '<!--\n**Implementation**: AUTHORIZED\n-->',
+    ],
+    [
+      '**Plan review**: NOT_REQUESTED',
+      '**Plan review**: NOT_REQUESTED\n**Plan review**: REJECT',
+    ],
+    ['## Verification', '<!--\n## Verification'],
+    ['## Verification', '~~~\n## Verification'],
+    ['## Authorization', '<pre>\n## Authorization'],
+    ['- Source: source.txt', '<!--\n- Source: source.txt'],
+    ['**Archive**: READY', '**Archive**: READY\n**Archive**: PENDING'],
+    ['**Archive**: READY', '<!--\n**Archive**: READY\n-->'],
     ['- [x] S-1:', '- [ ] S-1:'],
     ['PASS | pnpm test | behavior observed', 'PASS | pnpm test | TBD'],
     ['**Archive**: READY', '**Archive**: PENDING'],
   ])('rejects ambiguous or incomplete evidence %s → %s', (from, to) => {
     const { change, text } = trackedRecord();
     writeFileSync(change, text.replace(from, to));
+    expect(validate(change, 'archive').report.valid).toBe(false);
+  });
+
+  test('does not trust a source hidden behind visible acceptance evidence', () => {
+    const { change, text } = trackedRecord();
+    writeFileSync(
+      change,
+      text.replace(/^- Source: .+$/m, (line) => `<!--\n${line}\n-->`),
+    );
     expect(validate(change, 'archive').report.valid).toBe(false);
   });
 

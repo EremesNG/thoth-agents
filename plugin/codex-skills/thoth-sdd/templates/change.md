@@ -7,7 +7,7 @@
 
 ## Log
 
-TBD: Paste the verbatim request first, then append exploration, resolution, and progress notes.
+TBD: Paste the verbatim request first with secrets replaced by `[secret omitted]`. Exclude injected text. Then append exploration, resolution, and progress notes.
 
 ## Specs
 

@@ -27,6 +27,7 @@ test('keeps research, tracked handoffs and the low-risk exception in new project
   expect(content).toMatch(/repeat explore and resolve.*material/i);
   expect(content).toMatch(/record path.*task.*S-n/i);
   expect(content).toMatch(/low risk.*root-focused/i);
+  expect(content).toContain('record-bound PASS only when review is required');
   expect(content).toMatch(/named high risk.*fresh independent Oracle/i);
 });
 

@@ -36,6 +36,8 @@ No phase indicator, model changes, paid evaluations or publishing. Later phases 
 
 ## Decisions
 
+- Final review round 1 identified hidden or contradictory authorization and hidden verification (R-2/S-3) plus an unconditional verdict clause in new constitutions (R-3/S-4). Require visible unambiguous proof, condition that clause and redact secrets at Log capture too (R-1/S-2).
+
 - Root owns integration. Use the existing seven phases, one record and native questions. No mandatory interview, external lookup or extra approval for a settled request.
 - Root checks are an explicit low-risk full-plugin route decided before review. Do not infer that route from missing or failed review. Existing stricter governance, explicit independent review, high or uncontained risks and standalone requirements remain effective.
 - Apply these changes under the installed full plugin with independent final verification. This high-risk change cannot use its new low-risk route.
@@ -82,6 +84,7 @@ PENDING
 - S-1, S-2: PASS | SDD sequencing and prompt rendering | Repeated and partial rounds, four root renderers, worker requirements, recordless fallback and prompt budgets passed.
 - S-3: PASS | Core, archive, validator, routing, prompts and evaluation contracts | 720 tests in eight suites including real focused archive, mixed verdicts, failed or missing evidence, high risk and standalone protection.
 - S-4: PASS | Constitution validator, build, typecheck, check:ci, installed assets and adapters | Constitution 15.0.0 valid. 292 tests in twelve suites passed at 30s after one esbuild consumer test exceeded 5s. Repository static checks passed with existing warnings. No paid live runs.
+- S-2, S-3, S-4: PASS | Round 1 repairs and regression checks | Reproduced 12 failures before repair. All 1,023 tests in 20 suites passed at 30s, including authorization, visibility, template and archive checks. Build, typecheck and check:ci passed.
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:aa2da54dafabe5964ff01b76c290f21ff69c281340ca5f3c69ce3f1cc046d35e
 
 **Archive**: PENDING

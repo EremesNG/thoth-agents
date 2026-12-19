@@ -71,7 +71,25 @@ Root owns all three units. Resume uses the validator and final prompts point to 
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. La corrección resuelve ambos falsos positivos y conserva el rechazo de archivos restaurados. Root mantiene la aceptación.",
+  "evidence": [
+    {"id":"E1","kind":"command","locator":"7b8a6669 / .thoth/changes/reviewed-range-resume.md","claim":"verify válido, candidato e9a24d6a…fbe3e9c9. El cálculo independiente del prefijo coincide con recordPrefixSha256.","basis":"observed","uncertainty":""},
+    {"id":"E2","kind":"probe","locator":"skills/thoth-sdd/scripts/review-candidate.mjs:17-35,129-133","claim":"Ambas reproducciones de la ronda anterior pasan. Se conserva el rechazo de una restauración exacta. Inspeccioné las dos pruebas nuevas con Git real.","basis":"observed","uncertainty":"Repetí los casos en memoria simulando diff-tree, sin ejecutar las pruebas que escriben archivos."},
+    {"id":"E3","kind":"inspection","locator":"skills/final-verifier/SKILL.md:28-30 y skills/thoth-sdd/SKILL.md:127-129","claim":"Oracle puede repetir verify en lectura. Root conserva la decisión. Ambos árboles coinciden con sus copias empaquetadas.","basis":"observed","uncertainty":""}
+  ],
+  "verification": [
+    {"check":"R-1/S-1","method":"verify, prefijo y reproducción de ambos casos","outcome":"pass","evidenceIds":["E1","E2"],"reason":"El rango coincide y la corrección distingue las sustituciones de las restauraciones."},
+    {"check":"R-3/S-3","method":"Diff de la reparación y árboles Git","outcome":"pass","evidenceIds":["E3"],"reason":"Se aclaran las responsabilidades sin cambiar la aprobación."}
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": null,
+  "review": {"kind":"final-verification","verdict":"PASS","reviewedRecord":".thoth/changes/reviewed-range-resume.md","reviewedRecordSha256":"5aa95fbee81a165623f3d0ff9cca93a7ad5a2945f867c08b7d4e199181d1fa11"}
+}
 ```
 
 - S-1: PASS | Validator and archive Vitest suites | Four new Git cases failed before implementation. All 280 cases passed, including bookkeeping, deleted files, unrelated edits, index and committed drift.
@@ -80,4 +98,4 @@ PENDING
 - S-1, S-2, S-3: PASS | Round 1 repairs | Both new real Git cases failed before the repair. All 1,042 tests in 20 suites passed after repair, including deletion, case-only rename, file-to-directory and bundle checks. Build, typecheck and check:ci passed. The separate offline Pi rerun passed all 255 cases.
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:d5aafe95c572ef311d836a89bb3f99829a76950bb8838e650f66f1c92c145b8c
 
-**Archive**: PENDING
+**Archive**: READY

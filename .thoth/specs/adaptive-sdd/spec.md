@@ -90,13 +90,13 @@ Root MUST own understanding and acceptance and MAY gather evidence directly or d
 
 ### Requirement: Bind final review to judged record content
 
-The reviewed record digest MUST cover the exact bytes preceding the `## Authorization` heading, a `verify` validator stage MUST check implementation-relevant record structure before final Oracle review, and edits after PASS confined to Authorization or Verification MUST NOT require a new review while any edit before `## Authorization` MUST invalidate the PASS.
+Hash the exact record bytes before `## Authorization`. For active Git changes requiring Oracle, bind the base tree and committed candidate in that prefix. Verify before review and recheck at archive. Changes to that prefix, committed content outside the active record or pending changes on reviewed paths invalidate approval. Authorization and Verification bookkeeping alone requires no new review.
 
 #### Scenario: Bind final review to judged record content
 
-- **GIVEN** a substantial record with a final Oracle PASS and matching digest
-- **WHEN** root edits only Authorization or Verification lines
-- **THEN** archive validation remains valid without a new Oracle round, and any byte change before `## Authorization` makes it stale until a fresh independent review records a new digest
+- **GIVEN** a matching record-bound Oracle PASS
+- **WHEN** a reviewed file changes before archive
+- **THEN** reject the stale candidate even if the record is unchanged
 
 ### Requirement: Closeout requires the validated Oracle envelope
 
@@ -187,3 +187,13 @@ Root MUST identify the record, task and relevant S-n. Workers read those require
 - **GIVEN** a corrected literal example in a linked requirement
 - **WHEN** a Worker implements the assigned task
 - **THEN** use the current example and report the covered ID with its check
+
+### Requirement: Resume from current work evidence
+
+Resolve the intended change from the current request, scoped memory references when available and the active record. Reconcile the plan, authorization, Git and proof before continuing the first unfinished authorized unit or verification. Never infer permission from a handoff or replay completed work.
+
+#### Scenario: Resume from current work evidence
+
+- **GIVEN** a stale memory pointer and multiple open changes
+- **WHEN** the user requests continuation without identifying the change
+- **THEN** settle the ambiguity before editing

@@ -620,6 +620,7 @@ Check the expected line in the source fixture.
       readFileSync(`skills/thoth-sdd/${path}.md`, 'utf8').replace(/\s+/g, ' ');
     const sdd = readGuidance('SKILL');
     const explore = readGuidance('references/phases/explore');
+    const plan = readGuidance('references/phases/plan');
     const implement = readGuidance('references/phases/implement');
     const verify = readGuidance('references/phases/verify');
 
@@ -629,7 +630,23 @@ Check the expected line in the source fixture.
       /root works directly by default.*research, design, implementation and repair/i,
     );
     expect(sdd).toMatch(
-      /prefer one subagent over several\. never delegate just to double-check your work; required Oracle gates apply/i,
+      /never delegate just to double-check your work; required Oracle gates apply/i,
+    );
+    expect(sdd).toMatch(/root owns .*integration and final acceptance/i);
+    expect(sdd).toMatch(
+      /one independently testable part per Worker, never a whole feature/i,
+    );
+    expect(plan).toMatch(/which tasks can overlap and which must wait/i);
+    expect(implement).toMatch(
+      /root may work alongside several Workers within native capacity/i,
+    );
+    expect(implement).toMatch(/return oversized assignments .*before editing/i);
+    expect(implement).toMatch(
+      /dependent assignment starts only after root accepts/i,
+    );
+    expect(implement).toMatch(/payment gateway/i);
+    expect([sdd, plan, implement].join(' ')).not.toMatch(
+      /prefer one subagent|both parts are sizeable|entire broad integration without/i,
     );
     expect(explore).toMatch(
       /gather evidence directly or delegate when worthwhile/i,
@@ -660,7 +677,7 @@ Check the expected line in the source fixture.
         /root works directly by default/i,
         /not size, domain, price or phase alone/i,
         /keep behavior, tests and docs together/i,
-        /concurrent writers require independent interfaces and disjoint edits/i,
+        /concurrent writers require agreed interfaces and disjoint edits/i,
         /honor explicit delegation requests/i,
         /substantial work[^.]*record and ready decision/i,
       ])
@@ -670,7 +687,7 @@ Check the expected line in the source fixture.
         /Worker.*visual quality.*logic or correctness.*authoritative rules in UI code/i,
       );
       expect(guidance).toMatch(
-        /give (?:mixed work|a mixed unit) one owner[.;] split at an agreed interface only if both parts are sizeable and independent/i,
+        /keep small cohesive work with root by default/i,
       );
       expect(guidance).toMatch(
         /explicit direct-work or no-delegation instructions win/i,

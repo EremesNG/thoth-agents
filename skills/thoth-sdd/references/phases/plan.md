@@ -15,8 +15,9 @@ entrypoints; `SKILLS` (names and absolute `SKILL.md` paths or `none`); accepted
 inputs and dependencies; output; owner, owned writes and interface boundaries;
 focused checks with PASS evidence; and return milestone and stop condition. Use
 `none` for read-only writes. Split separately acceptable outcomes, not files;
-keep tiny cohesive work together. Root accepts producer
-outputs before consumers start. Avoid duplicate discovery and auxiliary artifacts.
+keep tiny cohesive work together. Use the existing rows to show which tasks
+can overlap and which must wait for root to accept a producer's output.
+Avoid duplicate discovery and auxiliary artifacts.
 
 ## Ready checkpoint
 
@@ -28,7 +29,7 @@ and add its matching `--review-mode` per [workflow mode](../../SKILL.md#workflow
 Passing is necessary, not sufficient: review the approach and scope before
 ready. Material changes reopen understanding and classification.
 
-At substantial `ready`, show a concise plan summary (goal, acceptance, units,
+At substantial `ready`, show a concise plan summary (goal, acceptance, units and dependencies,
 risks, record path). In skills-only work follow the
 [plan advice and direct authorization procedure](../../../plan-reviewer/SKILL.md#skills-only-plan-advice).
 In the full plugin, unless the request or goal already authorizes implementation,

@@ -74,7 +74,7 @@ Replace contradictory instructions where each role receives them. Develop the re
 
 - [x] S-1: Align the shared roles, prompts and SDD phase contract around root integration and bounded parallel work.
   - Owner: root. Writes in src/agents, src/harness/core, docs/agent/routing-cases.json and evals/contracts.{json,test.ts}. Checked rendered roots and Workers, phase contracts, routing and scenarios with focused Vitest runs.
-- [ ] S-2: Make the canonical skill explain the same split and dependency decisions on demand.
+- [x] S-2: Make the canonical skill explain the same split and dependency decisions on demand.
   - Owner: Worker. Inputs are the accepted S-2 behavior and existing task rows. Writes only skills/thoth-sdd/SKILL.md, skills/thoth-sdd/references/phases/{plan,implement}.md, skills/thoth-sdd/templates/change.md as needed and src/harness/bundled-skills.test.ts. SKILLS vitest C:/DEV/Proyectos/Webstorm/thoth-agents/.agents/skills/vitest/SKILL.md. MEMORY none.
   - Return the focused skill diff and passing canonical skill test evidence. Stop before generated output, broader contracts, or any interface conflict. No dependency on the renderer.
 - [ ] S-3: Integrate accepted prompts and skill, refresh packaged assets and explain the contract.

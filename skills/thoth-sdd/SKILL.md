@@ -91,30 +91,29 @@ Implementation writers start only after authorization and never write
 `.thoth/changes/`.
 
 Root owns user intent, scope, material decisions, understanding, classification,
-and final acceptance. Root works directly by default: research, design, implementation and repair.
+integration and final acceptance. Root works directly by default: research, design, implementation and repair.
 Weigh benefits against overhead, not size, domain, price or phase alone.
 Honor explicit delegation requests within available permissions and capabilities.
 Explicit direct-work or no-delegation instructions win. In skills-only work,
 use available native agents under the same criteria.
 Keep behavior, tests and docs together. Verify visual quality when applicable.
-Concurrent writers require independent
-interfaces and disjoint edits.
+Keep small cohesive work with root by default. Concurrent writers require
+agreed interfaces and disjoint edits.
 
 Root may work directly or delegate when worthwhile: parallel independent work,
-context isolation, independent judgment or a unique capability. Delegation
-multiplies cost and time. Prefer one subagent over several. Never delegate just to
+context isolation, independent judgment or a unique capability. Never delegate just to
 double-check your work; required Oracle gates apply. Root keeps reviewed commits.
 Preserve operator-selected model and effort, including max. Keep one writer per
 mutable surface.
 
-For implementation, locate unknown causes first. When delegation helps, give
-Worker a bounded assignment and the relevant skills. Worker can produce and
+For implementation, locate unknown causes first. When delegation helps, assign
+one independently testable part per Worker, never a whole feature. Supply the
+relevant skills. Worker can produce and
 check visual quality (UI/UX, motion, game feel, 3D scenes/assets and other
 creative work), and handle logic or correctness, including authoritative rules
 in UI code. Delegated read-only discovery goes to the read-only explorer: Pi
 ships Explorer; Claude Code, Codex and OpenCode provide a native one (Codex's
-inherits write access, so it is not a sandbox). Give mixed work one owner; split at an agreed interface only
-if both parts are sizeable and independent. The user/root specification owns
+inherits write access, so it is not a sandbox). The user/root specification owns
 system rules and balance. Oracle never substitutes for a writer.
 
 Every orchestrator choice with a meaningful recommended action states that

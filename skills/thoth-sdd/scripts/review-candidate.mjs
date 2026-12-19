@@ -1,7 +1,7 @@
 import { isUtf8 } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync } from 'node:fs';
+import { lstatSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 export function hasGitMetadata(root) {
@@ -9,6 +9,29 @@ export function hasGitMetadata(root) {
     if (lstatSync(join(path, '.git'), { throwIfNoEntry: false })) return true;
     if (dirname(path) === path) return false;
   }
+}
+
+// Git names are case-sensitive even on a case-insensitive checkout. Match
+// each component exactly and never follow links through a replaced parent.
+// A directory is not a restored file. Its tracked children are checked separately.
+function restoredFile(root, path, directories) {
+  let parent = root;
+  const parts = path.split('/');
+  for (const [index, name] of parts.entries()) {
+    if (!directories.has(parent)) {
+      const entries = readdirSync(parent, { withFileTypes: true });
+      directories.set(
+        parent,
+        new Map(entries.map((entry) => [entry.name, entry])),
+      );
+    }
+    const entry = directories.get(parent).get(name);
+    if (!entry) return false;
+    if (index === parts.length - 1) return !entry.isDirectory();
+    if (!entry.isDirectory()) return false;
+    parent = join(parent, name);
+  }
+  return false;
 }
 
 // Read only the committed range. Pending work can invalidate reviewed paths
@@ -100,10 +123,11 @@ export function reviewCandidate(root, base, record) {
     ).split('\0'),
   );
   const hash = createHash('sha256').update(`thoth-range-v1\0${base}\0`);
+  const directories = new Map();
   for (const path of [...paths.keys()].sort()) {
     const { raw, mode } = paths.get(path);
     if (mode === '000000') {
-      if (lstatSync(join(root, path), { throwIfNoEntry: false }))
+      if (restoredFile(root, path, directories))
         throw new Error('Deleted path restored');
     } else if (!indexed.has(path) || dirty.has(path)) {
       throw new Error('Reviewed path changed');

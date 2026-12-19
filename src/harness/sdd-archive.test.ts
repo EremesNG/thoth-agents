@@ -307,6 +307,25 @@ describe('Git candidate binding for record-bound Oracle review', () => {
     expect(readFileSync(f.other, 'utf8')).toBe('unrelated');
   });
 
+  test('accepts a committed directory in place of a deleted file', () => {
+    const f = gitFixture();
+    mkdirSync(f.removed);
+    writeFileSync(join(f.removed, 'child.txt'), 'successor');
+    f.git('add', 'removed.txt');
+    f.git('commit', '-qm', 'replace file with directory');
+    f.bind();
+    expect(archive(f).status).toBe(0);
+  });
+
+  test('accepts a case-only rename on case-insensitive filesystems', () => {
+    const f = gitFixture();
+    f.git('mv', 'other.txt', 'temporary.txt');
+    f.git('mv', 'temporary.txt', 'OTHER.txt');
+    f.git('commit', '-qm', 'rename casing');
+    f.bind();
+    expect(archive(f).status).toBe(0);
+  });
+
   test('refuses dirty, staged, masked and resurrected reviewed paths', () => {
     const f = gitFixture();
     f.bind();

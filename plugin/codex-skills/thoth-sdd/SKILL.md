@@ -125,7 +125,8 @@ bypass a failed gate or conditional authorization.
 ## Ownership and decisions
 
 Root is the sole record author at every stage: it creates, edits, validates and
-corrects the record. During planning, specialists supply context within their
+corrects the record. Oracle may repeat verify read-only to inspect evidence.
+Root retains the validation decision and acceptance. During planning, specialists supply context within their
 role scope; root never assigns them to create, modify or correct SDD files.
 Implementation writers start only after authorization and never write
 `.thoth/changes/`.

@@ -25,7 +25,9 @@ a downgrade to standalone.
    accepted outcomes, and named risks. For a record-bound review, read the assigned
    flat record and bind the result to its current path and digest. Root first runs
    its `verify` validator, with the selected mode flag only for standalone.
-   For an active Git Oracle record, independently run that same verify command
+   Root alone owns record validation and acceptance. The reviewer may repeat
+   checks read-only. For an active Git Oracle record, rerun verify as an
+   independent evidence check
    and check the [committed candidate](../thoth-sdd/references/phases/verify.md#bind-the-committed-candidate)
    against the actual base, diff and current HEAD before PASS. Confirm the
    base includes every intended unit and flag any omitted pending work.

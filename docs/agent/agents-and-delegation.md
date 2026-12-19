@@ -38,7 +38,6 @@ Roots and Worker modify files only with the harness edit tools (`edit`/`write`,
 Claude Code `Edit`/`Write`, Codex `apply_patch`; `fileEditTools` in
 `src/agents/prompt-dialects.ts`); the shell runs commands. Pi's `codemode` may
 batch or chain any tool calls, including edits, except `subagent_*` and questions.
-The Codex root budget is 9,700 characters to fit this rule.
 
 ## Product contract ownership
 
@@ -51,9 +50,12 @@ permissions. Never delegate merely to double-check; required independent Oracle
 gates still apply. If review is prohibited, do not claim PASS or archive.
 
 Before the first implementation edit or writer dispatch, root states its
-classification and plan (scope, owner and checks). Keep a behavior with its tests
-and documentation. Concurrent writers require independent interfaces and disjoint
-edits; otherwise serialize with one writer per mutable surface.
+classification and plan (scope, owner and checks). Root retains integration.
+Each Worker takes one independently testable part with its tests and docs,
+and returns a whole feature or multiple outcomes for narrowing before editing.
+Root can work alongside several Workers on ready parts with agreed interfaces
+and disjoint edits. Weigh the saved time against coordination cost. Serialize
+coupled writes and wait for root to accept inputs before dependent work.
 Role selection, concurrency, supervision, and session boundaries are
 prompt contracts, not OS isolation or latency guarantees.
 
@@ -72,8 +74,8 @@ authorization.
 
 Tests: `src/harness/core/agent-pack.test.ts`,
 `src/harness/core/agent-routing.test.ts`, and `src/agents/prompt-rendering.test.ts`.
-The rendering tests cap each root at 9,600 characters, including the Codex hook
-payload.
+The rendering tests enforce the root prompt budgets, including a tighter cap
+for the Codex hook payload.
 
 ## Oracle gate results and ordinary returns
 
@@ -221,6 +223,9 @@ observed model results:
 | Specialist report has sufficient localized evidence | Accept it without repeating discovery. If a claim lacks support, request that specific evidence from the specialist. |
 | Quick lookup or cohesive edit | Root may handle it directly, with authorization before implementation. |
 | Implementation benefits from a separate writer | Give Worker one bounded outcome with relevant skills, including design and logic. Keep its tests and docs together. |
+| A Worker receives a payment gateway end to end | Return the assignment to root for narrowing before editing. |
+| The provider adapter and checkout view can use agreed contracts | Workers can handle the two parts in parallel while root prepares separate integration checks. Root integrates after accepting both. |
+| Several slots are free but the next change needs a new contract | Wait for acceptance of that contract. Available slots alone never justify delegation. |
 | A substantial record needs creation or correction | Root writes it at every stage; specialists supply planning context within their role scope only. |
 | Selected plan review returns REJECT | Root repairs the same record, reruns affected checks, and requests a scoped retry. |
 | Worker is assigned `.thoth/changes/` writes | Refuse the record writes and return them to root. |

@@ -142,19 +142,25 @@ unchanged. Unsafe IDs, collisions, and symlinked ancestors fail closed.
 Root owns user intent, classification, material decisions, acceptance, and
 synthesis. It handles research, design, implementation and repair directly by
 default. Delegate when explicitly requested, when the benefit outweighs the
-handoff or when independent judgment is required. Worker can investigate,
-design, implement and verify one bounded outcome using relevant skills. Oracle
+handoff or when independent judgment is required. Worker can design, implement
+and verify one bounded outcome using relevant skills. A Worker assigned an
+entire feature returns it to root for a narrower scope before editing. Oracle
 provides non-writing advice or independent gate judgments, never repairs.
 
-Keep a behavior, its tests and documentation together. Parallel writers need
-independent interfaces and disjoint edits. A discovery-only assignment does
-not remove write capability; if technical isolation is required, confirm it
-before dispatch. Children do not delegate.
+Keep a behavior, its tests and documentation together. The substantial plan
+shows which parts can overlap and where one needs another's result. Root can
+work alongside multiple Workers when independent parts have agreed interfaces,
+disjoint edits and enough benefit to justify coordination. Root accepts each
+result before dependent work starts and owns integration.
 
-Keep one writer per mutable surface. For parallel delegation, dispatch independent
-ready units within native capacity before waiting and accept only terminal native
-results. Thoth supplies no scheduler or lifecycle mirror. Root keeps reviewed
-commits and preserves operator-selected model and effort, including max. Honor
+Even a discovery-only agent may have write access. If technical isolation is
+required, confirm it before dispatch. Children do not delegate.
+
+Keep one writer per mutable surface. Stay within native capacity and accept
+only terminal native results. If concurrency is unavailable or uncertain,
+report the limitation and work sequentially. Thoth supplies no scheduler or
+lifecycle mirror. Root keeps reviewed commits and preserves operator-selected
+model and effort, including max. Honor
 explicit direct-work or no-delegation instructions. If the user prohibits
 delegation or review, or no Oracle is available, report independent review as
 unavailable and do not claim independent PASS or archive.

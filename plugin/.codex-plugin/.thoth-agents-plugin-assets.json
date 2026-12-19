@@ -23,13 +23,13 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/root.md",
       "reference": "./codex-hooks/payloads/root.md",
-      "sha256": "sha256:6181699dfa9f72074a437f6f4978ede3703c95dcdd952a21f72ca9f4cd4f7536"
+      "sha256": "sha256:c2cdfa690709d746b40c5fc4c49a2edb02c6459395ec26e56149099cf25ba05c"
     },
     {
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/worker.md",
       "reference": "./codex-hooks/payloads/worker.md",
-      "sha256": "sha256:d2176003582710f00bfd009a0619cfd906ed83d2068840565248e2b784d088ae"
+      "sha256": "sha256:adfed4ddeb2715c7028f6b39b20e928a0a2586fc5b6e03fe4e7ebdaf96f9b652"
     },
     {
       "field": "skills",

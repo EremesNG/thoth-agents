@@ -37,6 +37,7 @@ Pero, siguiendo las pautas de anthropic [https://claude.dev/blog/unhobbling-agen
 
 - Exploration found the resume test, one ready decision and independent outputs already in place. A fixed preference for one subagent, a size threshold for splitting and instructions to fill capacity disagree. Worker lacks a clear response to an oversized initial assignment.
 - Resolution follows the cited examples of proportional work and Anthropic's guidance against compulsory delegation. The request and diff alone cannot recover the coordination decisions for the shared prompts, independent skill and packaged copies.
+- The original prompts failed the whole-feature, plan visibility and parallel work checks. Root updated the shared contract while a Worker updated the skill and observed the skill test fail before its change. After accepting those results root built and checked the packages together. No live model benchmark or deployment was run.
 
 ## Specs
 
@@ -77,8 +78,8 @@ Replace contradictory instructions where each role receives them. Develop the re
 - [x] S-2: Make the canonical skill explain the same split and dependency decisions on demand.
   - Owner: Worker. Inputs are the accepted S-2 behavior and existing task rows. Writes only skills/thoth-sdd/SKILL.md, skills/thoth-sdd/references/phases/{plan,implement}.md, skills/thoth-sdd/templates/change.md as needed and src/harness/bundled-skills.test.ts. SKILLS vitest C:/DEV/Proyectos/Webstorm/thoth-agents/.agents/skills/vitest/SKILL.md. MEMORY none.
   - Return the focused skill diff and passing canonical skill test evidence. Stop before generated output, broader contracts, or any interface conflict. No dependency on the renderer.
-- [ ] S-3: Integrate accepted prompts and skill, refresh packaged assets and explain the contract.
-  - Owner: root. Writes in README.md, docs/agent, docs/sdd-pipeline.md and generated plugin assets. Check build, focused Vitest, packaging inputs, repository static checks, typecheck and staged diff.
+- [x] S-3: Integrate accepted prompts and skill, refresh packaged assets and explain the contract.
+  - Owner: root. Writes in README.md, docs/agent, docs/sdd-pipeline.md and generated plugin and Pi assets. Check build, focused Vitest, packaging inputs, repository static checks, typecheck and staged diff.
 
 ## Authorization
 
@@ -95,7 +96,9 @@ The user requested a concrete improvement to how thoth-agents handles SDD and pa
 PENDING
 ```
 
-- S-1, S-2, S-3: PENDING | focused checks | pending
+- S-1, S-2: PASS | Vitest prompt, routing, agent-pack, SDD phase, bundled skill and eval contracts | Four hosts and Codex hook preserve the small route, feature boundaries, concurrent work and dependency checks. The payment case, overlap and unaccepted input cases are covered.
+- S-3: PASS | pnpm run build, focused Vitest (1066 + 36 tests across 26 files), pnpm run test:pi-extensions (20 tests), pnpm run verify:pi-package | Generated copies match. The installed Pi archive exposed six skills and three specialists.
+- S-3: PASS | pnpm run check:ci, pnpm run typecheck and git diff --check | Repository checks passed with existing Biome warnings. No package version or tool configuration changed.
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:39ea2daba0604edc1463c1cb0fbe3f80fabc02fb093807c937bc29d312f79f10
 
 **Archive**: PENDING

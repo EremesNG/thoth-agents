@@ -324,11 +324,16 @@ diff. Writers never approve their own work.
 | <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
 | **Finds the facts.** Read-only discovery of local and external sources with evidence and gaps. Shipped on Pi; Claude Code, Codex and OpenCode use their native explorer (Codex's can still write). | **Owns one outcome.** Designs, implements, tests and checks visual quality using relevant skills. | **Challenges the result.** Gives independent advice or reviews a plan or change against decisive evidence. Never implements repairs or approves its own work. |
 
-Keep a behavior, its tests and its documentation together. For example, one
-owner can refine drag feedback, enforce the allowed range and check both.
-Delegate when requested, when the benefit outweighs the handoff, or for a
-required independent review. Parallel writers need independent interfaces and
-disjoint edits. Only the root delegates and accepts terminal results.
+Root normally handles a small, cohesive change directly, including its tests
+and documentation. For a larger feature the SDD plan shows which parts can
+run together and which need an accepted result first.
+
+For example, once the payment statuses are agreed, one Worker can map provider
+errors while another implements checkout status messages. Each tests its own
+part. Root can prepare checkout fixtures in parallel, then integrate both
+parts and verify the full flow. Root chooses how many Workers to involve
+based on the time saved, coordination cost and available capacity. Keep
+overlapping edits with one writer.
 
 A consultation is advice, not a gate. If a required independent judgment is
 unavailable, report the gap rather than claiming a pass. Read-only instructions

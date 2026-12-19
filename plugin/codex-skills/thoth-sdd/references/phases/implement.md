@@ -49,16 +49,17 @@ fresh final judgment.
   Explicit direct-work or no-delegation instructions win. In skills-only work,
   use available native agents under the same criteria.
   Keep behavior, tests and docs together. Verify visual quality when applicable.
-  Concurrent writers require independent
-  interfaces and disjoint edits.
+  Keep small cohesive work with root by default.
   Root may implement directly or delegate when worthwhile: parallel independent work,
   context isolation, independent judgment or a unique capability.
 - Locate unknown causes first. When delegation helps, give Worker the relevant
   skills for the bounded outcome: design, visual quality, logic or correctness
   (including authoritative rules in UI code), implementation and tests.
   The user/root specification owns system rules and balance.
-- Give a mixed unit one owner. Split at an agreed interface only if both parts
-  are sizeable and independent. Never use Oracle as a fallback writer.
+- Root may work alongside several Workers within native capacity when ready
+  parts justify the coordination cost. Concurrent writers require agreed
+  interfaces and disjoint edits. Otherwise serialize or keep one owner.
+  Never use Oracle as a fallback writer.
 - Preserve operator-selected model and effort, including max. Efficiency comes
   from bounded work and supervision, not changing those settings.
 - Each assignment delivers one independently acceptable outcome. Start from its
@@ -66,14 +67,18 @@ fresh final judgment.
   entrypoints, `SKILLS` (required names with absolute `SKILL.md` paths, or `none`),
   owner, owned writes and interface boundaries,
   focused checks with pass evidence, and a meaningful return milestone and stop
-  condition. Read-only assignments state `none` for writes. Do not delegate an
-  entire broad integration without separately acceptable outputs or split by
-  file count.
+  condition. Read-only assignments state `none` for writes. Workers return
+  oversized assignments to root for narrowing before editing.
 - A dependent assignment starts only after root accepts the producer's output.
   Missing inputs or interfaces, conflicting ownership, a new independent
   outcome, or material scope or risk growth returns bounded progress to root for
   reassessment before expansion. Keep one writer per surface and preserve the
   native lifecycle, configured effort, and the required final review mode.
+
+For a payment gateway, first agree on payment statuses and error codes. One
+Worker can test and implement error mapping while another handles status
+labels and their tests. Root can prepare checkout fixtures in parallel, then
+accept both results, integrate them and verify checkout end to end.
 
 ## Work until the outcome is satisfied, not until time runs out
 

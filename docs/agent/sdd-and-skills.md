@@ -72,7 +72,9 @@ Tests: `src/harness/core/sdd.test.ts`, `src/harness/core/sdd-protocol.test.ts`,
 and `src/harness/sdd-*.test.ts`.
 
 The change template uses one compact checkbox row per independently acceptable
-outcome, with only relevant details underneath. Include the input, write,
+outcome, with only relevant details underneath. Use those rows and the ready
+summary to show what can run in parallel and which inputs must be accepted first.
+Root owns feature integration. Include the input, write,
 interface, and verification boundaries needed to dispatch delegated work. For
 example, parser and installer investigations can yield independent evidence,
 while an investigation connecting the two consumes both results. Task shaping

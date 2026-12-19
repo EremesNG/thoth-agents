@@ -1,0 +1,78 @@
+# Change: reviewed-range-resume
+
+**Classification**: substantial
+**Scope**: cross-cutting
+**Uncertainty**: low
+**Risk**: high
+
+## Log
+
+Si adelante, continua con P1
+
+- Creo que debemos volver a revisar los 2 repos de gentleman, como lo hacen ellos?
+- Si acepto tu recomendación.
+- Si acepto tu recomendación
+- Confirmo P1 con ese alcance.
+- Gentle AI and Shell share committed slice review and scoped task recovery. Adapt those rules to one final Oracle gate, one Thoth record and provider-neutral memory. Preserve the existing high-risk requirement.
+
+## Specs
+
+### Intent
+
+Tie the record-bound Oracle PASS to the reviewed Git change, resume authorized work from current evidence and reduce always-on instructions on all four hosts.
+
+### Non-goals
+
+No per-commit gate, new memory provider, document mirror, phase indicator, Git viewer, release, live evaluation, model change or new delivery permission.
+
+### Acceptance
+
+- S-1: Bind one final Oracle PASS to the committed change from a frozen base tree through HEAD. Reject drift in committed content and pending changes in reviewed paths, including deletions and the index. Permit unrelated local work and record bookkeeping. Preserve non-Git source checks, archives and other review modes.
+- S-2: Resolve the requested change using a scoped memory reference, the single active file, Git and evidence. Resume the first unfinished authorized unit or verification. Avoid stale approval, repeated work and guesses from ambiguous, hidden or conflicting state.
+- S-3: Shorten default root prompts across all four hosts by moving conditional detail to skills. Keep permissions, review gates and native differences. Update guidance and generated assets.
+
+## Decisions
+
+**Review base tree**: 95c04282d8acfe0304336b82fa6a70596119ed05
+
+- Use a Git tree ID instead of commit SHAs in records. Commit all intended work before verification. Exclude the exact active record from the Git candidate. Bind its Decisions via the existing prefix digest. No new result format.
+- Use the installed plugin for this change and exercise the updated validator on this record too. Recordless, root-focused and explicit standalone routes retain their gates.
+
+## Risks
+
+- R-1: A stale or incomplete candidate could archive under an earlier PASS, or unrelated edits could be included in the review (S-1).
+- R-2: A stale handoff or misleading record might select the wrong task or authorize a write without consent (S-2).
+- R-3: Prompt simplification or packaging could remove a required guard or break a host-specific contract (S-3).
+
+## Deltas
+
+- `MODIFIED adaptive-sdd` **Bind final review to judged record content** — Hash the exact record bytes before `## Authorization`. For active Git changes requiring Oracle, bind the base tree and committed candidate in that prefix. Verify before review and recheck at archive. Changes to that prefix, committed content outside the active record or pending changes on reviewed paths invalidate approval. Authorization and Verification bookkeeping alone requires no new review.
+  - GIVEN a matching record-bound Oracle PASS; WHEN a reviewed file changes before archive; THEN reject the stale candidate even if the record is unchanged.
+- `ADDED adaptive-sdd` **Resume from current work evidence** — Resolve the intended change from the current request, scoped memory references when available and the active record. Reconcile the plan, authorization, Git and proof before continuing the first unfinished authorized unit or verification. Never infer permission from a handoff or replay completed work.
+  - GIVEN a stale memory pointer and multiple open changes; WHEN the user requests continuation without identifying the change; THEN settle the ambiguity before editing.
+
+## Plan
+
+Root owns all three units. Resume uses the validator and final prompts point to the accepted procedures. Test behavior first and run focused checks before each local commit.
+
+- [x] S-1: Add candidate verification and Git regression coverage to validation and archive.
+- [ ] S-2: Add resume guidance and a read-only plan summary with tested task and authorization handling.
+- [ ] S-3: Simplify instructions, update contracts and docs, generate packages and run the local checks.
+
+## Authorization
+
+**Plan review**: NOT_REQUESTED
+**Implementation**: AUTHORIZED
+
+## Verification
+
+**Oracle envelope**:
+
+```thoth-result
+PENDING
+```
+
+- S-1: PASS | Validator and archive Vitest suites | Four new Git cases failed before implementation. All 280 cases passed, including bookkeeping, deleted files, unrelated edits, index and committed drift.
+- Source: .thoth/specs/adaptive-sdd/spec.md | sha256:d5aafe95c572ef311d836a89bb3f99829a76950bb8838e650f66f1c92c145b8c
+
+**Archive**: PENDING

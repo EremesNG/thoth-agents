@@ -28,6 +28,16 @@ in Decisions unless independent review is required or requested. Set
 and fence. Otherwise omit the mode and retain the Oracle gate. A new risk
 reopens planning. Explicit skills-only modes retain their own requirements.
 
+## Freeze the base for a Git Oracle review
+
+Before the first implementation commit, record `git rev-parse "HEAD^{tree}"`
+as a single visible `**Review base tree**: <tree-id>` line in Decisions. On
+an unborn branch use the empty tree ID from `git hash-object -t tree --stdin`
+with empty input. Keep the original base through resume and repairs. If work
+already started, recover the tree preceding the first unit from Git history.
+Resolve an uncertain boundary before review. Never advance it to hide changes.
+This applies only to the full plugin's record-bound Oracle route in Git.
+
 ## Ready checkpoint
 
 Audit the one record for measurable acceptance, consistency, and risk coverage.

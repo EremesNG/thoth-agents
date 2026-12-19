@@ -19,6 +19,7 @@ import {
   preflightRequirementDeltas,
 } from './durable-deltas.mjs';
 import { recordPrefixSha256 } from './record-digest.mjs';
+import { hasGitMetadata, reviewCandidate } from './review-candidate.mjs';
 import { validateResult } from './validate-result.mjs';
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -821,6 +822,48 @@ function fieldCandidates(text, labels) {
   });
 }
 
+function validateCandidate(text, root, record, report) {
+  const baseLabel = '**Review base tree**:';
+  const candidateLabel = '**Review candidate**:';
+  const bases = fieldCandidates(text, [baseLabel]);
+  const candidates = fieldCandidates(text, [candidateLabel]);
+  let actual;
+  try {
+    if (!hasGitMetadata(root) && !bases.length && !candidates.length) return;
+    const visible = Array.from(visibleMarkdownLines(text), ({ line }) => line);
+    const decisions =
+      section(visible.join('\n'), 'Decisions')?.split(/\r?\n/) ?? [];
+    const base = /^\*\*Review base tree\*\*: ([0-9a-f]+)$/.exec(bases[0])?.[1];
+    if (!base || bases.length !== 1 || !decisions.includes(bases[0])) {
+      report(
+        'SDD-CANDIDATE-BASE',
+        'Declare one visible Review base tree in Decisions before implementation',
+      );
+      return;
+    }
+    actual = reviewCandidate(root, base, record);
+    if (
+      candidates.length !== 1 ||
+      candidates[0] !== `${candidateLabel} sha256:${actual}` ||
+      !decisions.includes(candidates[0])
+    ) {
+      report(
+        'SDD-CANDIDATE',
+        'Freeze candidateSha256 in Decisions and obtain a fresh review',
+      );
+    }
+  } catch (error) {
+    // Git errors can contain local paths, configuration and command output.
+    report(
+      'SDD-CANDIDATE',
+      error instanceof Error && !('code' in error)
+        ? error.message
+        : 'Cannot verify the committed Git range. Check Git access and the base tree.',
+    );
+  }
+  return actual;
+}
+
 const focusedMode = `${modeLabel} root-focused`;
 const oracleFields = [
   oracleMarker,
@@ -1190,6 +1233,23 @@ ${usage}`);
       report: reportStandalone,
     });
 
+  let candidateSha256;
+  if (
+    complete &&
+    !archived &&
+    !legacy &&
+    !rootChecks &&
+    reviewMode === undefined
+  )
+    candidateSha256 = validateCandidate(
+      text,
+      projectRoot,
+      expectedRecord,
+      (code, message) => {
+        errors.push(issue(code, message, recordName));
+      },
+    );
+
   if (complete) {
     // A focused record has no independent receipt. Keep Markdown state across
     // headings so a comment or code sample cannot authorize work or prove it.
@@ -1425,6 +1485,7 @@ ${usage}`);
     warnings,
     deltas,
     specBaselines,
+    candidateSha256,
   };
 }
 

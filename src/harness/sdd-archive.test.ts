@@ -214,6 +214,138 @@ Evidence: Widget regression checks passed with zero failures.
 
 const self = ['--review-mode', 'standalone-self'];
 
+function gitFixture() {
+  const f = fixture();
+  const git = (...args: string[]) => {
+    const result = spawnSync(
+      'git',
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.org',
+        '-c',
+        'commit.gpgsign=false',
+        '-c',
+        'core.hooksPath=disabled',
+        ...args,
+      ],
+      { cwd: f.root, encoding: 'utf8', windowsHide: true },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  const file = join(f.root, 'reviewed file.txt');
+  const removed = join(f.root, 'removed.txt');
+  const other = join(f.root, 'other.txt');
+  for (const path of [file, removed, other]) writeFileSync(path, 'base');
+  git('add', '.');
+  git('commit', '-qm', 'base');
+  const base = git('rev-parse', 'HEAD^{tree}');
+  writeFileSync(file, 'reviewed');
+  rmSync(removed);
+  git('commit', '-qam', 'unit');
+
+  const original = readFileSync(f.change, 'utf8');
+  const declare = (fields: string) => {
+    const text = original.replace(
+      '## Decisions\n',
+      `## Decisions\n\n${fields}\n`,
+    );
+    writeFileSync(
+      f.change,
+      text.replaceAll(
+        hash(original.split('## Authorization')[0]),
+        hash(text.split('## Authorization')[0]),
+      ),
+    );
+  };
+  const baseField = `**Review base tree**: ${base}`;
+  function bind() {
+    declare(baseField);
+    const first = JSON.parse(validateRecord(f.change, 'verify').stdout);
+    expect(first.candidateSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.valid).toBe(false);
+    const fields = `${baseField}\n**Review candidate**: sha256:${first.candidateSha256}`;
+    declare(fields);
+    expect(
+      JSON.parse(validateRecord(f.change, 'verify').stdout).errors,
+    ).toEqual([]);
+    return fields;
+  }
+  return { ...f, git, bind, declare, baseField, file, removed, other };
+}
+
+describe('Git candidate binding for record-bound Oracle review', () => {
+  test('requires a visible base and exact candidate even with a valid envelope', () => {
+    const f = gitFixture();
+    expect(archive(f).status).not.toBe(0);
+    const fields = f.bind();
+    for (const malformed of [
+      fields + '\n' + f.baseField,
+      '<!--\n' + fields + '\n-->',
+      fields.replace(/.$/, 'x'),
+    ]) {
+      f.declare(malformed);
+      expect(validateRecord(f.change, 'archive').status).not.toBe(0);
+    }
+  });
+
+  test('permits record-only commits, bookkeeping and unrelated local changes', () => {
+    const f = gitFixture();
+    f.bind();
+    f.git('commit', '-qam', 'bind review');
+    writeFileSync(
+      f.change,
+      readFileSync(f.change, 'utf8') + '\nAdditional evidence.\n',
+    );
+    writeFileSync(f.other, 'unrelated');
+    f.git('add', 'other.txt');
+    const result = archive(f);
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(readFileSync(f.other, 'utf8')).toBe('unrelated');
+  });
+
+  test('refuses dirty, staged, masked and resurrected reviewed paths', () => {
+    const f = gitFixture();
+    f.bind();
+    writeFileSync(f.removed, 'untracked');
+    expect(validateRecord(f.change, 'archive').status).not.toBe(0);
+    rmSync(f.removed);
+    writeFileSync(f.file, 'modified');
+    expect(validateRecord(f.change, 'verify').status).not.toBe(0);
+    f.git('update-index', '--assume-unchanged', 'reviewed file.txt');
+    expect(validateRecord(f.change, 'archive').status).not.toBe(0);
+    f.git('update-index', '--no-assume-unchanged', 'reviewed file.txt');
+    f.git('add', 'reviewed file.txt');
+    writeFileSync(f.file, 'reviewed');
+    expect(archive(f).status).not.toBe(0);
+    expect(existsSync(f.change)).toBe(true);
+  });
+
+  test('new committed content requires a new binding and independent PASS', () => {
+    const f = gitFixture();
+    f.bind();
+    const old = readFileSync(f.change, 'utf8');
+    writeFileSync(f.other, 'new committed work');
+    f.git('commit', '-qam', 'new content');
+    const result = archive(f);
+    expect(result.status).not.toBe(0);
+    expect(result.stdout + result.stderr).toContain('SDD-CANDIDATE');
+    expect(readFileSync(f.change, 'utf8')).toBe(old);
+    const next = JSON.parse(validateRecord(f.change, 'verify').stdout);
+    writeFileSync(
+      f.change,
+      old.replace(
+        /(Review candidate\*\*: sha256:)\w+/,
+        `$1${next.candidateSha256}`,
+      ),
+    );
+    expect(archive(f).status).not.toBe(0);
+  });
+});
+
 describe('standalone final review', () => {
   test.each([
     'standalone-native',

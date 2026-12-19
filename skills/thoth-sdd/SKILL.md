@@ -410,6 +410,11 @@ for the distinct receipt needed at archive.
 
 ### Oracle route
 
+In Git, freeze the [base tree before implementation](references/phases/plan.md#freeze-the-base-for-a-git-oracle-review).
+[Bind the committed candidate](references/phases/verify.md#bind-the-committed-candidate)
+in Decisions before final review. Recheck it when accepting the verdict and
+on resume. A matching prefix alone cannot establish current code.
+
 Archive validation requires exactly one valid PASS envelope matching the
 record path and prefix digest. The envelope is the sole authority for the
 verdict and reviewed digest. `archive.mjs` validates before moving the record.

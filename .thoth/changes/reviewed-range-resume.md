@@ -34,7 +34,7 @@ No per-commit gate, new memory provider, document mirror, phase indicator, Git v
 ## Decisions
 
 **Review base tree**: 95c04282d8acfe0304336b82fa6a70596119ed05
-**Review candidate**: sha256:00f58c52b8633260dd03ba9f8e6fbe297cd779150ff9cca4b515e969d9160012
+**Review candidate**: sha256:e9a24d6a5b6238c769ca7febbddaafb2f88f67fc0d0f386a65733772fbe3e9c9
 
 - Oracle round 1 (R-1/S-1): distinguish an actual restored file from a committed directory successor or a case-only rename. Cover real Git changes and retain restoration rejection. Clarify read-only reviewer checks versus Root's record ownership (R-3/S-3).
 - Use a Git tree ID instead of commit SHAs in records. Commit all intended work before verification. Exclude the exact active record from the Git candidate. Bind its Decisions via the existing prefix digest. No new result format.

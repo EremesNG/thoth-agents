@@ -63,6 +63,10 @@ describe('proportional SDD phase protocols', () => {
       /unresolved material decision blocks classification and implementation/i,
     );
 
+    expect(explore).toMatch(/local.*primary web/i);
+    expect(resolve).toMatch(/grill-me.*independent.*round/i);
+    expect(resolve).toMatch(/dependent.*wait/i);
+    expect(resolve).toMatch(/return to explore.*new facts|reopen.*explore/i);
     const classification = instructions('classify');
     expect(classification).toMatch(
       /small only.*original request and git diff alone.*risk is contained/i,

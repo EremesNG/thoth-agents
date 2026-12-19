@@ -20,10 +20,13 @@ The seven phases are **explore → resolve uncertainty → classify → plan →
 
 1. **Explore** proportionally to understand current behavior, constraints, and uncertainty.
    Follow the [explore phase](references/phases/explore.md) for direct discovery
-   and when to delegate.
+   and when to delegate. Explore and resolve form a loop. Investigate local
+   facts or current primary web sources as needed, respecting access limits.
 2. **Resolve uncertainty**: settle the intended outcome, non-goals, and observable
    acceptance. Use evidence or safe bounded assumptions that preserve intent. Ask
    only for material human-owned decisions that cannot safely be inferred.
+   Use [grill-me style rounds](references/phases/resolve.md) for those decisions.
+   Revisit exploration when answers expose gaps. Classify only once settled.
 3. **Classify** using the resume test. **Small** only if a new session could
    resume from the original request and `git diff` alone and risk is contained.
    Otherwise the work is **substantial**. Any named high risk forces substantial;

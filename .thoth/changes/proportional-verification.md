@@ -1,0 +1,85 @@
+# Change: proportional-verification
+
+**Classification**: substantial
+**Scope**: cross-cutting
+**Uncertainty**: low
+**Risk**: high
+
+## Log
+
+Si estoy de acuerdo, quiero aterrizar que las primeras 2 de comprender y resolver incertidumbres, son un loop, donde se entrevista al usuario al estilo `grill-me` y se hacen investigaciones, tanto del proyecto local como busquedas web, etc.
+Una vez superado ese loop, se clasifica.
+Ahora si, adelante con atacar lo que ya descubrimos de la auditoria
+
+- Entrevistar solo ante decisiones materiales abiertas. Investigar hechos locales o web según la duda
+- Obviamente me interesa toda la hoja de ruta, lo podemos hacer por fases. Necesito comprender mejor a que te refieres con indicador de fase en pi, ese probablemente no me interesa, pero que es?
+- Alto riesgo exige registro y Oracle. Trabajo no retomable de bajo riesgo lleva registro y verificaciones de Root
+- Confirmo el alcance por fases y la enmienda local
+- Baseline 7e1912f7 accepts one understanding round and requires Oracle for every substantial record. This phase changes those contracts and how Workers get their requirements.
+
+## Specs
+
+### Intent
+
+Let a grounded interview converge before classification, preserve exact requirements in delegated work, and separate the need for tracking from the need for independent review on Pi, Codex, Claude Code and OpenCode.
+
+### Non-goals
+
+No phase indicator, model changes, paid evaluations or publishing. Later phases cover exact candidate binding, broader prompt simplification, resumption and the Pi Git viewer.
+
+### Acceptance
+
+- S-1: Accept complete repeated explore/resolve rounds, reject incomplete, contradictory or unresolved understanding and preserve phase order. Research relevant project or web facts and interview only for unresolved material human decisions in dependency-ready rounds.
+- S-2: Delegate recorded implementation by record path, task and S-n references. Workers read assigned requirements before editing and report covered IDs and evidence. Preserve exact examples, corrections, bounded ownership, redaction and the verbatim fallback without a record.
+- S-3: Keep high risk substantial with a fresh independent Oracle. Non-resumable contained low risk can close with focused root evidence, without an independent verdict. Keep authorization, coverage, reviewed baselines, explicit standalone modes and strict default Oracle validation.
+- S-4: Ship consistent prompts, skills, documentation and governance across the four hosts, preserving prompt budgets and amending the local constitution by explicit direction.
+
+## Decisions
+
+- Root owns integration. Use the existing seven phases, one record and native questions. No mandatory interview, external lookup or extra approval for a settled request.
+- Root checks are an explicit low-risk full-plugin route decided before review. Do not infer that route from missing or failed review. Existing stricter governance, explicit independent review, high or uncontained risks and standalone requirements remain effective.
+- Apply these changes under the installed full plugin with independent final verification. This high-risk change cannot use its new low-risk route.
+
+## Risks
+
+- R-1: An incomplete interview or stale decision could allow premature implementation, or mishandled handoffs could lose a user constraint or expose secrets (S-1, S-2).
+- R-2: A missing review or malformed record could bypass independent verification, authorization or evidence checks, including in standalone mode (S-3).
+- R-3: Generated instructions, local governance and shipped validators could diverge across hosts (S-4).
+
+## Deltas
+
+- `MODIFIED adaptive-sdd` **Understand proportionally before classification** — Root MUST repeat explore and resolve as needed, investigate local or primary web evidence for material facts and interview only for open human decisions in dependency-ready rounds. Classification requires a complete settled round with intent, non-goals and observable acceptance.
+  - GIVEN an answer opens a new factual dependency; WHEN root reassesses uncertainty; THEN investigate and resolve again before classification, without forcing questions for clear work.
+- `MODIFIED adaptive-sdd` **Verify independently and archive declared deltas** — Every change requires focused evidence. In the full plugin, explicitly tracked low-risk work without named risks may use root checks. Otherwise substantial work requires a fresh independent Oracle on named risks and affected regressions. Record-bound blockers cite S-n or R-n, at most three per round. Optional small reviews stay recordless. Archive only declared deltas in the dated archive after applicable verification.
+  - GIVEN a named high risk even on a resumable change; WHEN root classifies and verifies it; THEN use a substantial record and an independent Oracle.
+- `MODIFIED adaptive-sdd` **Closeout requires the validated Oracle envelope** — Outside explicit standalone modes and a declared low-risk root route, archive MUST require one valid independent final PASS bound to the current record path and prefix digest. Root checks MUST NOT claim independent approval. Every route requires authorization, completed tasks, current sources, concrete evidence for every S-n and archive readiness.
+  - GIVEN no Oracle result on a substantial record; WHEN archive runs in the full plugin; THEN refuse unless low risk and root verification are unambiguous and all common checks pass.
+- `ADDED adaptive-sdd` **Delegate recorded implementation by reference** — Root MUST identify the record, task and relevant S-n. Workers read those requirements before editing and report coverage with evidence. Without a record, preserve relevant human wording verbatim subject to secret redaction and exclusion of injected content.
+  - GIVEN a corrected literal example in a linked requirement; WHEN a Worker implements the assigned task; THEN use the current example and report the covered ID with its check.
+
+## Plan
+
+Root implements the units in order because they share prompts, protocol and skills. The final bundle consumes the accepted contracts.
+
+- [x] S-1: Implement the understanding loop and test sequence, unresolved decisions and interview guidance.
+- [ ] S-2: Implement referenced Worker handoffs and test recorded and recordless behavior.
+- [ ] S-3: Separate review selection and validate focused closeout against malformed records, stale evidence and existing independent and standalone gates.
+- [ ] S-4: Align constitution, docs, prompts and generated packages. Check Vitest contracts, constitution validation, build, check:ci and typecheck.
+
+## Authorization
+
+**Plan review**: NOT_REQUESTED
+**Implementation**: AUTHORIZED
+
+## Verification
+
+**Oracle envelope**:
+
+```thoth-result
+PENDING
+```
+
+- S-1, S-2, S-3, S-4: PENDING | checks | evidence
+- Source: .thoth/specs/adaptive-sdd/spec.md | sha256:aa2da54dafabe5964ff01b76c290f21ff69c281340ca5f3c69ce3f1cc046d35e
+
+**Archive**: PENDING

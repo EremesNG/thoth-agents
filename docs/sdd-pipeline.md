@@ -3,13 +3,19 @@
 This guide describes the full plugin unless noted. If you only installed the
 skills, see [Run with only the workflow skills](#run-with-only-the-workflow-skills).
 
-**Explore → resolve uncertainty → classify → plan → implement task by task →
+**Explore ↔ resolve uncertainty → classify → plan → implement task by task →
 verify → archive.** Every change explores current behavior and constraints, then
 settles intent, non-goals, and observable acceptance using evidence or safe
 bounded assumptions. Neither phase forces a document, specialist, or interview.
 Ask only for material human-owned decisions that cannot safely be inferred;
 unresolved material decisions block dependent classification, planning, and
 implementation.
+
+Use local evidence or current primary web sources as needed. In grill-me style
+rounds, group independent decisions with settled prerequisites, recommend an
+answer and explain the trade-off. Return to exploration when an answer raises
+a new factual question. Hold dependent decisions until the evidence arrives.
+A clear request can finish the loop in one pass without an interview.
 
 When asking, state the recommendation if there is a safe option. If a question
 is unanswered (empty response, unavailable tool, or timeout), don't repeat it

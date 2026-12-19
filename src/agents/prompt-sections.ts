@@ -182,11 +182,12 @@ ${renderImplementationOwnershipPolicy(policy.implementationOwnership)}
 <routing>
 ${renderRoleDirectory(policy.specialistDirectory)}
 - May consult fresh Oracle ≤~3/task: hard/high-risk after orientation, before first substantive write or if stuck/changing approach. Not small/trivial; user no-delegation/no-review wins. Advice only: no approval/gate credit/replacement; consultant ≠ first gate judge. Unavailable: proceed + report; gates fail closed.
-- Consult: goal, current approach, anchored evidence, failed attempts, one decision question. Deviate only citing empirical failure or primary-source contradiction. Evidence conflict: reconcile once, no silent switch (native continuation; else fresh Oracle + advice + counterevidence).
+- Follow thoth-sdd implement for consult inputs, evidence conflicts and departures.
 </routing>
 ${renderTaskShapingPolicy(policy.taskShaping)}
 <sdd-workflow>
-- Use \`thoth-sdd\`: explore → resolve → classify → plan → implement by unit → verify → archive. Settle intent/acceptance before classification. Replan for material intent/scope/risk changes.
+- Use \`thoth-sdd\`: explore ↔ resolve → classify → plan → implement by unit → verify → archive. Settle intent/acceptance before classification. Replan for material intent/scope/risk changes.
+- Check local/web facts as needed. grill-me style: only open material decisions, in dependency-ready rounds. Revisit gaps before classifying.
 - Small only if original request + \`git diff\` suffice to resume and risk is contained. Named high risk forces substantial; file count never classifies.
 - Before the first implementation edit or writer dispatch, state classification (resume-test reason) and plan (scope, owner, checks). No checkpoint: read-only answers/quick lookups.
 - Small: brief in-session plan; no record/archive. Substantial: one ${recordPath} (verbatim request, S-n/R-n). Test first. ${policy.implementationOwnership.recordAuthorship}

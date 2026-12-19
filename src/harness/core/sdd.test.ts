@@ -88,6 +88,51 @@ describe('proportional SDD classification', () => {
     ).toBe('small');
   });
 
+  test('reopens discovery and accepts only complete settled rounds', () => {
+    const pair = settledUnderstanding.completed;
+    const rounds = [...pair, ...pair, ...pair];
+    expect(canEnterSddPhase({ completed: pair, target: 'explore' })).toBe(true);
+    expect(
+      canEnterSddPhase({ completed: [...pair, 'explore'], target: 'resolve' }),
+    ).toBe(true);
+    expect(canEnterSddPhase({ completed: rounds, target: 'classify' })).toBe(
+      true,
+    );
+    expect(
+      classify({ understanding: { completed: rounds, resolution: 'resolved' } })
+        .classification,
+    ).toBe('small');
+    expect(() =>
+      classify({
+        understanding: { completed: rounds, resolution: 'unresolved' },
+      }),
+    ).toThrow(/unresolved/i);
+    for (const completed of [
+      [...pair, 'explore'],
+      [...pair, 'resolve', 'explore'],
+      [...pair, 'explore', 'explore'],
+    ] as const) {
+      expect(canEnterSddPhase({ completed, target: 'classify' })).toBe(false);
+      expect(() =>
+        classify({ understanding: { completed, resolution: 'resolved' } }),
+      ).toThrow(/in order/i);
+    }
+    expect(
+      canEnterSddPhase({
+        classification: substantial,
+        completed: [...rounds, 'classify', 'plan'],
+        target: 'implement',
+      }),
+    ).toBe(true);
+    expect(
+      canEnterSddPhase({
+        classification: small,
+        completed: [...rounds, 'classify', 'explore', 'resolve'],
+        target: 'implement',
+      }),
+    ).toBe(false);
+  });
+
   test('requires explicit risk answers rather than treating missing answers as contained', () => {
     expect(() => classify({ hasNamedHighRisk: undefined })).toThrow(
       /explicit resume-test and risk answers/i,

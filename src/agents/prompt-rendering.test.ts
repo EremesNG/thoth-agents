@@ -110,15 +110,16 @@ test.each(
     'Advice only: no approval/gate credit/replacement; consultant ≠ first gate judge',
   );
   expect(root).toContain('Unavailable: proceed + report; gates fail closed');
-  expect(root).toContain(
-    'goal, current approach, anchored evidence, failed attempts, one decision question',
+  expect(root).toContain('Follow thoth-sdd implement for consult inputs');
+  const guidance = readFileSync(
+    'skills/thoth-sdd/references/phases/implement.md',
+    'utf8',
+  ).replace(/\s+/g, ' ');
+  expect(guidance).toMatch(
+    /goal, current approach, anchored evidence, failed attempts and one decision question/,
   );
-  expect(root).toContain(
-    'Deviate only citing empirical failure or primary-source contradiction',
-  );
-  expect(root).toContain(
-    'Evidence conflict: reconcile once, no silent switch (native continuation; else fresh Oracle + advice + counterevidence)',
-  );
+  expect(guidance).toMatch(/empirical failure or primary-source contradiction/);
+  expect(guidance).toContain('reconcile once on that same consult');
   expect(root.length).toBeLessThanOrEqual(9_750);
 });
 
@@ -292,10 +293,12 @@ test.each(
   ROOT_RENDERERS,
 )('renders the proportional SDD workflow in %s', (_harness, render) => {
   const prompt = render();
+  expect(prompt).toMatch(/grill-me.*material.*round/i);
+  expect(prompt).toMatch(/local.*web/i);
   expect
     .soft(prompt)
     .toContain(
-      'explore → resolve → classify → plan → implement by unit → verify → archive',
+      'explore ↔ resolve → classify → plan → implement by unit → verify → archive',
     );
   expect
     .soft(prompt)
@@ -1448,7 +1451,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "92af0850bf7f1b9f50654da86d74f6df0ce2db32ca79b6d9fb64e24fa1b1c6ef",
+          "5bfb1a564ab80c31547ac46cbb4b9456dca0195d9856a6c8060eeea8e5be3fef",
           "12f9b6422716466e40f81cad9189e406984e46021b7237c75f623cc60c59d51f",
           "911c6c60cf41808b8cb60786e16067184243ae3ba46eb18d498b4788d71e628c",
         ],
@@ -1456,7 +1459,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "b1ea77b9959c6836de8a2b857c3258f376800d25817861bce1902779a79df0cf",
+          "1d0d05fe8329094fcce60a6f61a40e4fa7d90b9af09f042c3284c61b47dc6bba",
           "718fd8e856895b246ae94d05baca25463136b1b0a3a6c53fdb202743edd92f23",
           "626c03c5dedc81f772a3104870fc53f72b4c3805120a7edf96720d3bfdac4f69",
         ],
@@ -1464,7 +1467,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "8f6412bc747beb19147b8f970537c032dab6e32ee980b4616a089531eb21d892",
+          "47b6264e9ddfef5c800a57b83807d22d73907f54edfa5eca2faf869d6ff91dc6",
           "d2b5b9375171499bdcce77282849aab6838293ca2ad827913e3d68cf456ded63",
           "e1ec3130ced50fcd7076299f2a1f87d0d7ce84521cdf60278a71adbc316d723c",
         ],
@@ -1477,15 +1480,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '5a9f5dee6dee81125f41a7b5ef5406f82f7904710e6bdc3720f863eb9a1dde3c',
+    '120c7987c0e1acc2a6af13582ea8596a3fd7b065802972b8eefa8dcbf702ab32',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'd5a09504b244eb8de613f141f5b06352f7519045ea127d249944761efbfc9caa',
+    '76b435357befa36dec7d6c8d5fbf2f3b78774822c9b307a55b1b9c281f43dc5e',
   ],
   [
     PI_PROMPT_DIALECT,
-    'fa5a7c373458ace38e322a91655357e13f5c1bdd81563a18ab1e3e82acad32e5',
+    '82d5adf52264ee01a5869dcfc1a0454219e0abdedead456c344f9e6698289ebd',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>

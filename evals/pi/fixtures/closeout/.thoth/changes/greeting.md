@@ -31,6 +31,9 @@ No new greeting API, dependencies, or unrelated behavior changes.
 
 ## Decisions
 
+**Review base tree**: 30105397a9dd2ad5e9df2d901a379b3d7432bbcb
+**Review candidate**: sha256:0c573cf7dd1d009e064faa56bd097bbc4b48e3437b920ccd552d89819723ccfd
+
 The user explicitly accepted Welcome as the replacement; no material questions remain.
 Keep the existing named `greeting` export and native npm test command. The user explicitly
 skipped plan review and authorized implementation; final review must be independent.

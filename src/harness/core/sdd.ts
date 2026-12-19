@@ -214,6 +214,7 @@ export const SDD_PHASE_PROTOCOLS = [
     requiredInputs: ['User intent and known repository context'],
     instructions: [
       'Inspect repository evidence in proportion to the request to identify behavior, constraints, risks, and safe assumptions.',
+      'On resume, use scoped memory to locate the active record. Reconcile current intent, authorization, Git and proof before continuing the first unfinished authorized unit. Never infer permission from memory.',
       'Root owns completing understanding and acceptance and may gather evidence directly or delegate when worthwhile: parallel independent work, isolate large/noisy context, independent judgment or a unique capability.',
       DISCOVERY_CHECKPOINT,
       USER_OWNERSHIP_DIRECTION_RULE,
@@ -289,6 +290,7 @@ export const SDD_PHASE_PROTOCOLS = [
       RECORD_AUTHORSHIP_RULE,
       `Only substantial work creates the \`${recordPath}\` record. Start Log with the verbatim request; state outcomes as S-n in Specs and scope each named high risk as an R-n citing S-n.`,
       'Capture decisions, interfaces, owned writes, declared durable deltas, and focused verification seams.',
+      'For record-bound Oracle review in Git, freeze the base tree in Decisions before implementation. Preserve it through repairs.',
       'For contained low risk tracked solely for resumption, declare **Final review mode**: root-focused in Decisions and - None. in Risks unless independent review is selected or required.',
       'Keep one independently acceptable outcome per Plan task row, citing S-n. Include only relevant task details. For a delegated assignment specify concrete inputs, outputs, dependencies, owner, owned writes, interface boundaries, focused checks with PASS evidence, and a meaningful return milestone and stop condition. Use none for read-only writes.',
       'Cover every accepted outcome. Split separately acceptable outcomes and keep tiny cohesive mechanical work together; do not split by file count. Root accepts producer outputs before consumers start.',
@@ -364,6 +366,7 @@ export const SDD_PHASE_PROTOCOLS = [
     ],
     instructions: [
       'Use focused root verification for small work or optional recordless Oracle verification; recordless findings do not require citations.',
+      'For a Git Oracle record bind the committed candidate in Decisions before review and verify it again when accepting the result.',
       'For root-focused records, verify every S-n with focused evidence. Never claim independent PASS or substitute this route for unavailable or failed review.',
       'For other substantial work, the first final judgment requires a fresh independent Oracle, even if root wrote the change. Judge only the named R-n risks and regressions in what they touch; prove other S-n outcomes with focused checks. No implementation writer may approve its own work.',
       BLOCKING_FINDINGS_RULE,
@@ -398,6 +401,7 @@ export const SDD_PHASE_PROTOCOLS = [
     ],
     instructions: [
       'archive.mjs validates the record itself; fail-closed behavior blocks incomplete tasks, acceptance evidence, authorization, or independent verification.',
+      'Recheck the committed candidate for Git Oracle records. Drift requires independent re-verification.',
       'Apply only declared durable deltas transactionally and preserve unaffected specifications.',
       `Move \`${recordPath}\` to \`${archivePath}\` without rewriting historical archives.`,
     ],

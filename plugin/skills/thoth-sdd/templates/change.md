@@ -27,6 +27,10 @@ TBD: State boundaries and excluded work.
 
 - PENDING: Record settled assumptions and human-owned decisions.
 
+For a Git Oracle gate keep a visible `**Review base tree**: <tree-id>`
+before implementation and add `**Review candidate**: sha256:<candidateSha256>`
+before final review. Use the plan and verify phase instructions.
+
 For explicit skills-only work where permitted, add exactly one unbulleted
 `**Final review mode**: standalone-native` or `**Final review mode**: standalone-self`
 and explain the basis before validating the plan. Remove the Oracle marker and

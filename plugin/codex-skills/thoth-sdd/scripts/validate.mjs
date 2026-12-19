@@ -19,6 +19,7 @@ import {
   preflightRequirementDeltas,
 } from './durable-deltas.mjs';
 import { recordPrefixSha256 } from './record-digest.mjs';
+import { hasGitMetadata, reviewCandidate } from './review-candidate.mjs';
 import { validateResult } from './validate-result.mjs';
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -821,6 +822,128 @@ function fieldCandidates(text, labels) {
   });
 }
 
+function authorizationIssues(text, proof, strict, recordName) {
+  const errors = [];
+  const authorizationHeading = /^## Authorization$/m.exec(proof);
+  const auth = section(proof, 'Authorization') ?? '';
+  const reviewDisposition =
+    /^\*\*Plan review\*\*: (OKAY|NOT_REQUESTED|SKIPPED)$/m.exec(auth)?.[1];
+  const selectionLines =
+    auth.match(/^\*\*Plan review selection\*\*:.*$/gm) ?? [];
+  const reviewSelection =
+    selectionLines.length === 1
+      ? /^\*\*Plan review selection\*\*: (EXPLICIT_REVIEW|EXPLICIT_SKIP|DEFAULT_REVIEW_AFTER_3)$/.exec(
+          selectionLines[0],
+        )?.[1]
+      : undefined;
+  if (
+    !authorizationHeading ||
+    (strict &&
+      (fieldCandidates(text, ['**Implementation**:']).length !== 1 ||
+        fieldCandidates(text, ['**Plan review**:']).length !== 1 ||
+        fieldCandidates(text, ['**Plan review selection**:']).length !==
+          selectionLines.length)) ||
+    !reviewDisposition ||
+    !/^\*\*Implementation\*\*: AUTHORIZED$/m.test(auth)
+  ) {
+    errors.push(
+      issue(
+        'SDD-AUTHORIZATION',
+        'Plan-review disposition and separate implementation authorization are required',
+        recordName,
+      ),
+    );
+  }
+  // Only records using legacy selection bookkeeping need provenance.
+  const legacySelection =
+    selectionLines.length > 0 || reviewDisposition === 'SKIPPED';
+  if (
+    legacySelection &&
+    !(
+      (reviewDisposition === 'SKIPPED' &&
+        reviewSelection === 'EXPLICIT_SKIP') ||
+      (reviewDisposition === 'OKAY' &&
+        ['EXPLICIT_REVIEW', 'DEFAULT_REVIEW_AFTER_3'].includes(reviewSelection))
+    )
+  ) {
+    errors.push(
+      issue(
+        'SDD-REVIEW-SELECTION',
+        'Plan-review selection must support the recorded disposition',
+        recordName,
+      ),
+    );
+  }
+  return errors;
+}
+
+// Advisory only. Never decide whether the user's request is still in force.
+function resumeHint(text, recordName) {
+  const proof = Array.from(visibleMarkdownLines(text), ({ line }) => line).join(
+    '\n',
+  );
+  if (authorizationIssues(text, proof, true, recordName).length)
+    return { next: 'resolve-authorization' };
+  const tasks = (source) =>
+    section(source, 'Plan', { trim: false })?.match(/^- \[.*$/gm) ?? [];
+  const rows = tasks(text);
+  const visible = tasks(proof);
+  if (
+    !rows.length ||
+    rows.length !== visible.length ||
+    rows.some((row, index) => row !== visible[index])
+  )
+    return { next: 'reconcile-plan' };
+  const index = rows.findIndex((row) => row.startsWith('- [ ]'));
+  if (index < 0) return { next: 'verify' };
+  const acceptance = /^- \[ \] (S-\d+):/.exec(rows[index])?.[1];
+  return acceptance
+    ? { next: 'check-unit', task: index + 1, acceptance }
+    : { next: 'reconcile-plan' };
+}
+
+function validateCandidate(text, root, record, report) {
+  const baseLabel = '**Review base tree**:';
+  const candidateLabel = '**Review candidate**:';
+  const bases = fieldCandidates(text, [baseLabel]);
+  const candidates = fieldCandidates(text, [candidateLabel]);
+  let actual;
+  try {
+    if (!hasGitMetadata(root) && !bases.length && !candidates.length) return;
+    const visible = Array.from(visibleMarkdownLines(text), ({ line }) => line);
+    const decisions =
+      section(visible.join('\n'), 'Decisions')?.split(/\r?\n/) ?? [];
+    const base = /^\*\*Review base tree\*\*: ([0-9a-f]+)$/.exec(bases[0])?.[1];
+    if (!base || bases.length !== 1 || !decisions.includes(bases[0])) {
+      report(
+        'SDD-CANDIDATE-BASE',
+        'Declare one visible Review base tree in Decisions before implementation',
+      );
+      return;
+    }
+    actual = reviewCandidate(root, base, record);
+    if (
+      candidates.length !== 1 ||
+      candidates[0] !== `${candidateLabel} sha256:${actual}` ||
+      !decisions.includes(candidates[0])
+    ) {
+      report(
+        'SDD-CANDIDATE',
+        'Freeze candidateSha256 in Decisions and obtain a fresh review',
+      );
+    }
+  } catch (error) {
+    // Git errors can contain local paths, configuration and command output.
+    report(
+      'SDD-CANDIDATE',
+      error instanceof Error && !('code' in error)
+        ? error.message
+        : 'Cannot verify the committed Git range. Check Git access and the base tree.',
+    );
+  }
+  return actual;
+}
+
 const focusedMode = `${modeLabel} root-focused`;
 const oracleFields = [
   oracleMarker,
@@ -1190,62 +1313,30 @@ ${usage}`);
       report: reportStandalone,
     });
 
+  let candidateSha256;
+  if (
+    complete &&
+    !archived &&
+    !legacy &&
+    !rootChecks &&
+    reviewMode === undefined
+  )
+    candidateSha256 = validateCandidate(
+      text,
+      projectRoot,
+      expectedRecord,
+      (code, message) => {
+        errors.push(issue(code, message, recordName));
+      },
+    );
+
   if (complete) {
     // A focused record has no independent receipt. Keep Markdown state across
     // headings so a comment or code sample cannot authorize work or prove it.
     const proof = rootChecks
       ? Array.from(visibleMarkdownLines(text), ({ line }) => line).join('\n')
       : text;
-    const authorizationHeading = /^## Authorization$/m.exec(proof);
-    const auth = section(proof, 'Authorization') ?? '';
-    const reviewDisposition =
-      /^\*\*Plan review\*\*: (OKAY|NOT_REQUESTED|SKIPPED)$/m.exec(auth)?.[1];
-    const selectionLines =
-      auth.match(/^\*\*Plan review selection\*\*:.*$/gm) ?? [];
-    const reviewSelection =
-      selectionLines.length === 1
-        ? /^\*\*Plan review selection\*\*: (EXPLICIT_REVIEW|EXPLICIT_SKIP|DEFAULT_REVIEW_AFTER_3)$/.exec(
-            selectionLines[0],
-          )?.[1]
-        : undefined;
-    if (
-      !authorizationHeading ||
-      (rootChecks &&
-        (fieldCandidates(text, ['**Implementation**:']).length !== 1 ||
-          fieldCandidates(text, ['**Plan review**:']).length !== 1)) ||
-      !reviewDisposition ||
-      !/^\*\*Implementation\*\*: AUTHORIZED$/m.test(auth)
-    ) {
-      errors.push(
-        issue(
-          'SDD-AUTHORIZATION',
-          'Plan-review disposition and separate implementation authorization are required',
-          recordName,
-        ),
-      );
-    }
-    // Only records using legacy selection bookkeeping need provenance.
-    const legacySelection =
-      selectionLines.length > 0 || reviewDisposition === 'SKIPPED';
-    if (
-      legacySelection &&
-      !(
-        (reviewDisposition === 'SKIPPED' &&
-          reviewSelection === 'EXPLICIT_SKIP') ||
-        (reviewDisposition === 'OKAY' &&
-          ['EXPLICIT_REVIEW', 'DEFAULT_REVIEW_AFTER_3'].includes(
-            reviewSelection,
-          ))
-      )
-    ) {
-      errors.push(
-        issue(
-          'SDD-REVIEW-SELECTION',
-          'Plan-review selection must support the recorded disposition',
-          recordName,
-        ),
-      );
-    }
+    errors.push(...authorizationIssues(text, proof, rootChecks, recordName));
     const verificationText =
       section(proof, 'Verification', { trim: false }) ?? '';
     // Envelope contents are not record fields, AC rows, or reviewed source lines.
@@ -1425,6 +1516,11 @@ ${usage}`);
     warnings,
     deltas,
     specBaselines,
+    candidateSha256,
+    resume:
+      through === 'plan' && !legacy && !archived && !errors.length
+        ? resumeHint(text, recordName)
+        : undefined,
   };
 }
 

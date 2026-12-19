@@ -847,21 +847,27 @@ export async function evaluateCase(
                 fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n'),
               );
             }
-            execFileSync('git', ['add', '.'], { cwd });
-            execFileSync(
-              'git',
-              [
-                '-c',
-                'user.name=Evaluation',
-                '-c',
-                'user.email=eval@fixture.invalid',
-                'commit',
-                '--quiet',
-                '-m',
-                'Baseline',
-              ],
-              { cwd },
-            );
+            // Pin the baseline independently of the record that names its tree.
+            const commit = (message: string) => {
+              execFileSync(
+                'git',
+                [
+                  '-c',
+                  'user.name=Evaluation',
+                  '-c',
+                  'user.email=eval@fixture.invalid',
+                  'commit',
+                  '--quiet',
+                  '-m',
+                  message,
+                ],
+                { cwd },
+              );
+            };
+            execFileSync('git', ['add', '.', `:(exclude)${recordPath}`], {
+              cwd,
+            });
+            commit('Baseline');
             for (const name of [
               'README.md',
               'src/greeting.js',
@@ -873,6 +879,8 @@ export async function evaluateCase(
                 fs.readFileSync(file, 'utf8').replaceAll('Hello', 'Welcome'),
               );
             }
+            execFileSync('git', ['add', '.'], { cwd });
+            commit('Implement greeting change');
           }
         : undefined,
   }).finally(() => unsubscribe?.());

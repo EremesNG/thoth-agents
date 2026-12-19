@@ -12,6 +12,9 @@ for the end-to-end lifecycle.
 - `src/agents/prompt-sections.ts`: root SDD and bounded phase-dispatch guidance.
 - `skills/thoth-sdd/`: current phase references, ID-named record template, and
   maintained `explore | plan | verify | archive` validator.
+- `skills/thoth-sdd/scripts/review-candidate.mjs`: committed Git projection for
+  active Oracle records. Verify and archive check the original base tree and
+  candidate in Decisions, the index and pending edits to reviewed paths.
 - `skills/thoth-archive/`: transactional declared `.thoth/specs` updates and
   flat dated archive at `.thoth/changes/archive/YYYY-MM-DD-<id>.md`.
 - `skills/thoth-constitution/`: explicit versioned governance lifecycle.

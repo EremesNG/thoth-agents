@@ -57,6 +57,35 @@ material product, architecture, security, or destructive choices. Do not
 auto-increment package versions. Use native harness lifecycle and status; never
 build a scheduler, state mirror, or process tooling.
 
+## Resume an interrupted change
+
+On a continuation request or after compaction, identify the project and feature
+from the current request. Use scoped memory when available to locate the record.
+A handoff may point to the active path and next unit. Never mirror the record,
+infer the active change from the newest memory, or treat memory as permission.
+Read the actual file. If the pointer is missing or stale, check the active
+records for that feature. An archive is history. Never select another change
+by recency. Ask only if the intended work or a material decision remains unclear.
+
+Reconcile current instructions, stop or denial, original authorization, the
+record, Git status and committed units, pending edits and test evidence. Preserve
+conflicts and unrelated work. Use the matching mode and run `--through plan --json`
+on the selected active record. Its `resume` field is a hint, never authorization.
+
+- `resolve-authorization` or `reconcile-plan`: resolve that gap before writing.
+  A later stop or changed scope overrides any recorded grant. Reopen understanding
+  for changed requirements or risks. Respect outstanding decisions and retry limits.
+- `check-unit`: verify the one-based task position and acceptance ID against
+  current work. A repeated ID can have multiple tasks. Check dependencies,
+  interrupted writes and existing proof. Reuse valid work and continue the
+  first unfinished authorized unit without asking for routine confirmation.
+- `verify`: recheck evidence and candidate freshness, then resume the applicable
+  review or archive step. Never replay completed tasks or trust a stale PASS.
+
+With no record for small work, recover from the original request and Git diff.
+Report missing memory if relevant. Continue from reliable local evidence when
+the authorized work is unambiguous. Never recreate a completed change from memory.
+
 ## Workflow mode
 
 **Full plugin (default):** Keep Thoth specialist routing. When the only reason
@@ -409,6 +438,11 @@ for the distinct receipt needed at archive.
   to recover from a failed or unavailable review.
 
 ### Oracle route
+
+In Git, freeze the [base tree before implementation](references/phases/plan.md#freeze-the-base-for-a-git-oracle-review).
+[Bind the committed candidate](references/phases/verify.md#bind-the-committed-candidate)
+in Decisions before final review. Recheck it when accepting the verdict and
+on resume. A matching prefix alone cannot establish current code.
 
 Archive validation requires exactly one valid PASS envelope matching the
 record path and prefix digest. The envelope is the sole authority for the

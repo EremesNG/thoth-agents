@@ -375,7 +375,16 @@ Workers read assigned requirements by record, task and S-n reference and
 return evidence by ID. For low-risk work tracked only for resumption, root
 can declare `root-focused` and verify every outcome directly. Other substantial
 changes require a fresh independent Oracle on named risks and their regressions.
-Root embeds the unchanged PASS envelope for those reviews. All routes require
+Root embeds the unchanged PASS envelope for those reviews. In Git it covers
+the committed range from the original base tree. Committed drift or pending
+edits to reviewed paths require re-verification. Unrelated local edits stay
+outside the review.
+
+On resume, root reconciles the request, scoped memory pointer if available,
+active record, Git and evidence before continuing the first authorized
+unfinished task. See [resuming work](docs/sdd-pipeline.md#resume-work).
+
+All routes require
 evidence for every outcome, grouping rows where one check covers several.
 `archive.mjs` validates the closeout,
 applies only declared durable updates to `.thoth/specs/`, and moves the record to

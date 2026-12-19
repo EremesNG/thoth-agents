@@ -25,6 +25,10 @@ a downgrade to standalone.
    accepted outcomes, and named risks. For a record-bound review, read the assigned
    flat record and bind the result to its current path and digest. Root first runs
    its `verify` validator, with the selected mode flag only for standalone.
+   For an active Git Oracle record, independently run that same verify command
+   and check the [committed candidate](../thoth-sdd/references/phases/verify.md#bind-the-committed-candidate)
+   against the actual base, diff and current HEAD before PASS. Confirm the
+   base includes every intended unit and flag any omitted pending work.
 2. Judge only the named R-n risks and regressions in what they touch; root closes
    other S-n outcomes with focused-check evidence. For a recordless small change,
    judge the assigned outcomes. Treat writer and root summaries as claims. Inspect

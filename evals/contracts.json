@@ -33,13 +33,12 @@
         }
       ],
       "rootPatterns": [
-        "Plan REJECT: root fixes record and rechecks",
-        "Final FAIL: log acceptance-linked repairs [(]record/small plan[)][.] Root repairs directly by default[.] Delegate only under the same ownership criteria[.] The writer cannot approve the repair",
+        "Follow thoth-sdd repair and escalation rules.*Root repairs REJECT/FAIL by default",
         "Mandatory final verification:.*No self-approval;",
-        "Gate repair: independent retry on prior findings ledger and repair-diff regressions only.*Three consecutive REJECT/FAIL rounds on one gate: stop; ask the user",
+        "Gate repair: independent retry on prior findings ledger and repair-diff regressions only.*three consecutive REJECT/FAIL rounds on one gate.*stop and ask the user",
         "if resumable; otherwise give a fresh Oracle the ledger|Give a fresh Oracle the ledger on retry",
         "Settle intent/acceptance before classification[.] Replan for material intent/scope/risk changes",
-        "Report independent review unavailable only if user bars delegation/review or no Oracle exists"
+        "Without required review: no independent PASS/archive"
       ]
     },
     {
@@ -59,7 +58,7 @@
       ],
       "rootPatterns": [
         "unless request/goal authorizes implementation, ask once: Implement / Review plan, then implement if OKAY / Stop",
-        "recommend review for named high risk, else Implement"
+        "Follow thoth-sdd plan at ready"
       ],
       "live": {
         "caps": {
@@ -82,7 +81,7 @@
         }
       ],
       "rootPatterns": [
-        "Unanswered: read-only review allowed; OKAY leaves authorization pending",
+        "conditional consent on valid OKAY.*Unanswered = pending",
         "plan review is not final verification"
       ]
     },
@@ -102,8 +101,8 @@
         }
       ],
       "rootPatterns": [
-        "re-ask only with new facts.*technical, reversible, in-scope.*log assumption",
-        "Human-owned.*report pending; continue independent work[.] Cancellation/denial/Stop prevail"
+        "re-ask only with new facts.*reversible technical gaps in scope.*log assumptions",
+        "Human-owned decisions stay pending; continue independent work[.] Cancellation/denial/Stop prevail"
       ]
     },
     {

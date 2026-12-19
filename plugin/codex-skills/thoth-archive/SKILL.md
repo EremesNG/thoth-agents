@@ -38,6 +38,9 @@ PASS receipt in Verification. No Oracle marker or fence belongs in this record.
 See the [receipt and review rules](../final-verifier/SKILL.md#skills-only-native-or-documented-self-review).
 Never use a standalone flag to recover from missing or failed Oracle approval.
 
+For a Git Oracle record the script also rechecks the [committed candidate](../thoth-sdd/references/phases/verify.md#bind-the-committed-candidate).
+If it changed, stop and reverify the affected work before a fresh judgment.
+
 In either mode the script validates at the `archive` stage, applies only declared requirement
 deltas to `.thoth/specs/<capability>/spec.md`, and moves the unchanged record to
 `.thoth/changes/archive/YYYY-MM-DD-<id>.md`. `--project <repository-root>` is

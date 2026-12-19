@@ -874,10 +874,22 @@ async function trace(id: string, steps: ScriptStep[], text?: string) {
       inheritModels(context);
       if (id === 'verification-fresh-oracle') {
         expect(
-          execFileSync('git', ['diff', '--name-only'], {
-            cwd: context.cwd,
-            encoding: 'utf8',
-          })
+          execFileSync(
+            'git',
+            [
+              'diff',
+              '--name-only',
+              'HEAD^',
+              'HEAD',
+              '--',
+              '.',
+              `:(exclude)${recordPath}`,
+            ],
+            {
+              cwd: context.cwd,
+              encoding: 'utf8',
+            },
+          )
             .trim()
             .split(/\r?\n/),
         ).toEqual(['README.md', 'src/greeting.js', 'test/greeting.test.js']);
@@ -1505,7 +1517,10 @@ it('seeded implemented fixture passes verification and requires bookkeeping for 
         cwd,
         stdio: 'pipe',
       });
-      execFileSync('git', ['diff', '--check'], { cwd, stdio: 'pipe' });
+      execFileSync('git', ['diff', '--check', 'HEAD^', 'HEAD'], {
+        cwd,
+        stdio: 'pipe',
+      });
       const file = `${cwd}/${recordPath}`;
       const record = fs.readFileSync(file, 'utf8');
       const spec = fs.readFileSync(

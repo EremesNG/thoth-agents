@@ -97,6 +97,21 @@ cancellation, denial, and `Stop` prevail even after authorization. Record the
 plan-review disposition as `OKAY` or `NOT_REQUESTED`, and mark implementation
 `AUTHORIZED` only once authorized.
 
+## Resume work
+
+On a request to continue, find the intended feature using project-scoped
+memory and active records. A memory handoff points to the record without
+copying it. If memory is missing or stale, recover from unambiguous local
+evidence. Resolve conflicts and multiple plausible changes before writing.
+Never let a handoff override a stop, change the scope or authorize a change.
+
+The plan validator returns a read-only `resume` hint for a valid active plan.
+Check the indicated one-based task position and S-n against current Git status,
+committed work, authorization and tests. Resume the first unfinished authorized
+unit, or the applicable verification step when all tasks are done. Do not
+repeat work already supported by current evidence. See the
+[resume rules](../skills/thoth-sdd/SKILL.md#resume-an-interrupted-change).
+
 ## Implement task by task
 
 For a tracked Worker assignment, point to the active record, exact task row
@@ -142,6 +157,28 @@ node "<skill-dir>/scripts/validate.mjs" --change .thoth/changes/<id>.md --throug
   needed. It requires evidence for every S-n, current source baselines,
   and `Archive: READY`. The Oracle route also requires exactly one valid final
   Oracle PASS envelope bound to the record path and current prefix digest.
+
+### What a Git Oracle PASS covers
+
+Before implementation, put the original Git tree ID from
+`git rev-parse "HEAD^{tree}"` in Decisions as `**Review base tree**: <tree-id>`.
+Commit all intended work, including new files. Inspect the range and pending
+changes. Run verify to get `candidateSha256`, put
+`**Review candidate**: sha256:<candidateSha256>` in Decisions, then require
+a successful verify before dispatch. Both lines are in the reviewed prefix.
+Keep the same base through repairs and resumption.
+
+The digest covers the net change from that base to HEAD, including Git paths,
+modes and blob identities. Only the active record is excluded. A commit that
+changes this result or a pending index or working-tree edit on a reviewed path
+blocks acceptance and archive. Leave unrelated local changes untouched.
+Oracle independently verifies the range. Root rechecks on receipt and resume,
+and archive validates again before applying deltas. After drift, reconcile the
+change and require a fresh judgment. The previous envelope cannot authorize
+a new binding. Outside Git, reviewed sources remain the freshness check.
+See the [candidate procedure](../skills/thoth-sdd/references/phases/verify.md#bind-the-committed-candidate).
+
+### Record the result
 
 For Oracle review, paste the validated envelope unchanged in Verification. It is the sole authority
 for the verdict and reviewed digest; do not copy these or add reviewer or

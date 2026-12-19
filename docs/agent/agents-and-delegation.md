@@ -28,6 +28,11 @@ its own settings.
 Keep Worker denials; never transfer models or replay backups.
 See [installation](../installation.md) and [profiles](../provider-configurations.md).
 
+Root prompts retain the decision points and native delivery rules. For detailed
+approval, retry and digest handling, load the corresponding section of
+`thoth-sdd` before acting. Prompt tests cover both the rendered instruction
+and the guidance it delegates to the skill.
+
 Prompts are shared across harnesses. On Pi and OpenCode, a short
 `<model-profile>` overlay (at most four vendor-grounded bullets for OpenAI,
 Claude or Gemini; none for other models) follows the model that actually serves

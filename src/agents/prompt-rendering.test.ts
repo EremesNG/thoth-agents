@@ -171,9 +171,7 @@ test.each(
     );
   expect
     .soft(root)
-    .toMatch(
-      /unanswered: read-only review allowed; OKAY leaves authorization pending/i,
-    );
+    .toMatch(/conditional consent on valid OKAY.*unanswered = pending/i);
   expect
     .soft(root)
     .toMatch(
@@ -296,7 +294,9 @@ test.each(
   const prompt = render();
   expect(prompt).toMatch(/grill-me.*material.*round/i);
   expect(prompt).toMatch(/local.*web/i);
-  expect(prompt).toMatch(/low risk.*root-focused.*no R-n/i);
+  expect(prompt).toMatch(
+    /low risk.*no R-n.*root-focused unless stricter review applies/i,
+  );
   expect
     .soft(prompt)
     .toContain(
@@ -323,9 +323,7 @@ test.each(
     .toMatch(
       /Oracle for R-n risks and their regressions; root checks other S-n/i,
     );
-  expect
-    .soft(prompt)
-    .toMatch(/record-bound gates: ≤3 blockers\/round, each citing S-n\/R-n/i);
+  expect.soft(prompt).toMatch(/load thoth-sdd Specialist result validation/i);
 });
 
 test.each(
@@ -335,6 +333,48 @@ test.each(
   expect(prompt).toMatch(
     /Push\/PR\/merge need separate user approval\. Substantial: local commit per verified unit/i,
   );
+});
+
+test.each(
+  ROOT_RENDERERS,
+)('loads conditional SDD detail on demand in %s', (harness, render) => {
+  const root = render();
+  const caps = { OpenCode: 8000, Codex: 9250, 'Claude Code': 8330, Pi: 8910 };
+  expect(root.length).toBeLessThanOrEqual(caps[harness]);
+  expect(root).toMatch(/resume.*scoped memory.*record.*Git.*proof/i);
+  expect(root).toMatch(/Git Oracle.*base tree.*candidate.*verify/i);
+  expect(root).toMatch(/thoth-sdd.*plan.*ready/i);
+  expect(root).toMatch(/thoth-sdd.*repair.*escalation/i);
+  expect(root).not.toMatch(
+    /amend S-n\/R-n, split|recommend review for named high risk/i,
+  );
+});
+
+test('keeps conditional decisions and conflict handling in the loaded skill', () => {
+  const guidance = readFileSync('skills/thoth-sdd/SKILL.md', 'utf8').replace(
+    /\s+/g,
+    ' ',
+  );
+  for (const rule of [
+    /recommend review when named high risks exist, otherwise implement/i,
+    /Record-bound gates allow at most three blocking findings per round, each citing S-n or R-n/i,
+    /plan review OKAY\/REJECT judges the record.*root repairs REJECT/i,
+    /independent review as unavailable only if the user prohibits delegation or review, or no Oracle is available/i,
+    /technical, reversible, in-scope choices.*recommendation and log the assumption/i,
+    /intent or scope.*destructive or irreversible.*security.*push\/PR\/merge\/release.*spending.*substantial implementation authorization/i,
+    /plan review summaries.*mode:"record".*null or the assigned record.*ignore .recordDigest/i,
+    /record-bound final verification.*assigned .record.*recordDigest:"match"/i,
+    /recordDigest:"unavailable".*compare it with .recordSha256. without rerunning/i,
+    /recordless small-change.*mode:"no-record".*null .*recordSha256.*recordDigest:"none"/i,
+    /read-only review, but its .OKAY. leaves implementation authorization pending/i,
+    /after three consecutive REJECT or FAIL rounds.*amend S-n\/R-n, split, accept risk, or continue/i,
+    /root repairs directly by default.*writer cannot approve the repair/i,
+    /never mirror the record.*newest memory.*permission/i,
+    /reconcile current instructions.*authorization.*Git status.*test evidence/i,
+    /first unfinished authorized unit.*without asking/i,
+    /never replay completed tasks or trust a stale PASS/i,
+  ])
+    expect(guidance).toMatch(rule);
 });
 
 const GATE_CONTINUATION = {
@@ -361,7 +401,7 @@ test.each(
   expect
     .soft(prompt)
     .toMatch(
-      /three consecutive REJECT\/FAIL rounds on one gate.*stop.*user.*amend S-n\/R-n.*split.*accept risk.*continue/i,
+      /three consecutive REJECT\/FAIL rounds on one gate.*stop and ask the user/i,
     );
 });
 
@@ -501,10 +541,7 @@ describe('AI-first prompt rendering', () => {
   )('defaults final FAIL repairs to root in %s', (_harness, render) => {
     const prompt = render();
     for (const rule of [
-      /plan REJECT: root fixes record and rechecks/i,
-      /final FAIL: log acceptance-linked repairs \(record\/small plan\)\. Root repairs directly by default/i,
-      /delegate only under the same ownership criteria/i,
-      /the writer cannot approve the repair/i,
+      /follow thoth-sdd repair and escalation rules.*root repairs REJECT\/FAIL by default/i,
       /independent retry on prior findings ledger and repair-diff regressions only/i,
       /never self-approve|No self-approval/,
       /replan for material intent\/scope\/risk changes/i,
@@ -519,7 +556,7 @@ describe('AI-first prompt rendering', () => {
     expect(prompt).toMatch(
       /root alone writes(?: and |\/)validates records.*planning specialists.*in-scope context only/i,
     );
-    expect(prompt).toMatch(/plan REJECT: root fixes record and rechecks/i);
+    expect(prompt).toMatch(/root repairs REJECT\/FAIL by default/i);
     expect(prompt).toContain(
       'Small: brief in-session plan; no record/archive.',
     );
@@ -668,7 +705,7 @@ describe('AI-first prompt rendering', () => {
       /first judgment of each gate: fresh independent Oracle/i,
       /gate repair: independent retry.*prior findings ledger and repair-diff regressions/i,
       /Same-gate retry may use.*prior.*if resumable; otherwise give a fresh Oracle the ledger/i,
-      /report independent review unavailable only if user bars delegation\/review or no Oracle exists\. Without required review: no independent PASS\/archive/i,
+      /Without required review: no independent PASS\/archive/i,
     ])
       expect.soft(workflow).toMatch(rule);
   });
@@ -701,13 +738,12 @@ describe('AI-first prompt rendering', () => {
     const prompt = render();
     for (const rule of [
       /unless request\/goal authorizes implementation, ask once: Implement \/ Review plan, then implement if OKAY \/ Stop/i,
-      /recommend review for named high risk, else Implement/i,
+      /follow thoth-sdd plan at ready/i,
       /review choice = conditional consent on valid OKAY/i,
-      /unanswered.*read-only review.*OKAY leaves authorization pending/i,
-      /empty\/unavailable\/timeout:.*re-ask only with new facts/i,
-      /technical, reversible, in-scope.*recommendation.*log assumption/i,
-      /human-owned.*report pending; continue independent work/i,
-      /intent\/scope.*destructive\/irreversible.*security.*push\/PR\/merge\/release.*spending.*substantial authorization/i,
+      /unanswered = pending/i,
+      /re-ask only with new facts/i,
+      /reversible technical gaps in scope.*log assumptions/i,
+      /human-owned decisions stay pending; continue independent work/i,
       /cancellation\/denial\/Stop prevail/i,
       /invent no choices/i,
       /implement only with user authorization/i,
@@ -1190,10 +1226,7 @@ describe('AI-first prompt rendering', () => {
     for (const rule of [
       /Oracle gates: exactly one native `thoth-gate-verdict` before acting \(outside fence/,
       /`valid:true`, assigned kind\/mode/,
-      /`mode:"record"`: plan null\/assigned record, ignore digest/,
-      /`mode:"record"`.*final assigned record, `recordDigest:"match"`/,
-      /Recordless final: `mode:"no-record"`, null record\/`recordSha256`, `recordDigest:"none"`/,
-      /`recordDigest:"unavailable"`.*hash bytes before `## Authorization`.*`recordSha256` without revalidation/,
+      /Load thoth-sdd Specialist result validation.*Check required record and digest/,
       /If no verdict.*`validate-result\.mjs` on unchanged result; no validator ⇒ blocked/,
       /Invalid: no approval\/routing\/retry count\. One format-only repair max, same findings\/verdict/,
       /Embed final PASS envelope unchanged/,
@@ -1463,7 +1496,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "0ae8253530a60126c74c260a8781df1a746d6c820b70299434f472cecba3998b",
+          "ee61bad2f40018c3b24742095344b4a63e8654a9281968f557e1cd14b1d898cc",
           "12f9b6422716466e40f81cad9189e406984e46021b7237c75f623cc60c59d51f",
           "2f03d5289ca84f07dba82fcbbbcf3c4aefb3eba55be6bc01a7b30ad815a56de5",
         ],
@@ -1471,7 +1504,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "f6f5297037de4e8b9db614fb6f5cdf527a262a9ed6ce23c72079f6cdc648ea0f",
+          "575cab6256f3651b65f1b57e686eb7ac120f52323e7e078204b4cd566c1e8873",
           "718fd8e856895b246ae94d05baca25463136b1b0a3a6c53fdb202743edd92f23",
           "2986c4c7d6e21150e2fc6be998269fe043a51ce4ee766aabd5dd23cda7525a4f",
         ],
@@ -1479,7 +1512,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "e01632e6300265ad0b66e1bb3f8109b5f7e8558fb002586298a05924e7dae392",
+          "829fbd352eac1722cc530ef212d5ac52d93948cc9444935416152de13a615f89",
           "d2b5b9375171499bdcce77282849aab6838293ca2ad827913e3d68cf456ded63",
           "ea3954feca11b52dedfd6c1c71618ed447472b0e19eb83dd8acffe7201454970",
         ],
@@ -1492,15 +1525,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '632cac04540b91808cd207c1d871a13474533e00fd22ff5fda958f1d688f7215',
+    '6aa21d3fe6dba0143e93c7dc0aa8f0b20db5269f0c19e1a5dde50ae33c7bf48a',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'cdd73563246697a7006d9e41815b864f17754df564ae23c8eca0771b40f17858',
+    '1f1e306f493c875d9c0d0027764a8430a7fd951d10d7a7c74733b1122c1c4991',
   ],
   [
     PI_PROMPT_DIALECT,
-    'b820093f624311554a6799f7f02083ec363896de331215b8baa20b89451e25ac',
+    '802215e8153051a364296e28c9aaf1ab7dbbaaa8160679e9ceee4057fcc7ef16',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>

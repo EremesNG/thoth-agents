@@ -39,6 +39,17 @@ describe('proportional SDD phase protocols', () => {
     });
   });
 
+  test('links recovery and Git freshness to their phases', () => {
+    expect(instructions('explore')).toMatch(
+      /resume.*scoped memory.*record.*Git.*proof/i,
+    );
+    expect(instructions('plan')).toMatch(/base tree.*before implementation/i);
+    expect(instructions('verify')).toMatch(
+      /committed candidate.*before.*accepting/i,
+    );
+    expect(instructions('archive')).toMatch(/recheck.*candidate/i);
+  });
+
   test('keeps understanding proportional and separates unresolved decisions from classification', () => {
     const explore = instructions('explore');
     expect(explore).toMatch(/repository evidence in proportion/i);

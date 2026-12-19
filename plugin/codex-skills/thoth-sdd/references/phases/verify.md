@@ -44,6 +44,33 @@ and repair-diff regressions in the same modality; stop after three consecutive
 FAIL rounds as below. Then use the matching standalone flag in `thoth-archive`.
 Skip the Oracle-only handling below; no hook or envelope is involved.
 
+## Bind the committed candidate
+
+For an active Git record requiring Oracle, keep the [original base tree](plan.md#freeze-the-base-for-a-git-oracle-review).
+Commit every intended change, including new files, before review. Inspect
+`git diff <base-tree> HEAD` and local status. Separate unrelated work and
+resolve unexpected commits. The review covers the net committed project
+change, including names, modes and object IDs, excluding just the active
+record. The record prefix covers that file separately.
+
+1. Run the verify command below. With the base but no binding yet, expect
+   `SDD-CANDIDATE` and a computed `candidateSha256`. Resolve any other errors.
+   Put one visible `**Review candidate**: sha256:<candidateSha256>` in
+   Decisions. Rerun verify and require success before requesting review.
+2. Give Oracle the base and candidate. Oracle independently runs verify and
+   inspects this diff. Root reruns verify when accepting the result, including
+   on resume. A matching envelope alone cannot establish current code.
+3. Archive recomputes the range. A changed result or pending index/worktree
+   edit on a reviewed path blocks closure. Preserve unrelated local edits.
+   After drift, reconcile scope and checks, refresh the binding and require a
+   new independent judgment. Never attach an old PASS to a refreshed prefix.
+   A repair retry still covers the prior findings and repair regressions.
+
+A missing Git object or inaccessible repository blocks verification. Outside
+Git use the existing reviewed Source baselines. Historical archives are not
+compared with today's checkout. Recordless, root-focused and standalone
+checks keep their own procedures.
+
 ## Request and validate the gate
 
 The following Oracle steps apply only when a final Oracle review is required.

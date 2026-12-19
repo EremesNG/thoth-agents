@@ -63,3 +63,13 @@ Shipped root instructions on every harness MUST offer an advisory Oracle consult
 - **GIVEN** a high-risk change after orientation with Oracle available and no no-delegation instruction
 - **WHEN** root is about to make its first substantive write
 - **THEN** it may consult a fresh Oracle with the consult packet, treats the answer as advice only, and still obtains a fresh Oracle for each gate's first judgment
+
+### Requirement: Delegate parts of a feature
+
+Root MUST retain feature integration and acceptance. A Worker MUST take one independently verifiable part and return a whole-feature assignment for narrowing before edits. Root SHOULD run worthwhile independent parts in parallel within native capacity when inputs are accepted, interfaces agreed and writes disjoint. Capacity alone MUST NOT cause delegation.
+
+#### Scenario: Delegate parts of a feature
+
+- **GIVEN** a payment feature with accepted contracts and two independent parts
+- **WHEN** the plan is implemented
+- **THEN** root can run bounded writers alongside its own work and waits for accepted outputs before integration

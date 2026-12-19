@@ -78,7 +78,63 @@ Root implements the units in order because they share prompts, protocol and skil
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS. The repairs resolve both blockers and the redaction caution. No regressions found in the repair diff.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "binding",
+      "locator": "697593ff..4d04d57d, .thoth/changes/proportional-verification.md",
+      "claim": "HEAD and reviewed files matched the frozen revision. Independently hashed the updated record prefix and confirmed verify passed.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "validator",
+      "locator": "skills/thoth-sdd/scripts/validate.mjs:726-770,1193-1285,1402-1412",
+      "claim": "In-memory archive validation accepted LF and CRLF controls. It rejected all 15 negative variants, including hidden or conflicting authorization, review disposition, verification, evidence, source and readiness, plus missing mode and high risk.",
+      "basis": "observed",
+      "uncertainty": "No archive writes or suite reruns."
+    },
+    {
+      "id": "E3",
+      "kind": "inspection",
+      "locator": "skills/thoth-constitution/templates/constitution.md:126-127, skills/thoth-sdd/SKILL.md:231-232, skills/thoth-sdd/templates/change.md:10",
+      "claim": "Record-bound PASS is conditional on required review. Request and correction capture explicitly redact secrets and exclude injected content. All changed skill files match both generated copies by Git blob.",
+      "basis": "observed",
+      "uncertainty": ""
+    }
+  ],
+  "verification": [
+    {
+      "check": "R-2/S-3 closeout repairs",
+      "method": "Independent digest, verify CLI logic and in-memory archive validation",
+      "outcome": "pass",
+      "evidenceIds": ["E1", "E2"],
+      "reason": "Prior malformed cases now fail and valid controls still pass."
+    },
+    {
+      "check": "R-3/S-4 governance and R-1/S-2 capture",
+      "method": "Inspect repair diff, tests and generated blob parity",
+      "outcome": "pass",
+      "evidenceIds": ["E3"],
+      "reason": "The corrected requirements ship consistently."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root validation and archive.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/proportional-verification.md",
+    "reviewedRecordSha256": "16729b912cf2f56c1de76c8466f1f9ab9124792fb906b59a57cf5cc09efd0514"
+  }
+}
 ```
 
 - S-1, S-2: PASS | SDD sequencing and prompt rendering | Repeated and partial rounds, four root renderers, worker requirements, recordless fallback and prompt budgets passed.
@@ -87,4 +143,4 @@ PENDING
 - S-2, S-3, S-4: PASS | Round 1 repairs and regression checks | Reproduced 12 failures before repair. All 1,023 tests in 20 suites passed at 30s, including authorization, visibility, template and archive checks. Build, typecheck and check:ci passed.
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:aa2da54dafabe5964ff01b76c290f21ff69c281340ca5f3c69ce3f1cc046d35e
 
-**Archive**: PENDING
+**Archive**: READY

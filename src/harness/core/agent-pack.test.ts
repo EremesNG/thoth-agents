@@ -109,7 +109,7 @@ describe('agent-pack contract', () => {
       /dependent work awaits accepted fresh upstream results/i,
     );
     expect(decisions.readyDispatch).toMatch(
-      /before waiting, dispatch independent ready units to native capacity/i,
+      /run selected independent units in parallel within native capacity/i,
     );
   });
 
@@ -118,7 +118,7 @@ describe('agent-pack contract', () => {
     const contract = JSON.stringify(worker);
     expect(contract).not.toContain('regardless of complexity');
     expect(worker.useWhen.join(' ')).toContain(
-      'Known bounded engineering of any size',
+      'Engineering for one testable part',
     );
     expect(contract).toMatch(
       /multi-file.*edge-case-heavy.*migration.*concurrency.*shared-contract.*high-risk/i,

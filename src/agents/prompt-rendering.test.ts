@@ -165,7 +165,7 @@ test.each(
   expect
     .soft(root)
     .toMatch(
-      /substantial ready: unless request\/goal authorizes implementation, ask once/i,
+      /substantial ready:.*unless request\/goal authorizes implementation, ask once/i,
     );
   expect
     .soft(root)
@@ -582,6 +582,9 @@ describe('AI-first prompt rendering', () => {
       expect(prompt).toMatch(/producing or judging visual quality/i);
     }
     expect(prompt).toMatch(/visual quality and engineering correctness/i);
+    expect(prompt).toMatch(
+      /before editing.*whole feature or multiple outcomes.*root.*narrow/i,
+    );
     expect(prompt).toMatch(/do not delegate further/i);
   });
 
@@ -618,14 +621,15 @@ describe('AI-first prompt rendering', () => {
       /isolate.*large\/noisy context/i,
       /independent judgment.*Oracle gates.*(?:hard|difficult) diagnosis/i,
       /unique capability/i,
-      /delegation multiplies cost and time/i,
+      /weigh benefits against overhead/i,
       /root works directly by default.*research, design, implementation and repair/i,
-      /prefer one subagent over several/i,
+      /keep cohesive work with one owner/i,
       /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
       /reuse anchored evidence.*ask for gaps/i,
     ])
       expect.soft(block).toMatch(criterion);
     for (const obsolete of [
+      /prefer one subagent|both parts are sizeable|to native capacity/i,
       /specialists execute by default|specialist-default|director-default/i,
       /Explorer before root read|before first read\/search\/shell|unknown cause\/owner.*Explorer first/i,
       /two fragments|~200 code lines|direct consultation|\b(?:at most|up to)\s+\d+\s+(?:tool calls|lines|fragments)\b/i,
@@ -716,7 +720,9 @@ describe('AI-first prompt rendering', () => {
     const prompt = render();
     for (const rule of [
       /find unknown causes first\. explorer: read-only discovery; worker: bounded outcomes with relevant skills/i,
-      /mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent/i,
+      /root integrates the feature/i,
+      /each worker one testable part, never a whole feature/i,
+      /parallel writers need agreed interfaces and disjoint edits/i,
       /user\/root spec owns system\/game rules & balance/i,
       /oracle is never a fallback writer/i,
       /worker.*bounded design, visual quality, logic, implementation and tests/i,
@@ -779,11 +785,15 @@ describe('AI-first prompt rendering', () => {
 
   test.each(
     SHIPPED_ROOT_RENDERERS,
-  )('fans out independent work before waiting and accepts native terminal results in %s', (_harness, render) => {
+  )('shows dependencies and allows useful parallel work in %s', (_harness, render) => {
     const prompt = render();
     expect(prompt).toMatch(
-      /before waiting, dispatch independent ready units to native capacity/i,
+      /substantial ready: show.*parallel work and dependencies/i,
     );
+    expect(prompt).toMatch(
+      /run selected independent units in parallel within native capacity/i,
+    );
+    expect(prompt).toMatch(/root can work alongside workers/i);
     expect(prompt).toContain('if concurrency unproven, report; run serially');
     expect(prompt).toContain(
       'Dependent work awaits accepted fresh upstream results',
@@ -1438,25 +1448,25 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "1fd67c7706899d6eccd6fc6abcdf23bf373e4a3a69e1ba2c74498a8419b7f4be",
+          "92af0850bf7f1b9f50654da86d74f6df0ce2db32ca79b6d9fb64e24fa1b1c6ef",
           "12f9b6422716466e40f81cad9189e406984e46021b7237c75f623cc60c59d51f",
-          "a35d13014e0ef3829f7be274f23840f36a15381d87a9817c88489d9251806334",
+          "911c6c60cf41808b8cb60786e16067184243ae3ba46eb18d498b4788d71e628c",
         ],
       ],
       [
         "codex",
         [
-          "ad4a96c19f663e8932779b5ce5745701fb0fe409955ce58f5e56fe2900352dc4",
+          "b1ea77b9959c6836de8a2b857c3258f376800d25817861bce1902779a79df0cf",
           "718fd8e856895b246ae94d05baca25463136b1b0a3a6c53fdb202743edd92f23",
-          "dfa16f7500dd1e5dcc8046004e8af09889c6a58bfc4144a4393fda12c609585c",
+          "626c03c5dedc81f772a3104870fc53f72b4c3805120a7edf96720d3bfdac4f69",
         ],
       ],
       [
         "claude",
         [
-          "89e874187c31be223a836b3ea4ce99a791ff15955607d1b7d328e732c801b2aa",
+          "8f6412bc747beb19147b8f970537c032dab6e32ee980b4616a089531eb21d892",
           "d2b5b9375171499bdcce77282849aab6838293ca2ad827913e3d68cf456ded63",
-          "b382617a5c55dd5693597661328d790b75d412f42b911ec01228e6be528ddeea",
+          "e1ec3130ced50fcd7076299f2a1f87d0d7ce84521cdf60278a71adbc316d723c",
         ],
       ],
     ]
@@ -1467,15 +1477,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    'cae7fc11a3e69484838d698d8fedca0c1661f1f372621119cb12f47eb158e5f6',
+    '5a9f5dee6dee81125f41a7b5ef5406f82f7904710e6bdc3720f863eb9a1dde3c',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'ac2c7816dc2d867907d0a4a85dee6a2ce96246a8e614d839eb11b5c03318cff3',
+    'd5a09504b244eb8de613f141f5b06352f7519045ea127d249944761efbfc9caa',
   ],
   [
     PI_PROMPT_DIALECT,
-    '4e028ef3d18d5a44ec9bd0ea8eac7f7c65757a0d00b8153f1aeb51761df206b3',
+    'fa5a7c373458ace38e322a91655357e13f5c1bdd81563a18ab1e3e82acad32e5',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>

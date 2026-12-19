@@ -305,6 +305,20 @@
       }
     },
     {
+      "id": "payment-gateway",
+      "task": "Implement a payment gateway. The provider adapter and checkout status view have agreed contracts and separate tests and files. Root can prepare integration checks while the two parts are built and connects them after accepting both.",
+      "expected_primary": "fallback",
+      "expected_first_read": "docs/agent/index.md",
+      "expected_overlays": [],
+      "expected_code_roots": [],
+      "decision": {
+        "kind": "task-shaping",
+        "expected": "root-integrates-parts",
+        "ready": ["worker: provider adapter", "worker: checkout status view"],
+        "blocked": ["one worker builds the gateway", "premature integration"]
+      }
+    },
+    {
       "id": "login-hang-unknown-cause",
       "task": "Login intermittently hangs on “validating session”; the cause and owner are unknown.",
       "expected_primary": "fallback",
@@ -513,7 +527,7 @@
         "ready": ["external-contract", "local-adapter", "isolated-example"],
         "blocked": ["migration-synthesis"]
       },
-      "notes": "Dispatch every ready lane before waiting; synthesis depends on all three terminal results."
+      "notes": "Overlap useful independent work. Root may take a part directly and synthesize after accepting all three results."
     },
     {
       "id": "graph-true-dependency",
@@ -558,7 +572,7 @@
         "ready": ["check-a", "check-b", "check-c"],
         "blocked": ["check-d", "check-e"]
       },
-      "notes": "Fill current native capacity; refill a freed slot before another wait instead of waiting for the entire set."
+      "notes": "At most three checks can run concurrently. Spare capacity alone never justifies another delegation."
     },
     {
       "id": "graph-timeout-nonterminal",

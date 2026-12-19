@@ -183,12 +183,13 @@ export const AGENT_ROLES = [
       'Own a bounded outcome across visual quality and engineering correctness. Use the relevant skills and verify the result.',
     useWhen: [
       'Producing or judging visual quality: user-facing UI/UX, drag ordering, on-screen clamping, game feel, TUI/CLI layouts, motion, 3D scenes/assets, audio, copy and narrative.',
-      'Known bounded engineering of any size, even in UI code: authoritative rules, allowed ranges, business logic, backend, systems, mechanic scripts, calculations, AI. Low-risk edits through correctness-critical work (multi-file, edge-case-heavy, migration, concurrency, shared-contract, high-risk).',
+      'Engineering for one testable part, even in UI code: authoritative rules, allowed ranges, business logic, backend, systems, mechanic scripts, calculations, AI. Low-risk edits through correctness-critical work (multi-file, edge-case-heavy, migration, concurrency, shared-contract, high-risk).',
     ],
     doNotUseWhen: [
       'Not for read-only discovery or research assignments, independent review, reviewed commits or user-retained root work.',
     ],
     escalateWhen: [
+      'Before editing, return a whole feature or multiple outcomes to root for narrowing.',
       'Return product or architecture choices, missing evidence and scope conflicts to root.',
     ],
     toolGovernance: [
@@ -204,13 +205,19 @@ export const AGENT_ROLES = [
 ] as const satisfies readonly AgentRoleContract[];
 
 export const DELEGATION_COST_RULE =
-  'Root works directly by default: research, design, implementation and repair. Delegation multiplies cost and time. Prefer one subagent over several. Never delegate just to double-check your work; required Oracle gates apply.';
+  'Root works directly by default: research, design, implementation and repair. Never delegate just to double-check your work; required Oracle gates apply.';
 
 export const DISCOVERY_CHECKPOINT =
   'Web and dependency/vendor research: direct by default. Quick local repo lookups (incl. user attachments) stay direct.';
 
+export const FEATURE_OWNERSHIP_RULE =
+  'Root integrates the feature. Give each Worker one testable part, never a whole feature.';
+
 export const COHESIVE_WORK_RULE =
-  'Keep behavior, tests and docs together. Verify visual quality when applicable. Concurrent writers require independent interfaces and disjoint edits.';
+  'Keep cohesive work with one owner, including tests and docs. Verify visual quality when applicable. Parallel writers need agreed interfaces and disjoint edits.';
+
+export const PARALLEL_WORK_RULE =
+  'Run selected independent units in parallel within native capacity. Root can work alongside Workers';
 
 export const USER_OWNERSHIP_DIRECTION_RULE =
   'Explicit user delegation or direct-work/no-delegation direction wins.';
@@ -231,7 +238,7 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   directWork: DELEGATION_COST_RULE,
   writerRouting: [
     'Find unknown causes first. Explorer: read-only discovery; Worker: bounded outcomes with relevant skills and authorized writes. Oracle is never a fallback writer.',
-    'Mixed work: one owner; split at an agreed interface only if both parts are sizeable and independent.',
+    FEATURE_OWNERSHIP_RULE,
     'User/root spec owns system/game rules & balance.',
     COHESIVE_WORK_RULE,
   ],
@@ -271,8 +278,7 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
       phaseSplitting: 'split separate outcomes, not cohesive edits',
       scopeGrowth: 'return gaps/conflicts/scope growth before expanding',
       dependency: 'Dependent work awaits accepted fresh upstream results',
-      readyDispatch:
-        'Before waiting, dispatch independent ready units to native capacity',
+      readyDispatch: PARALLEL_WORK_RULE,
     },
   },
   specialistDirectory: [

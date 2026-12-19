@@ -92,6 +92,7 @@ describe('proportional SDD phase protocols', () => {
     expect(plan).toMatch(
       /root accepts producer outputs before consumers start/i,
     );
+    expect(plan).toMatch(/show.*parallel work and dependencies/i);
     expect(plan).toMatch(
       /validate the complete plan including task rows before reaching ready/i,
     );
@@ -164,8 +165,12 @@ describe('proportional SDD phase protocols', () => {
     );
     expect(implement).toMatch(/locate unknown causes first/i);
     expect(implement).toMatch(
-      /mixed work has one owner.*split at an agreed interface only if both parts are sizeable and independent/i,
+      /root integrates the feature.*each worker one testable part, never a whole feature/i,
     );
+    expect(implement).toMatch(
+      /parallel writers need agreed interfaces and disjoint edits/i,
+    );
+    expect(implement).toMatch(/root can work alongside workers/i);
     expect(implement).toMatch(/user\/root spec owns system rules and balance/i);
     expect(implement).toMatch(
       /explicit user delegation or direct-work\/no-delegation direction wins/i,
@@ -212,12 +217,13 @@ describe('proportional SDD phase protocols', () => {
     for (const phase of ['explore', 'implement'] as const) {
       const guidance = instructions(phase);
       for (const rule of [
-        /delegation multiplies cost and time/i,
         /root works directly by default.*research, design, implementation and repair/i,
-        /prefer one subagent over several/i,
         /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
       ])
         expect.soft(guidance, phase).toMatch(rule);
+      expect(guidance).not.toMatch(
+        /prefer one subagent|both parts are sizeable/i,
+      );
     }
   });
 

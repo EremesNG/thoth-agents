@@ -62,7 +62,7 @@ const ROUTING_CASES: RoutingCase[] = [
     id: 'writer-worker-independent',
     expectedOwner: 'worker',
     forbiddenOwners: ['oracle'],
-    ownerTrigger: /known bounded engineering of any size/i,
+    ownerTrigger: /engineering for one testable part/i,
     classification: 'small',
     phase: 'implement',
   },
@@ -243,7 +243,7 @@ describe('canonical agent routing', () => {
         'Dependent work awaits accepted fresh upstream results',
       );
       expect(surface.root).toMatch(
-        /before waiting, dispatch independent ready units to native capacity/i,
+        /run selected independent units in parallel within native capacity/i,
       );
     }
   });
@@ -254,7 +254,7 @@ describe('canonical agent routing', () => {
       expected: 'one-owner-for-cohesive-work',
       ready: ['worker: on-screen clamp using the existing allowed-range rule'],
       blocked: ['forced split for a small existing rule'],
-      guidance: /mixed work: one owner/i,
+      guidance: /keep cohesive work with one owner/i,
     },
     {
       id: 'sprite-and-movement-independent',
@@ -264,8 +264,29 @@ describe('canonical agent routing', () => {
         'worker: independent sizeable movement mechanic',
       ],
       blocked: ['overlapping writes or no agreed interface'],
+      guidance: /parallel writers need agreed interfaces and disjoint edits/i,
+    },
+    {
+      id: 'payment-gateway',
+      expected: 'root-integrates-parts',
+      ready: ['worker: provider adapter', 'worker: checkout status view'],
+      blocked: ['one worker builds the gateway', 'premature integration'],
       guidance:
-        /split at an agreed interface only if both parts are sizeable and independent/i,
+        /root integrates the feature.*each worker one testable part, never a whole feature/i,
+    },
+    {
+      id: 'graph-true-dependency',
+      expected: 'blocked-dependency',
+      ready: ['produce-contract'],
+      blocked: ['update-consumer'],
+      guidance: /dependent work awaits accepted fresh upstream results/i,
+    },
+    {
+      id: 'graph-overlapping-writes',
+      expected: 'single-writer',
+      ready: ['combined-prompt-change'],
+      blocked: ['second-overlapping-writer'],
+      guidance: /one writer per surface/i,
     },
     {
       id: 'explorer-hard-no-write-isolation',

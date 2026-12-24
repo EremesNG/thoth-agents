@@ -13,6 +13,7 @@
 - 2026-12-24: the fifth independent verification failed on S-8 (an empty header exposed the quoted password on the next line). The user chose "Arreglar y acotar S-8": fix it, state the guaranteed formats and known limits in S-8, and run a sixth round.
 - 2026-12-24: the sixth verification failed on two repair regressions in S-8. The user chose "Rediseñar la censura": always hide the value, and what follows it after another separator, then run a seventh round.
 - 2026-12-24: the seventh verification failed on two redesign regressions in S-8 (a doubled quote after backslashes, and Bearer before a credential name). The user chose "Arreglar, hasta dos rondas más": fix them and run an eighth round, and a ninth without asking if another isolated S-8 case fails.
+- 2026-12-24: the eighth verification failed on one S-8 regression (a closing quote right before AND). Root repaired it under the same authorization and requested the ninth round.
 
 ## Specs
 
@@ -54,11 +55,12 @@ Move the Pi packages to SDK 1.11.0, repair what it breaks, and adopt the upstrea
 - S-11 counts a built-in provider key in settings or the environment as explicit plugin configuration, so working setups keep their route.
 - S-9 keeps the existing rule that only turns without tool or thinking activity are reclassified.
 - S-8 hides the value of every credential name without exceptions for values that look like the next key. A wrong guess hides too much, such as the name of the key after an empty one, instead of showing a secret.
+- Each credential name is read on its own, wherever earlier values ended, and an ambiguous quote hides both readings. One left-to-right pass let a misread quote expose every later value.
 - Upstream clones are untrusted: read them with Git only and never run their code.
 
 **Review base tree**: 4652fbc3c6bfa0a01404c3eab57164f2cb33a42f
 
-**Review candidate**: sha256:1ed1499b81f71d0c17c53f7b7b6001c33ee5e37a2f56015cda4902a82b9fa901
+**Review candidate**: sha256:e14b4d7b0f20c2e233d165e55708abc4b6c236ae746242fe7560643c4b7d2078
 
 ## Risks
 

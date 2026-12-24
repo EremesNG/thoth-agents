@@ -54,7 +54,7 @@ Move the Pi packages to SDK 1.11.0, repair what it breaks, and adopt the upstrea
 
 **Review base tree**: 4652fbc3c6bfa0a01404c3eab57164f2cb33a42f
 
-**Review candidate**: sha256:f166ad6aa4bdadf6ddbe34b99178dc4af07e356dae2bac8da23e14741519f30f
+**Review candidate**: sha256:0bedb0240fff047ca67a17d44f3e78cb16c6df36b2a0ccf16308692bb7420d97
 
 ## Risks
 

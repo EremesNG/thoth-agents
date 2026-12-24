@@ -12,6 +12,7 @@
 - The user chose to implement all five units, to include the existing uncommitted Opus 5.6 edits in the Claude bridge unit, and to keep `agy__ask` approval behavior as it is.
 - 2026-12-24: the fifth independent verification failed on S-8 (an empty header exposed the quoted password on the next line). The user chose "Arreglar y acotar S-8": fix it, state the guaranteed formats and known limits in S-8, and run a sixth round.
 - 2026-12-24: the sixth verification failed on two repair regressions in S-8. The user chose "Rediseñar la censura": always hide the value, and what follows it after another separator, then run a seventh round.
+- 2026-12-24: the seventh verification failed on two redesign regressions in S-8 (a doubled quote after backslashes, and Bearer before a credential name). The user chose "Arreglar, hasta dos rondas más": fix them and run an eighth round, and a ninth without asking if another isolated S-8 case fails.
 
 ## Specs
 
@@ -57,7 +58,7 @@ Move the Pi packages to SDK 1.11.0, repair what it breaks, and adopt the upstrea
 
 **Review base tree**: 4652fbc3c6bfa0a01404c3eab57164f2cb33a42f
 
-**Review candidate**: sha256:f7f064caebc3164cad66c2d3249eb0e9661b1e8139cf1bc30ae2d1eb749e4005
+**Review candidate**: sha256:1ed1499b81f71d0c17c53f7b7b6001c33ee5e37a2f56015cda4902a82b9fa901
 
 ## Risks
 

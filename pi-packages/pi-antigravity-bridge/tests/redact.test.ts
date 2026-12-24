@@ -222,6 +222,37 @@ test("redactText: padding that aligns the separator does not hide a credential",
 	for (const name of ["Authorization\u00a0:", "Cookie\u202f: "]) assert.equal(redactText(JSON.stringify([name, `Basic ${secret}`])).includes(secret), false);
 });
 
+test("redactText: an empty name never exposes the credential on the next line", () => {
+	const secret = "OnlyTheProbe";
+	for (const name of ["Authorization", "Cookie", "password", "client_secret", '"password"', "'cookie'"]) {
+		for (const separator of [":", " =", `${" ".repeat(9)}:`, ": "]) {
+			for (const eol of ["\n", "\r\n", "\n    "]) {
+				for (const key of ["password", "db_password", "x-api-key", "Authorization", "Set-Cookie"]) {
+					for (const quote of ["", "'", '"']) {
+						for (const value of [secret, `'${secret}'`, `"${secret}"`]) {
+							const text = `${name}${separator}${eol}${quote}${key}${quote}: ${value}`;
+							for (const [input, read] of [[text, String], [JSON.stringify({ message: text }), JSON.parse], [JSON.stringify([JSON.stringify({ text })]), JSON.parse]] as const) {
+								const out = redactText(input);
+								assert.equal(out.includes(secret), false, JSON.stringify(input));
+								read(out);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+});
+
+test("redactText: a quoted value that contains a key-like word is hidden whole", () => {
+	for (const text of ['password="my-token=ab OnlyTheProbe"', "password='my-token=ab OnlyTheProbe'", "password=OnlyTheProbe-token=ab"]) assert.equal(redactText(text).includes("OnlyTheProbe"), false, text);
+});
+
+test("redactText: a Bearer token inside a field is hidden with its scheme", () => {
+	const token = "abc" + run(20);
+	for (const text of [`access_token: Bearer ${token}`, `password=Bearer ${token}`, `password:\nBearer ${token}`]) assert.equal(redactText(text).includes(token), false, text);
+});
+
 test("redactText: hostile 200 KB inputs stay linear", () => {
 	for (const name of ["password", "cookie", "password\"", "password=password", 'password\\"']) {
 		for (const text of [name + " ".repeat(200_000), `${name}${" ".repeat(1_000)}`.repeat(200)]) {

@@ -107,6 +107,19 @@ test("daily log: redacts secrets embedded in string VALUES, not just keys", asyn
 	assert.equal(errLine.includes("ya29"), false);
 });
 
+test("daily log: a credential after an empty header never reaches disk", async () => {
+	const dir = tmpDir();
+	const log = createDailyLogger({ dir, debug: true, now: () => new Date(2026, 1, 5) });
+	for (const eol of ["\n", "\r\n"]) {
+		const text = `Authorization${" ".repeat(9)}:${eol}'password': SENTINELONLY`;
+		log.log("stderr", { text });
+		log.log("stderr", { text: JSON.stringify({ text }) });
+	}
+	await log.flush();
+	assert.equal(readLines(dir, "2026-02-05.ndjson").length, 4);
+	assert.doesNotMatch(fs.readFileSync(path.join(dir, "2026-02-05.ndjson"), "utf8"), /SENTINELONLY/);
+});
+
 test("daily log: a credential inside quoted text that is not JSON never reaches disk", async () => {
 	const dir = tmpDir();
 	const log = createDailyLogger({ dir, debug: true, now: () => new Date(2026, 1, 5) });

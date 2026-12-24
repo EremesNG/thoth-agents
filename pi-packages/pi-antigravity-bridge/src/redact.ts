@@ -8,6 +8,13 @@
 const FIELD = String.raw`(?:access|refresh|id)[-_]?token|client[-_]?secret|api[-_]?key|passw(?:or)?d|passphrase`;
 const HEADER = String.raw`authorization|set-cookie|cookie`;
 
+// A quoted word that is itself a credential key, with any prefix ("db_password":), is
+// the next field and never the value of an empty one before it.
+const NEXT_KEY = String.raw`(?![^"'\\\r\n]{0,64}(?:${FIELD}|${HEADER})\\?["']\s*[:=])`;
+// Same for a bare word. A prefix counts only on a later line: in `password=my-token=x`
+// the whole word is the value.
+const NEXT_BARE_KEY = String.raw`(?!(?:(?<=[\r\n]\s{0,8}'?)[^"'\s,;&}\\:=]{0,64})?(?:${FIELD}|${HEADER})["']?\s*[:=])`;
+
 const SECRET_PATTERNS: Array<[RegExp, string]> = [
 	// API-key prefixes: Google (AIza), OpenAI-style (sk-), npm, GitHub. The
 	// left word-boundary stops mid-word matches ("desk-123456789012").
@@ -25,13 +32,13 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
 	// Quoted fields, plain and inside an escaped JSON string: the whole value
 	// goes, the key and quotes stay. Quoted keys first: in `password= "token":"x"`
 	// the first quoted word is a key, not the value.
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']\s*[:=]\s{0,8}")(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s*[:=]\s{0,8}")(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})\\"\s*[:=]\s{0,8}\\")(?:[^"\\]|\\\\(?:\\\\|\\"|[^\\]))+`, "gisu"), "$1<redacted>"],
+	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']\s*[:=]\s{0,8}")${NEXT_KEY}(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
+	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s*[:=]\s{0,8}")${NEXT_KEY}(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
+	[new RegExp(String.raw`((?:${FIELD}|${HEADER})\\"\s*[:=]\s{0,8}\\")${NEXT_KEY}(?:[^"\\]|\\\\(?:\\\\|\\"|[^\\]))+`, "gisu"), "$1<redacted>"],
 	// Single quotes: up to the closing one, or the line end when it was cut off.
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s*[:=]\s{0,8}')(?:[^'\\\r\n]|\\.|'')+`, "giu"), "$1<redacted>"],
-	// Bare values, never another key. An empty header has none on the next line.
-	[new RegExp(String.raw`((?:(?:${FIELD})["']?\s*[:=]\s{0,8}|(?:${HEADER})["']?[^\S\r\n]*[:=][^\S\r\n]{0,8})'?)(?!(?:${FIELD}|${HEADER})["']?\s*[:=])[^"'\s,;&}\\]+`, "giu"), "$1<redacted>"],
+	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s*[:=]\s{0,8}')${NEXT_KEY}(?:[^'\\\r\n]|\\.|'')+`, "giu"), "$1<redacted>"],
+	// Bare values, with their scheme. An empty header has none on the next line.
+	[new RegExp(String.raw`((?:(?:${FIELD})["']?\s*[:=]\s{0,8}|(?:${HEADER})["']?[^\S\r\n]*[:=][^\S\r\n]{0,8})'?)${NEXT_BARE_KEY}(?:(?:Bearer|Basic)[^\S\r\n]{1,8})?[^"'\s,;&}\\]+`, "giu"), "$1<redacted>"],
 	// Bearer values elsewhere. Short or digit-free words are prose.
 	[/\b(Bearer\s{1,8})(?=[A-Za-z0-9._~+/-]{0,512}\d|[A-Za-z0-9._~+/-]{24})[A-Za-z0-9._~+/-]{12,}=*/giu, "$1<redacted>"],
 ];
@@ -71,8 +78,8 @@ function credentialAt(text: string, punctuation: number): number | "none" | unde
 	if (text[index] !== '"') return /^(?:[{[\d-]|true\b|false\b|null\b)/.test(text.slice(index, index + 6)) ? "none" : undefined;
 	const string = jsonStringAt(text, index);
 	if (!string) return undefined;
-	// After a comma, a key starts a field of its own.
-	return text[punctuation] === "," && text[string.next] === ":" ? "none" : index;
+	// A key after a comma, or a credential key after an empty one, starts its own field.
+	return text[string.next] === ":" && (text[punctuation] === "," || KEY_NAME.test(string.value)) ? "none" : index;
 }
 
 // The rules match a key right before its value, so only a key's own name shows.

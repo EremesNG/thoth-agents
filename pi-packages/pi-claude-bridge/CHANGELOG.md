@@ -5,6 +5,10 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+### Fixed
+
+- Serve Claude Opus 5.6 and Sonnet 5.6 with their measured 1M context window instead of the 200K default.
+
 ## [0.7.0] - 2026-12-11
 
 ### Added

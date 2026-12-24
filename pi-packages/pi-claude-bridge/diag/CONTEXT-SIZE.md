@@ -30,6 +30,18 @@ The Opus 5.5 rows come from a later run, same options and auth:
   `overageStatus: "rejected"`, `overageDisabledReason: "org_level_disabled"`
 - Date: 2026-09-23
 
+The Opus 5.6 rows come from a one-off run of the same query (no saved JSON):
+
+- Claude Agent SDK 0.3.321 (bundled Claude Code 2.1.321)
+- Plan: Max, no credits available — the rate-limit event reports
+  `overageStatus: "rejected"`, `overageDisabledReason: "out_of_credits"`
+- Date: 2026-12-23
+
+Upstream measured both 5.6 models on 2026-12-22 (elidickinson/pi-claude-bridge
+#334), with the same SDK, on Max and Pro without Extra Usage. Under the bridge's
+child environment, bare ids reported 200K and `[1m]` ids 1M. We have not run
+Sonnet 5.6 ourselves, so the table omits it.
+
 The Pro-credits-on and Pro-credits-off columns come from later runs, same
 options and auth:
 
@@ -53,6 +65,8 @@ the footnote below the table).
 |---------------------------|------------------|-----------------|------------------|-----------------|
 | `claude-sonnet-5-5`       | 1M               | 1M              | —                | —               |
 | `claude-sonnet-5-5[1m]`  | 1M               | 1M              | —                | —               |
+| `claude-opus-5-6`         | —                | —               | 1M               | —               |
+| `claude-opus-5-6[1m]`    | —                | —               | 1M               | —               |
 | `claude-opus-5-5`         | 1M               | 1M              | 1M               | —               |
 | `claude-opus-5-5[1m]`    | 1M               | 1M              | 1M               | —               |
 | `claude-opus-5`           | 1M               | 1M              | 200K             | —               |

@@ -20,23 +20,25 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
 	[/\beyJ[A-Za-z0-9_-]{8,256}\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+){0,2}/gu, "<redacted>"],
 	// URL userinfo, except the conventional git@ user.
 	[/\b([a-z][a-z0-9+.-]{0,15}:\/\/)(?!git@)[^/?#\s"'<>]+@/giu, "$1<redacted>@"],
+	// Aligned output pads names before the separator, so that run has no limit: it
+	// follows the name, so no other start rescans it.
 	// Quoted fields, plain and inside an escaped JSON string: the whole value
 	// goes, the key and quotes stay. Quoted keys first: in `password= "token":"x"`
 	// the first quoted word is a key, not the value.
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']\s{0,8}[:=]\s{0,8}")(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s{0,8}[:=]\s{0,8}")(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})\\"\s{0,8}[:=]\s{0,8}\\")(?:[^"\\]|\\\\(?:\\\\|\\"|[^\\]))+`, "gisu"), "$1<redacted>"],
+	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']\s*[:=]\s{0,8}")(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
+	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s*[:=]\s{0,8}")(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
+	[new RegExp(String.raw`((?:${FIELD}|${HEADER})\\"\s*[:=]\s{0,8}\\")(?:[^"\\]|\\\\(?:\\\\|\\"|[^\\]))+`, "gisu"), "$1<redacted>"],
 	// Single quotes: up to the closing one, or the line end when it was cut off.
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s{0,8}[:=]\s{0,8}')(?:[^'\\\r\n]|\\.|'')+`, "giu"), "$1<redacted>"],
+	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s*[:=]\s{0,8}')(?:[^'\\\r\n]|\\.|'')+`, "giu"), "$1<redacted>"],
 	// Bare values, never another key. An empty header has none on the next line.
-	[new RegExp(String.raw`((?:(?:${FIELD})["']?\s{0,8}[:=]\s{0,8}|(?:${HEADER})["']?[^\S\r\n]{0,8}[:=][^\S\r\n]{0,8})'?)(?!(?:${FIELD}|${HEADER})["']?\s{0,8}[:=])[^"'\s,;&}\\]+`, "giu"), "$1<redacted>"],
+	[new RegExp(String.raw`((?:(?:${FIELD})["']?\s*[:=]\s{0,8}|(?:${HEADER})["']?[^\S\r\n]*[:=][^\S\r\n]{0,8})'?)(?!(?:${FIELD}|${HEADER})["']?\s*[:=])[^"'\s,;&}\\]+`, "giu"), "$1<redacted>"],
 	// Bearer values elsewhere. Short or digit-free words are prose.
 	[/\b(Bearer\s{1,8})(?=[A-Za-z0-9._~+/-]{0,512}\d|[A-Za-z0-9._~+/-]{24})[A-Za-z0-9._~+/-]{12,}=*/giu, "$1<redacted>"],
 ];
 
 // Header lines: every scheme, parameter and cookie pair up to the line end.
 // "cookie = word" with spaces is prose or code and falls to the field rules.
-const QUOTE_OR_HEADER = new RegExp(String.raw`"|((?:${HEADER})(?:[^\S\r\n]{0,8}:[^\S\r\n]*|=)(?=\S))[^\r\n]+`, "giu");
+const QUOTE_OR_HEADER = new RegExp(String.raw`"|((?:${HEADER})(?:[^\S\r\n]*:[^\S\r\n]*|=)(?=\S))[^\r\n]+`, "giu");
 
 /** The JSON string opening at `open`. Its neighbours must be JSON punctuation: a
  *  quote in prose or in a Digest header starts no string. */
@@ -75,7 +77,7 @@ function credentialAt(text: string, punctuation: number): number | "none" | unde
 
 // The rules match a key right before its value, so only a key's own name shows.
 const KEY_NAME = new RegExp(String.raw`(?:${FIELD}|${HEADER})$`, "iu");
-const OPEN_HEADER = new RegExp(String.raw`(?:${HEADER})[ \t]*[:=]\s*$`, "iu");
+const OPEN_HEADER = new RegExp(String.raw`(?:${HEADER})[^\S\r\n]*[:=]\s*$`, "iu");
 
 /** Hide header lines and set JSON strings aside. A JSON string is its own text, at
  *  any nesting: neither a header nor a cut-off value inside one may reach past it.

@@ -206,7 +206,30 @@ test("redactText: any space may separate a header from its value, but not a line
 	}
 });
 
+test("redactText: padding that aligns the separator does not hide a credential", () => {
+	// PowerShell Format-List pads every name to the longest one.
+	const secret = "abc" + run(12);
+	for (const name of ["Authorization", "Cookie", "password", "client_secret"]) {
+		for (const pad of [" ".repeat(9), " ".repeat(60), "\t".repeat(12), "\u00a0".repeat(12)]) {
+			for (const value of [secret, `"${secret}"`, `'${secret}'`]) {
+				const line = `${name}${pad}: ${value}`;
+				assert.equal(redactText(`${line}\nHost : a`).includes(secret), false, JSON.stringify(line));
+				assert.ok(redactText(`${line}\nHost : a`).endsWith("\nHost : a"));
+				assert.equal(JSON.parse(redactText(JSON.stringify({ message: line }))).message.includes(secret), false);
+			}
+		}
+	}
+	for (const name of ["Authorization\u00a0:", "Cookie\u202f: "]) assert.equal(redactText(JSON.stringify([name, `Basic ${secret}`])).includes(secret), false);
+});
+
 test("redactText: hostile 200 KB inputs stay linear", () => {
+	for (const name of ["password", "cookie", "password\"", "password=password", 'password\\"']) {
+		for (const text of [name + " ".repeat(200_000), `${name}${" ".repeat(1_000)}`.repeat(200)]) {
+			const started = performance.now();
+			redactText(text);
+			assert.ok(performance.now() - started < 1_000, JSON.stringify(name));
+		}
+	}
 	for (const unit of ["-ey" + "J", "ey" + "Jaaaaaaaa.", "a.", "a:", "a://", "https://a@", "Bearer ", "cookie ", "password", 'password\\"', "4/0", "\\", "password='", "'", '"', ',"', ':"\\"', '["a: ', '{"a":"b"},', 'password=\'\\', 'cookie:"', ' ', '"cookie:",', '"cookie:","', 'cookie:   ']) {
 		const hostile = unit.repeat(Math.ceil(200_000 / unit.length));
 		const started = performance.now();

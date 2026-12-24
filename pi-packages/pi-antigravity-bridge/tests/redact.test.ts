@@ -273,9 +273,33 @@ test("redactText: a value that looks like the next key is hidden, and so is what
 	assert.equal(redactText('{"password":"x","user":"bob"} done: ok'), `{"password":"${mask}","user":"bob"} done: ok`);
 });
 
+test("redactText: a doubled single quote stays inside the value after any backslashes", () => {
+	const secret = "OnlyTheProbe";
+	for (const slashes of [0, 1, 2, 3, 4, 6]) {
+		for (const name of ["password", "'api_key'", "Authorization"]) {
+			const field = `${name}= 'C:${"\\".repeat(slashes)}''${secret}' next`;
+			for (const input of [field, JSON.stringify({ message: field }), JSON.stringify([JSON.stringify({ field })])]) assert.equal(redactText(input).includes(secret), false, input);
+		}
+	}
+	assert.equal(redactText("password='a'' b' next"), `password='${mask}' next`);
+	assert.equal(redactText("log \\'password\\': \\'a\\'\\' b\\' next"), `log \\'password\\': \\'${mask}\\' next`);
+});
+
+test("redactText: a Bearer word before a credential name does not hide the name alone", () => {
+	const secret = "OnlyTheProbe";
+	for (const gap of ["\n", "\r\n", " ", "\t"]) {
+		for (const name of ["DB2_PASSWORD", "SERVICE2_API_KEY", `${run(24)}_password`]) {
+			for (const value of [`=${secret}`, `: ${secret}`, `="${secret} x"`, `='${secret} x'`]) {
+				const text = `scheme: Bearer${gap}${name}${value}`;
+				for (const input of [text, JSON.stringify({ text }), JSON.stringify([JSON.stringify({ text })])]) assert.equal(redactText(input).includes(secret), false, input);
+			}
+		}
+	}
+});
+
 test("redactText: a Bearer token inside a field is hidden with its scheme", () => {
 	const token = "abc" + run(20);
-	for (const text of [`access_token: Bearer ${token}`, `password=Bearer ${token}`, `password:\nBearer ${token}`]) assert.equal(redactText(text).includes(token), false, text);
+	for (const text of [`access_token: Bearer ${token}`, `password=Bearer ${token}`, `password:\nBearer ${token}`, `password=Bearer\n${token}`, `api_key: "x"\npassword: Bearer\r\n  ${token}`, `password=\\Bearer ${token}`]) assert.equal(redactText(text).includes(token), false, text);
 });
 
 test("redactText: hostile 200 KB inputs stay linear", () => {

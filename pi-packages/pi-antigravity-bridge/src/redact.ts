@@ -20,14 +20,17 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
 	[/\beyJ[A-Za-z0-9_-]{8,256}\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+){0,2}/gu, "<redacted>"],
 	// URL userinfo, except the conventional git@ user.
 	[/\b([a-z][a-z0-9+.-]{0,15}:\/\/)(?!git@)[^/?#\s"'<>]+@/giu, "$1<redacted>@"],
-	// Bearer values elsewhere. Short or digit-free words are prose.
-	[/\b(Bearer\s{1,8})(?=[A-Za-z0-9._~+/-]{0,512}\d|[A-Za-z0-9._~+/-]{24})[A-Za-z0-9._~+/-]{12,}=*/giu, "$1<redacted>"],
 ];
+
+// Bearer values elsewhere. Short or digit-free words are prose. This runs last: the
+// word after Bearer can be a credential name, which must still give its value away.
+const BEARER_VALUE = /\b(Bearer\s{1,8})(?=[A-Za-z0-9._~+/-]{0,512}\d|[A-Za-z0-9._~+/-]{24})[A-Za-z0-9._~+/-]{12,}=*/giu;
 
 const FIELD_NAME = new RegExp(String.raw`(?:(${FIELD})|${HEADER})\\*["']?\s*[:=]`, "giu");
 const OPEN_QUOTE = /(\\*)(["'])/uy;
 const BARE_VALUE = /(?:[^"'\s,;&}\\]|\\+(?![\\"']))+/uy;
-const SCHEME = /(?:^|[:=])(?:Bearer|Basic)$/iu;
+const SCHEME = /(?:^|\W)(Bearer|Basic)$/iu;
+const BEARER_HERE = new RegExp(BEARER_VALUE, "iuy");
 // "key:" holds its own separator; "abc==" is padding.
 const OPEN_KEY = /(?:^|[^:=])[:=]\s*$/u;
 
@@ -38,7 +41,7 @@ function matchAt(pattern: RegExp, text: string, index: number): RegExpExecArray 
 
 /** The end of the quoted value opening at `open` behind `depth` backslashes. In text
  *  escaped that many times, a quote with a longer run belongs to the value. A single
- *  quote also ends with its line, and doubled it is content. */
+ *  quote also ends with its line; doubled, or right before a word, it is content. */
 function quotedValue(text: string, open: number, depth: number): { end: number; after: number } {
 	const quote = text[open]!;
 	let run = 0;
@@ -47,8 +50,10 @@ function quotedValue(text: string, open: number, depth: number): { end: number; 
 		if (char === "\\") { run++; continue; }
 		if (quote === "'" && (char === "\n" || char === "\r")) return { end: i, after: i };
 		if (char === quote && run % (2 * (depth + 1)) <= depth) {
-			if (quote !== "'" || run || text[i + 1] !== "'") return { end: i - Math.min(run, depth), after: i + 1 };
-			i++;
+			const mark = text.slice(i - Math.min(run, depth), i + 1);
+			const doubled = quote === "'" && text.startsWith(mark, i + 1);
+			if (!doubled && (quote !== "'" || !/\w/.test(text[i + 1] ?? ""))) return { end: i + 1 - mark.length, after: i + 1 };
+			if (doubled) i += mark.length;
 		}
 		run = 0;
 	}
@@ -70,20 +75,22 @@ function redactFields(text: string): string {
 			let begin = skipSpace(text, at);
 			let end: number;
 			let after: number;
-			let more: RegExp;
 			const open = matchAt(OPEN_QUOTE, text, begin);
 			if (open) {
 				begin += open[0].length;
 				({ end, after } = quotedValue(text, begin - 1, open[1]!.length));
-				more = OPEN_KEY.test(text.slice(begin, end)) ? /\s*[:=]?/uy : /\s*[:=]/uy;
 			} else {
 				const word = matchAt(BARE_VALUE, text, begin)?.[0];
 				if (!word || (sameLine && !SCHEME.test(word) && /[\r\n]/.test(text.slice(at, begin)))) break;
 				end = after = begin + word.length;
-				// A scheme precedes its token.
-				sameLine = SCHEME.test(word);
-				more = OPEN_KEY.test(word) ? /\s*[:=]?/uy : sameLine ? /[^\S\r\n]*[:=]?/uy : /\\*["']?\s*[:=]/uy;
 			}
+			// A scheme precedes its token, which wraps to the next line only if it looks like one.
+			const value = text.slice(begin, end);
+			const scheme = SCHEME.exec(value)?.[1];
+			const wraps = scheme !== undefined && matchAt(BEARER_HERE, text, end - scheme.length) !== null;
+			let more = open ? /\s*[:=]/uy : /\\*["']?\s*[:=]/uy;
+			if (wraps || OPEN_KEY.test(value)) more = /\s*[:=]?/uy;
+			else if (scheme && !open) more = /\\*["']?\s*[:=]|[^\S\r\n]*/uy;
 			if (end > begin) {
 				out += `${text.slice(from, begin)}<redacted>`;
 				from = end;
@@ -91,6 +98,7 @@ function redactFields(text: string): string {
 			const next = matchAt(more, text, after);
 			names.lastIndex = next ? more.lastIndex : after;
 			if (!next) break;
+			sameLine = scheme !== undefined && !wraps && !/[:=]/.test(next[0]);
 		}
 	}
 	return out + text.slice(from);
@@ -189,6 +197,6 @@ export function redactText(text: string): string {
 	const strings: string[] = [];
 	let out = redactHeaders(text, strings);
 	for (const [pattern, replacement] of SECRET_PATTERNS) out = out.replace(pattern, replacement);
-	out = redactFields(out);
+	out = redactFields(out).replace(BEARER_VALUE, "$1<redacted>");
 	return strings.length ? out.replace(/\0(\d+)\0/gu, (_, index) => strings[Number(index)]!) : out;
 }

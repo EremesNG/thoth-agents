@@ -92,7 +92,7 @@ test.each(["success", "nonzero", "empty", "spawn error"])(
 		const result = await execution;
 		for (const exposed of [...updates, result]) {
 			expect(exposed.details).toMatchObject({
-				stderr: "diagnostic <redacted>\nAuthorization: Bearer <redacted>\n",
+				stderr: "diagnostic <redacted>\nAuthorization: <redacted>\n",
 			});
 		}
 		if (outcome === "success" || outcome === "nonzero") {

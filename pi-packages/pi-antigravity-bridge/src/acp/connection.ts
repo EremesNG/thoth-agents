@@ -9,6 +9,8 @@
 //   - mcpServers entries: {name, type:"http", url, headers:[]} — headers is a
 //     LIST; a dead URL is accepted at session time (lazy connect)
 
+import { createHash } from "node:crypto";
+import { authErrorMessage } from "../auth-state.js";
 import { onOwnedProcessSettled, spawnOwnedProcess, type OwnedProcess } from "../owned-process.js";
 import { removeStagedAgyHome, stageAcpCarrier } from "./home.js";
 import { frameCarriesUsage } from "./events.js";
@@ -35,8 +37,8 @@ export interface AcpSessionInfo {
 	sessionId: string;
 }
 
-/** Auth failed (-32000 family). Message carries the remediation the server
- *  provided plus terminal CLI sign-in guidance. */
+/** Auth failed (-32000 family). Carries the fixed sign-in guidance; the server
+ *  text goes to the log only. */
 export class AcpAuthError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -104,7 +106,15 @@ export interface AcpPermissionOption {
 export interface AcpPermissionRequest {
 	sessionId?: string;
 	options: AcpPermissionOption[];
-	toolCall?: { toolCallId?: string; kind?: string; title?: string };
+	toolCall?: { toolCallId?: string; kind?: string; title?: string; rawInput?: unknown; locations?: unknown };
+}
+
+/** Identity of an *_always answer. The title alone is not enough: other input
+ *  under the same title is another action. Untitled calls have no identity. */
+export function permissionMemoryKey(toolCall: AcpPermissionRequest["toolCall"]): string | undefined {
+	if (!toolCall?.title) return undefined;
+	const { kind, title, rawInput, locations } = toolCall;
+	return createHash("sha256").update(JSON.stringify([kind, title, rawInput, locations])).digest("hex");
 }
 
 export type AcpPermissionHandler = (req: AcpPermissionRequest) => Promise<string | null | undefined>;
@@ -129,7 +139,7 @@ export class AcpConnection {
 	 *  deny. #finish drains the set so a dying connection never leaves the
 	 *  server's request hanging. */
 	#permissionPending = new Set<() => void>();
-	/** allow_always / reject_always answers, keyed by toolCall kind|title for
+	/** allow_always / reject_always answers, keyed by permissionMemoryKey for
 	 *  the life of this connection: identical requests skip the dialog. */
 	#permissionMemory = new Map<string, string>();
 	#stagedHome?: string;
@@ -379,7 +389,7 @@ export class AcpConnection {
 	 *  parks the request — the reply waits for the human — while every other
 	 *  path fail-closes synchronously: no handler, esc, throw, timeout,
 	 *  connection death. A chosen *_always option is remembered per connection
-	 *  for identical later requests (same toolCall kind+title). */
+	 *  for identical later requests (same kind, title, input and locations). */
 	#answerPermission(params: AcpPermissionRequest): Promise<unknown> {
 		const options = Array.isArray(params?.options) ? params.options : [];
 		const allow = options.find((o) => typeof o.kind === "string" && o.kind.startsWith("allow"));
@@ -406,9 +416,7 @@ export class AcpConnection {
 					: { outcome: { outcome: "cancelled" } },
 			);
 		}
-		// Always-memory needs a stable identity: the title. Without one, every
-		// untitled call would collapse onto one key and inherit its answer.
-		const memKey = params?.toolCall?.title ? `${params.toolCall.kind ?? ""}|${params.toolCall.title}` : undefined;
+		const memKey = permissionMemoryKey(params?.toolCall);
 		const remembered = memKey !== undefined ? this.#permissionMemory.get(memKey) : undefined;
 		if (remembered !== undefined && options.some((o) => o.optionId === remembered)) {
 			this.#log("permission", { optionId: remembered, policy: "memory" });
@@ -480,8 +488,7 @@ export class AcpConnection {
 		this.#log("notification", { method });
 	}
 
-	/** Wrap a request: -32000 family becomes AcpAuthError with the remediation
-	 *  the server provided. */
+	/** Wrap a request: -32000 family becomes AcpAuthError. */
 	private async guarded(method: string, params: unknown, timeoutMs: number): Promise<unknown> {
 		try {
 			return await this.request(method, params, timeoutMs);
@@ -498,6 +505,7 @@ export class AcpConnection {
 			// Invalidate at the raw response boundary only: guarded/cancel may
 			// translate again, but must not fire the owner's callback twice.
 			if (err instanceof JsonRpcResponseError && err.code === -32000) {
+				this.#log("auth-error", { method, message: redactText(err.message) });
 				emitLifecycle(() => this.#onAuthInvalidated?.());
 			}
 			throw translateError(method, err);
@@ -599,9 +607,7 @@ export function translateError(method: string, err: unknown): Error {
 	if (err instanceof AcpAuthError) return err;
 	if (err instanceof JsonRpcResponseError) {
 		if (err.code === -32000) {
-			const detail = typeof err.data === "object" && err.data !== null ? (err.data as { message?: unknown }).message : undefined;
-			const detailText = typeof detail === "string" ? `: ${detail}` : `: ${err.message}`;
-			return new AcpAuthError(`ACP authentication required for ${method}${detailText}. Run agy in your terminal and complete Google sign-in, then restart pi.`);
+			return new AcpAuthError(authErrorMessage());
 		}
 		// Typed protocol errors survive: callers probe .code (-32601 cancel-
 		// unsupported, -32602 param shape). The method prefix is lost — describe()

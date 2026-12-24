@@ -5,6 +5,12 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+### Fixed
+
+- Reuse an "always allow" or "always reject" answer only for a request with the same input and locations, not for any request with the same title.
+- Redact Google authorization codes and client secrets, JWTs, URL credentials, bare Bearer values, passwords, and complete credential headers and quoted values.
+- Report the third-party quota notice as a retryable error, and a missing or expired login as an error with sign-in instructions, instead of a normal reply. The login text from agy is not repeated.
+
 ## [0.12.0] - 2026-12-12
 
 ### Changed

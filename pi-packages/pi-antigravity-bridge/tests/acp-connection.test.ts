@@ -8,11 +8,24 @@ import os from "node:os";
 import path from "node:path";
 import { beforeAll, test } from "vitest";
 import { warmJobLauncher } from "./helpers/warm-job-launcher.js";
-import { AcpAuthError, AcpConnection } from "../src/acp/connection.js";
+import { AcpAuthError, AcpConnection, permissionMemoryKey } from "../src/acp/connection.js";
 import { withoutUnhandledRejections } from "./helpers/unhandled-rejections.js";
 
 // Each isolated file owns a fresh Windows job helper.
 beforeAll(warmJobLauncher, 60_000);
+
+test("permission memory key covers kind, title, input and locations", () => {
+	const call = { toolCallId: "t1", kind: "edit", title: "Run?", rawInput: { path: "/a" }, locations: [{ path: "/a" }] };
+	const key = permissionMemoryKey(call);
+	assert.ok(key);
+	assert.equal(permissionMemoryKey({ ...call, toolCallId: "t2" }), key);
+	for (const change of [{ kind: "execute" }, { title: "Run!" }, { rawInput: { path: "/b" } }, { rawInput: undefined }, { locations: [{ path: "/b" }] }, { locations: undefined }]) {
+		assert.notEqual(permissionMemoryKey({ ...call, ...change }), key, JSON.stringify(change));
+	}
+	assert.notEqual(permissionMemoryKey({ kind: "a|b", title: "c" }), permissionMemoryKey({ kind: "a", title: "b|c" }));
+	assert.equal(permissionMemoryKey(undefined), undefined);
+	assert.equal(permissionMemoryKey({ kind: "edit" }), undefined);
+});
 
 test("acp connection: rejecting update and exit sinks cannot escape the stdout reader", async () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-acp-sink-"));

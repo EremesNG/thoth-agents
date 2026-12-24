@@ -37,7 +37,7 @@ import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import { beginNativeTool } from "@thoth-agents/pi-core";
 import type { Api } from "@earendil-works/pi-ai";
-import type { DriverActivity, DriverTurnRequest, TurnDriver, TurnHandle } from "./driver-types.js";
+import type { DriverActivity, DriverTurnRequest, TurnDriver, TurnHandle, TurnOutcome } from "./driver-types.js";
 import { SubagentRoster } from "./subagent-roster.js";
 import { addBilling, toPiUsage, type AgyUsage, type UsageOccupancy } from "./stream-events.js";
 import { mapAgyToolToNative } from "./native-tools.js";
@@ -45,6 +45,7 @@ import { toAgyEffort, type AgyModelEntry } from "./models.js";
 import { SessionStore, type BindingOrigin, type CompactionCheckpoint } from "./sessions.js";
 import { DEFAULT_WAIT_TIMEOUT_MS, waitWithDeadline } from "./waits.js";
 import { loadConfig, type AgyConfig } from "./config.js";
+import { authErrorMessage, classifyAuthOutcome, isAuthErrorMessage } from "./auth-state.js";
 import { classifyQuotaOutcome, quotaErrorMessage } from "./quota-notice.js";
 import { GATE_MARKER, mapNativeToShadow, stripMarkerFields } from "./approval-gate.js";
 import type { ApprovalDecision, ApprovalPayload, ApprovalParkApi } from "./mcp-server.js";
@@ -1824,6 +1825,19 @@ const nativeTurns = new WeakMap<TurnHandle["outcome"], NativeTurnActivity>();
  *  bridge call). Keyed on the handle's outcome so it spans every drain of the
  *  same underlying turn, including parked re-entries and replay boundaries. */
 const nonTextActivity = new WeakSet<TurnHandle["outcome"]>();
+
+/** Account notice that agy delivered as a normal reply, as a turn error. */
+function classifyNotice(outcome: TurnOutcome, sawNonTextActivity: boolean): { message: string; log: Record<string, unknown> } | undefined {
+	const quota = classifyQuotaOutcome(outcome, sawNonTextActivity);
+	if (quota) return { message: quotaErrorMessage(quota), log: { reason: "quota-exhausted", resetsIn: quota.resetsIn ?? null } };
+	if (classifyAuthOutcome(outcome, sawNonTextActivity)) return { message: authErrorMessage(), log: { reason: "auth-required" } };
+	return undefined;
+}
+
+/** Error text for the user: login failures become the fixed sign-in guidance. */
+function failureText(error: string, prefix = ""): string {
+	return isAuthErrorMessage(error) ? authErrorMessage() : prefix + error;
+}
 const pendingTurnMeta = new WeakMap<TurnHandle["outcome"], {
 	stagedAgentName?: string;
 	clearStagedAgent?: boolean;
@@ -2140,14 +2154,14 @@ async function runTurnDriver(
 					const outcome = await handle.outcome;
 					if (outcome.aborted || outcome.status === "ERROR" || (deps.engine === "stream-json" && outcome.modelOutputSeen === false)) {
 						finalize(stream, blocks, outcome.aborted ? "aborted" : "error",
-							outcome.aborted ? "Operation aborted" : outcome.error ?? "agy late delivery produced no model output");
+							outcome.aborted ? "Operation aborted" : failureText(outcome.error ?? "agy late delivery produced no model output"));
 						return { stopped: true, delivered, unknown };
 					}
-					// Quota notice only: retryable error before any fallback output.
-					const lateQuota = classifyQuotaOutcome(outcome, nonTextActivity.has(handle.outcome));
-					if (lateQuota) {
-						deps.log?.("turn-error", { reason: "quota-exhausted", resetsIn: lateQuota.resetsIn ?? null, site: "late-redelivery" }, "error");
-						finalize(stream, blocks, "error", quotaErrorMessage(lateQuota));
+					// Notice only: error before any fallback output.
+					const lateNotice = classifyNotice(outcome, nonTextActivity.has(handle.outcome));
+					if (lateNotice) {
+						deps.log?.("turn-error", { ...lateNotice.log, site: "late-redelivery" }, "error");
+						finalize(stream, blocks, "error", lateNotice.message);
 						return { stopped: true, delivered, unknown };
 					}
 					const textAfter = blocks.partial.content.filter(b => b.type === "text").map(b => b.text).join("");
@@ -2312,7 +2326,7 @@ async function runTurnDriver(
 				} catch (err) {
 					const msg = err instanceof Error ? err.message : String(err);
 					deps.log?.("turn-error", { reason: "driver-start-failed", error: msg }, "error");
-					finalize(stream, blocks, "error", `agy failed to start: ${msg}`);
+					finalize(stream, blocks, "error", failureText(msg, "agy failed to start: "));
 					return;
 				}
 			}
@@ -2420,7 +2434,7 @@ async function runTurnDriver(
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : String(err);
 				deps.log?.("turn-error", { reason: "driver-start-failed", error: msg }, "error");
-				finalize(stream, blocks, "error", `agy failed to start: ${msg}`);
+				finalize(stream, blocks, "error", failureText(msg, "agy failed to start: "));
 				return;
 			}
 		}
@@ -2516,15 +2530,15 @@ async function runTurnDriver(
 			);
 			return;
 		}
-		// An OK handle whose only output is an account-quota notice settles as a
-		// retryable provider error. Classified BEFORE any binding/watermark
+		// An OK handle whose only output is an account notice settles as a provider
+		// error (quota: retryable; login: not). Classified BEFORE any binding/watermark
 		// mutation (the conversation is healthy: an existing binding is never
 		// deleted or replaced, even when the outcome carries a changed id) and
 		// before fallback output.
-		const quota = classifyQuotaOutcome(outcome, nonTextActivity.has(handle.outcome));
-		if (quota) {
-			deps.log?.("turn-error", { reason: "quota-exhausted", resetsIn: quota.resetsIn ?? null, site: "main" }, "error");
-			finalize(stream, blocks, "error", quotaErrorMessage(quota));
+		const notice = classifyNotice(outcome, nonTextActivity.has(handle.outcome));
+		if (notice) {
+			deps.log?.("turn-error", { ...notice.log, site: "main" }, "error");
+			finalize(stream, blocks, "error", notice.message);
 			return;
 		}
 		if (handoff) {
@@ -2571,7 +2585,7 @@ async function runTurnDriver(
 			return;
 		}
 		if (outcome.status === "ERROR") {
-			finalize(stream, blocks, "error", outcome.error ?? "agy turn failed");
+			finalize(stream, blocks, "error", failureText(outcome.error ?? "agy turn failed"));
 			return;
 		}
 		if (blocks.textIdx === null && outcome.response) {
@@ -2591,7 +2605,7 @@ async function runTurnDriver(
 				await waitWithDeadline(deps.driver.close("recycle", "provider turn failed"), startupTimeoutMs, "provider cleanup termination");
 			}
 		} catch { /* Cleanup failure must not leave the Pi stream open. */ }
-		finalize(stream, blocks, "error", `agy turn failed: ${message}`);
+		finalize(stream, blocks, "error", failureText(message, "agy turn failed: "));
 	} finally {
 		if (handoff) store.resolveHandoff(handoff.origin, handoff.claim, false);
 		if (!blocks.ended) finalize(stream, blocks, "error", "agy turn ended without an outcome");
@@ -2652,18 +2666,18 @@ async function runHelper(
 			return outcome;
 		};
 		const outcome = await waitWithDeadline(work(), deadline, "helper turn");
-		const quota = classifyQuotaOutcome(outcome, blocks.thinkingIdx !== null);
+		const notice = classifyNotice(outcome, blocks.thinkingIdx !== null);
 		if (outcome.aborted || signal.aborted) finalize(stream, blocks, "aborted", "Operation aborted");
-		else if (quota) finalize(stream, blocks, "error", quotaErrorMessage(quota));
+		else if (notice) finalize(stream, blocks, "error", notice.message);
 		else if (outcome.status !== "OK" || outcome.modelOutputSeen === false) {
-			finalize(stream, blocks, "error", outcome.error ?? "agy helper returned no model output");
+			finalize(stream, blocks, "error", failureText(outcome.error ?? "agy helper returned no model output"));
 		} else {
 			if (blocks.textIdx === null && outcome.response) appendText(stream, blocks, outcome.response);
 			finalize(stream, blocks, "stop");
 		}
 	} catch (error) {
 		if (options.signal?.aborted) finalize(stream, blocks, "aborted", "Operation aborted");
-		else finalize(stream, blocks, "error", `agy helper failed: ${error instanceof Error ? error.message : String(error)}`);
+		else finalize(stream, blocks, "error", failureText(error instanceof Error ? error.message : String(error), "agy helper failed: "));
 	} finally {
 		controller.abort();
 		if (connection) {

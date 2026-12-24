@@ -19,7 +19,7 @@ export interface QuotaNotice {
 
 // Whole attested notice forms only (upstream 9d20772 test corpus plus the
 // observed agy text): an optional "⚠" and one EXPLICITLY ENUMERATED
-// account-quota headline ("Individual quota reached", "Daily quota reached",
+// account-quota headline ("Individual quota reached", "Third-party quota reached", "Daily quota reached",
 // each with optional "for this model"; "Quota exhausted"), then only the
 // known notice sentences in order. No generic "<word> quota ..." prefix:
 // "Storage quota limit reached." or "Disk quota exceeded." are ordinary text. Any other trailing
@@ -27,8 +27,8 @@ export interface QuotaNotice {
 // ("Quota exceeded. That is a common quota error ...") never match.
 const DURATION = String.raw`(?:\d+h)?(?:\d+m)?\d+s`;
 const NOTICE_PATTERN = new RegExp(
-	String.raw`^(?:⚠\s*)?(?:individual\s+quota\s+reached(?:\s+for\s+this\s+model)?|daily\s+quota\s+reached(?:\s+for\s+this\s+model)?|quota\s+exhausted)\s*[.!]?` +
-		String.raw`(?:\s+Please\s+upgrade\s+your\s+subscription\s+to\s+increase\s+your\s+limits\.?)?` +
+	String.raw`^(?:⚠\s*)?(?:(?:individual|third-party)\s+quota\s+reached(?:\s+for\s+this\s+model)?|daily\s+quota\s+reached(?:\s+for\s+this\s+model)?|quota\s+exhausted)\s*[.!]?` +
+		String.raw`(?:\s+Please\s+(?:switch\s+to\s+Gemini\s+models\s+or\s+)?upgrade\s+your\s+subscription\s+to\s+increase\s+your\s+limits\.?)?` +
 		String.raw`(?:\s+Try\s+again\s+tomorrow\.?)?` +
 		String.raw`(?:\s+Resets?\s+in\s+(${DURATION})\.?)?$`,
 	"i",

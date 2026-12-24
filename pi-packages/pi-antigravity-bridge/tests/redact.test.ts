@@ -41,3 +41,65 @@ test("redactText: word-boundary stops mid-word false positives", () => {
 	assert.equal(redactText("desk-1234567890123456 is a desk id"), "desk-1234567890123456 is a desk id");
 	assert.equal(redactText("risk-management-123456789012"), "risk-management-123456789012");
 });
+
+const mask = "<redacted>";
+const run = (n: number) => "aB3".repeat(Math.ceil(n / 3)).slice(0, n);
+const jwt = (payload: number) => ["ey" + "J" + run(20), run(payload), run(43)].join(".");
+
+test("redactText: Google authorization codes and client secrets", () => {
+	for (const code of ["4/0A" + run(20), "4%2F0A" + run(20), "GOC" + "SPX-" + run(20)]) {
+		assert.equal(redactText(`grant ${code} failed`), `grant ${mask} failed`);
+	}
+});
+
+test("redactText: bare JWTs of any payload size", () => {
+	for (const size of [30, 900, 5000]) assert.equal(redactText(`token ${jwt(size)} rejected`), `token ${mask} rejected`);
+});
+
+test("redactText: credentials in URLs", () => {
+	assert.equal(redactText("GET https://user:pa55@host.dev/v1 failed"), `GET https://${mask}@host.dev/v1 failed`);
+	assert.equal(redactText("postgres://app:pa@55@db:5432/x"), `postgres://${mask}@db:5432/x`);
+	for (const plain of ["see https://example.com/@handle", "ssh://git@github.com/a/b", '{"url":"https://example.com","email":"a@b.dev"}']) {
+		assert.equal(redactText(plain), plain);
+	}
+});
+
+test("redactText: Bearer values outside a header", () => {
+	assert.equal(redactText(`upstream said "Bearer ${run(15)}" is stale`), `upstream said "Bearer ${mask}" is stale`);
+	assert.equal(redactText("Bearer abcdefghijklmnopqrstuvwx"), `Bearer ${mask}`);
+	for (const prose of ["the Bearer of bad news", "Bearer authentication failed"]) assert.equal(redactText(prose), prose);
+});
+
+test("redactText: a credential header hides its whole line and nothing more", () => {
+	assert.equal(redactText("Authorization: Basic dXNlcjpwYXNz\r\nHost: a"), `Authorization: ${mask}\r\nHost: a`);
+	assert.equal(redactText("Set-Cookie: a=1; b=2; Path=/\nnext"), `Set-Cookie: ${mask}\nnext`);
+	assert.equal(redactText("cookie=a=1; b=2"), `cookie=${mask}`);
+});
+
+test("redactText: quoted fields hide the whole value and keep the structure", () => {
+	const secret = 'two words, "quoted" \\ end';
+	for (const key of ["password", "passwd", "passphrase", "clientSecret", "accessToken", "refresh_token", "authorization", "cookie"]) {
+		const record = { [key]: secret, next: "kept" };
+		assert.deepEqual(JSON.parse(redactText(JSON.stringify(record))), { [key]: mask, next: "kept" }, key);
+		assert.deepEqual(JSON.parse(JSON.parse(redactText(JSON.stringify(JSON.stringify(record))))), { [key]: mask, next: "kept" }, `escaped ${key}`);
+	}
+	assert.equal(redactText("password=hunter2 next"), `password=${mask} next`);
+});
+
+test("redactText: prose about credentials and PWD paths stay intact", () => {
+	for (const prose of [
+		"PWD=/home/user/project is the workdir",
+		"the password is wrong and the cookie expired",
+		"password reset, authorization failed, cookies cleared",
+		"input tokens: 1284, output tokens: 20",
+	]) assert.equal(redactText(prose), prose);
+});
+
+test("redactText: hostile 200 KB inputs stay linear", () => {
+	for (const unit of ["-ey" + "J", "ey" + "Jaaaaaaaa.", "a.", "a:", "a://", "https://a@", "Bearer ", "cookie ", "password", 'password\\"', "4/0", "\\"]) {
+		const hostile = unit.repeat(Math.ceil(200_000 / unit.length));
+		const started = performance.now();
+		redactText(hostile);
+		assert.ok(performance.now() - started < 1500, `slow on repeated ${JSON.stringify(unit)}`);
+	}
+});

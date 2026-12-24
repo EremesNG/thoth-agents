@@ -93,15 +93,15 @@ Test first in each package, then port. S-1 lands first because every later check
   - Owner: root
   - Writes: `pi-packages/pi-claude-bridge/src/index.ts` and unit tests
   - Check: instance lifecycle tests pass
-- [ ] S-7: Bind permission memory to the request input
+- [x] S-7: Bind permission memory to the request input
   - Owner: root
   - Writes: `pi-packages/pi-antigravity-bridge/src/acp/connection.ts` and tests
   - Check: `acp-connection.test.ts` passes
-- [ ] S-8: Widen redaction with a bounded JWT scan
+- [x] S-8: Widen redaction with a bounded JWT scan
   - Owner: root
   - Writes: `pi-packages/pi-antigravity-bridge/src/redact.ts` and tests
   - Check: `redact.test.ts` passes, including a 200 KB hostile input
-- [ ] S-9: End quota and login notices as errors
+- [x] S-9: End quota and login notices as errors
   - Owner: root
   - Writes: `pi-packages/pi-antigravity-bridge/src/{quota-notice,auth-state,provider}.ts` and tests
   - Check: provider quota and new auth tests pass

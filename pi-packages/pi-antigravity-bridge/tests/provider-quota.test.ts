@@ -26,6 +26,7 @@ import {
 import { ToolRoundTrips, createStreamSimple } from "../src/provider.js";
 import { SessionStore } from "../src/sessions.js";
 import { classifyQuotaOutcome, detectQuotaNotice, quotaErrorMessage } from "../src/quota-notice.js";
+import { authErrorMessage } from "../src/auth-state.js";
 import type { StreamDriver, DriverTurnRequest } from "../src/driver.js";
 import type { DriverActivity, TurnOutcome } from "../src/driver-types.js";
 
@@ -164,6 +165,8 @@ test("detectQuotaNotice/classify: notice shapes, ordinary text, tool activity an
 		"quota limit reached",
 		"Monthly quota exhausted. Try again tomorrow.",
 		"Individual API quota reached.",
+		"Third-party API quota reached.",
+		"Third-party quota reached. Here is how to raise it.",
 	]) {
 		assert.equal(detectQuotaNotice(prose), undefined, `non-account quota sentence stays ordinary text: ${prose}`);
 	}
@@ -172,6 +175,8 @@ test("detectQuotaNotice/classify: notice shapes, ordinary text, tool activity an
 		"individual QUOTA reached for this model. Resets in 5m1s",
 		"⚠ Daily quota reached for this model. Try again tomorrow.",
 		"Quota exhausted.",
+		"⚠ Third-party quota reached. Please switch to Gemini models or upgrade your subscription to increase your limits. Resets in 40h2m16s.",
+		"Third-party quota reached.",
 	]) assert.ok(detectQuotaNotice(notice), `attested headline: ${notice}`);
 	assert.ok(classifyQuotaOutcome({ status: "OK", aborted: false, response: NOTICE }, false));
 	assert.equal(classifyQuotaOutcome({ status: "OK", aborted: false, response: NOTICE }, true), undefined, "tool activity");
@@ -250,6 +255,33 @@ test("an ERROR outcome (the existing 429 carrier path) keeps its own error text"
 	assert.doesNotMatch(t.message ?? "", /Antigravity quota exhausted/);
 });
 
+const LOGIN_NOTICE = "Not logged in to Antigravity. Run agy acp --login first.";
+
+test("login notices and login driver errors settle as the fixed login error", async () => {
+	for (const over of [{ response: LOGIN_NOTICE }, { status: "ERROR" as const, response: "", error: "OAuth session expired for me@example.com" }]) {
+		const h = makeHarness([{ outcome: outcomeOf(over) }]);
+		const t = await run(h, userContext("hello"), { sessionId: "s-login" });
+		assert.equal(t.type, "error");
+		assert.equal(t.message, authErrorMessage());
+		assert.equal(t.text, "", "the notice is not appended as a reply");
+		assert.ok(!h.store.get("sid:s-login"), "no binding record");
+	}
+});
+
+test("a login failure while starting the driver settles as the fixed login error", async () => {
+	const h = makeHarness([]);
+	(h.driver as unknown as { run: () => Promise<never> }).run = async () => { throw new Error("error getting token source: secret-store-path"); };
+	assert.equal((await run(h, userContext("hello"))).message, authErrorMessage());
+});
+
+test("an answer about login errors stays an answer", async () => {
+	const reply = "Not logged in to Antigravity means the CLI has no session.";
+	const h = makeHarness([{ outcome: outcomeOf({ response: reply }) }]);
+	const t = await run(h, userContext("hello"));
+	assert.equal(t.type, "done");
+	assert.equal(t.text, reply);
+});
+
 // --- late-result redelivery settlement ---------------------------------------
 
 function toolResultMessage(callId: string, text: string): Message {
@@ -272,6 +304,13 @@ test("late redelivery settlement: a notice-only redelivered turn is a retryable 
 	assertRetryable(t);
 	assert.equal(t.text.includes("Individual quota reached"), false, "no fallback output of the raw notice");
 	assert.match(h.seen[0]!.prompt, /Late tool delivery/);
+});
+
+test("late redelivery settlement: a login notice is the fixed login error", async () => {
+	const h = makeHarness([{ outcome: outcomeOf({ conversationId: "owner-conversation", response: LOGIN_NOTICE }) }]);
+	await strandResult(h, "call-3");
+	const context = normalizeContext({ messages: [{ role: "user", content: "start", timestamp: Date.now() }, toolResultMessage("call-3", "RESULT")] });
+	assert.equal((await run(h, context)).message, authErrorMessage());
 });
 
 test("late redelivery settlement: ordinary redelivered text keeps the normal reply", async () => {

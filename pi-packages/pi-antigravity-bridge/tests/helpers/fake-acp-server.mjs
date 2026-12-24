@@ -131,14 +131,17 @@ async function handle(msg) {
     if (scenario === "permission-cancel") {
       result(pendingPromptId, { stopReason: "cancelled" }); pendingPromptId = null; return;
     }
-    if (scenario === "permission-twice" && id === 100) {
+    if ((scenario === "permission-twice" || scenario === "permission-changed") && id === 100) {
       send({
         jsonrpc: "2.0",
         id: 101,
         method: "session/request_permission",
         params: {
           sessionId,
-          toolCall: { toolCallId: "t2", kind: "edit", status: "pending", title: "Run create_file?" },
+          toolCall: {
+            toolCallId: "t2", kind: "edit", status: "pending", title: "Run create_file?",
+            ...(scenario === "permission-changed" ? { rawInput: { path: "/other" } } : {}),
+          },
           options: [
             { optionId: "allow", name: "Allow", kind: "allow_once" },
             { optionId: "always", name: "Always allow", kind: "allow_always" },
@@ -338,14 +341,17 @@ async function handle(msg) {
         streaming = false;
         return;
       }
-      if (scenario === "permission" || scenario === "permission-twice" || scenario === "permission-late" || scenario === "permission-cancel") {
+      if (scenario === "permission" || scenario === "permission-twice" || scenario === "permission-changed" || scenario === "permission-late" || scenario === "permission-cancel") {
         send({
           jsonrpc: "2.0",
           id: 100,
           method: "session/request_permission",
           params: {
             sessionId,
-            toolCall: { toolCallId: "t1", kind: "edit", status: "pending", title: "Run create_file?" },
+            toolCall: {
+              toolCallId: "t1", kind: "edit", status: "pending", title: "Run create_file?",
+              ...(scenario === "permission-changed" ? { rawInput: { path: "/first" } } : {}),
+            },
             options: [
               { optionId: "allow", name: "Allow", kind: "allow_once" },
               { optionId: "always", name: "Always allow", kind: "allow_always" },

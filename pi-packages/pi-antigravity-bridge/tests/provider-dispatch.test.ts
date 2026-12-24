@@ -91,7 +91,7 @@ test("ACP redelivery: initialize failure releases a claim, then the next boundar
 		await vi.waitFor(() => assert.equal(requests(f.log)[0]?.method, "initialize"));
 		assert.equal(rt.poll("stranded")?.delivered, false, "a reservation is not delivery during setup");
 		const events = await failed;
-		assert.ok(events.some(e => e.type === "error" && /agy turn failed: .+/i.test(e.error.errorMessage ?? "")));
+		assert.ok(events.some(e => e.type === "error" && /^Antigravity authentication required/.test(e.error.errorMessage ?? "")));
 		assert.deepEqual(requests(f.log).map(r => r.method), ["initialize"]);
 		assert.equal(rt.poll("stranded")?.delivered, false);
 		const claim = rt.claimUndelivered("stranded");
@@ -131,7 +131,7 @@ test("ACP normal provider startup failure emits one explicit terminal error", as
 	try {
 		f.env.ACP_FAKE_AUTH_ERROR_METHOD = "initialize";
 		const events = await boundary(provider(f.driver, new ToolRoundTrips(f.driver), f.dir, "acp"), "hello");
-		assert.ok(events.some(e => e.type === "error" && /agy failed to start: .+/i.test(e.error.errorMessage ?? "")));
+		assert.ok(events.some(e => e.type === "error" && /^Antigravity authentication required/.test(e.error.errorMessage ?? "")));
 		assert.deepEqual(requests(f.log).map(r => r.method), ["initialize"]);
 		assert.equal(f.driver.activeHandle, null);
 	} finally { await f.cleanup(); }

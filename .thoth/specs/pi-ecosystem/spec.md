@@ -995,3 +995,33 @@ pi-subagents MUST read optional `model_family_openai`, `model_family_claude` and
 - **GIVEN** a definition with OpenAI and Claude fields
 - **WHEN** the first attempt fails over to a Claude model
 - **THEN** the retry's system prompt is the body plus only the Claude overlay
+
+### Requirement: Claude bridge rebuilds instead of resuming at hidden replies
+
+The Claude bridge MUST NOT cut or resume a Claude Code session at an assistant record without visible content, and MUST rebuild from Pi history when a recorded anchor is absent.
+
+#### Scenario: Claude bridge rebuilds instead of resuming at hidden replies
+
+- **GIVEN** a recorded session whose last reply holds only thinking
+- **WHEN** the next turn starts
+- **THEN** the bridge writes a fresh session from Pi history rather than resuming at that reply or failing
+
+### Requirement: Antigravity permission memory is input-bound
+
+A remembered Antigravity permission answer MUST apply only to a request with the same tool kind, title, raw input and locations.
+
+#### Scenario: Antigravity permission memory is input-bound
+
+- **GIVEN** an "always allow" answer for one command
+- **WHEN** a request with the same title but other arguments arrives
+- **THEN** the user is asked again
+
+### Requirement: Image generation can use Pi registry models
+
+pi-image-gen MUST resolve a `provider/model-id` default through the host image registry when the host offers it, after explicit plugin configuration, and MUST never switch providers after a failed request.
+
+#### Scenario: Image generation can use Pi registry models
+
+- **GIVEN** an image model declared in `models.json` and no plugin provider of that name
+- **WHEN** `image_generate` runs
+- **THEN** Pi's registry serves the request and the plugin saves the output

@@ -4,6 +4,10 @@ Upstream history is preserved separately in [UPSTREAM-CHANGELOG.md](UPSTREAM-CHA
 
 ## [Unreleased]
 
+### Added
+
+- Use any image model from Pi's registry as the default route on Pi 1.11 or later, including image models declared in `models.json`. Plugin configuration keeps priority, and a failed request is never sent to another provider.
+
 ## [0.1.1] - 2026-12-10
 
 ### Changed

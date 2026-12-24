@@ -31,6 +31,7 @@ import {
 } from './config.js';
 import { errorMessageForUser, toLogSummary } from './errors.js';
 import { generateImage } from './generate.js';
+import { routeProviderLabel } from './thoth/pi-registry.js';
 import { imageResizeSchema } from './resize-schema.js';
 import { formatAccounting } from './format-accounting.js';
 import { MAX_GENERATED_IMAGES, MAX_REFERENCE_IMAGE_INPUTS } from './image-input.js';
@@ -102,6 +103,8 @@ export interface ImageToolCapabilities {
 
 export default function piImageGenExtension(pi: ExtensionAPI): void {
   let settings: ImageGenSettings = {};
+  // Thoth: Pi's image registry can serve the default model.
+  let registry: ImageModelRegistry | undefined;
   let sessionCwd = process.cwd();
   let discoveredCapabilities: Partial<ImageModelCapabilities> | undefined;
   let discoveryRevision = 0;
@@ -115,10 +118,9 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
     if (!model) return undefined;
     // Same `provider/model` ids as the result's details, so call, error and
     // success rows name the route identically.
-    const resolved = resolveModel(model, settings);
+    const resolved = resolveModel(model, settings, registry);
     if (!('error' in resolved)) {
-      const id = resolved.provider.builtIn ? resolved.provider.id : `${resolved.provider.id} (custom)`;
-      return `${id}/${resolved.requestedId}`;
+      return `${routeProviderLabel(resolved.provider)}/${resolved.requestedId}`;
     }
     return [trimmedSetting(settings.defaultProvider), model].filter(Boolean).join('/');
   };
@@ -139,7 +141,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
     modelRegistry?: ImageModelRegistry,
     onProgress?: (phase: 'loading-inputs' | 'waiting-provider' | 'saving-output') => void,
   ): Promise<ImageGenResult> => {
-    const effectiveModel = resolveImageToolCapabilities(settings, discoveredCapabilities).model;
+    const effectiveModel = resolveImageToolCapabilities(settings, discoveredCapabilities, modelRegistry).model;
     const opts: Parameters<typeof generateImage>[1] = {
       cwd,
       settings,
@@ -159,7 +161,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
   // providers whose API honors it; the model never sees a no-op knob it would
   // otherwise have to reason about.
   const registerImageTool = (): void => {
-    const caps = resolveImageToolCapabilities(settings, discoveredCapabilities);
+    const caps = resolveImageToolCapabilities(settings, discoveredCapabilities, registry);
     registerTool({
       name: 'image_generate',
       label: 'ImageGen',
@@ -202,7 +204,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
   };
 
   const registerSpriteTool = (): void => {
-    const caps = resolveImageToolCapabilities(settings, discoveredCapabilities);
+    const caps = resolveImageToolCapabilities(settings, discoveredCapabilities, registry);
     registerTool({
       name: SPRITE_TOOL,
       label: 'SpriteGen',
@@ -256,7 +258,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
     if (isImageGenerationEnabled(nextSettings)) {
       const model = trimmedSetting(nextSettings.defaultModel);
       if (model) {
-        const resolved = resolveModel(model, nextSettings);
+        const resolved = resolveModel(model, nextSettings, registry);
         if (!('error' in resolved)) {
           // Thoth discovery hook: qualified pass-through picks keep generic capabilities.
           const genericPick = resolved.provider.builtIn && resolved.provider.id === 'openrouter' &&
@@ -287,6 +289,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
 
   pi.on('session_start', async (_event: unknown, ctx: ExtensionContext) => {
     sessionCwd = ctx.cwd;
+    registry = ctx.modelRegistry as unknown as ImageModelRegistry;
     await publishSettings(loadImageGenSettings(ctx.cwd, isProjectTrusted(ctx)));
     if (ctx.hasUI && definitions.size) {
       publication ??= publishToolDefinitions([...definitions.values()]);
@@ -477,7 +480,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
         }
         if (!(await saveDefaults({ defaultProvider: provider }))) return;
         const current = trimmedSetting(settings.defaultModel);
-        const pairing = current ? resolveModel(current, settings) : undefined;
+        const pairing = current ? resolveModel(current, settings, registry) : undefined;
         const warning = pairing && 'error' in pairing ? ` ${pairing.error}` : '';
         ctx.ui.notify(`Default provider set to ${provider}.${warning}`, warning ? 'warning' : 'info');
         return;
@@ -496,7 +499,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
           return;
         }
         const model = tokens[2]!;
-        const pairing = resolveModel(model, { ...settings, defaultModel: model });
+        const pairing = resolveModel(model, { ...settings, defaultModel: model }, registry);
         if ('error' in pairing) {
           ctx.ui.notify(pairing.error, 'error');
           return;
@@ -549,9 +552,9 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
         return;
       }
 
-      const registry = ctx.modelRegistry as unknown as ImageModelRegistry;
+      const listRegistry = ctx.modelRegistry as unknown as ImageModelRegistry;
       const listSettings = settings;
-      const loginStatus = discoverLoginRoutes(registry, listSettings);
+      const loginStatus = discoverLoginRoutes(listRegistry, listSettings);
       // Thoth discovery hook: merge live rows in parallel so one timeout bounds list latency.
       const routes = await Promise.all(listProviderRoutes(listSettings).map(async (route) => ({
         ...route,
@@ -563,7 +566,7 @@ export default function piImageGenExtension(pi: ExtensionAPI): void {
       })));
       const configured = routes.filter((route) => route.configured);
       const defaultModel = trimmedSetting(listSettings.defaultModel);
-      const resolvedDefault = defaultModel ? resolveModel(defaultModel, listSettings) : undefined;
+      const resolvedDefault = defaultModel ? resolveModel(defaultModel, listSettings, listRegistry) : undefined;
       const defaultProvider = describeDefaultProvider(listSettings, resolvedDefault, loginStatus.meta);
       const defaultProblem = resolvedDefault && 'error' in resolvedDefault ? resolvedDefault.error : undefined;
       const sprite = normalizeSpriteSettings(listSettings.spriteGeneration);
@@ -652,9 +655,11 @@ export async function diagnoseImageGen(
   const model = trimmedSetting(settings.defaultModel);
   const provider = trimmedSetting(settings.defaultProvider);
   if (!model) lines.push('ERROR: defaultModel is not set.');
-  if (!provider) lines.push('WARN: defaultProvider is not set; legacy automatic routing is active.');
-  if (model) {
-    const resolved = resolveModel(model, settings);
+  const resolvedModel = model ? resolveModel(model, settings, registry) : undefined;
+  const fromPi = resolvedModel !== undefined && !('error' in resolvedModel) && resolvedModel.provider.api === 'pi';
+  if (!provider && !fromPi) lines.push('WARN: defaultProvider is not set; legacy automatic routing is active.');
+  if (resolvedModel) {
+    const resolved = resolvedModel;
     if ('error' in resolved) lines.push(`ERROR: ${resolved.error}`);
     else {
       const login = registry ? discoverLoginRoutes(registry, settings) : { codex: false, meta: false };
@@ -662,14 +667,14 @@ export async function diagnoseImageGen(
         (resolved.provider.id === 'codex' && login.codex) ||
         (resolved.provider.id === 'meta' && login.meta && canUseMetaOAuth(resolved.provider))
       );
-      const authReady = resolved.provider.builtIn && resolved.provider.id === 'codex'
+      const authReady = fromPi || (resolved.provider.builtIn && resolved.provider.id === 'codex'
         ? login.codex
         : resolved.provider.authMode === 'oauth'
           ? loginReady
           : resolved.provider.authMode === 'api-key'
             ? Boolean(resolved.provider.apiKey)
-            : loginReady || resolved.provider.customAuth?.type === 'none' || Boolean(resolved.provider.apiKey);
-      lines.push(`OK: ${resolved.provider.id}/${resolved.requestedId} resolves.`);
+            : loginReady || resolved.provider.customAuth?.type === 'none' || Boolean(resolved.provider.apiKey));
+      lines.push(`OK: ${resolved.provider.id}/${resolved.requestedId} resolves${fromPi ? ' through the Pi image registry' : ''}.`);
       lines.push(authReady ? 'OK: authentication is configured or resolved at request time.' : 'ERROR: authentication is not configured for the selected route.');
     }
   }
@@ -794,6 +799,7 @@ function describeDefaultProvider(
 ): string {
   const selected = trimmedSetting(settings.defaultProvider);
   if (settings.defaultProvider !== undefined && !selected) return '(invalid: blank)';
+  if (resolved && !('error' in resolved) && resolved.provider.api === 'pi') return `${resolved.provider.id} (Pi image registry)`;
   if (selected) return canonicalProviderRouteId(selected, settings) ?? `${selected} (invalid)`;
   if (!resolved || 'error' in resolved) return '(not set)';
   const provider = resolved.provider;
@@ -840,12 +846,13 @@ function honorsGptImageQuality(api: ApiStyle, remoteId: string): boolean {
 export function resolveImageToolCapabilities(
   settings: ImageGenSettings,
   discovered?: Partial<ImageModelCapabilities>,
+  registry?: ImageModelRegistry,
 ): ImageToolCapabilities {
   try { settings = normalizeImageGenSettings(settings); }
   catch { return { api: null, quality: QUALITY_VALUES, model: null }; }
   const defaultModel = trimmedSetting(settings.defaultModel);
   if (!defaultModel) return { api: null, quality: QUALITY_VALUES, model: null };
-  const resolved = resolveModel(defaultModel, settings);
+  const resolved = resolveModel(defaultModel, settings, registry);
   if ('error' in resolved) return { api: null, quality: QUALITY_VALUES, model: null };
   const { provider } = resolved;
   const quality =
@@ -914,6 +921,9 @@ export function sizeDescription(api: ApiStyle | null): string {
   if (api === 'krea') {
     return 'Krea sizes output with aspectRatio plus an imageSize resolution tier (1K/2K/4K) and has no pixel-size field. Omit both for automatic framing at the model default.';
   }
+  if (api === 'pi') {
+    return 'Output resolution such as "1K", "2K" or "4K", sent to the Pi image model unchanged; supported values depend on the model. Omit for its default.';
+  }
   if (api === 'together') {
     return 'Image size as "<width>x<height>" (e.g. "1024x1024"), sent as Together\'s documented height/width fields. Omit to use the model default; each model validates its own range.';
   }
@@ -923,6 +933,11 @@ export function sizeDescription(api: ApiStyle | null): string {
 /** Capability-independent part of the `image` parameter description. */
 const IMAGE_PARAM_BASE =
   'Optional reference image(s) for image-to-image / edit / style transfer / character preservation. Each entry MUST be either (a) a regular image file inside the session cwd — absolute or relative — or (b) a public http(s) URL. Symlinks, Base64 strings, and data: URIs are rejected; write raw image bytes to a file under cwd first. For a single image pass ["path"]. Multi-image conditioning is supported by OpenAI GPT Image models, Gemini, Qwen sync models, Meta Muse Image, and supported Microsoft MAI deployments. To iterate on a previous output inside cwd, pass that file path here.';
+
+/** Pi declares exactly whether a registry model accepts reference images. */
+function isTextOnly(caps: ImageToolCapabilities): boolean {
+  return caps.api === 'pi' && caps.model?.maxReferenceImages === 0;
+}
 
 /**
  * Build the `image_generate` parameter schema for the resolved capabilities.
@@ -958,14 +973,18 @@ export function buildImageToolParameters(caps: ImageToolCapabilities): TObject {
     prompt: Type.String({
       description: 'Text prompt describing what to generate or how to edit.',
     }),
-    image: Type.Optional(
-      Type.Array(Type.String(), {
-        maxItems: MAX_REFERENCE_IMAGE_INPUTS,
-        description: model
-          ? `${IMAGE_PARAM_BASE} ${referenceImageDescription(model)}`
-          : IMAGE_PARAM_BASE,
-      }),
-    ),
+    ...(isTextOnly(caps)
+      ? {}
+      : {
+          image: Type.Optional(
+            Type.Array(Type.String(), {
+              maxItems: MAX_REFERENCE_IMAGE_INPUTS,
+              description: model
+                ? `${IMAGE_PARAM_BASE} ${referenceImageDescription(model)}`
+                : IMAGE_PARAM_BASE,
+            }),
+          ),
+        }),
     ...(caps.api !== 'meta' && caps.api !== 'ark' && caps.api !== 'mai' && (!model || model.nMax > 1)
       ? {
           n: Type.Optional(
@@ -990,6 +1009,9 @@ export function buildImageToolParameters(caps: ImageToolCapabilities): TObject {
               : Type.String({ description: sizeText }),
           ),
         }
+      : {}),
+    ...(model?.freeformAspectRatio
+      ? { aspectRatio: Type.Optional(Type.String({ description: 'Aspect ratio such as "1:1" or "16:9", sent to the Pi image model unchanged.' })) }
       : {}),
     ...(aspectRatios || genericGemini
       ? {
@@ -1211,13 +1233,17 @@ export function buildImageGuidelines(caps: ImageToolCapabilities): string[] {
     caps.api !== 'meta' && caps.api !== 'ark' && caps.api !== 'mai' && (!caps.model || caps.model.nMax > 1);
   const guidelines = [
     'Use image_generate for bitmap assets: photos, illustrations, textures, sprites, product/UI mockups, concept art, icons, logos, and diagrams. For icons, logos, diagrams, or UI graphics, prefer repo-native SVG/vector/CSS/canvas when matching an existing asset system, deterministic output, or ongoing editability matters; this is a recommendation, not a prohibition on image generation.',
+    ...(isTextOnly(caps) ? ['The active model generates from text only; it does not accept reference images or edits.'] : [
     'Generate vs edit: with no `image`, or when `image` entries are only style/composition/mood references, this is a fresh generation. To modify an existing image while preserving most of it, pass that image and describe the change as an edit.',
+    ]),
     ...(showN
       ? [
           '`n` produces variants of ONE prompt, not distinct assets. For several different assets, make one image_generate call per asset with its own prompt (do not raise `n` to cover distinct subjects).',
         ]
       : []),
+    ...(isTextOnly(caps) ? [] : [
     'For edits and multi-image conditioning, label each reference by role (e.g. "Image 1: edit target; Image 2: style reference") and restate invariants every iteration ("change only X; keep Y unchanged") to reduce drift.',
+    ]),
     'For exact final dimensions, use optional resize:{width,height,fit}. It runs locally after generation, separate from provider size/aspectRatio/imageSize. contain (default) pads; cover explicitly crops. Originals remain available at originalPath. Report resizeError if resizing failed; do not regenerate paid output automatically.',
     'For text inside an image, quote the exact string verbatim and specify placement; spell uncommon words letter-by-letter when accuracy matters.',
   ];

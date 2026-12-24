@@ -1,6 +1,7 @@
 // Modified by thoth-agents; see NOTICE for upstream provenance.
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { resolvePiRegistryModel } from './thoth/pi-registry.js';
 import { loadPiSettings } from './thoth/settings.js';
 import { sanitizeCapabilities } from './capabilities.js';
 import { ImageGenError } from './errors.js';
@@ -27,6 +28,7 @@ import type {
   ImageGenSettings,
   ImageRouteSelection,
   ImageModelCapabilities,
+  ImageModelRegistry,
   ResolvedModel,
   ResolvedProvider,
 } from './types.js';
@@ -355,6 +357,8 @@ function customModels(
  *   1. Custom providers' explicit model lists (alias or id match).
  *   2. Built-in known models (alias or id match).
  *   3. `<provider>/<remote-id>` fallback for explicit routing.
+ *      Pi's image registry serves the prefix when no plugin route is
+ *      configured for it (Thoth; hosts with the image API only).
  *   4. Catch-all: any custom provider that didn't declare a `models` list
  *      will accept any unknown model id, passing it through as the remote id.
  *      This lets users configure a single OpenAI-compatible gateway and use
@@ -363,6 +367,7 @@ function customModels(
 export function resolveModel(
   modelOrAlias: string,
   settings: ImageGenSettings,
+  registry?: ImageModelRegistry,
 ): ResolvedModel | { error: string } {
   try { settings = normalizeImageGenSettings(settings); }
   catch (error) { return { error: error instanceof ImageGenError ? error.message : 'Invalid image default settings.' }; }
@@ -373,15 +378,22 @@ export function resolveModel(
     const selectedRoute = settings.defaultProvider.trim();
     if (!selectedRoute) return { error: 'pi-image-gen.defaultProvider must not be blank.' };
     if (typeof modelOrAlias !== 'string') return { error: 'Model id must be a string.' };
+    // Thoth: a provider the plugin does not know can be one of Pi's image providers.
+    if (!canonicalProviderRouteId(selectedRoute, settings)) {
+      const remoteId = modelOrAlias.trim().replace(`${selectedRoute}/`, '');
+      const fromPi = resolvePiRegistryModel(registry, selectedRoute, remoteId, modelOrAlias.trim());
+      if (fromPi) return fromPi;
+    }
     return resolveModelOnRoute(modelOrAlias, selectedRoute, settings);
   }
   if (typeof modelOrAlias !== 'string') return { error: 'Model id must be a string.' };
-  return resolveModelUnscoped(modelOrAlias, settings);
+  return resolveModelUnscoped(modelOrAlias, settings, registry);
 }
 
 function resolveModelUnscoped(
   modelOrAlias: string,
   settings: ImageGenSettings,
+  registry: ImageModelRegistry | undefined,
 ): ResolvedModel | { error: string } {
   const requested = modelOrAlias.trim();
   if (!requested) return { error: 'Model id is empty.' };
@@ -461,6 +473,10 @@ function resolveModelUnscoped(
         return resolveModelOnRoute(remoteId, 'codex-subscription', settings);
       }
       const provider = buildBuiltInProvider(providerKey, settings);
+      // Meta can sign in through Pi, so it needs no key here.
+      const configured = provider?.apiKey || provider?.accessToken || settings.providers?.[providerKey] || providerKey === 'meta';
+      const fromPi = configured || customRaw ? undefined : resolvePiRegistryModel(registry, providerKey, remoteId, requested);
+      if (fromPi) return fromPi;
       if (provider) {
         const resolved: ResolvedModel = { provider, remoteId, requestedId: requested };
         const known = modelsForProvider(providerKey).find(
@@ -474,6 +490,9 @@ function resolveModelUnscoped(
     if (customRaw) {
       const provider = buildCustomProvider(providerKey, customRaw);
       if (provider) return { provider, remoteId, requestedId: requested };
+    } else {
+      const fromPi = resolvePiRegistryModel(registry, providerKey, remoteId, requested);
+      if (fromPi) return fromPi;
     }
   }
 

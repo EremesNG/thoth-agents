@@ -219,6 +219,8 @@ export type ImageModelCapabilities = {
    * model has no tier knob at all (gemini-2.5-flash-image is fixed at 1024px).
    */
   imageSizes?: string[];
+  /** Thoth: accepts any `aspectRatio` string next to `size` (Pi registry models). */
+  freeformAspectRatio?: boolean;
   /** Model-specific quality vocabulary when the provider exposes a quality knob. */
   qualityValues?: string[];
   outputFormats?: ImageOutputFormat[];

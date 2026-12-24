@@ -75,6 +75,7 @@ export function capabilitiesForApi(
     // a Gemini-style tier on a pixel-size model.
     if (api !== 'kling' && api !== 'krea') delete clean.imageSizes;
   }
+  if (api !== 'pi') delete clean.freeformAspectRatio;
   if (api === 'cloudflare') {
     // The Cloudflare REST adapter forwards only prompt and seed. Local resize is applied after
     // generation and is deliberately not a provider size control.
@@ -342,7 +343,7 @@ export function validateGenerateParams(
         'size unsupported by model',
       );
     }
-  } else if (params.aspectRatio || params.imageSize) {
+  } else if (params.imageSize || (params.aspectRatio && !caps.freeformAspectRatio)) {
     const hasPixelSizeKnob = Boolean(caps.sizes?.length || caps.sizeRange);
     throw new ImageGenError(
       hasPixelSizeKnob

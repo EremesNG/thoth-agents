@@ -10,7 +10,7 @@ import type { ApiStyle, CustomApiStyle, CustomProviderAuth, ResolvedProvider } f
  * a built-in route only when the operator supplies the account base URL and AI
  * Gateway header; it has no usable shared default endpoint.
  */
-export type BuiltInProviderId = ApiStyle | 'azure-openai' | 'comfy';
+export type BuiltInProviderId = Exclude<ApiStyle, 'pi'> | 'azure-openai' | 'comfy';
 
 /** User-facing provider route. Authentication paths are intentionally distinct. */
 export type BuiltInProviderRouteId =

@@ -37,7 +37,7 @@ export async function runSpritePipeline(params: SpriteGenerateParams, options: S
   options.onProgress?.('planning');
   const spriteSettings = normalizeSpriteSettings(options.settings.spriteGeneration);
   const plan = planSprite(params, spriteSettings);
-  const modelCapabilities = options.modelCapabilities ?? resolvePipelineCapabilities(options.settings);
+  const modelCapabilities = options.modelCapabilities ?? resolvePipelineCapabilities(options.settings, options.modelRegistry);
   validateSpriteCapabilities(params, plan, modelCapabilities);
   checkAbort(options.signal);
   const runDirectory = await reserveRunDirectory(params.outputDir ?? spriteSettings.outputDir, params.filename, options.cwd);
@@ -46,7 +46,7 @@ export async function runSpritePipeline(params: SpriteGenerateParams, options: S
   try {
     const prompt = buildSpritePrompt(params, plan);
     await safeWrite(resolve(runDirectory, 'prompt-used.txt'), `${prompt}\n`, options.signal);
-    const resolvedModel = resolveModel(options.settings.defaultModel ?? '', options.settings);
+    const resolvedModel = resolveModel(options.settings.defaultModel ?? '', options.settings, options.modelRegistry);
     const controls = spriteGenerationControls(params, plan, modelCapabilities ?? null, 'error' in resolvedModel ? undefined : resolvedModel.provider.api);
     const generationParams: GenerateImageParams = {
       prompt,
@@ -182,10 +182,10 @@ function resultMetadata(generated: Awaited<ReturnType<typeof generateImage>>['me
   };
 }
 
-function resolvePipelineCapabilities(settings: SpritePipelineOptions['settings']): ImageModelCapabilities | undefined {
+function resolvePipelineCapabilities(settings: SpritePipelineOptions['settings'], registry: SpritePipelineOptions['modelRegistry']): ImageModelCapabilities | undefined {
   const model = typeof settings.defaultModel === 'string' ? settings.defaultModel.trim() : '';
   if (!model) return undefined;
-  const resolved = resolveModel(model, settings);
+  const resolved = resolveModel(model, settings, registry);
   if ('error' in resolved) return undefined;
   if (!resolved.capabilities) return genericCapabilitiesForApi(resolved.provider.api);
   const effective = resolved.provider.builtIn || resolved.capabilitiesIncludeRegistry

@@ -67,6 +67,32 @@ still use the existing output byte limit, and an 8K original may exceed the loca
 resize limit. If generation times out at 8K, increase `requestTimeoutMs` (Google
 recommends at least `300000` ms for large images at high thinking levels).
 
+### Pi image models
+
+On Pi 1.11 or later, the default route can be any image model in Pi's own
+registry, including [image models declared in `models.json`][pi-image-models].
+Name Pi's provider and model ID:
+
+```json
+{
+  "pi-image-gen": {
+    "default": { "provider": "studio", "model": "vendor/art" }
+  }
+}
+```
+
+The legacy `"defaultModel": "studio/vendor/art"` form works too. Pi supplies the
+endpoint and credentials; the plugin handles reference images and saves the
+output. The tool offers `size` (such as `2K`) and `aspectRatio`, and hides
+`image` for text-only models. `n`, `quality` and `imageSize` are not available.
+
+Plugin configuration has priority: a custom provider or model with that name, or
+a built-in provider with a key in settings or the environment. A failed Pi
+request never moves to another provider, even with `fallback` configured. After
+editing `models.json`, open `/model` so Pi reloads it, then run
+`/image-gen reload`. The MCP server has no Pi registry and does not support
+these models.
+
 ### Settings and outputs
 
 Pi reads `pi-image-gen` settings from `~/.pi/agent/settings.json`, the active
@@ -120,6 +146,7 @@ new or changed inlined dependency.
   and the upstream skill evals.
 - Kept all generation providers, custom routes, both generation skills, and the
   setting-gated sprite tool. The MCP executable exposes generation only.
+- Added image models from Pi's registry as default routes.
 - Added Nano Banana 3 to the Gemini catalog and combined the static catalog
   with bounded live Gemini and OpenRouter discovery in Pi.
 - Replaced `@amaster.ai/pi-shared` with local settings and DNS-pinned HTTP
@@ -132,4 +159,5 @@ Licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 [upstream]: https://github.com/abhishek944/astack/tree/33a1cf4d512bd15c8da43441da6b87a69ea52b6c/packages/pi-image-gen
+[pi-image-models]: https://pi.dev/docs/latest/models#declare-decision-and-image-models
 [gemini-nano-banana-3]: https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3

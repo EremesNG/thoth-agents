@@ -16,7 +16,7 @@ export function desktopRoute(params: GenerateImageParams, options: GenerateImage
       'defaultModel not set',
     );
   }
-  const resolved = resolveModel(requested, options.settings);
+  const resolved = resolveModel(requested, options.settings, options.modelRegistry);
   if ('error' in resolved) throw new ImageGenError(resolved.error, 'model did not resolve');
   validateImageCount(params);
   if (['ark', 'meta', 'mai'].includes(resolved.provider.api) && params.n != null && params.n !== 1) {

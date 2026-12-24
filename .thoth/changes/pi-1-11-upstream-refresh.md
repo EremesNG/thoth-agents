@@ -109,7 +109,7 @@ Test first in each package, then port. S-1 lands first because every later check
   - Owner: root
   - Writes: `pi-packages/pi-antigravity-bridge/src/{models,config,ask-tool}.ts`, tests and README
   - Check: models, config, ask-tool and message-cost tests pass
-- [ ] S-11: Resolve Pi registry image models
+- [x] S-11: Resolve Pi registry image models
   - Owner: root
   - Writes: `pi-packages/pi-image-gen/` source, tests and README
   - Check: package suite passes with registry and legacy-host cases

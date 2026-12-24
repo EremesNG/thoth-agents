@@ -9,6 +9,7 @@ import { ImageCoreError } from './core/outcome.js';
 import { cancelledError, errorMessageForUser, ImageGenError, type RetainedPartialFailure } from './errors.js';
 import { desktopHost } from './desktop/host.js';
 import { desktopSink } from './desktop/output-sink.js';
+import { routeProviderLabel } from './thoth/pi-registry.js';
 import type { GenerateImageOptions } from './desktop/options.js';
 import type { ImageCallResult } from './core/protocol.js';
 import type { GeneratedImage } from './types.js';
@@ -137,7 +138,7 @@ async function generateSingleImage(params: GenerateImageParams, options: Generat
   const usage = legacyNumericUsage(metadata.reportedUsage);
   return {
     model: route.requestedId,
-    provider: route.provider.builtIn ? route.provider.id : `${route.provider.id} (custom)`,
+    provider: routeProviderLabel(route.provider),
     images: await sink.resizeSaved(result.images),
     metadata: {
       durationMs: metadata.durationMs,

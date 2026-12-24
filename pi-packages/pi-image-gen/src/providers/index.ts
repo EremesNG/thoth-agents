@@ -1,4 +1,5 @@
 import { ImageGenError } from '../errors.js';
+import { piRegistryAdapter } from '../thoth/pi-registry.js';
 import type { ApiStyle, ImageProviderAdapter } from '../types.js';
 import { adobeFireflyAdapter } from './adobe-firefly.js';
 import { arkAdapter } from './ark.js';
@@ -38,6 +39,7 @@ const ADAPTERS: Record<ApiStyle, ImageProviderAdapter> = {
   krea: kreaAdapter,
   together: togetherAdapter,
   recraft: recraftAdapter,
+  pi: piRegistryAdapter,
 };
 
 export function getAdapter(api: ApiStyle): ImageProviderAdapter {

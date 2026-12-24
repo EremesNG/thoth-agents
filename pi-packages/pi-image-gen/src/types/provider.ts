@@ -18,8 +18,10 @@ export type ApiStyle =
   | 'kling'
   | 'krea'
   | 'together'
-  | 'recraft';
-export type CustomApiStyle = Exclude<ApiStyle, 'codex'>;
+  | 'recraft'
+  /** Thoth: served by Pi's own image registry. */
+  | 'pi';
+export type CustomApiStyle = Exclude<ApiStyle, 'codex' | 'pi'>;
 
 /** A user-defined image-generation provider. */
 export type CustomProviderAuth =
@@ -68,10 +70,15 @@ export type ImagePricingModel = {
   id: string;
   provider: string;
   baseUrl?: string;
+  input?: readonly string[];
   cost?: ImageCostRates & { tiers?: Array<ImageCostRates & { inputTokensAbove: number }> };
   /** Trusted host attestation, not inferred from stock catalog rates or supplied by model arguments. */
   costCompatibility?: 'complete-four-bucket-token-pricing';
 };
+
+type PiImageContent =
+  | { type: 'text'; text: string }
+  | { type: 'image'; data: string; mimeType: string };
 
 /** Narrow Pi model-registry contract used for subscription OAuth and optional image pricing. */
 export type ImageModelRegistry = {
@@ -79,6 +86,16 @@ export type ImageModelRegistry = {
   /** Modern Pi image catalog lookup; chat-model prices are never substituted. */
   findOfType?(type: 'image', provider: string, id: string): ImagePricingModel | undefined;
   getModelOfType?(type: 'image', provider: string, id: string): ImagePricingModel | undefined;
+  /** Pi 1.11+: generate with a registry image model. Never rejects. */
+  generateImages?(
+    model: ImagePricingModel,
+    context: { input: PiImageContent[] },
+    options: { signal?: AbortSignal; size?: string; aspectRatio?: string },
+  ): Promise<{
+    stopReason: 'stop' | 'error' | 'aborted';
+    errorMessage?: string;
+    output: PiImageContent[];
+  }>;
   /** Resolve the active provider credential, including OAuth refresh when configured. */
   getApiKeyForProvider?(provider: string): Promise<string | undefined>;
   /** Report whether a concrete provider model is currently backed by OAuth. */

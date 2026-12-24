@@ -191,6 +191,21 @@ test("redactText: JSON without secrets is returned as it was", () => {
 	for (const text of ['{"a":"\\u00e9 \\/ x","n":1.0,\n  "b":["y"]}', '{"a": "unterminated', '{"a\0 0\0":"b"}', "[\"\0 0\0\",\"x\"]"]) assert.equal(redactText(text), text);
 });
 
+test("redactText: any space may separate a header from its value, but not a line break", () => {
+	const secret = "abc" + run(12);
+	for (const header of ["Authorization", "Cookie", "Set-Cookie"]) {
+		for (const space of ["", " ", "\t", "\u00a0", " \u00a0", "\u202f", "\u3000", " ".repeat(40)]) {
+			const line = `${header}:${space}Basic ${secret}`;
+			assert.equal(redactText(`${line}\nHost: a`).includes(secret), false);
+			assert.ok(redactText(`${line}\nHost: a`).endsWith("\nHost: a"));
+			const value = JSON.parse(redactText(JSON.stringify({ message: line, next: "ok" })));
+			assert.equal(value.message.includes(secret), false);
+			assert.equal(value.next, "ok");
+			if (space.length <= 8) assert.equal(redactText(`${header} =${space}${secret}`).includes(secret), false);
+		}
+	}
+});
+
 test("redactText: hostile 200 KB inputs stay linear", () => {
 	for (const unit of ["-ey" + "J", "ey" + "Jaaaaaaaa.", "a.", "a:", "a://", "https://a@", "Bearer ", "cookie ", "password", 'password\\"', "4/0", "\\", "password='", "'", '"', ',"', ':"\\"', '["a: ', '{"a":"b"},', 'password=\'\\', 'cookie:"', ' ', '"cookie:",', '"cookie:","', 'cookie:   ']) {
 		const hostile = unit.repeat(Math.ceil(200_000 / unit.length));

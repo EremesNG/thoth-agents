@@ -29,14 +29,14 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
 	// Single quotes: up to the closing one, or the line end when it was cut off.
 	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s{0,8}[:=]\s{0,8}')(?:[^'\\\r\n]|\\.|'')+`, "giu"), "$1<redacted>"],
 	// Bare values, never another key. An empty header has none on the next line.
-	[new RegExp(String.raw`((?:(?:${FIELD})["']?\s{0,8}[:=]\s{0,8}|(?:${HEADER})["']?[ \t]{0,8}[:=][ \t]{0,8})'?)(?!(?:${FIELD}|${HEADER})["']?\s{0,8}[:=])[^"'\s,;&}\\]+`, "giu"), "$1<redacted>"],
+	[new RegExp(String.raw`((?:(?:${FIELD})["']?\s{0,8}[:=]\s{0,8}|(?:${HEADER})["']?[^\S\r\n]{0,8}[:=][^\S\r\n]{0,8})'?)(?!(?:${FIELD}|${HEADER})["']?\s{0,8}[:=])[^"'\s,;&}\\]+`, "giu"), "$1<redacted>"],
 	// Bearer values elsewhere. Short or digit-free words are prose.
 	[/\b(Bearer\s{1,8})(?=[A-Za-z0-9._~+/-]{0,512}\d|[A-Za-z0-9._~+/-]{24})[A-Za-z0-9._~+/-]{12,}=*/giu, "$1<redacted>"],
 ];
 
 // Header lines: every scheme, parameter and cookie pair up to the line end.
 // "cookie = word" with spaces is prose or code and falls to the field rules.
-const QUOTE_OR_HEADER = new RegExp(String.raw`"|((?:${HEADER})(?:[ \t]{0,8}:[ \t]*|=)(?=\S))[^\r\n]+`, "giu");
+const QUOTE_OR_HEADER = new RegExp(String.raw`"|((?:${HEADER})(?:[^\S\r\n]{0,8}:[^\S\r\n]*|=)(?=\S))[^\r\n]+`, "giu");
 
 /** The JSON string opening at `open`. Its neighbours must be JSON punctuation: a
  *  quote in prose or in a Digest header starts no string. */

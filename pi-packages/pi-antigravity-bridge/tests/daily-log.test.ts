@@ -110,11 +110,11 @@ test("daily log: redacts secrets embedded in string VALUES, not just keys", asyn
 test("daily log: a credential inside quoted text that is not JSON never reaches disk", async () => {
 	const dir = tmpDir();
 	const log = createDailyLogger({ dir, debug: true, now: () => new Date(2026, 1, 5) });
-	for (const lead of ["C:\\dev\\log ", "tab\there "]) {
-		for (const header of ["Authorization: Basic ", "Cookie: a="]) log.log("stderr", { text: `stderr: "${lead}${header}SENTINELONLY"` });
+	for (const lead of ["C:\\dev\\log ", "tab\there ", ""]) {
+		for (const header of ["Authorization: Basic ", "Cookie: a=", "Authorization:\u00a0Basic ", "Set-Cookie:\u202fa="]) log.log("stderr", { text: `stderr: "${lead}${header}SENTINELONLY"` });
 	}
 	await log.flush();
-	assert.equal(readLines(dir, "2026-02-05.ndjson").length, 4);
+	assert.equal(readLines(dir, "2026-02-05.ndjson").length, 12);
 	assert.doesNotMatch(fs.readFileSync(path.join(dir, "2026-02-05.ndjson"), "utf8"), /SENTINELONLY/);
 });
 

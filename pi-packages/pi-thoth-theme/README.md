@@ -3,7 +3,7 @@
 Modular Thoth styling for Pi, with a gold-on-black Egyptian dark theme.
 
 Requires Pi `>=1.5.0` and Node `>=22.19.0`. Development Pi SDK/TUI
-dependencies are pinned to `1.5.0` in the root workspace lockfile.
+dependencies are pinned to `1.11.0` in the root workspace lockfile.
 
 ## Install
 

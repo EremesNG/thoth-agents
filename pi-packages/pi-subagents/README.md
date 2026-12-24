@@ -2,7 +2,7 @@
 
 Pi extension for delegating work to markdown-defined subagents. Continuation is unavailable by default: `subagent_continue` is exposed only when effective `enable_continue` is explicitly `true`. The extension registers tools for the orchestrator, runs subagents in isolated persisted Pi SDK sessions, tracks task history, provides a TUI history panel, and supports per-subagent model/thinking-effort profiles.
 
-Requires Pi `>=1.5.0` and Node `>=22.19.0`; development SDK/TUI dependencies are pinned to `1.5.0`. This fork delegates LLM subagents. Background shell jobs belong to the separate `@thoth-agents/pi-background-tasks` package; its lifecycle passes through by default, and child jobs stop with the child. Launches and continuations run in background by default; only explicit invocation `mode: "task"` waits. Model/tool commands and opt-in continuation availability are unchanged.
+Requires Pi `>=1.5.0` and Node `>=22.19.0`; development SDK/TUI dependencies are pinned to `1.11.0`. This fork delegates LLM subagents. Background shell jobs belong to the separate `@thoth-agents/pi-background-tasks` package; its lifecycle passes through by default, and child jobs stop with the child. Launches and continuations run in background by default; only explicit invocation `mode: "task"` waits. Model/tool commands and opt-in continuation availability are unchanged.
 
 ## What it provides
 
@@ -1081,7 +1081,7 @@ Subagent definitions are intentionally user/project configuration, not hard-code
 
 ## Development
 
-This package is a member of the thoth-agents pnpm workspace; the root `pnpm-lock.yaml` pins the development Pi SDK and TUI to `1.5.0`. Run focused native SDK and renderer checks with the same version. Restore the locked tree with `pnpm install --frozen-lockfile` from the repository root before final validation.
+This package is a member of the thoth-agents pnpm workspace; the root `pnpm-lock.yaml` pins the development Pi SDK and TUI to `1.11.0`. Run focused native SDK and renderer checks with the same version. Restore the locked tree with `pnpm install --frozen-lockfile` from the repository root before final validation.
 
 Install dependencies once, from the repository root:
 

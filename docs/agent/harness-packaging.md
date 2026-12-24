@@ -119,7 +119,7 @@
   `@thoth-agents/pi-subagents` runtime from
   `npm:@thoth-agents/pi-subagents@>=0.3.0`.
   The root package and `pi-packages/*` members declare package-specific Pi SDK
-  peers, pin development SDK/TUI dependencies to `1.9.0`, and require Node
+  peers, pin development SDK/TUI dependencies to `1.11.0`, and require Node
   `>=22.19.0`. Guard features requiring APIs above each package's Pi floor.
   The workspace `@thoth-agents/pi-core` (`pi-packages/pi-core`) is a library of
   typed, versioned `pi.events` channels, session-state publish/request/subscribe
@@ -559,7 +559,7 @@ replaces the editor/footer. Fullscreen reads the private layout root after shape
 checks, wraps it in an HStack and restores it only while owned. Regular mode
 patches the concrete main-screen render width through Pi's forwarding proxy and
 mounts a top-right, full-height non-capturing overlay. Unsupported seams disable
-the mount with one diagnostic. Pi 1.5.0 is tested; regular mode covers the live
+the mount with one diagnostic. Pi 1.11.0 is tested; regular mode covers the live
 viewport, not historical terminal scrollback.
 
 `/sidebar` toggles; `auto|manual|on|off` controls session policy/enabled state.

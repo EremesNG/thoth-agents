@@ -13,7 +13,7 @@ Use Pi's fullscreen TUI and a terminal with mouse reporting for clicks. No Thoth
 
 ## Compatibility
 
-Targets Pi 1.10.0; workspace tests use Pi 1.9.0. The extension relies on private fullscreen frame and child-line caches, not terminal scrollback. It skips unknown layouts, search, overlays and image rows. Only native user message cards supply anchors; custom transcript renderers may not expose them. If Pi changes its renderer, omit `-e` to run without the extension.
+Tested with Pi 1.11.0; also reads the child-line layout of Pi 1.9. The extension relies on private fullscreen frame and child-line caches, not terminal scrollback. It skips unknown layouts, search, overlays and image rows. Only native user message cards supply anchors; custom transcript renderers may not expose them. If Pi changes its renderer, omit `-e` to run without the extension.
 
 ## Origin and license
 

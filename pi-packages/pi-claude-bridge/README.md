@@ -41,14 +41,13 @@ Use Opus/Sonnet/Haiku as models in pi, with all tool calls flowing through pi's 
 Install this bridge manually; the Thoth installer does not manage it.
 
 Requires Pi `>=1.5.0` and Node `>=22.19.0`.
-Development Pi SDK/TUI dependencies are pinned to `1.5.0` in the root workspace lockfile.
+Development Pi SDK/TUI dependencies are pinned to `1.11.0` in the root workspace lockfile.
 
 ## Provider
 
 Use `/model` to select any Claude model in pi-ai's catalog, e.g. `claude-bridge/claude-fable-5-1`, `claude-bridge/claude-opus-5`, or `claude-bridge/claude-haiku-4-5`.
 
-Fable 5.2 appears only when the host Pi catalog supplies it (Pi 1.5.2 does; the
-1.5.0 development pin does not). Access-gated Mythos 5.1/5.2 entries are cloned
+Fable 5.2 appears only when the host Pi catalog supplies it (Pi 1.5.2 and later do). Access-gated Mythos 5.1/5.2 entries are cloned
 from available Fable siblings unless the catalog already lists them. They sort
 last and use measured 1M context; accounts without Mythos access cannot use them.
 The bridge does not seed missing Fable catalog entries.

@@ -27,6 +27,12 @@ function emptyUsage(): Usage {
 	};
 }
 
+// One million tokens of each kind cost exactly the catalog's per-million rates.
+function geminiFlashRates() {
+	const rates = getModels("google").find((model) => model.id === "gemini-3.6-flash")!.cost;
+	return { ...rates, total: rates.input + rates.output + rates.cacheRead };
+}
+
 test("normalized Gemini Flash usage reports catalog API-equivalent cost", () => {
 	const usage = emptyUsage();
 	toPiUsage(
@@ -34,14 +40,8 @@ test("normalized Gemini Flash usage reports catalog API-equivalent cost", () => 
 		usage,
 		"gemini-3-6-flash",
 	);
-	expect(usage.cost).toEqual({
-		input: 0.75,
-		output: 3.75,
-		cacheRead: 0.075,
-		cacheWrite: 0,
-		total: 4.575,
-		totalFromProvider: false,
-	});
+	const { input, output, cacheRead, total } = geminiFlashRates();
+	expect(usage.cost).toEqual({ input, output, cacheRead, cacheWrite: 0, total, totalFromProvider: false });
 	expect(usage.totalTokens).toBe(3_000_000);
 });
 
@@ -188,8 +188,9 @@ test("stream-json terminal message has cost from normalized Pi id, not CLI slug"
 		3_500,
 	);
 	expect(result.usage.input + result.usage.cacheRead).toBe(2_000_000);
-	expect(result.usage.cost.total).toBe(4.575);
-	expect(result.seenCosts).toEqual([4.575]);
+	const { total } = geminiFlashRates();
+	expect(result.usage.cost.total).toBe(total);
+	expect(result.seenCosts).toEqual([total]);
 });
 
 test("ACP terminal exact usage replaces live estimates and recomputes every cost component", async () => {

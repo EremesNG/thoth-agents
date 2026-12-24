@@ -298,7 +298,7 @@ test("redactText: text next to a closing quote does not misalign the quotes afte
 			}
 		}
 		const other = quote === "'" ? '"' : "'";
-		for (const text of [`password=${quote}a${quote}x${other}${secret} b${other} next`, `password=${quote}a${quote}${other}${secret} b${other} next`, `password=\nBasic\n=${secret}`]) assert.equal(redactText(text).includes(secret), false, text);
+		for (const text of [`password=${quote}a${quote}x${other}${secret} b${other} next`, `password=${quote}a${quote}${other}${secret} b${other} next`, `password=${quote}a${quote}x${other}@${secret}${other} next`, `password=${quote}${quote}${other}${secret}`, `password=${quote}a${quote}${other}${secret} `, `password=${quote}a${quote}x${quote}${quote}${other}; ${secret}${other} next`, `password=\nBasic\n=${secret}`]) assert.equal(redactText(text).includes(secret), false, text);
 		assert.equal(redactText(`${other}password=${quote}a${quote}x${other} next`), `${other}password=${quote}${mask}${quote}${mask}${other} next`);
 		// One shell word: every quoted and bare part belongs to the value.
 		for (const word of [`a${quote}${secret}${quote} b`, `a${quote}x${quote}; ${secret}`, `${quote}x${quote}, ${secret}${quote}y${quote} b`]) {
@@ -340,6 +340,15 @@ test("redactText: a Bearer token inside a field is hidden with its scheme", () =
 
 test("redactText: hostile 200 KB inputs stay linear", () => {
 	const half = 100_000;
+	for (const char of ["\\", "'", '"', " ", ":", "="]) {
+		for (const lead of ["password=x\n", "password=", "password='a'", 'password="']) {
+			for (const end of ["z", "'", '"']) {
+				const started = performance.now();
+				redactText(lead + char.repeat(half) + end);
+				assert.ok(performance.now() - started < 1_500, JSON.stringify([lead, char, end]));
+			}
+		}
+	}
 	for (const text of [`password='a'${'"'.repeat(2 * half)}x`, `${"password=".repeat(half / 9)}${" ".repeat(half)}=x`, `${"password=".repeat(half / 9)}Bearer ${"a".repeat(half)}`, `password=${"'a'x".repeat(half / 2)}`]) {
 		const started = performance.now();
 		redactText(text);

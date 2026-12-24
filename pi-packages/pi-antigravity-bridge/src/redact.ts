@@ -30,7 +30,7 @@ const BEARER_HERE = new RegExp(String.raw`Bearer\s{1,8}${TOKEN}{12}`, "iuy");
 
 const FIELD_NAME = new RegExp(String.raw`(?:(${FIELD})|${HEADER})\\*["']?\s*[:=]`, "giu");
 const OPEN_QUOTE = /(\\*)(["'])/uy;
-const WORD_END = /["'\s,;&}]|\\+(?=["'])/gu;
+const WORD_END = /["'\s,;&}]|(?<!\\)\\+(?=["'])/gu;
 const SCHEME = /(?:^|\W)(Bearer|Basic)$/iu;
 // "key:" holds its own separator; "abc==" is padding.
 const OPEN_KEY = /(?:^|[^:=])[:=]\s*$/u;
@@ -41,8 +41,9 @@ const AFTER_WORD = /\\*["']?\s*[:=]/uy;
 const AFTER_SCHEME = /\\*["']?\s*[:=]|[^\S\r\n]*/uy;
 const AFTER_KEY = /\s*[:=]?/uy;
 const NOTHING = /(?:)/uy;
-// Parts of one value, as in 'a'word"b".
-const TOUCHING = /["']?\w|""|''/uy;
+// Parts of one value, as in 'a'word"b". A quote before punctuation opens a part
+// only if its line closes it.
+const TOUCHING = /["']?\w|"(?=[^"\r\n]*")|'(?=[^'\r\n]*')/uy;
 const LINKS = [AFTER_QUOTE, AFTER_WORD, AFTER_SCHEME, AFTER_KEY, NOTHING];
 
 function matchAt(pattern: RegExp, text: string, index: number): RegExpExecArray | null {

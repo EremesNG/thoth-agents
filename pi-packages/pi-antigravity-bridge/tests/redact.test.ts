@@ -285,6 +285,42 @@ test("redactText: a doubled single quote stays inside the value after any backsl
 	assert.equal(redactText("log \\'password\\': \\'a\\'\\' b\\' next"), `log \\'password\\': \\'${mask}\\' next`);
 });
 
+test("redactText: text next to a closing quote does not misalign the quotes after it", () => {
+	const secret = "OnlyTheProbe";
+	for (const quote of ["'", '"']) {
+		for (const first of ["x", "", "x\\\\", "it\\" + quote]) {
+			for (const glue of ["AND ", "OR ", "x ", "AND user=" + quote + "bob" + quote + "AND ", "tail" + quote + "s" + quote + " "]) {
+				for (const value of [";" + secret, ", " + secret, secret + " two", "a ' " + secret]) {
+					if (quote === "'" && value.includes("'")) continue;
+					const text = `api_key=${quote}${first}${quote}${glue}password=${quote}${value}${quote}`;
+					for (const input of [text, JSON.stringify({ text }), JSON.stringify([JSON.stringify({ text })])]) assert.equal(redactText(input).includes(secret), false, input);
+				}
+			}
+		}
+		const other = quote === "'" ? '"' : "'";
+		for (const text of [`password=${quote}a${quote}x${other}${secret} b${other} next`, `password=${quote}a${quote}${other}${secret} b${other} next`, `password=\nBasic\n=${secret}`]) assert.equal(redactText(text).includes(secret), false, text);
+		assert.equal(redactText(`${other}password=${quote}a${quote}x${other} next`), `${other}password=${quote}${mask}${quote}${mask}${other} next`);
+		// One shell word: every quoted and bare part belongs to the value.
+		for (const word of [`a${quote}${secret}${quote} b`, `a${quote}x${quote}; ${secret}`, `${quote}x${quote}, ${secret}${quote}y${quote} b`]) {
+			assert.equal(redactText(`password=${quote}${word}${quote} next`), redactText(`password=${quote}${word.replace(secret, "z")}${quote} next`));
+			assert.equal(redactText(`password=${quote}${word}${quote} next`).includes(secret), false, word);
+		}
+	}
+	assert.equal(redactText("password='x' AND user='bob'"), `password='${mask}' AND user='bob'`);
+});
+
+test("redactText: a closing quote after a comma does not start a JSON string", () => {
+	const secret = "OnlyTheProbe";
+	for (const [first, join, second] of [["a, ", " ", ", "], ["a: ", "||", ": x"], ["x api_key: ", ",", ", "], ["{", " AND ", "}"]]) {
+		for (const separator of ["=", ": ", " = "]) {
+			const text = `password${separator}"${first}"${join}client_secret${separator}"${second}${secret}"`;
+			for (const input of [text, JSON.stringify({ text })]) assert.equal(redactText(input).includes(secret), false, input);
+		}
+	}
+	const kept = { cmd: "set password=", next: "ok", list: ["api_key: ", "x"] };
+	assert.deepEqual(JSON.parse(redactText(JSON.stringify(kept))), kept);
+});
+
 test("redactText: a Bearer word before a credential name does not hide the name alone", () => {
 	const secret = "OnlyTheProbe";
 	for (const gap of ["\n", "\r\n", " ", "\t"]) {
@@ -303,6 +339,12 @@ test("redactText: a Bearer token inside a field is hidden with its scheme", () =
 });
 
 test("redactText: hostile 200 KB inputs stay linear", () => {
+	const half = 100_000;
+	for (const text of [`password='a'${'"'.repeat(2 * half)}x`, `${"password=".repeat(half / 9)}${" ".repeat(half)}=x`, `${"password=".repeat(half / 9)}Bearer ${"a".repeat(half)}`, `password=${"'a'x".repeat(half / 2)}`]) {
+		const started = performance.now();
+		redactText(text);
+		assert.ok(performance.now() - started < 1_500, text.slice(0, 30));
+	}
 	for (const name of ["password", "cookie", "password\"", "password=password", 'password\\"']) {
 		for (const text of [name + " ".repeat(200_000), `${name}${" ".repeat(1_000)}`.repeat(200)]) {
 			const started = performance.now();

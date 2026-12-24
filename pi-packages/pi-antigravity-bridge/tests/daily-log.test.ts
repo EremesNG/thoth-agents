@@ -117,8 +117,9 @@ test("daily log: a credential after an empty header never reaches disk", async (
 	}
 	log.log("stderr", { text: "password='C:\\\\''SENTINELONLY'" });
 	log.log("stderr", { text: "scheme: Bearer\nDB2_PASSWORD=SENTINELONLY" });
+	log.log("stderr", { text: "api_key='abc'AND password=';SENTINELONLY'" });
 	await log.flush();
-	assert.equal(readLines(dir, "2026-02-05.ndjson").length, 6);
+	assert.equal(readLines(dir, "2026-02-05.ndjson").length, 7);
 	assert.doesNotMatch(fs.readFileSync(path.join(dir, "2026-02-05.ndjson"), "utf8"), /SENTINELONLY/);
 });
 

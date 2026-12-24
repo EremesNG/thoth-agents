@@ -24,15 +24,26 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
 
 // Bearer values elsewhere. Short or digit-free words are prose. This runs last: the
 // word after Bearer can be a credential name, which must still give its value away.
-const BEARER_VALUE = /\b(Bearer\s{1,8})(?=[A-Za-z0-9._~+/-]{0,512}\d|[A-Za-z0-9._~+/-]{24})[A-Za-z0-9._~+/-]{12,}=*/giu;
+const TOKEN = String.raw`(?=[A-Za-z0-9._~+/-]{0,512}\d|[A-Za-z0-9._~+/-]{24})[A-Za-z0-9._~+/-]`;
+const BEARER_VALUE = new RegExp(String.raw`\b(Bearer\s{1,8})${TOKEN}{12,}=*`, "giu");
+const BEARER_HERE = new RegExp(String.raw`Bearer\s{1,8}${TOKEN}{12}`, "iuy");
 
 const FIELD_NAME = new RegExp(String.raw`(?:(${FIELD})|${HEADER})\\*["']?\s*[:=]`, "giu");
 const OPEN_QUOTE = /(\\*)(["'])/uy;
-const BARE_VALUE = /(?:[^"'\s,;&}\\]|\\+(?![\\"']))+/uy;
+const WORD_END = /["'\s,;&}]|\\+(?=["'])/gu;
 const SCHEME = /(?:^|\W)(Bearer|Basic)$/iu;
-const BEARER_HERE = new RegExp(BEARER_VALUE, "iuy");
 // "key:" holds its own separator; "abc==" is padding.
 const OPEN_KEY = /(?:^|[^:=])[:=]\s*$/u;
+
+// What may stand between a hidden value and the next one that belongs to it.
+const AFTER_QUOTE = /\s*[:=]/uy;
+const AFTER_WORD = /\\*["']?\s*[:=]/uy;
+const AFTER_SCHEME = /\\*["']?\s*[:=]|[^\S\r\n]*/uy;
+const AFTER_KEY = /\s*[:=]?/uy;
+const NOTHING = /(?:)/uy;
+// Parts of one value, as in 'a'word"b".
+const TOUCHING = /["']?\w|""|''/uy;
+const LINKS = [AFTER_QUOTE, AFTER_WORD, AFTER_SCHEME, AFTER_KEY, NOTHING];
 
 function matchAt(pattern: RegExp, text: string, index: number): RegExpExecArray | null {
 	pattern.lastIndex = index;
@@ -40,68 +51,98 @@ function matchAt(pattern: RegExp, text: string, index: number): RegExpExecArray 
 }
 
 /** The end of the quoted value opening at `open` behind `depth` backslashes. In text
- *  escaped that many times, a quote with a longer run belongs to the value. A single
- *  quote also ends with its line; doubled, or right before a word, it is content. */
-function quotedValue(text: string, open: number, depth: number): { end: number; after: number } {
+ *  escaped that many times, a quote with a longer run belongs to the value, unless
+ *  backslashes are `literal`. A single quote also ends with its line, and doubled it is
+ *  content. */
+function quotedValue(text: string, open: number, depth: number, literal: boolean): { end: number; after: number } {
 	const quote = text[open]!;
+	// Escaping n times gives 2^n - 1 backslashes. Few levels keep repeated scans linear.
+	const level = depth < 2 ? depth : depth < 4 ? 3 : depth < 8 ? 7 : 15;
 	let run = 0;
 	for (let i = open + 1; i < text.length; i++) {
 		const char = text[i]!;
 		if (char === "\\") { run++; continue; }
 		if (quote === "'" && (char === "\n" || char === "\r")) return { end: i, after: i };
-		if (char === quote && run % (2 * (depth + 1)) <= depth) {
+		if (char === quote && (literal || (depth > 15 ? run > 15 : run % (2 * (level + 1)) <= level))) {
 			const mark = text.slice(i - Math.min(run, depth), i + 1);
-			const doubled = quote === "'" && text.startsWith(mark, i + 1);
-			if (!doubled && (quote !== "'" || !/\w/.test(text[i + 1] ?? ""))) return { end: i + 1 - mark.length, after: i + 1 };
-			if (doubled) i += mark.length;
+			if (quote !== "'" || !text.startsWith(mark, i + 1)) return { end: i + 1 - mark.length, after: i + 1 };
+			i += mark.length;
 		}
 		run = 0;
 	}
 	return { end: text.length, after: text.length };
 }
 
-/** Hide the value of every credential name. The value always goes, even when it looks
- *  like the next key; when a separator follows it, so does the value after that. A
- *  wrong guess then hides too much instead of showing a secret. */
+/** Hide the value of every credential name, and what follows it while a separator, a
+ *  scheme or a hidden "key:" links them. Each name is read on its own, wherever earlier
+ *  values ended, and a quote with two readings gets both: a wrong guess can only hide
+ *  too much. `seen` keeps the overlapping reads linear. */
 function redactFields(text: string): string {
-	const names = new RegExp(FIELD_NAME);
-	let out = "";
-	let from = 0;
-	for (let name = names.exec(text); name; name = names.exec(text)) {
+	const names = [...text.matchAll(FIELD_NAME)];
+	if (!names.length) return text;
+	const stops = Array.from(text.matchAll(WORD_END), (match) => match.index);
+	const spans: Array<[number, number]> = [];
+	const seen = new Set<number>();
+	for (const name of names) {
 		// An empty header has no bare value on the next line, unless a scheme opens it.
-		let sameLine = name[1] === undefined;
-		for (;;) {
-			const at = names.lastIndex;
+		const todo = [{ at: name.index + name[0].length, sameLine: name[1] === undefined }];
+		for (let next = todo.pop(); next; next = todo.pop()) {
+			const { at, sameLine } = next;
+			const state = at * 8 + (sameLine ? 7 : 6);
+			if (seen.has(state)) continue;
+			seen.add(state);
 			let begin = skipSpace(text, at);
-			let end: number;
-			let after: number;
 			const open = matchAt(OPEN_QUOTE, text, begin);
+			const values: Array<{ end: number; after: number }> = [];
 			if (open) {
 				begin += open[0].length;
-				({ end, after } = quotedValue(text, begin - 1, open[1]!.length));
+				const depth = open[1]!.length;
+				values.push(quotedValue(text, begin - 1, depth, false));
+				// SQL and PowerShell keep backslashes literal, so 'a\''b' goes on.
+				if (open[0] === "'") values.push(quotedValue(text, begin - 1, depth, true));
 			} else {
-				const word = matchAt(BARE_VALUE, text, begin)?.[0];
-				if (!word || (sameLine && !SCHEME.test(word) && /[\r\n]/.test(text.slice(at, begin)))) break;
-				end = after = begin + word.length;
+				const end = firstFrom(stops, begin) ?? text.length;
+				const wrapped = sameLine && /[\r\n]/.test(text.slice(at, begin));
+				if (end === begin || (wrapped && !SCHEME.test(text.slice(Math.max(begin, end - 8), end)))) continue;
+				values.push({ end, after: end });
 			}
-			// A scheme precedes its token, which wraps to the next line only if it looks like one.
-			const value = text.slice(begin, end);
-			const scheme = SCHEME.exec(value)?.[1];
-			const wraps = scheme !== undefined && matchAt(BEARER_HERE, text, end - scheme.length) !== null;
-			let more = open ? /\s*[:=]/uy : /\\*["']?\s*[:=]/uy;
-			if (wraps || OPEN_KEY.test(value)) more = /\s*[:=]?/uy;
-			else if (scheme && !open) more = /\\*["']?\s*[:=]|[^\S\r\n]*/uy;
-			if (end > begin) {
-				out += `${text.slice(from, begin)}<redacted>`;
-				from = end;
+			for (const { end, after } of values) {
+				if (end > begin) spans.push([begin, end]);
+				const tail = text.slice(Math.max(begin, end - 64), end);
+				// A scheme precedes its token, which wraps to the next line only if it looks like one.
+				const scheme = SCHEME.exec(tail)?.[1];
+				const wraps = scheme !== undefined && matchAt(BEARER_HERE, text, end - scheme.length) !== null;
+				let link = open ? AFTER_QUOTE : AFTER_WORD;
+				if (wraps || OPEN_KEY.test(tail)) link = AFTER_KEY;
+				else if (/["']/.test(text[begin - 1] ?? "") && (matchAt(TOUCHING, text, after) || (!open && text[after] === text[begin - 1]))) link = NOTHING;
+				else if (scheme && !open) link = AFTER_SCHEME;
+				const exit = after * 8 + LINKS.indexOf(link);
+				if (seen.has(exit)) continue;
+				seen.add(exit);
+				const linked = matchAt(link, text, after)?.[0];
+				if (linked !== undefined) todo.push({ at: after + linked.length, sameLine: scheme !== undefined && !wraps && !/[:=]/.test(linked) });
 			}
-			const next = matchAt(more, text, after);
-			names.lastIndex = next ? more.lastIndex : after;
-			if (!next) break;
-			sameLine = scheme !== undefined && !wraps && !/[:=]/.test(next[0]);
 		}
 	}
+	let out = "";
+	let from = 0;
+	for (const [begin, end] of spans.sort((a, b) => a[0] - b[0])) {
+		if (begin >= from) out += `${text.slice(from, begin)}<redacted>`;
+		from = Math.max(from, end);
+	}
 	return out + text.slice(from);
+}
+
+/** The first of the ascending `positions` at or after `index`. */
+function firstFrom(positions: number[], index: number): number | undefined {
+	let low = 0;
+	let high = positions.length;
+	while (low < high) {
+		const middle = (low + high) >> 1;
+		if (positions[middle]! < index) low = middle + 1;
+		else high = middle;
+	}
+	return positions[low];
 }
 
 // Header lines: every scheme, parameter and cookie pair up to the line end.
@@ -156,12 +197,17 @@ function redactHeaders(text: string, strings: string[]): string {
 	let out = "";
 	let from = 0;
 	let valueAt: number | "none" | undefined;
+	// The closing quote of the last key="value" that is not JSON. It starts no string.
+	let closing = -1;
 	for (let match = scan.exec(text); match; match = scan.exec(text)) {
 		let replacement = `${match[1]}<redacted>`;
 		if (match[0] === '"') {
 			// Not JSON after all: go on right after the quote, as in plain text.
-			const string = aside ? jsonStringAt(text, match.index) : undefined;
-			if (!string) continue;
+			const string = aside && match.index !== closing ? jsonStringAt(text, match.index) : undefined;
+			if (!string) {
+				if (match.index > closing && /[:=]\s{0,8}$/.test(text.slice(Math.max(0, match.index - 9), match.index))) closing = quotedValue(text, match.index, 0, false).after - 1;
+				continue;
+			}
 			const { value, end, next } = string;
 			const isValue = valueAt === match.index;
 			const isOpen = OPEN_HEADER.test(value);

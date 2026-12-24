@@ -1599,7 +1599,8 @@ export function consumeActivity(
 		case "text":
 			if (blocks.holdNotice) {
 				blocks.held = (blocks.held ?? "") + activity.delta;
-				if (!mayBecomeAuthNotice(blocks.held)) releaseText(stream, blocks);
+				// Trailing space never decides, so a run of it costs no rescans.
+				if (activity.delta.trim() && !mayBecomeAuthNotice(blocks.held)) releaseText(stream, blocks);
 			} else appendText(stream, blocks, activity.delta);
 			return "continue";
 		case "thought":

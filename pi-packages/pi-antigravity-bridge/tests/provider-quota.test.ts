@@ -295,6 +295,13 @@ test.each([1, 7, 1000])("a streamed login notice never reaches the host, in chun
 	}
 });
 
+test("a login notice behind a long run of spaces stays withheld", async () => {
+	const activities: DriverActivity[] = [...Array.from({ length: 20_000 }, () => ({ type: "text" as const, delta: " " })), ...chunks(LOGIN_NOTICE, 1)];
+	const t = await run(makeHarness([{ outcome: outcomeOf({ response: " ".repeat(20_000) + LOGIN_NOTICE }), activities }]), userContext("hello"));
+	assert.equal(t.message, authErrorMessage());
+	assert.deepEqual(t.streamed, []);
+});
+
 test("text that only starts like a login notice is delivered once and complete", async () => {
 	for (const reply of ["Not logged in to Antigravity means the CLI has no session.", "Token expired", "Not", "  \nToken expired. Sign in to your account again."]) {
 		for (const options of [{}, { cacheRetention: "none" }]) {

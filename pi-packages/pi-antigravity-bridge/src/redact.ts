@@ -52,23 +52,36 @@ function jsonStringEnd(text: string, open: number): number {
 	return after === text.length || ",:}]".includes(text[after]!) ? end + 1 : -1;
 }
 
-/** Hide header lines. A JSON string is its own text, at any nesting: a header
- *  inside one ends with the string, not with the line around it. */
-function redactHeaders(text: string): string {
+// The rules match a key right before its value, so only a key's own name shows.
+const KEY_NAME = new RegExp(String.raw`(?:${FIELD}|${HEADER})$`, "iu");
+const OPEN_HEADER = new RegExp(String.raw`(?:${HEADER})[ \t]*[:=]\s*$`, "iu");
+
+/** Hide header lines and set JSON strings aside. A JSON string is its own text, at
+ *  any nesting: neither a header nor a cut-off value inside one may reach past it.
+ *  Its finished content goes to `strings`, and an index in NULs takes its place. */
+function redactHeaders(text: string, strings: string[]): string {
 	const scan = new RegExp(QUOTE_OR_HEADER);
+	const aside = !text.includes("\0");
 	let out = "";
 	let from = 0;
 	for (let match = scan.exec(text); match; match = scan.exec(text)) {
 		let replacement = `${match[1]}<redacted>`;
 		if (match[0] === '"') {
-			const end = jsonStringEnd(text, match.index);
+			const end = aside ? jsonStringEnd(text, match.index) : -1;
 			if (end < 0) continue;
-			scan.lastIndex = end;
+			const raw = text.slice(match.index, end);
 			let value: string;
-			try { value = JSON.parse(text.slice(match.index, end)); } catch { continue; }
+			// Not JSON after all: go on right after the quote, as in plain text.
+			try { value = JSON.parse(raw); } catch { continue; }
+			// Its value would be in the next string.
+			if (OPEN_HEADER.test(value)) continue;
+			scan.lastIndex = end;
+			if (!value) continue;
 			const clean = redactText(value);
-			if (clean === value) continue;
-			replacement = JSON.stringify(clean);
+			const content = (clean === value ? raw : JSON.stringify(clean)).slice(1, -1);
+			const name = KEY_NAME.exec(content)?.[0] ?? "";
+			strings.push(name ? content.slice(0, -name.length) : content);
+			replacement = `"\0${strings.length - 1}\0${name}"`;
 		}
 		out += text.slice(from, match.index) + replacement;
 		from = scan.lastIndex;
@@ -78,7 +91,8 @@ function redactHeaders(text: string): string {
 
 /** Replace secret-shaped material with `<redacted>`, preserving structure. */
 export function redactText(text: string): string {
-	let out = redactHeaders(text);
+	const strings: string[] = [];
+	let out = redactHeaders(text, strings);
 	for (const [pattern, replacement] of SECRET_PATTERNS) out = out.replace(pattern, replacement);
-	return out;
+	return strings.length ? out.replace(/\0(\d+)\0/gu, (_, index) => strings[Number(index)]!) : out;
 }

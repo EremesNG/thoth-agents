@@ -132,8 +132,37 @@ test("redactText: a header inside a JSON string ends with that string", () => {
 	}
 });
 
+test("redactText: quoted text that is not JSON still hides its credentials", () => {
+	const secret = "abc" + run(12);
+	for (const lead of ["C:\\dev\\log ", "tab\there ", "\\x ", ""]) {
+		for (const header of ["Authorization: Basic ", "Cookie: a=", "password='two "]) {
+			const out = redactText(`stderr: "${lead}${header}${secret}"`);
+			assert.equal(out.includes(secret), false, lead + header);
+			assert.ok(out.startsWith(`stderr: "${lead}`), out);
+		}
+	}
+	// A header name and its value in neighbouring strings.
+	assert.equal(redactText(`["Authorization: ", "Basic ${secret}"]`).includes(secret), false);
+});
+
+test("redactText: a value cut off inside a JSON string does not reach the next field", () => {
+	const secret = "abc" + run(12);
+	for (const cut of ["password='cut off " + secret, 'password="cut off ' + secret, "{'cookie': 'a=" + secret, '{"api_key":"' + secret, "https://user:" + secret]) {
+		const record = { message: cut, "db password": "two " + secret, token: "x@y", empty: { password: "" }, next: "ok" };
+		for (const text of [JSON.stringify(record), JSON.stringify(record, null, 2)]) {
+			const out = redactText(text);
+			const value = JSON.parse(out);
+			assert.equal(value.next, "ok");
+			assert.equal(value.token, "x@y");
+			assert.equal(value.empty.password, "");
+			assert.equal(value["db password"], mask);
+			if (!cut.startsWith("https")) assert.equal(out.includes(secret), false, cut);
+		}
+	}
+});
+
 test("redactText: JSON without secrets is returned as it was", () => {
-	for (const text of ['{"a":"\\u00e9 \\/ x","n":1.0,\n  "b":["y"]}', '{"a": "unterminated']) assert.equal(redactText(text), text);
+	for (const text of ['{"a":"\\u00e9 \\/ x","n":1.0,\n  "b":["y"]}', '{"a": "unterminated', '{"a\0 0\0":"b"}', "[\"\0 0\0\",\"x\"]"]) assert.equal(redactText(text), text);
 });
 
 test("redactText: hostile 200 KB inputs stay linear", () => {

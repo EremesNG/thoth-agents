@@ -14,6 +14,7 @@
 - 2026-12-24: the sixth verification failed on two repair regressions in S-8. The user chose "Rediseñar la censura": always hide the value, and what follows it after another separator, then run a seventh round.
 - 2026-12-24: the seventh verification failed on two redesign regressions in S-8 (a doubled quote after backslashes, and Bearer before a credential name). The user chose "Arreglar, hasta dos rondas más": fix them and run an eighth round, and a ninth without asking if another isolated S-8 case fails.
 - 2026-12-24: the eighth verification failed on one S-8 regression (a closing quote right before AND). Root repaired it under the same authorization and requested the ninth round.
+- 2026-12-24: the ninth verification failed on two S-8 findings (quadratic cost on long backslash runs, and a value made of touching quoted parts). The user chose "Arreglar y precisar S-8": fix both, state values made of touching parts as a known limit, and run up to two more rounds.
 
 ## Specs
 
@@ -39,7 +40,7 @@ Move the Pi packages to SDK 1.11.0, repair what it breaks, and adopt the upstrea
 - S-5: A final assistant turn whose thinking cannot be replayed and converts to nothing is dropped instead of leaving a placeholder that repeats a 400 error.
 - S-6: A headless session start does not replace the interactive session's notification UI in the Claude bridge.
 - S-7: Antigravity "always" permission answers apply only to requests with the same kind, title, input and locations.
-- S-8: Antigravity redaction hides credentials in these formats: credential header lines with any horizontal space or padding around the separator; `key: value` and `key=value` pairs of known credential names, bare or quoted; valid JSON, also nested as text; and tokens known by shape (OAuth codes, client secrets, JWTs, URL credentials, API keys, Bearer values). An empty header or key never exposes the credential on the next line. It stays linear on hostile input and leaves ordinary prose intact. Known limits, not failures: malformed text with mispaired quotes, separators that are not spaces (U+0085, zero-width space), and JSON that stops being valid when a masked value is not a string.
+- S-8: Antigravity redaction hides credentials in these formats: credential header lines with any horizontal space or padding around the separator; `key: value` and `key=value` pairs of known credential names, bare or quoted; valid JSON, also nested as text; and tokens known by shape (OAuth codes, client secrets, JWTs, URL credentials, API keys, Bearer values). An empty header or key never exposes the credential on the next line. It stays linear on hostile input and leaves ordinary prose intact. Known limits, not failures: malformed text with mispaired quotes, separators that are not spaces (U+0085, zero-width space), shell values made of several touching quoted or bare parts such as `'a'x"b"` (hidden on a best-effort basis), and JSON that stops being valid when a masked value is not a string.
 - S-9: Antigravity hyphenated quota notices and login failures end the turn as errors with fixed guidance and without echoing upstream login text; ordinary answers that discuss them stay answers.
 - S-10: Antigravity passes `xhigh` to models that list it, clamps it elsewhere, lists Gemini Helium and current models offline, and its cost tests follow the catalog price.
 - S-11: pi-image-gen resolves `provider/model-id` through Pi's image registry when available, with explicit plugin configuration taking priority and unchanged behavior on hosts without that API.
@@ -60,7 +61,7 @@ Move the Pi packages to SDK 1.11.0, repair what it breaks, and adopt the upstrea
 
 **Review base tree**: 4652fbc3c6bfa0a01404c3eab57164f2cb33a42f
 
-**Review candidate**: sha256:e14b4d7b0f20c2e233d165e55708abc4b6c236ae746242fe7560643c4b7d2078
+**Review candidate**: sha256:e1d4c4399807c5a54d49ea5045ee567839f2369142427ff861993962e4caa903
 
 ## Risks
 

@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { convertToLlm } from "@earendil-works/pi-coding-agent";
 import { createSession } from "cc-session-io";
+import { convertPiMessages } from "../../src/convert.js";
 import { importHistory } from "../../src/session-sync.js";
 import { nonSystemMessages } from "../../src/transcript.js";
 
@@ -48,17 +49,21 @@ export function transcript(piMessages) {
 /** Prefix lengths at which every tool call issued so far has its result.
  *  Truncating mid-turn leaves repairToolPairing no choice but to stand in a
  *  synthetic stub for the results that have not arrived, so only settled
- *  prefixes can be expected to extend cleanly. */
+ *  prefixes can be expected to extend cleanly. A prefix whose last non-empty
+ *  assistant turn holds only unreplayable thinking is not settled either:
+ *  convertPiMessages drops it there and writes a placeholder once more follows. */
 export function settledPrefixes(messages) {
 	const lengths = [];
 	const pending = new Set();
+	let droppedTail = false;
 	for (let i = 0; i < messages.length; i++) {
 		const msg = messages[i];
 		if (msg.role === "assistant" && Array.isArray(msg.content)) {
+			if (msg.content.length) droppedTail = !convertPiMessages([msg]).anthropicMessages.length;
 			for (const b of msg.content) if (b.type === "toolCall") pending.add(b.id);
 		}
 		if (msg.role === "toolResult") pending.delete(msg.toolCallId);
-		if (pending.size === 0) lengths.push(i + 1);
+		if (pending.size === 0 && !droppedTail) lengths.push(i + 1);
 	}
 	return lengths;
 }

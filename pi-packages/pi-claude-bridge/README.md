@@ -10,12 +10,18 @@ This is a vendored, Thoth-maintained copy of [elidickinson/pi-claude-bridge](htt
 
 Adopted `2cc6368` (rejected served calls), `0cdc44c` (dropped-message warning),
 the SDK 0.3.321 / Fable 5.2 measured-1M / Extra Usage diagnostics from `f14f2ed`,
-and `7d1f485` (Mythos siblings). Excluded:
+and `7d1f485` (Mythos siblings). A later pass reviewed upstream through `d4d0d21`
+(0.13.4) and adopted `40da06c` (5.6 context), `de00108` (per-block UUIDs),
+`872bd84` (stale checkpoints), `b214cf1`/`f4358a3` (unreplayable final thinking),
+`4954876` (headless UI) and the anchor rules of `94ba138`, `fe8dc15` and `af2fa7a`.
+Two of those differ here: any missing anchor rebuilds the session, and narration
+counts as hidden, as it does for Claude Code. Excluded:
 
 - `45fc71d`: whole-prompt forwarding and configurable preset would replace local prompt capture/projection and append epochs.
 - The prompt-guard removal and Pi peer/dev floor raises from `f14f2ed`: keep `assertSendablePrompt` and Pi 1.5.0 compatibility.
 - `15cef44`, `334c2b6`: upstream README rewrites/links do not describe this workspace distribution.
 - `e526535`, `7f6cab1`: TODO/probe and live cache-test changes are outside this selective port.
+- `ca1fbfc`, `215d6f1`: inline prompt submission bypasses the local stdin input ownership, append hooks and retry guards.
 - `d8a03f0`: upstream release/versioning and raised-floor messaging; local versions and floors stay unchanged.
 
 Local prompt guidelines, schema wrapping, tolerant streaming arguments, immediate provider-limit delivery and recording/fork epochs are retained.

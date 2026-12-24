@@ -17,6 +17,21 @@ export function isNarrationReplayBlock(
 		&& isNarrationBlock({ thinking: block.text, signature: block.textSignature });
 }
 
+/** Text Claude Code itself writes for, and treats as, an empty block (2.1.321). */
+const PLACEHOLDER_TEXT = new Set(["", "(no content)", "[Empty text removed]"]);
+
+/** Claude Code drops an assistant record on load when every block is thinking or
+ * placeholder text, so a session can be neither cut nor resumed there. Takes
+ * Claude Code's blocks; use visiblePiReply for a Pi message. */
+export function visibleReply(blocks: readonly { type: string; text?: string }[]): boolean {
+	return blocks.some((b) => b.type !== "thinking" && b.type !== "redacted_thinking" && (b.type !== "text" || !PLACEHOLDER_TEXT.has((b.text ?? "").trim())));
+}
+
+/** visibleReply for a Pi message, whose narration text is thinking to Claude Code. */
+export function visiblePiReply(message: Extract<PiMessage, { role: "assistant" }>): boolean {
+	return visibleReply(message.content.filter((block) => !isNarrationReplayBlock(message, block)));
+}
+
 export function sanitizeToolId(id: string, cache: Map<string, string>): string {
 	const existing = cache.get(id);
 	if (existing) return existing;
@@ -100,6 +115,8 @@ export function convertPiMessages(
 		sources.set(message, [index]);
 	};
 	const sanitizedIds = new Map();
+	// The last assistant message that has content. Empty ones are dropped below.
+	const tailAssistantIdx = messages.findLastIndex((m) => m.role === "assistant" && Array.isArray(m.content) && m.content.length > 0);
 	// The user message collecting this assistant turn's tool results, if one has
 	// been emitted yet, and the index of the assistant message it belongs to. Both
 	// are cleared at every assistant message — see the toolResult branch.
@@ -168,8 +185,14 @@ export function convertPiMessages(
 			if (!content.length) continue;
 			// Blocks were present but every one was filtered — content really was
 			// dropped here, so keep the slot and say so. Empty content is rejected by
-			// the API, and dropping the message would break tool pairing.
-			if (!blocks.length) blocks.push({ type: "text", text: "[incompatible content omitted]" });
+			// the API, and dropping the message would break tool pairing. The final
+			// turn is the exception when it holds thinking we cannot replay: the API
+			// rejects a conversation that ends on an assistant message, and Claude
+			// Code retries that placeholder as an interrupted turn on every resume.
+			if (!blocks.length) {
+				if (piIndex === tailAssistantIdx && content.some((block) => block.type === "thinking")) continue;
+				blocks.push({ type: "text", text: "[incompatible content omitted]" });
+			}
 			turnResults = null;
 			turnAssistantIdx = anthropicMessages.length;
 			append({ role: "assistant", content: blocks } as SessionMessage, piIndex);

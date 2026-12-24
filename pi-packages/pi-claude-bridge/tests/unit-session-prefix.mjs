@@ -127,7 +127,7 @@ it("row6 forks past an uncommitted final append without touching the source", ()
 	assert.deepEqual(readFileSync(session.jsonlPath), before);
 });
 
-it("a later anchor torn from the file is outside an earlier cut, but a retained one must exist", () => {
+it("a later anchor torn from the file is outside an earlier cut; a missing retained one rebuilds", () => {
 	const history = [user("u1"), say("a1"), user("u2"), say("a2")];
 	const { session, state } = seed(history);
 	const lines = readFileSync(session.jsonlPath, "utf8").split("\n");
@@ -135,13 +135,74 @@ it("a later anchor torn from the file is outside an earlier cut, but a retained 
 	writeFileSync(session.jsonlPath, lines.slice(0, -2).join("\n") + "\n" + lines.at(-2).slice(0, 40));
 	const records = readTranscript(state);
 	assert.equal(resolveRecordingCut(records, state, 2).uuid, state.uuids[1]);
-	assert.throws(() => resolveRecordingCut(records, state, 4), /absent/);
+	assert.equal(resolveRecordingCut(records, state, 4), undefined);
 	const synced = sync([history[0], history[1], user("REDACTED"), history[3]]);
 	assert.equal(synced.forkAt, undefined);
 	assert.deepEqual(synced.recorded.uuids.slice(0, 2), state.uuids.slice(0, 2));
 	const written = readFileSync(openSession({ sessionId: synced.targetSessionId, projectPath: root }).jsonlPath, "utf8");
 	assert.match(written, /REDACTED/);
 	assert.doesNotMatch(written, /"u2"/);
+});
+
+it("any retained anchor missing from the file rebuilds the whole history", () => {
+	const history = [user("u1"), say("a1"), user("u2"), say("a2"), user("u3"), say("a3")];
+	const { session, state } = seed(history);
+	const kept = readFileSync(session.jsonlPath, "utf8").trim().split("\n").filter((line) => JSON.parse(line).uuid !== state.uuids[1]);
+	writeFileSync(session.jsonlPath, kept.join("\n") + "\n");
+	assert.equal(resolveRecordingCut(readTranscript(state), state, 4), undefined);
+	const synced = sync(history.slice(0, 4));
+	assert.equal(synced.forkAt, undefined);
+	assert.equal(synced.sessionId, synced.targetSessionId);
+	assert.match(readFileSync(openSession({ sessionId: synced.targetSessionId, projectPath: root }).jsonlPath, "utf8"), /"a1"/);
+});
+
+it("a tail anchor that is missing or hidden on load rebuilds instead of being reused", () => {
+	const history = [user("u1"), say("a1")];
+	const { session, state } = seed(history);
+	const kept = readFileSync(session.jsonlPath, "utf8").trim().split("\n").filter((line) => JSON.parse(line).uuid !== state.uuids[1]);
+	writeFileSync(session.jsonlPath, kept.join("\n") + "\n");
+	const synced = sync(history);
+	assert.notEqual(synced.targetSessionId, session.sessionId);
+	assert.equal(synced.sessionId, synced.targetSessionId);
+
+	// A max-tokens continuation: Pi merges one visible reply, Claude Code wrote a thinking-only record last.
+	const reply = assistant([{ type: "text", text: "visible" }, { type: "thinking", thinking: "ran out", thinkingSignature: "sig" }]);
+	const source = createSession({ projectPath: root, model: "sonnet" });
+	const uuids = [source.addUserMessage("u1"), source.addAssistantMessage([{ type: "text", text: "visible" }]), source.addAssistantMessage([{ type: "thinking", thinking: "ran out", signature: "sig" }])];
+	source.save();
+	const merged = { ccSessionId: source.sessionId, cwd: root, model: "sonnet", dirtyTail: false, digests: digestMessages([history[0], reply]), uuids: [uuids[0], uuids[2]], cuttable: [true, true] };
+	__test.setSharedSession("pi", merged);
+	assert.equal(resolveRecordingCut(readTranscript(merged), merged, 2), undefined);
+	assert.equal(resolveRecordingCut(readTranscript(merged), { ...merged, uuids: uuids.slice(0, 2) }, 2).uuid, uuids[1]);
+	for (const dirtyTail of [false, true]) {
+		__test.setSharedSession("pi", { ...merged, dirtyTail });
+		const rebuilt = sync([history[0], reply]);
+		assert.notEqual(rebuilt.targetSessionId, source.sessionId);
+		assert.equal(rebuilt.forkAt, undefined);
+	}
+});
+
+it("a non-streaming reply's per-block uuids resolve to their one record", () => {
+	const source = createSession({ projectPath: root, model: "sonnet" });
+	const uuids = [source.addUserMessage("u1"), source.addAssistantMessage([{ type: "text", text: "one" }, { type: "text", text: "two" }])];
+	source.save();
+	const alias = (block) => uuids[1].slice(0, 24) + block.toString(16).padStart(12, "0");
+	const state = { ccSessionId: source.sessionId, cwd: root, digests: ["a", "b"], uuids: [uuids[0], alias(1)], cuttable: [true, true] };
+	const records = readTranscript(state);
+	assert.equal(resolveRecordingCut(records, state, 2).uuid, uuids[1]);
+	assert.equal(resolveRecordingCut(records, { ...state, uuids: [uuids[0], alias(2)] }, 2), undefined, "no such block");
+});
+
+it("a prefix rewrite drops copied last-prompt checkpoints", () => {
+	const history = [user("u1"), say("a1"), user("u2"), say("a2")];
+	const { session } = seed(history);
+	const lines = readFileSync(session.jsonlPath, "utf8").trim().split("\n");
+	lines.splice(1, 0, JSON.stringify({ type: "last-prompt", sessionId: session.sessionId, lastPrompt: "other branch" }));
+	writeFileSync(session.jsonlPath, lines.join("\n") + "\n");
+	const synced = sync([history[0], history[1], user("changed"), history[3]]);
+	const written = readFileSync(openSession({ sessionId: synced.targetSessionId, projectPath: root }).jsonlPath, "utf8");
+	assert.doesNotMatch(written, /last-prompt/);
+	assert.match(written, /changed/);
 });
 
 it("a malformed committed line fails, whether interior or final", () => {

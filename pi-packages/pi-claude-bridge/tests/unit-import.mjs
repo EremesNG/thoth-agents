@@ -130,15 +130,26 @@ describe("thinking block filtering", () => {
 		assert.equal(result[0].content[0].type, "text");
 	});
 
-	it("assistant with only thinking (non-Anthropic) → placeholder", () => {
-		const msgs = [
-			{ role: "assistant", provider: "deepseek", content: [
-				{ type: "thinking", thinking: "deep thoughts" },
-			]},
-		];
-		const result = convert(msgs);
-		assert.equal(result.length, 1);
+	const silent = (provider) => ({ role: "assistant", provider, content: [{ type: "thinking", thinking: "deep thoughts" }] });
+
+	it("an earlier assistant turn with only unreplayable thinking keeps its slot", () => {
+		const result = convert([silent("deepseek"),{ role: "user", content: "next" }, { role: "assistant", content: [{ type: "text", text: "ok" }] }]);
+		assert.equal(result.length, 3);
 		assert.equal(result[0].content[0].text, "[incompatible content omitted]");
+	});
+
+	// The API rejects a conversation ending on an assistant turn, on every retry.
+	for (const provider of ["deepseek", "claude-bridge"]) it(`a final turn with only unreplayable ${provider} thinking is dropped`, () => {
+		assert.deepEqual(convert([silent(provider)]), []);
+		const result = convert([{ role: "user", content: "go" }, silent(provider), { role: "assistant", content: [] }]);
+		assert.deepEqual(result.map((m) => m.role), ["user"], "an empty aborted turn after it is no tail");
+	});
+
+	it("a final turn keeps its text or tool call when its thinking cannot be replayed", () => {
+		const text = { ...silent("deepseek"), content: [...silent("deepseek").content, { type: "text", text: "answer anyway" }] };
+		assert.deepEqual(convert([text])[0].content, [{ type: "text", text: "answer anyway" }]);
+		const call = { ...silent("deepseek"), content: [...silent("deepseek").content, { type: "toolCall", id: "call1", name: "bash", arguments: {} }] };
+		assert.equal(convert([call])[0].content[0].type, "tool_use");
 	});
 });
 

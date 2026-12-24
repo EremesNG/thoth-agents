@@ -5,6 +5,7 @@
   // call time). Cheap dead-code flags below give most of the real-world value.
   "compilerOptions": {
     "target": "ES2022",
+    "lib": ["ES2023"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "types": ["node"],

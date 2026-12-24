@@ -8,17 +8,17 @@ import { createSession, deleteSession, getSessionPath } from "cc-session-io";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, realpathSync, statSync } from "fs";
 import { dirname } from "path";
-import { PROVIDER_ID, messageContentToText } from "./convert.js";
+import { PROVIDER_ID, messageContentToText, visiblePiReply, visibleReply } from "./convert.js";
 import { NARRATION_HOLD_CHARS, isNarrationBlock } from "./narration.js";
 import { mcpToolUseId, QueryProcess, type ConsumedRawFact } from "./query-process.js";
-import { readTranscript, recordedToolResults, resolveRecordingCut, savePrefixSession } from "./session-transcript.js";
+import { readTranscript, recordedToolResults, resolveRecordingCut, resumableAt, savePrefixSession } from "./session-transcript.js";
 import { debugLogPath, diagLogPath } from "./log-paths.js";
 import { applyLongContext, buildModels, claudeCodeModelId, extraUsageByChoice, type LongContextSettings } from "./models.js";
 import { MCP_SERVER_NAME, MCP_TOOL_PREFIX } from "./skills.js";
 import { MCP_TOOL_NAME_NOTE } from "./mcp-tool-note.js";
 import { verifyWrittenSession as _verifyWrittenSession } from "./session-verify.js";
 import { extractAllToolResults as _extractAllToolResults, type McpResult } from "./extract-tool-results.js";
-import { digestMessage, digestMessages } from "./message-digests.js";
+import { digestMessage } from "./message-digests.js";
 import { compareHistory, copyRecording, importHistory, LiveRecording, type Recording, type SessionState } from "./session-sync.js";
 import { deleteSessionState, loadSessionState, saveSessionState } from "./session-store.js";
 import { newAssistantOutput, QueryContext, type AssistantStep, type FallbackBatch } from "./query-state.js";
@@ -620,7 +620,7 @@ function syncSharedSession(
 	const before = state;
 	const history = nonSystemMessages(messages);
 	const priors = history.slice(0, turnStart(history));
-	const compared = state ? compareHistory(digestMessages(priors), state) : { commonPrefix: 0, cutCount: 0, equal: false };
+	const compared = state ? compareHistory(priors, state) : { commonPrefix: 0, cutCount: 0, equal: false };
 	let missingFile = false;
 	if (state) {
 		try { statSync(getSessionPath(state.ccSessionId, state.cwd, process.env.CLAUDE_CONFIG_DIR)); }
@@ -634,12 +634,27 @@ function syncSharedSession(
 		}
 	}
 	const cwdChanged = Boolean(state && safeRealpath(state.cwd) !== safeRealpath(cwd));
-	const row = piSessionId == null ? 0 : !state ? (priors.length ? 2 : 1) : state.model !== modelId ? 3
+	// Judge the record Claude Code loads, not Pi's message: a max-tokens continuation
+	// can leave a hidden record after visible text. Resuming there would also replay
+	// Claude Code's own retry prompt.
+	let transcript: ReturnType<typeof readTranscript> | undefined;
+	let tailLost = false;
+	if (state && compared.equal) {
+		const tail = state.uuids.findLastIndex((uuid) => uuid !== null);
+		if (priors[tail]?.role === "assistant") tailLost = !resumableAt(transcript = readTranscript(state), state.uuids[tail]!);
+	}
+	let row = piSessionId == null ? 0 : !state ? (priors.length ? 2 : 1) : state.model !== modelId ? 3
 		: cwdChanged ? 5
-		: compared.equal && !state.dirtyTail ? 4 : !compared.cutCount ? 5 : compared.cutCount === priors.length ? 6 : 7;
+		: compared.equal && !state.dirtyTail && !tailLost ? 4 : !compared.cutCount ? 5 : compared.cutCount === priors.length ? 6 : 7;
+	let cut: ReturnType<typeof resolveRecordingCut>;
+	if (row === 6 || row === 7) {
+		cut = resolveRecordingCut(transcript ??= readTranscript(state!), state!, compared.cutCount);
+		if (!cut) row = 5;
+	}
+	const lostAnchor = tailLost || (row === 5 && !cwdChanged && compared.cutCount > 0);
 	const reason = piSessionId == null ? "unattributed-history" : missingFile ? "missing-transcript" : !state ? "no-state"
 		: state.model !== modelId ? "model-changed" : cwdChanged ? "cwd-changed"
-		: row === 4 ? "equal-digests" : state.dirtyTail && compared.equal ? "dirty-tail" : "history-difference";
+		: row === 4 ? "equal-digests" : lostAnchor ? "lost-anchor" : state.dirtyTail && compared.equal ? "dirty-tail" : "history-difference";
 	const decision = (path: string, after: string) => {
 		traceStrict("decision", {
 			callId: traceCallId, piSessionId: piSessionId ?? null, row, path, reason,
@@ -651,7 +666,7 @@ function syncSharedSession(
 	};
 	if (row === 4) {
 		decision("reuse", state!.ccSessionId);
-		appendInstructions.restore(state!.ccSessionId, state!.appendState, readTranscript(state!));
+		appendInstructions.restore(state!.ccSessionId, state!.appendState, transcript ?? readTranscript(state!));
 		return { sessionId: state!.ccSessionId, targetSessionId: state!.ccSessionId, created: false, retained: true, recorded: copyRecording(state!), state };
 	}
 	if (state) traceSnapshot({ callId: traceCallId, ccSession: state.ccSessionId, cwd: state.cwd, reason: "rebuild-rotate", writer: "no-known-writer" }, true);
@@ -659,24 +674,22 @@ function syncSharedSession(
 	const targetSessionId = session.sessionId;
 	let recorded: Recording;
 	let records = 0;
-	if (row === 6 || row === 7) {
-		const transcript = readTranscript(state!);
-		const cut = resolveRecordingCut(transcript, state!, compared.cutCount);
+	if (cut) {
 		recorded = prefixRecording(state!, compared.cutCount);
-		appendInstructions.restore(targetSessionId, state!.appendState, transcript, cut.index + 1);
+		appendInstructions.restore(targetSessionId, state!.appendState, transcript!, cut.index + 1);
 		if (row === 6) {
 			decision("fork", targetSessionId);
 			return { sessionId: state!.ccSessionId, targetSessionId, created: true, retained: true, forkAt: cut.uuid, recorded, state };
 		}
 		const rest = priors.slice(compared.cutCount);
-		const replaced = transcript.slice(cut.index + 1);
+		const replaced = transcript!.slice(cut.index + 1);
 		const suffix = importHistory(session, rest, customToolNameToSdk, collectCarriedAttachments(replaced), recordedToolResults(replaced, state!.digests, rest), wrappedToolNames);
 		recorded = { digests: [...recorded.digests, ...suffix.digests], uuids: [...recorded.uuids, ...suffix.uuids], cuttable: [...recorded.cuttable, ...suffix.cuttable] };
-		records = savePrefixSession(session, transcript.slice(0, cut.index + 1), cut.uuid);
+		records = savePrefixSession(session, transcript!.slice(0, cut.index + 1), cut.uuid);
 	} else {
 		// Nothing is kept, but unchanged messages retain their file expansions and
 		// verbatim CC tool results. Both are validated against Pi history.
-		const transcript = state ? readTranscript(state) : [];
+		transcript ??= state ? readTranscript(state) : [];
 		recorded = importHistory(session, priors, customToolNameToSdk, collectCarriedAttachments(transcript), recordedToolResults(transcript, state?.digests ?? [], priors), wrappedToolNames);
 		session.save();
 		records = session.records.length;
@@ -1639,7 +1652,7 @@ function recordAssistantEmission(c: QueryContext, prepareFallback = false): void
 		const emission = { digest, template: { ...output, content: [] }, ids };
 		// Finish fallible digest preparation before mutating the durable recording.
 		const uuid = prepareFallback ? completedAssistantUuid(c, emission) : undefined;
-		step.emitted = { ...emission, index: c.recording.assistant(digest, toolCalls, uuid, output.content.length > 0) };
+		step.emitted = { ...emission, index: c.recording.assistant(digest, toolCalls, uuid, output.content.length > 0, !visiblePiReply(output)) };
 		for (const apiId of ids) {
 			const part = c.assistantSteps.get(apiId);
 			if (part) part.emitted = step.emitted;
@@ -1650,10 +1663,12 @@ function recordAssistantEmission(c: QueryContext, prepareFallback = false): void
 
 function completedAssistantUuid(c: QueryContext, emission: Omit<NonNullable<AssistantStep["emitted"]>, "index">): string | undefined {
 	const parts = emission.ids.map((id) => c.assistantSteps.get(id));
-	const uuid = parts.at(-1)?.uuid;
-	if (uuid && parts.every((part) => part?.uuid)
-		&& digestMessage({ ...emission.template, content: parts.flatMap((part) => part!.content) }) === emission.digest) return uuid;
-	return undefined;
+	if (!parts.every((part) => part?.uuid)
+		|| digestMessage({ ...emission.template, content: parts.flatMap((part) => part!.content) }) !== emission.digest) return undefined;
+	// Claude Code drops a continuation with nothing visible on load, so anchor at
+	// the last part it keeps. With none, the slot is not cuttable and its anchor
+	// only marks where the reply ends.
+	return (parts.findLast((part) => visibleReply(part!.content)) ?? parts.at(-1))!.uuid;
 }
 
 function completeAssistantRecording(c: QueryContext, step: AssistantStep): void {

@@ -6,7 +6,7 @@ import { measureLagSpan } from "@thoth-agents/pi-core";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Message as PiMessage } from "@earendil-works/pi-ai";
-import { sanitizeToolId } from "./convert.js";
+import { sanitizeToolId, visibleReply } from "./convert.js";
 import { digestMessage } from "./message-digests.js";
 import { validateRecording, type Recording, type SessionState } from "./session-sync.js";
 
@@ -34,9 +34,32 @@ function readTranscriptUnmeasured(state: Pick<SessionState, "ccSessionId" | "cwd
 	return records.filter((r) => !AUDIT.has(r.type)) as RecordEntry[];
 }
 
-/** -1 when absent: a record by its own uuid or a steer's queued_command source_uuid. */
+const recordContent = (record: RecordEntry): unknown => (record as { message?: { content?: unknown } }).message?.content;
+
+/** -1 when absent: a record by its own uuid or a steer's queued_command source_uuid.
+ * Claude Code sends each block of a multi-block record (a non-streaming reply) to
+ * the SDK as its own message, whose uuid is the record's with the last 12 hex
+ * digits replaced by the block index. */
 function findBoundary(records: readonly RecordEntry[], uuid: string): number {
-	return records.findIndex((r) => r.uuid === uuid || (r.type === "attachment" && r.attachment?.type === "queued_command" && r.attachment.source_uuid === uuid));
+	const exact = records.findIndex((r) => r.uuid === uuid || (r.type === "attachment" && r.attachment?.type === "queued_command" && r.attachment.source_uuid === uuid));
+	if (exact >= 0) return exact;
+	const block = Number.parseInt(uuid.slice(24), 16);
+	return records.findIndex((r) => {
+		const content = recordContent(r);
+		return r.type === "assistant" && r.uuid?.startsWith(uuid.slice(0, 24)) && Array.isArray(content) && content.length > block;
+	});
+}
+
+/** An assistant record Claude Code drops on load. */
+function hidden(record: RecordEntry): boolean {
+	const content = recordContent(record);
+	return record.type === "assistant" && !(Array.isArray(content) && visibleReply(content));
+}
+
+/** Whether a session can resume at the record an anchor names. */
+export function resumableAt(records: readonly RecordEntry[], uuid: string): boolean {
+	const index = findBoundary(records, uuid);
+	return index >= 0 && !hidden(records[index]);
 }
 
 function boundaryIndex(records: readonly RecordEntry[], uuid: string | null): number {
@@ -71,12 +94,16 @@ export function resolveCut(records: readonly RecordEntry[], uuid: string | null)
 }
 
 /** Live result/replay order can differ from disk order. Retain all anchors
- * of the logical prefix, not just the last slot's own UUID. */
-export function resolveRecordingCut(records: readonly RecordEntry[], recorded: Recording, count: number): { uuid: string; index: number } {
+ * of the logical prefix, not just the last slot's own UUID. Undefined when the
+ * file lost a retained anchor or the cut would name a hidden record: the file no
+ * longer holds the prefix Pi expects, so the caller must rebuild it. */
+export function resolveRecordingCut(records: readonly RecordEntry[], recorded: Recording, count: number): { uuid: string; index: number } | undefined {
 	validateRecording(recorded);
 	if (!count || count > recorded.digests.length || !recorded.cuttable[count - 1]) throw new Error(`Invalid session cut count ${count}`);
 	const retained = recorded.uuids.slice(0, count).filter((uuid): uuid is string => uuid !== null);
-	const index = Math.max(...retained.map((uuid) => boundaryIndex(records, uuid)));
+	const indexes = retained.map((uuid) => findBoundary(records, uuid));
+	const index = Math.max(...indexes);
+	if (indexes.includes(-1) || hidden(records[index])) return undefined;
 	const cut = resolveCut(records, records[index].uuid!);
 	// A later anchor absent from the file (a torn final append) cannot be inside the cut.
 	for (const uuid of recorded.uuids.slice(count)) {
@@ -110,9 +137,10 @@ export function recordedToolResults(records: readonly RecordEntry[], recordedDig
 }
 
 /** The suffix was emitted independently, so link its first root to the kept
- * boundary. Every other field, including sibling parents, stays unchanged. */
+ * boundary without changing sibling parents. A copied last-prompt checkpoint can
+ * make Claude Code resume another branch and skip the suffix, so drop them. */
 export function savePrefixSession(session: Session, prefix: readonly JsonlRecord[], parentUuid: string): number {
-	const kept = prefix.map((record) => ({ ...record, sessionId: session.sessionId }));
+	const kept = prefix.filter((record) => record.type !== "last-prompt").map((record) => ({ ...record, sessionId: session.sessionId }));
 	const suffix = session.records.map((record, index) => index === 0 ? { ...record, parentUuid } : record);
 	mkdirSync(dirname(session.jsonlPath), { recursive: true });
 	writeFileSync(session.jsonlPath, [...kept, ...suffix].map((record) => JSON.stringify(record) + "\n").join(""), { flag: "wx" });

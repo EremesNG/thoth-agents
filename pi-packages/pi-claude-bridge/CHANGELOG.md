@@ -8,6 +8,11 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 ### Fixed
 
 - Serve Claude Opus 5.6 and Sonnet 5.6 with their measured 1M context window instead of the 200K default.
+- Resume sessions whose last reply had only thinking, or arrived through a non-streaming retry, instead of failing with a missing-message error.
+- Rebuild a session from Pi history when its Claude Code transcript lost a recorded message.
+- Stop copying stale checkpoints into rewritten sessions, which could make Claude Code resume another branch.
+- Drop a final turn that holds only thinking from another provider or an interrupted stream, which made every retry fail with a 400 error.
+- Keep notifications in the interactive session after a headless subagent starts.
 
 ## [0.7.0] - 2026-12-11
 

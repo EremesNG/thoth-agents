@@ -13,7 +13,8 @@ const { __test } = mod;
 const handlers = {};
 let provider;
 mod.default({ on: (name, fn) => { (handlers[name] ??= []).push(fn); }, registerProvider: (_id, value) => { provider = value; } });
-const model = provider.models.find((m) => m.id.includes("haiku")) ?? provider.models[0];
+// Pi's model registry stamps the provider id; the bare provider object leaves it unset.
+const model = { ...(provider.models.find((m) => m.id.includes("haiku")) ?? provider.models[0]), provider: "claude-bridge" };
 const user = (content) => ({ role: "user", content, timestamp: 1 });
 const say = (text) => ({ role: "assistant", content: [{ type: "text", text }], provider: model.provider, timestamp: 1 });
 const cwd = mkdtempSync(join(tmpdir(), "native-launch-"));
@@ -28,6 +29,7 @@ for (const file of ["settings.json", "settings.local.json"]) {
 	}));
 }
 const requests = [], launches = [], env = {};
+let thinkingOnlyReplies = 0, emptyStreams = 0;
 const server = createServer(async (request, response) => {
 	const chunks = [];
 	for await (const chunk of request) chunks.push(chunk);
@@ -37,12 +39,32 @@ const server = createServer(async (request, response) => {
 	}
 	const body = JSON.parse(Buffer.concat(chunks).toString());
 	requests.push(JSON.stringify(body.messages));
+	// An empty stream makes Claude Code retry without streaming; that reply lands as
+	// one multi-block record whose SDK uuids are per-block aliases.
+	if (emptyStreams > 0 && body.stream) {
+		emptyStreams--;
+		response.writeHead(200, { "content-type": "text/event-stream" }).end("");
+		return;
+	}
+	if (!body.stream) {
+		response.writeHead(200, { "content-type": "application/json" });
+		response.end(JSON.stringify({ id: `msg_${requests.length}`, type: "message", role: "assistant", model: body.model, content: [{ type: "text", text: "FALLBACK ONE" }, { type: "text", text: "FALLBACK TWO" }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 10, output_tokens: 2 } }));
+		return;
+	}
+	const thinkingOnly = thinkingOnlyReplies > 0;
+	if (thinkingOnly) thinkingOnlyReplies--;
 	const event = (type, fields) => `event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`;
 	response.writeHead(200, { "content-type": "text/event-stream" });
 	response.end([
 		event("message_start", { message: { id: `msg_${requests.length}`, type: "message", role: "assistant", model: body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } }),
-		event("content_block_start", { index: 0, content_block: { type: "text", text: "" } }),
-		event("content_block_delta", { index: 0, delta: { type: "text_delta", text: "ACK" } }),
+		...(thinkingOnly ? [
+			event("content_block_start", { index: 0, content_block: { type: "thinking", thinking: "", signature: "" } }),
+			event("content_block_delta", { index: 0, delta: { type: "thinking_delta", thinking: "pondering silently" } }),
+			event("content_block_delta", { index: 0, delta: { type: "signature_delta", signature: "sig-thinking-only" } }),
+		] : [
+			event("content_block_start", { index: 0, content_block: { type: "text", text: "" } }),
+			event("content_block_delta", { index: 0, delta: { type: "text_delta", text: "ACK" } }),
+		]),
 		event("content_block_stop", { index: 0 }),
 		event("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 2 } }),
 		event("message_stop", {}),
@@ -51,7 +73,7 @@ const server = createServer(async (request, response) => {
 
 before(async () => {
 	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-	Object.assign(env, { ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, ANTHROPIC_API_KEY: "offline-test", DISABLE_TELEMETRY: "1", DISABLE_ERROR_REPORTING: "1" });
+	Object.assign(env, { ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, ANTHROPIC_API_KEY: "<REDACTED>", DISABLE_TELEMETRY: "1", DISABLE_ERROR_REPORTING: "1" });
 	for (const [key, value] of Object.entries(env)) process.env[key] = value;
 	for (const fn of handlers.session_start) fn({}, { cwd, sessionManager: { getSessionId: () => "pi-native" } });
 	__test.resetSharedSession();
@@ -66,10 +88,10 @@ after(async () => {
 	rmSync(cwd, { recursive: true, force: true });
 });
 
-async function turn(messages) {
+async function turn(messages, text = ["ACK"]) {
 	const output = await provider.streamSimple(model, { messages, tools: [] }, { sessionId: "pi-native", env: { PROVIDER_ENV_PROBE: "1" } }).result();
 	assert.equal(output.stopReason, "stop", output.errorMessage);
-	assert.deepEqual(output.content.filter((b) => b.type === "text").map((b) => b.text), ["ACK"]);
+	assert.deepEqual(output.content.filter((b) => b.type === "text").map((b) => b.text), text);
 	return output;
 }
 
@@ -96,4 +118,30 @@ it("native Claude Code accepts import, restart fork and prefix-write launches", 
 	assert.match(requests.at(-1), /REDACTED question/);
 
 	assert.equal(existsSync(repoHookRan), false, "a hook from the repo's .claude settings ran");
+});
+
+// Claude Code drops a reply with no visible output when it loads the session.
+for (const restart of [true, false]) it(`a turn after a thinking-only reply continues ${restart ? "after a restart" : "in the same process"}`, { timeout: 60_000 }, async () => {
+	__test.resetSharedSession();
+	const first = user("think silently");
+	thinkingOnlyReplies = 2; // Claude Code retries a reply with no visible output once.
+	const silent = await turn([first], []);
+	assert.ok(silent.content.length && silent.content.every((b) => b.type === "thinking"));
+	if (restart) __test.forgetSessionMemory();
+	const before = requests.length;
+	await turn([first, silent, user("try again")]);
+	assert.equal(requests.length, before + 1);
+	const request = requests.at(-1);
+	for (const prompt of ["think silently", "try again"]) assert.equal(request.split(prompt).length, 2, `"${prompt}" is sent once`);
+	for (const text of ["pondering silently", "no visible output", "incompatible content omitted"]) assert.ok(!request.includes(text), text);
+});
+
+it("a non-streaming multi-block reply survives a restart", { timeout: 60_000 }, async () => {
+	__test.resetSharedSession();
+	emptyStreams = 1;
+	const first = user("trigger the fallback");
+	const reply = await turn([first], ["FALLBACK ONE", "FALLBACK TWO"]);
+	__test.forgetSessionMemory();
+	await turn([first, reply, user("after restart")]);
+	assert.match(requests.at(-1), /FALLBACK ONE.*FALLBACK TWO.*after restart/);
 });

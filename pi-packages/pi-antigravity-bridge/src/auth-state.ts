@@ -22,13 +22,37 @@ export function isAuthErrorMessage(text: string): boolean {
 // Whole notices only, like the quota notice: a headline plus at most one
 // sign-in instruction. The response must name agy or Antigravity, so a generic
 // "Token expired." answer stays an answer.
-const NOTICE_PATTERN =
-	/^(?:⚠\s*)?(?:error:\s*)?(?:authentication\s+required|not\s+logged\s+in\s*to\s+antigravity|oauth\s+session\s+expired|token\s+(?:has\s+)?(?:expired|been\s+revoked))(?:\s*[.:;,!]\s*(?:please\s+)?(?:run|use|log\s+in|sign\s+in)\b[^.!?\n]*)?[.!]?$/i;
+const HEADLINE = String.raw`^(?:⚠\s*)?(?:error:\s*)?(?:authentication\s+required|not\s+logged\s+in\s*to\s+antigravity|oauth\s+session\s+expired|token\s+(?:has\s+)?(?:expired|been\s+revoked))`;
+const HEADLINE_PATTERN = new RegExp(HEADLINE, "i");
+const NOTICE_PATTERN = new RegExp(String.raw`${HEADLINE}(?:\s*[.:;,!]\s*(?:please\s+)?(?:run|use|log\s+in|sign\s+in)\b[^.!?\n]*)?[.!]?$`, "i");
 const NOTICE_MAX_CHARS = 400;
 
 export function detectAuthNotice(response: string): boolean {
 	const trimmed = response.trim();
 	return trimmed.length <= NOTICE_MAX_CHARS && NOTICE_PATTERN.test(trimmed) && /\b(?:agy|antigravity)\b/i.test(trimmed);
+}
+
+// Everything a notice can start with, without spaces.
+const OPENINGS = ["", "⚠", "error:", "⚠error:"].flatMap((lead) =>
+	["authenticationrequired", "notloggedintoantigravity", "oauthsessionexpired", "tokenexpired", "tokenhasexpired", "tokenbeenrevoked", "tokenhasbeenrevoked"].map((headline) => lead + headline));
+const INSTRUCTIONS = ["", "please "].flatMap((lead) => ["run", "use", "log in", "sign in"].map((verb) => lead + verb));
+
+/** Whether streamed text could still end as a login notice, so the caller must
+ *  not publish it yet. May hold an answer a little longer, never a notice less. */
+export function mayBecomeAuthNotice(text: string): boolean {
+	const trimmed = text.trim();
+	if (trimmed.length > NOTICE_MAX_CHARS) return false;
+	const headline = HEADLINE_PATTERN.exec(trimmed);
+	if (!headline) {
+		const start = trimmed.replace(/\s+/g, "").toLowerCase();
+		return OPENINGS.some((opening) => opening.startsWith(start));
+	}
+	const rest = trimmed.slice(headline[0].length).trimStart().replace(/\s+/g, " ").toLowerCase();
+	if (!rest) return true;
+	if (!/^[.:;,!]/.test(rest)) return false;
+	const instruction = rest.slice(1).trimStart();
+	return INSTRUCTIONS.some((start) => start.startsWith(instruction)) ||
+		/^(?:please )?(?:run|use|log in|sign in)\b[^.!?]*[.!]?$/.test(instruction);
 }
 
 /** Same scope as classifyQuotaOutcome: settled turns with text output only. */

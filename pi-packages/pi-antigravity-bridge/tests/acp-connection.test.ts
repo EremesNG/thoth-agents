@@ -19,10 +19,11 @@ test("permission memory key covers kind, title, input and locations", () => {
 	const key = permissionMemoryKey(call);
 	assert.ok(key);
 	assert.equal(permissionMemoryKey({ ...call, toolCallId: "t2" }), key);
-	for (const change of [{ kind: "execute" }, { title: "Run!" }, { rawInput: { path: "/b" } }, { rawInput: undefined }, { locations: [{ path: "/b" }] }, { locations: undefined }]) {
+	for (const change of [{ kind: "execute" }, { title: "Run!" }, { rawInput: { path: "/b" } }, { rawInput: undefined }, { locations: [{ path: "/b" }] }, { locations: undefined }, { rawInput: null }]) {
 		assert.notEqual(permissionMemoryKey({ ...call, ...change }), key, JSON.stringify(change));
 	}
 	assert.notEqual(permissionMemoryKey({ kind: "a|b", title: "c" }), permissionMemoryKey({ kind: "a", title: "b|c" }));
+	assert.notEqual(permissionMemoryKey({ ...call, rawInput: null }), permissionMemoryKey({ ...call, rawInput: undefined }));
 	assert.equal(permissionMemoryKey(undefined), undefined);
 	assert.equal(permissionMemoryKey({ kind: "edit" }), undefined);
 });

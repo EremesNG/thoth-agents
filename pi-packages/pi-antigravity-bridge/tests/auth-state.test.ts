@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { isRetryableAssistantError } from "@earendil-works/pi-ai/utils/retry";
-import { authErrorMessage, detectAuthNotice, isAuthErrorMessage } from "../src/auth-state.js";
+import { authErrorMessage, detectAuthNotice, isAuthErrorMessage, mayBecomeAuthNotice } from "../src/auth-state.js";
 
 test("isAuthErrorMessage: agy login failures only", () => {
 	for (const text of [
@@ -47,6 +47,23 @@ test("detectAuthNotice: only whole login notices match", () => {
 		"The API returns HTTP 401 when the token expires.",
 		`Not logged in to Antigravity. Run agy ${"again ".repeat(100)}`,
 	]) assert.equal(detectAuthNotice(text), false, text);
+});
+
+test("mayBecomeAuthNotice: holds every prefix of a notice and lets answers go", () => {
+	for (const text of [
+		"Not logged in to Antigravity. Run agy acp --login first.",
+		"Not  logged\nintoAntigravity!".replace("intoA", "into A"),
+		"\n ⚠ Authentication required: please run agy acp --login. ",
+		"Error: OAuth session expired. Log in again with agy acp --login",
+		"⚠error:token has expired; Please sign in to Antigravity again.",
+		"Token been revoked, use agy acp --login!",
+	]) {
+		assert.ok(detectAuthNotice(text), text);
+		for (let i = 0; i <= text.length; i++) assert.ok(mayBecomeAuthNotice(text.slice(0, i)), text.slice(0, i));
+	}
+	for (const text of ["Hi", "Not yet", "Token expired errors in", "Not logged in to Antigravity means", "Not logged in to Antigravity. That", "Token expired. Running", "Not logged in to Antigravity. Run agy. Then", `Token expired. Run ${"agy ".repeat(120)}`]) {
+		assert.equal(mayBecomeAuthNotice(text), false, text);
+	}
 });
 
 test("authErrorMessage: tells the user to sign in and is not retried", () => {

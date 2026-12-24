@@ -95,8 +95,49 @@ test("redactText: prose about credentials and PWD paths stay intact", () => {
 	]) assert.equal(redactText(prose), prose);
 });
 
+test("redactText: single-quoted values hide whole, escapes and all", () => {
+	for (const key of ["password", "client_secret", "authorization"]) {
+		if (key !== "authorization") assert.equal(redactText(`${key}='two words' next`), `${key}='${mask}' next`);
+		assert.equal(redactText(`{'${key}': 'it\\'s "two" words', 'next': 1}`), `{'${key}': '${mask}', 'next': 1}`);
+	}
+	assert.equal(redactText("password='it''s two' next"), `password='${mask}' next`);
+	assert.equal(redactText("password='cut off value\nnext"), `password='${mask}\nnext`);
+	assert.equal(redactText("password='' user='bob'"), "password='' user='bob'");
+});
+
+test("redactText: escaped authorization codes and short or encrypted JWTs", () => {
+	for (const slash of ["%2f", "%2F", "%252F"]) assert.equal(redactText(`grant 4${slash}0A${run(20)} failed`), `grant ${mask} failed`);
+	assert.equal(redactText(`token ${["ey" + "J" + run(20), "e30", run(43)].join(".")} rejected`), `token ${mask} rejected`);
+	assert.equal(redactText(`token ${["ey" + "J" + run(20), "", run(16), run(40), run(22)].join(".")} rejected`), `token ${mask} rejected`);
+});
+
+test("redactText: a header inside a JSON string ends with that string", () => {
+	const secret = "abc" + run(12);
+	for (const header of ["Authorization: Basic " + secret, "Cookie: a=" + secret + "; b=2", 'Authorization: Digest username="bob", response="' + secret + '"', "password='two " + secret + "'"]) {
+		let text = JSON.stringify({ message: header, list: ["GET /\r\n" + header + "\r\nHost: a", "x"], next: "ok" });
+		for (let depth = 0; depth < 3; depth++) {
+			const out = redactText(text);
+			assert.equal(out.includes(secret), false, header);
+			let value = JSON.parse(out);
+			for (let i = 0; i < depth; i++) value = JSON.parse(value);
+			assert.equal(value.next, "ok");
+			assert.equal(value.list[1], "x");
+			assert.ok(value.list[0].startsWith("GET /\r\n") && value.list[0].endsWith("\r\nHost: a"));
+			text = JSON.stringify(text);
+		}
+	}
+	// Quotes in a plain header or in prose are not JSON strings.
+	for (const text of ['Authorization: Digest username="bob", response="' + secret + '"', 'sent "Authorization: Digest username="bob", response="' + secret + '"" upstream', '5" Authorization: Digest username="bob", response="' + secret + '"']) {
+		assert.equal(redactText(text).includes(secret), false, text);
+	}
+});
+
+test("redactText: JSON without secrets is returned as it was", () => {
+	for (const text of ['{"a":"\\u00e9 \\/ x","n":1.0,\n  "b":["y"]}', '{"a": "unterminated']) assert.equal(redactText(text), text);
+});
+
 test("redactText: hostile 200 KB inputs stay linear", () => {
-	for (const unit of ["-ey" + "J", "ey" + "Jaaaaaaaa.", "a.", "a:", "a://", "https://a@", "Bearer ", "cookie ", "password", 'password\\"', "4/0", "\\"]) {
+	for (const unit of ["-ey" + "J", "ey" + "Jaaaaaaaa.", "a.", "a:", "a://", "https://a@", "Bearer ", "cookie ", "password", 'password\\"', "4/0", "\\", "password='", "'", '"', ',"', ':"\\"', '["a: ', '{"a":"b"},', 'password=\'\\', 'cookie:"', ' ']) {
 		const hostile = unit.repeat(Math.ceil(200_000 / unit.length));
 		const started = performance.now();
 		redactText(hostile);

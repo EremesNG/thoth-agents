@@ -45,7 +45,7 @@ import { toAgyEffort, type AgyModelEntry } from "./models.js";
 import { SessionStore, type BindingOrigin, type CompactionCheckpoint } from "./sessions.js";
 import { DEFAULT_WAIT_TIMEOUT_MS, waitWithDeadline } from "./waits.js";
 import { loadConfig, type AgyConfig } from "./config.js";
-import { authErrorMessage, classifyAuthOutcome, isAuthErrorMessage } from "./auth-state.js";
+import { authErrorMessage, classifyAuthOutcome, detectAuthNotice, isAuthErrorMessage, mayBecomeAuthNotice } from "./auth-state.js";
 import { classifyQuotaOutcome, quotaErrorMessage } from "./quota-notice.js";
 import { GATE_MARKER, mapNativeToShadow, stripMarkerFields } from "./approval-gate.js";
 import type { ApprovalDecision, ApprovalPayload, ApprovalParkApi } from "./mcp-server.js";
@@ -474,6 +474,9 @@ export interface BlockState {
 	billedUsage?: AgyUsage;
 	occupancy?: UsageOccupancy;
 	beforeEmit?: () => void;
+	/** The turn has only produced text that may still be a login notice. */
+	holdNotice?: boolean;
+	held?: string;
 }
 
 export interface NativeDisplayEvent {
@@ -1591,9 +1594,13 @@ export function consumeActivity(
 	// telemetry over the same activities both engines emit, and it must see
 	// spawn/message/manage steps regardless of how they render.
 	feats.roster?.fold(activity);
+	if (activity.type !== "text" && activity.type !== "usage") releaseText(stream, blocks);
 	switch (activity.type) {
 		case "text":
-			appendText(stream, blocks, activity.delta);
+			if (blocks.holdNotice) {
+				blocks.held = (blocks.held ?? "") + activity.delta;
+				if (!mayBecomeAuthNotice(blocks.held)) releaseText(stream, blocks);
+			} else appendText(stream, blocks, activity.delta);
 			return "continue";
 		case "thought":
 			// Stream-json: token count only (no body). ACP: thought TEXT deltas —
@@ -2059,6 +2066,8 @@ async function runTurnDriver(
 				roundTrips: deps.roundTrips, engine: deps.engine, onNativeEvent: deps.onNativeEvent,
 				roster: deps.roster, log: deps.log, contextWindow: model.contextWindow,
 			};
+			releaseText(stream, blocks);
+			blocks.holdNotice = !nonTextActivity.has(h.outcome);
 			const ownerKey = originOf(h)?.key ?? key;
 			const { cursor, occupancy } = parkedUsage.resume(ownerKey, h);
 			if (occupancy) {
@@ -2164,6 +2173,7 @@ async function runTurnDriver(
 						finalize(stream, blocks, "error", lateNotice.message);
 						return { stopped: true, delivered, unknown };
 					}
+					releaseText(stream, blocks);
 					const textAfter = blocks.partial.content.filter(b => b.type === "text").map(b => b.text).join("");
 					if (textBefore === textAfter && outcome.response) appendText(stream, blocks, outcome.response);
 				}
@@ -2588,6 +2598,7 @@ async function runTurnDriver(
 			finalize(stream, blocks, "error", failureText(outcome.error ?? "agy turn failed"));
 			return;
 		}
+		releaseText(stream, blocks);
 		if (blocks.textIdx === null && outcome.response) {
 			appendText(stream, blocks, outcome.response);
 		}
@@ -2622,7 +2633,8 @@ async function runHelper(
 	config: AgyConfig,
 	deps: StreamSimpleDeps,
 ): Promise<void> {
-	const blocks: BlockState = { partial: newAssistant(model), textIdx: null, thinkingIdx: null, started: false };
+	const blocks: BlockState = { partial: newAssistant(model), textIdx: null, thinkingIdx: null, started: false, holdNotice: true };
+	let sawNonText = false;
 	const startup = config.startupTimeoutMs || DEFAULT_WAIT_TIMEOUT_MS;
 	const deadline = (config.turnTimeoutMin || DEFAULT_TIMEOUT_MIN) * 60_000;
 	const controller = new AbortController();
@@ -2657,6 +2669,7 @@ async function runHelper(
 			while ((activity = await handle.next())) {
 				// No bridge work or native tool replay can escape the helper.
 				if (signal.aborted) break;
+				sawNonText ||= activity.type !== "text" && activity.type !== "usage";
 				if (activity.type === "text" || activity.type === "thought" || activity.type === "usage") {
 					consumeActivity(stream, blocks, activity, diff, cwd, features);
 				}
@@ -2666,12 +2679,13 @@ async function runHelper(
 			return outcome;
 		};
 		const outcome = await waitWithDeadline(work(), deadline, "helper turn");
-		const notice = classifyNotice(outcome, blocks.thinkingIdx !== null);
+		const notice = classifyNotice(outcome, sawNonText);
 		if (outcome.aborted || signal.aborted) finalize(stream, blocks, "aborted", "Operation aborted");
 		else if (notice) finalize(stream, blocks, "error", notice.message);
 		else if (outcome.status !== "OK" || outcome.modelOutputSeen === false) {
 			finalize(stream, blocks, "error", failureText(outcome.error ?? "agy helper returned no model output"));
 		} else {
+			releaseText(stream, blocks);
 			if (blocks.textIdx === null && outcome.response) appendText(stream, blocks, outcome.response);
 			finalize(stream, blocks, "stop");
 		}
@@ -2781,6 +2795,14 @@ function appendText(stream: AssistantMessageEventStream, b: BlockState, delta: s
 	stream.push({ type: "text_delta", contentIndex: b.textIdx!, delta, partial: b.partial });
 }
 
+/** Publish text held as a possible login notice, and stop holding. */
+function releaseText(stream: AssistantMessageEventStream, b: BlockState): void {
+	const held = b.held;
+	b.held = undefined;
+	b.holdNotice = false;
+	if (held) appendText(stream, b, held);
+}
+
 /** Append a thinking delta (opens the block on first use). */
 function appendThinking(stream: AssistantMessageEventStream, b: BlockState, delta: string): void {
 	ensureThinkingOpen(stream, b);
@@ -2842,6 +2864,9 @@ function finalize(
 ): void {
 	if (b.ended) return;
 	b.ended = true;
+	// A login notice names accounts or credential stores: an error drops it.
+	if (reason !== "stop" && b.held && (message === authErrorMessage() || detectAuthNotice(b.held))) b.held = undefined;
+	releaseText(stream, b);
 	b.beforeEmit?.();
 	closeText(stream, b);
 	closeThinking(stream, b);

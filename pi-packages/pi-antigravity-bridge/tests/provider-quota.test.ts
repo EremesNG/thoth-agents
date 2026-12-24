@@ -96,6 +96,7 @@ function makeHarness(scripted: Script[]) {
 		store,
 		driver,
 		roundTrips,
+		createHelper: async () => ({ driver, dispose: async () => {} }),
 	});
 	return { seen, store, streamSimple, roundTrips, dir, driver };
 }
@@ -105,17 +106,21 @@ interface Terminal {
 	reason?: string;
 	message?: string;
 	text: string;
+	/** Every text event as the host received it. */
+	streamed?: string[];
 }
 
 async function run(h: ReturnType<typeof makeHarness>, context: TranscriptContext, options: Record<string, unknown> = {}): Promise<Terminal> {
 	const stream = h.streamSimple(model, context, { cwd: h.dir, ...options } as unknown as SimpleStreamOptions);
 	let last: Terminal = { type: "none", text: "" };
+	const streamed: string[] = [];
 	for await (const ev of stream) {
+		if (ev.type === "text_delta") streamed.push(ev.delta);
 		if (ev.type === "done" || ev.type === "error") {
 			const evt = ev as { reason?: string; message?: AssistantMessage; error?: AssistantMessage };
 			const msg = (evt.error ?? evt.message)!;
 			const text = msg.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("");
-			last = { type: ev.type, reason: evt.reason, message: msg.errorMessage, text };
+			last = { type: ev.type, reason: evt.reason, message: msg.errorMessage, text, streamed };
 		}
 	}
 	return last;
@@ -266,6 +271,50 @@ test("login notices and login driver errors settle as the fixed login error", as
 		assert.equal(t.text, "", "the notice is not appended as a reply");
 		assert.ok(!h.store.get("sid:s-login"), "no binding record");
 	}
+});
+
+const chunks = (text: string, size: number): DriverActivity[] =>
+	(text.match(new RegExp(`[\\s\\S]{1,${size}}`, "g")) ?? []).map((delta) => ({ type: "text", delta }));
+
+test.each([1, 7, 1000])("a streamed login notice never reaches the host, in chunks of %i", async (size) => {
+	const activities = chunks(LOGIN_NOTICE, size);
+	const late = normalizeContext({ messages: [{ role: "user", content: "start", timestamp: Date.now() }, toolResultMessage("call-n", "RESULT")] });
+	const failed = { status: "ERROR" as const, response: "", error: "OAuth session expired for me@example.com" };
+	for (const [site, over, context, options] of [
+		["main", { response: LOGIN_NOTICE }, userContext("hello"), {}],
+		["driver error", failed, userContext("hello"), {}],
+		["redelivery", { response: LOGIN_NOTICE, conversationId: "owner-conversation" }, late, {}],
+		["helper", { response: LOGIN_NOTICE }, userContext("hello"), { cacheRetention: "none" }],
+	] as const) {
+		const h = makeHarness([{ outcome: outcomeOf(over), activities }]);
+		if (site === "redelivery") await strandResult(h, "call-n");
+		const t = await run(h, context, options);
+		assert.equal(t.message, authErrorMessage(), site);
+		assert.equal(t.text, "", site);
+		assert.deepEqual(t.streamed, [], site);
+	}
+});
+
+test("text that only starts like a login notice is delivered once and complete", async () => {
+	for (const reply of ["Not logged in to Antigravity means the CLI has no session.", "Token expired", "Not", "  \nToken expired. Sign in to your account again."]) {
+		for (const options of [{}, { cacheRetention: "none" }]) {
+			const h = makeHarness([{ outcome: outcomeOf({ response: reply }), activities: chunks(reply, 3) }]);
+			const t = await run(h, userContext("hello"), options);
+			assert.equal(t.type, "done");
+			assert.equal(t.text, reply);
+			assert.equal(t.streamed?.join(""), reply);
+		}
+	}
+	// Tool activity makes the notice a reply, before or after it.
+	const tool: DriverActivity = { type: "tool_start", name: "view_file", args: {}, stepId: 1 };
+	for (const activities of [[tool, ...chunks(LOGIN_NOTICE, 5)], [...chunks(LOGIN_NOTICE, 5), tool]]) {
+		const t = await run(makeHarness([{ outcome: outcomeOf({ response: LOGIN_NOTICE }), activities }]), userContext("hello"));
+		assert.equal(t.type, "done");
+		assert.equal(t.text, LOGIN_NOTICE);
+	}
+	// An abort keeps what the model had said.
+	const aborted = await run(makeHarness([{ outcome: outcomeOf({ aborted: true, response: "Not" }), activities: chunks("Not", 3) }]), userContext("hello"));
+	assert.equal(aborted.text, "Not");
 });
 
 test("a login failure while starting the driver settles as the fixed login error", async () => {

@@ -114,7 +114,7 @@ export interface AcpPermissionRequest {
 export function permissionMemoryKey(toolCall: AcpPermissionRequest["toolCall"]): string | undefined {
 	if (!toolCall?.title) return undefined;
 	const { kind, title, rawInput, locations } = toolCall;
-	return createHash("sha256").update(JSON.stringify([kind, title, rawInput, locations])).digest("hex");
+	return createHash("sha256").update(JSON.stringify({ kind, title, rawInput, locations })).digest("hex");
 }
 
 export type AcpPermissionHandler = (req: AcpPermissionRequest) => Promise<string | null | undefined>;

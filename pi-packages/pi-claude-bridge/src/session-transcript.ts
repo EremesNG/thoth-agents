@@ -56,6 +56,14 @@ function hidden(record: RecordEntry): boolean {
 	return record.type === "assistant" && !(Array.isArray(content) && visibleReply(content));
 }
 
+/** Whether the file still holds every anchored message on an unbroken chain.
+ * Claude Code loads a file with a gap without an error, minus what is missing. */
+export function holdsRecording(records: readonly RecordEntry[], uuids: readonly (string | null)[]): boolean {
+	const present = new Set(records.map((r) => r.uuid));
+	if (records.some((r) => chainEntry(r) && r.parentUuid && !present.has(r.parentUuid))) return false;
+	return uuids.every((uuid) => uuid === null || present.has(uuid) || findBoundary(records, uuid) >= 0);
+}
+
 /** Whether a session can resume at the record an anchor names. */
 export function resumableAt(records: readonly RecordEntry[], uuid: string): boolean {
 	const index = findBoundary(records, uuid);
@@ -95,15 +103,15 @@ export function resolveCut(records: readonly RecordEntry[], uuid: string | null)
 
 /** Live result/replay order can differ from disk order. Retain all anchors
  * of the logical prefix, not just the last slot's own UUID. Undefined when the
- * file lost a retained anchor or the cut would name a hidden record: the file no
- * longer holds the prefix Pi expects, so the caller must rebuild it. */
+ * file has a gap, lost a retained anchor, or the cut would name a hidden record: it
+ * no longer holds the prefix Pi expects, so the caller must rebuild it. */
 export function resolveRecordingCut(records: readonly RecordEntry[], recorded: Recording, count: number): { uuid: string; index: number } | undefined {
 	validateRecording(recorded);
 	if (!count || count > recorded.digests.length || !recorded.cuttable[count - 1]) throw new Error(`Invalid session cut count ${count}`);
 	const retained = recorded.uuids.slice(0, count).filter((uuid): uuid is string => uuid !== null);
-	const indexes = retained.map((uuid) => findBoundary(records, uuid));
-	const index = Math.max(...indexes);
-	if (indexes.includes(-1) || hidden(records[index])) return undefined;
+	if (!holdsRecording(records, retained)) return undefined;
+	const index = Math.max(...retained.map((uuid) => findBoundary(records, uuid)));
+	if (hidden(records[index])) return undefined;
 	const cut = resolveCut(records, records[index].uuid!);
 	// A later anchor absent from the file (a torn final append) cannot be inside the cut.
 	for (const uuid of recorded.uuids.slice(count)) {

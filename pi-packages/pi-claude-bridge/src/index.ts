@@ -11,7 +11,7 @@ import { dirname } from "path";
 import { PROVIDER_ID, messageContentToText, visiblePiReply, visibleReply } from "./convert.js";
 import { NARRATION_HOLD_CHARS, isNarrationBlock } from "./narration.js";
 import { mcpToolUseId, QueryProcess, type ConsumedRawFact } from "./query-process.js";
-import { readTranscript, recordedToolResults, resolveRecordingCut, resumableAt, savePrefixSession } from "./session-transcript.js";
+import { holdsRecording, readTranscript, recordedToolResults, resolveRecordingCut, resumableAt, savePrefixSession } from "./session-transcript.js";
 import { debugLogPath, diagLogPath } from "./log-paths.js";
 import { applyLongContext, buildModels, claudeCodeModelId, extraUsageByChoice, type LongContextSettings } from "./models.js";
 import { MCP_SERVER_NAME, MCP_TOOL_PREFIX } from "./skills.js";
@@ -634,24 +634,27 @@ function syncSharedSession(
 		}
 	}
 	const cwdChanged = Boolean(state && safeRealpath(state.cwd) !== safeRealpath(cwd));
-	// Judge the record Claude Code loads, not Pi's message: a max-tokens continuation
-	// can leave a hidden record after visible text. Resuming there would also replay
-	// Claude Code's own retry prompt.
+	// Equal digests only describe the bridge's own notes: the file must still hold the
+	// whole history. For its tail, judge the record Claude Code loads, not Pi's message:
+	// a max-tokens continuation can leave a hidden record after visible text. Resuming
+	// there would also replay Claude Code's own retry prompt.
 	let transcript: ReturnType<typeof readTranscript> | undefined;
-	let tailLost = false;
+	let fileLost = false;
 	if (state && compared.equal) {
+		transcript = readTranscript(state);
 		const tail = state.uuids.findLastIndex((uuid) => uuid !== null);
-		if (priors[tail]?.role === "assistant") tailLost = !resumableAt(transcript = readTranscript(state), state.uuids[tail]!);
+		fileLost = !holdsRecording(transcript, state.uuids)
+			|| (priors[tail]?.role === "assistant" && !resumableAt(transcript, state.uuids[tail]!));
 	}
 	let row = piSessionId == null ? 0 : !state ? (priors.length ? 2 : 1) : state.model !== modelId ? 3
 		: cwdChanged ? 5
-		: compared.equal && !state.dirtyTail && !tailLost ? 4 : !compared.cutCount ? 5 : compared.cutCount === priors.length ? 6 : 7;
+		: compared.equal && !state.dirtyTail && !fileLost ? 4 : !compared.cutCount ? 5 : compared.cutCount === priors.length ? 6 : 7;
 	let cut: ReturnType<typeof resolveRecordingCut>;
 	if (row === 6 || row === 7) {
 		cut = resolveRecordingCut(transcript ??= readTranscript(state!), state!, compared.cutCount);
 		if (!cut) row = 5;
 	}
-	const lostAnchor = tailLost || (row === 5 && !cwdChanged && compared.cutCount > 0);
+	const lostAnchor = fileLost || (row === 5 && !cwdChanged && compared.cutCount > 0);
 	const reason = piSessionId == null ? "unattributed-history" : missingFile ? "missing-transcript" : !state ? "no-state"
 		: state.model !== modelId ? "model-changed" : cwdChanged ? "cwd-changed"
 		: row === 4 ? "equal-digests" : lostAnchor ? "lost-anchor" : state.dirtyTail && compared.equal ? "dirty-tail" : "history-difference";
@@ -666,7 +669,7 @@ function syncSharedSession(
 	};
 	if (row === 4) {
 		decision("reuse", state!.ccSessionId);
-		appendInstructions.restore(state!.ccSessionId, state!.appendState, transcript ?? readTranscript(state!));
+		appendInstructions.restore(state!.ccSessionId, state!.appendState, transcript!);
 		return { sessionId: state!.ccSessionId, targetSessionId: state!.ccSessionId, created: false, retained: true, recorded: copyRecording(state!), state };
 	}
 	if (state) traceSnapshot({ callId: traceCallId, ccSession: state.ccSessionId, cwd: state.cwd, reason: "rebuild-rotate", writer: "no-known-writer" }, true);

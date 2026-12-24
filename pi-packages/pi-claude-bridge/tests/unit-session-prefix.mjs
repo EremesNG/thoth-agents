@@ -182,6 +182,38 @@ it("a tail anchor that is missing or hidden on load rebuilds instead of being re
 	}
 });
 
+it("an interior record missing from the file rebuilds, on reuse and before a cut", () => {
+	const history = [user("u1"), say("a1"), user("u2"), say("a2"), user("u3"), say("a3")];
+	const drop = (session, uuid) => writeFileSync(session.jsonlPath, readFileSync(session.jsonlPath, "utf8").trim().split("\n").filter((line) => JSON.parse(line).uuid !== uuid).join("\n") + "\n");
+	const whole = (synced, count) => {
+		assert.equal(synced.retained, false);
+		assert.equal(synced.forkAt, undefined);
+		const text = JSON.stringify(readTranscript({ ccSessionId: synced.targetSessionId, cwd: root }));
+		for (const message of ["u1", "a1", "u2", "a2", "u3", "a3"].slice(0, count)) assert.ok(text.includes(`"${message}"`), message);
+	};
+	for (const lost of [0, 1, 2, 3, 4]) {
+		const { session, state } = seed(history);
+		drop(session, state.uuids[lost]);
+		whole(sync(history), 6);
+	}
+	// The gap lies after the cut, and cuts the kept prefix off the leaf's chain.
+	const { session, state } = seed(history);
+	drop(session, state.uuids[4]);
+	whole(sync(history.slice(0, 4)), 4);
+	const intact = seed(history);
+	assert.equal(sync(history).sessionId, intact.session.sessionId, "an intact file is reused");
+});
+
+it("a lost record that no anchor names still rebuilds", () => {
+	const history = [user("u1"), assistant([tool("X")]), result("X"), say("a1")];
+	const { session, state } = seed(history);
+	const lines = readFileSync(session.jsonlPath, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+	const at = lines.findIndex((line) => line.uuid === state.uuids[3]);
+	lines[at].parentUuid = "00000000-0000-4000-8000-000000000000";
+	writeFileSync(session.jsonlPath, lines.map((line) => JSON.stringify(line)).join("\n") + "\n");
+	assert.equal(sync(history).retained, false);
+});
+
 it("a non-streaming reply's per-block uuids resolve to their one record", () => {
 	const source = createSession({ projectPath: root, model: "sonnet" });
 	const uuids = [source.addUserMessage("u1"), source.addAssistantMessage([{ type: "text", text: "one" }, { type: "text", text: "two" }])];

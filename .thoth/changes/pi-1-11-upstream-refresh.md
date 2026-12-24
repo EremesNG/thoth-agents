@@ -11,6 +11,7 @@
 - Review of Pi 1.9.0 to 1.11.0 and thirteen upstreams. In a detached worktree on 1.11.0 every typecheck and the extension bundles pass. pi-sticky-prompt fails 4 of 6 tests because pi-tui replaced the private `childLines` `{parts, lines}` shape with nested `entries`. Two Antigravity cost tests fail on a changed Gemini 3.6 Flash catalog price. The other failures are 1.9.0 version assertions.
 - The user chose to implement all five units, to include the existing uncommitted Opus 5.6 edits in the Claude bridge unit, and to keep `agy__ask` approval behavior as it is.
 - 2026-12-24: the fifth independent verification failed on S-8 (an empty header exposed the quoted password on the next line). The user chose "Arreglar y acotar S-8": fix it, state the guaranteed formats and known limits in S-8, and run a sixth round.
+- 2026-12-24: the sixth verification failed on two repair regressions in S-8. The user chose "Rediseñar la censura": always hide the value, and what follows it after another separator, then run a seventh round.
 
 ## Specs
 
@@ -51,11 +52,12 @@ Move the Pi packages to SDK 1.11.0, repair what it breaks, and adopt the upstrea
 - S-10 also repairs `agy__ask`: agy 1.6.3 lists no Flash or Pro, so the default `flash` alias failed. `flash` and `gemini` now use Gemini Helium and `pro` uses Gemini Carbon when their family is absent. An explicit version is never replaced.
 - S-11 counts a built-in provider key in settings or the environment as explicit plugin configuration, so working setups keep their route.
 - S-9 keeps the existing rule that only turns without tool or thinking activity are reclassified.
+- S-8 hides the value of every credential name without exceptions for values that look like the next key. A wrong guess hides too much, such as the name of the key after an empty one, instead of showing a secret.
 - Upstream clones are untrusted: read them with Git only and never run their code.
 
 **Review base tree**: 4652fbc3c6bfa0a01404c3eab57164f2cb33a42f
 
-**Review candidate**: sha256:ed88c89e576450826eb8a74d0e89373ccab23cfc83b0ccca14cb05b798a84c11
+**Review candidate**: sha256:f7f064caebc3164cad66c2d3249eb0e9661b1e8139cf1bc30ae2d1eb749e4005
 
 ## Risks
 

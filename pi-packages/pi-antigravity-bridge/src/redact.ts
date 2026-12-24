@@ -8,13 +8,6 @@
 const FIELD = String.raw`(?:access|refresh|id)[-_]?token|client[-_]?secret|api[-_]?key|passw(?:or)?d|passphrase`;
 const HEADER = String.raw`authorization|set-cookie|cookie`;
 
-// A quoted word that is itself a credential key, with any prefix ("db_password":), is
-// the next field and never the value of an empty one before it.
-const NEXT_KEY = String.raw`(?![^"'\\\r\n]{0,64}(?:${FIELD}|${HEADER})\\?["']\s*[:=])`;
-// Same for a bare word. A prefix counts only on a later line: in `password=my-token=x`
-// the whole word is the value.
-const NEXT_BARE_KEY = String.raw`(?!(?:(?<=[\r\n]\s{0,8}'?)[^"'\s,;&}\\:=]{0,64})?(?:${FIELD}|${HEADER})["']?\s*[:=])`;
-
 const SECRET_PATTERNS: Array<[RegExp, string]> = [
 	// API-key prefixes: Google (AIza), OpenAI-style (sk-), npm, GitHub. The
 	// left word-boundary stops mid-word matches ("desk-123456789012").
@@ -27,21 +20,81 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
 	[/\beyJ[A-Za-z0-9_-]{8,256}\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+){0,2}/gu, "<redacted>"],
 	// URL userinfo, except the conventional git@ user.
 	[/\b([a-z][a-z0-9+.-]{0,15}:\/\/)(?!git@)[^/?#\s"'<>]+@/giu, "$1<redacted>@"],
-	// Aligned output pads names before the separator, so that run has no limit: it
-	// follows the name, so no other start rescans it.
-	// Quoted fields, plain and inside an escaped JSON string: the whole value
-	// goes, the key and quotes stay. Quoted keys first: in `password= "token":"x"`
-	// the first quoted word is a key, not the value.
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']\s*[:=]\s{0,8}")${NEXT_KEY}(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s*[:=]\s{0,8}")${NEXT_KEY}(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})\\"\s*[:=]\s{0,8}\\")${NEXT_KEY}(?:[^"\\]|\\\\(?:\\\\|\\"|[^\\]))+`, "gisu"), "$1<redacted>"],
-	// Single quotes: up to the closing one, or the line end when it was cut off.
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s*[:=]\s{0,8}')${NEXT_KEY}(?:[^'\\\r\n]|\\.|'')+`, "giu"), "$1<redacted>"],
-	// Bare values, with their scheme. An empty header has none on the next line.
-	[new RegExp(String.raw`((?:(?:${FIELD})["']?\s*[:=]\s{0,8}|(?:${HEADER})["']?[^\S\r\n]*[:=][^\S\r\n]{0,8})'?)${NEXT_BARE_KEY}(?:(?:Bearer|Basic)[^\S\r\n]{1,8})?[^"'\s,;&}\\]+`, "giu"), "$1<redacted>"],
 	// Bearer values elsewhere. Short or digit-free words are prose.
 	[/\b(Bearer\s{1,8})(?=[A-Za-z0-9._~+/-]{0,512}\d|[A-Za-z0-9._~+/-]{24})[A-Za-z0-9._~+/-]{12,}=*/giu, "$1<redacted>"],
 ];
+
+const FIELD_NAME = new RegExp(String.raw`(?:(${FIELD})|${HEADER})\\*["']?\s*[:=]`, "giu");
+const OPEN_QUOTE = /(\\*)(["'])/uy;
+const BARE_VALUE = /(?:[^"'\s,;&}\\]|\\+(?![\\"']))+/uy;
+const SCHEME = /(?:^|[:=])(?:Bearer|Basic)$/iu;
+// "key:" holds its own separator; "abc==" is padding.
+const OPEN_KEY = /(?:^|[^:=])[:=]\s*$/u;
+
+function matchAt(pattern: RegExp, text: string, index: number): RegExpExecArray | null {
+	pattern.lastIndex = index;
+	return pattern.exec(text);
+}
+
+/** The end of the quoted value opening at `open` behind `depth` backslashes. In text
+ *  escaped that many times, a quote with a longer run belongs to the value. A single
+ *  quote also ends with its line, and doubled it is content. */
+function quotedValue(text: string, open: number, depth: number): { end: number; after: number } {
+	const quote = text[open]!;
+	let run = 0;
+	for (let i = open + 1; i < text.length; i++) {
+		const char = text[i]!;
+		if (char === "\\") { run++; continue; }
+		if (quote === "'" && (char === "\n" || char === "\r")) return { end: i, after: i };
+		if (char === quote && run % (2 * (depth + 1)) <= depth) {
+			if (quote !== "'" || run || text[i + 1] !== "'") return { end: i - Math.min(run, depth), after: i + 1 };
+			i++;
+		}
+		run = 0;
+	}
+	return { end: text.length, after: text.length };
+}
+
+/** Hide the value of every credential name. The value always goes, even when it looks
+ *  like the next key; when a separator follows it, so does the value after that. A
+ *  wrong guess then hides too much instead of showing a secret. */
+function redactFields(text: string): string {
+	const names = new RegExp(FIELD_NAME);
+	let out = "";
+	let from = 0;
+	for (let name = names.exec(text); name; name = names.exec(text)) {
+		// An empty header has no bare value on the next line, unless a scheme opens it.
+		let sameLine = name[1] === undefined;
+		for (;;) {
+			const at = names.lastIndex;
+			let begin = skipSpace(text, at);
+			let end: number;
+			let after: number;
+			let more: RegExp;
+			const open = matchAt(OPEN_QUOTE, text, begin);
+			if (open) {
+				begin += open[0].length;
+				({ end, after } = quotedValue(text, begin - 1, open[1]!.length));
+				more = OPEN_KEY.test(text.slice(begin, end)) ? /\s*[:=]?/uy : /\s*[:=]/uy;
+			} else {
+				const word = matchAt(BARE_VALUE, text, begin)?.[0];
+				if (!word || (sameLine && !SCHEME.test(word) && /[\r\n]/.test(text.slice(at, begin)))) break;
+				end = after = begin + word.length;
+				// A scheme precedes its token.
+				sameLine = SCHEME.test(word);
+				more = OPEN_KEY.test(word) ? /\s*[:=]?/uy : sameLine ? /[^\S\r\n]*[:=]?/uy : /\\*["']?\s*[:=]/uy;
+			}
+			if (end > begin) {
+				out += `${text.slice(from, begin)}<redacted>`;
+				from = end;
+			}
+			const next = matchAt(more, text, after);
+			names.lastIndex = next ? more.lastIndex : after;
+			if (!next) break;
+		}
+	}
+	return out + text.slice(from);
+}
 
 // Header lines: every scheme, parameter and cookie pair up to the line end.
 // "cookie = word" with spaces is prose or code and falls to the field rules.
@@ -78,8 +131,8 @@ function credentialAt(text: string, punctuation: number): number | "none" | unde
 	if (text[index] !== '"') return /^(?:[{[\d-]|true\b|false\b|null\b)/.test(text.slice(index, index + 6)) ? "none" : undefined;
 	const string = jsonStringAt(text, index);
 	if (!string) return undefined;
-	// A key after a comma, or a credential key after an empty one, starts its own field.
-	return text[string.next] === ":" && (text[punctuation] === "," || KEY_NAME.test(string.value)) ? "none" : index;
+	// After a comma, a key starts a field of its own.
+	return text[punctuation] === "," && text[string.next] === ":" ? "none" : index;
 }
 
 // The rules match a key right before its value, so only a key's own name shows.
@@ -117,7 +170,9 @@ function redactHeaders(text: string, strings: string[]): string {
 			}
 			scan.lastIndex = end;
 			if (!value) continue;
-			const clean = isValue ? "<redacted>" : redactText(value);
+			// A value that is also a credential key keeps its name, so its own value goes too.
+			const key = text[next] === ":" ? KEY_NAME.exec(value)?.[0] ?? "" : "";
+			const clean = isValue ? `<redacted>${key}` : redactText(value);
 			const content = (clean === value ? text.slice(match.index, end) : JSON.stringify(clean)).slice(1, -1);
 			const name = KEY_NAME.exec(content)?.[0] ?? "";
 			strings.push(name ? content.slice(0, -name.length) : content);
@@ -134,5 +189,6 @@ export function redactText(text: string): string {
 	const strings: string[] = [];
 	let out = redactHeaders(text, strings);
 	for (const [pattern, replacement] of SECRET_PATTERNS) out = out.replace(pattern, replacement);
+	out = redactFields(out);
 	return strings.length ? out.replace(/\0(\d+)\0/gu, (_, index) => strings[Number(index)]!) : out;
 }

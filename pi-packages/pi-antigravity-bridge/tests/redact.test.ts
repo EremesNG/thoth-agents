@@ -164,7 +164,7 @@ test("redactText: a header name that ends its JSON string hides only the neighbo
 	}
 	assert.equal(redactText(`password= "password":"two ${secret}"`).includes(secret), false);
 	assert.equal(redactText(`Authorization: \npasswd: ${secret}`), `Authorization: \npasswd: ${mask}`);
-	assert.equal(redactText(`set-cookie= passwd: ${secret}`), `set-cookie= passwd: ${mask}`);
+	assert.equal(redactText(`set-cookie= passwd: ${secret}`), `set-cookie= ${mask} ${mask}`);
 	// Not JSON after the header: plain text, so the whole line goes.
 	for (const rest of [`"C:\\dev ${secret}"]`, `Basic ${secret}]`, `"Cookie: ", "Basic ${secret}" x`]) {
 		assert.equal(redactText(`["Authorization: ", ${rest}`).includes(secret), false, rest);
@@ -246,6 +246,31 @@ test("redactText: an empty name never exposes the credential on the next line", 
 
 test("redactText: a quoted value that contains a key-like word is hidden whole", () => {
 	for (const text of ['password="my-token=ab OnlyTheProbe"', "password='my-token=ab OnlyTheProbe'", "password=OnlyTheProbe-token=ab"]) assert.equal(redactText(text).includes("OnlyTheProbe"), false, text);
+});
+
+test("redactText: a value that looks like the next key is hidden, and so is what follows it", () => {
+	const secret = "OnlyTheProbe";
+	const inner = ['_password"=xyz"', "_password'='xyz'", '"password": "x"', " api_key=x", "\\", '\\"', ": x"].flatMap((tail) => [secret + tail, tail + secret]);
+	for (const name of ["password", "Authorization", '"api_key"']) {
+		for (const separator of ["=", ": ", " :\n"]) {
+			for (const value of inner) {
+				const quoted = JSON.stringify(value);
+				for (const text of [quoted, JSON.stringify(quoted).slice(1, -1), `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`]) {
+					const field = `log ${name}${separator}${text}`;
+					for (const input of [field, JSON.stringify({ message: field }), JSON.stringify([JSON.stringify({ field })])]) assert.equal(redactText(input).includes(secret), false, input);
+				}
+			}
+			for (const scheme of ["Basic", "Bearer"]) {
+				for (const next of ["", "api_key: ", "db_password=", "api_key= ", '"token_password": ', "'", '"']) {
+					const field = `${name}${separator}${scheme}\t${next}${secret}`;
+					for (const input of [field, JSON.stringify({ message: field })]) assert.equal(redactText(input).includes(secret), false, input);
+				}
+			}
+		}
+	}
+	for (const text of [`password:\npasswd:Basic ${secret}`, `api_key=\n  x-api-key=Bearer\t${secret}`, `password: : ${secret}`, `password="api_key:" ${secret}`]) assert.equal(redactText(text).includes(secret), false, text);
+	assert.equal(redactText("password=abc== next\nHost: a"), `password=${mask} next\nHost: a`);
+	assert.equal(redactText('{"password":"x","user":"bob"} done: ok'), `{"password":"${mask}","user":"bob"} done: ok`);
 });
 
 test("redactText: a Bearer token inside a field is hidden with its scheme", () => {

@@ -141,8 +141,34 @@ test("redactText: quoted text that is not JSON still hides its credentials", () 
 			assert.ok(out.startsWith(`stderr: "${lead}`), out);
 		}
 	}
-	// A header name and its value in neighbouring strings.
-	assert.equal(redactText(`["Authorization: ", "Basic ${secret}"]`).includes(secret), false);
+});
+
+test("redactText: a header name that ends its JSON string hides only the neighbouring value", () => {
+	const secret = "abc" + run(12);
+	for (const open of ["Authorization: ", "Authorization:", "GET /\r\nHost: a\r\nCookie: ", "cookie="]) {
+		for (const indent of [0, 2]) {
+			const kept = [{ message: open, next: "ok" }, { list: [open], next: "ok" }, [open, 3, "ok"], [open, null, { next: "ok" }], open];
+			for (const value of kept) assert.equal(redactText(JSON.stringify(value, null, indent)), JSON.stringify(value, null, indent));
+			for (const [value, hidden] of [
+				[[open, "Basic " + secret, "ok"], [open, mask, "ok"]],
+				[{ [open]: "Basic " + secret, next: "ok" }, { [open]: mask, next: "ok" }],
+				[["Cookie: ", open, "Basic " + secret, { next: "ok" }], ["Cookie: ", mask, mask, { next: "ok" }]],
+			]) {
+				assert.deepEqual(JSON.parse(redactText(JSON.stringify(value, null, indent))), hidden);
+				assert.deepEqual(JSON.parse(JSON.parse(redactText(JSON.stringify({ log: JSON.stringify(value) }))).log), hidden);
+			}
+		}
+	}
+	for (const key of ["password", "Cookie:password", "password= \"password"]) {
+		assert.equal(redactText(JSON.stringify({ [key]: "two " + secret, next: "ok" })).includes(secret), false, key);
+	}
+	assert.equal(redactText(`password= "password":"two ${secret}"`).includes(secret), false);
+	assert.equal(redactText(`Authorization: \npasswd: ${secret}`), `Authorization: \npasswd: ${mask}`);
+	assert.equal(redactText(`set-cookie= passwd: ${secret}`), `set-cookie= passwd: ${mask}`);
+	// Not JSON after the header: plain text, so the whole line goes.
+	for (const rest of [`"C:\\dev ${secret}"]`, `Basic ${secret}]`, `"Cookie: ", "Basic ${secret}" x`]) {
+		assert.equal(redactText(`["Authorization: ", ${rest}`).includes(secret), false, rest);
+	}
 });
 
 test("redactText: a value cut off inside a JSON string does not reach the next field", () => {
@@ -166,7 +192,7 @@ test("redactText: JSON without secrets is returned as it was", () => {
 });
 
 test("redactText: hostile 200 KB inputs stay linear", () => {
-	for (const unit of ["-ey" + "J", "ey" + "Jaaaaaaaa.", "a.", "a:", "a://", "https://a@", "Bearer ", "cookie ", "password", 'password\\"', "4/0", "\\", "password='", "'", '"', ',"', ':"\\"', '["a: ', '{"a":"b"},', 'password=\'\\', 'cookie:"', ' ']) {
+	for (const unit of ["-ey" + "J", "ey" + "Jaaaaaaaa.", "a.", "a:", "a://", "https://a@", "Bearer ", "cookie ", "password", 'password\\"', "4/0", "\\", "password='", "'", '"', ',"', ':"\\"', '["a: ', '{"a":"b"},', 'password=\'\\', 'cookie:"', ' ', '"cookie:",', '"cookie:","', 'cookie:   ']) {
 		const hostile = unit.repeat(Math.ceil(200_000 / unit.length));
 		const started = performance.now();
 		redactText(hostile);

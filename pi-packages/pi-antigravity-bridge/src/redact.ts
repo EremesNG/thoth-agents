@@ -21,35 +21,56 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
 	// URL userinfo, except the conventional git@ user.
 	[/\b([a-z][a-z0-9+.-]{0,15}:\/\/)(?!git@)[^/?#\s"'<>]+@/giu, "$1<redacted>@"],
 	// Quoted fields, plain and inside an escaped JSON string: the whole value
-	// goes, the key and quotes stay.
+	// goes, the key and quotes stay. Quoted keys first: in `password= "token":"x"`
+	// the first quoted word is a key, not the value.
+	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']\s{0,8}[:=]\s{0,8}")(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
 	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s{0,8}[:=]\s{0,8}")(?:[^"\\]|\\.)+`, "gisu"), "$1<redacted>"],
 	[new RegExp(String.raw`((?:${FIELD}|${HEADER})\\"\s{0,8}[:=]\s{0,8}\\")(?:[^"\\]|\\\\(?:\\\\|\\"|[^\\]))+`, "gisu"), "$1<redacted>"],
 	// Single quotes: up to the closing one, or the line end when it was cut off.
 	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s{0,8}[:=]\s{0,8}')(?:[^'\\\r\n]|\\.|'')+`, "giu"), "$1<redacted>"],
-	[new RegExp(String.raw`((?:${FIELD}|${HEADER})["']?\s{0,8}[:=]\s{0,8}'?)[^"'\s,;&}\\]+`, "giu"), "$1<redacted>"],
+	// Bare values, never another key. An empty header has none on the next line.
+	[new RegExp(String.raw`((?:(?:${FIELD})["']?\s{0,8}[:=]\s{0,8}|(?:${HEADER})["']?[ \t]{0,8}[:=][ \t]{0,8})'?)(?!(?:${FIELD}|${HEADER})["']?\s{0,8}[:=])[^"'\s,;&}\\]+`, "giu"), "$1<redacted>"],
 	// Bearer values elsewhere. Short or digit-free words are prose.
 	[/\b(Bearer\s{1,8})(?=[A-Za-z0-9._~+/-]{0,512}\d|[A-Za-z0-9._~+/-]{24})[A-Za-z0-9._~+/-]{12,}=*/giu, "$1<redacted>"],
 ];
 
 // Header lines: every scheme, parameter and cookie pair up to the line end.
 // "cookie = word" with spaces is prose or code and falls to the field rules.
-const QUOTE_OR_HEADER = new RegExp(String.raw`"|((?:${HEADER})(?:[ \t]{0,8}:[ \t]{0,8}|=(?=\S)))[^\r\n]+`, "giu");
+const QUOTE_OR_HEADER = new RegExp(String.raw`"|((?:${HEADER})(?:[ \t]{0,8}:[ \t]*|=)(?=\S))[^\r\n]+`, "giu");
 
-/** End of the JSON string opening at `open`, or -1. Neighbours must be JSON
- *  punctuation: a quote in prose or in a Digest header starts no string. */
-function jsonStringEnd(text: string, open: number): number {
+/** The JSON string opening at `open`. Its neighbours must be JSON punctuation: a
+ *  quote in prose or in a Digest header starts no string. */
+function jsonStringAt(text: string, open: number): { value: string; end: number; next: number } | undefined {
 	let before = open - 1;
 	while (before >= 0 && /\s/.test(text[before]!)) before--;
-	if (before >= 0 && !"[{,:".includes(text[before]!)) return -1;
-	let end = open + 1;
-	while (end < text.length && text[end] !== '"') {
-		if (text[end] === "\n" || text[end] === "\r") return -1;
-		end += text[end] === "\\" ? 2 : 1;
+	if (before >= 0 && !"[{,:".includes(text[before]!)) return undefined;
+	let close = open + 1;
+	while (close < text.length && text[close] !== '"') {
+		if (text[close] === "\n" || text[close] === "\r") return undefined;
+		close += text[close] === "\\" ? 2 : 1;
 	}
-	if (end >= text.length) return -1;
-	let after = end + 1;
-	while (after < text.length && /\s/.test(text[after]!)) after++;
-	return after === text.length || ",:}]".includes(text[after]!) ? end + 1 : -1;
+	if (close >= text.length) return undefined;
+	const next = skipSpace(text, close + 1);
+	if (next < text.length && !",:}]".includes(text[next]!)) return undefined;
+	try { return { value: JSON.parse(text.slice(open, close + 1)), end: close + 1, next }; } catch { return undefined; }
+}
+
+function skipSpace(text: string, index: number): number {
+	while (index < text.length && /\s/.test(text[index]!)) index++;
+	return index;
+}
+
+/** What follows a string that ends in a header name or is a credential key, given
+ *  the punctuation after it: the index of the string holding the secret, "none"
+ *  when other JSON follows, or undefined when it is not JSON. */
+function credentialAt(text: string, punctuation: number): number | "none" | undefined {
+	if (punctuation >= text.length || "}]".includes(text[punctuation]!)) return "none";
+	const index = skipSpace(text, punctuation + 1);
+	if (text[index] !== '"') return /^(?:[{[\d-]|true\b|false\b|null\b)/.test(text.slice(index, index + 6)) ? "none" : undefined;
+	const string = jsonStringAt(text, index);
+	if (!string) return undefined;
+	// After a comma, a key starts a field of its own.
+	return text[punctuation] === "," && text[string.next] === ":" ? "none" : index;
 }
 
 // The rules match a key right before its value, so only a key's own name shows.
@@ -64,21 +85,31 @@ function redactHeaders(text: string, strings: string[]): string {
 	const aside = !text.includes("\0");
 	let out = "";
 	let from = 0;
+	let valueAt: number | "none" | undefined;
 	for (let match = scan.exec(text); match; match = scan.exec(text)) {
 		let replacement = `${match[1]}<redacted>`;
 		if (match[0] === '"') {
-			const end = aside ? jsonStringEnd(text, match.index) : -1;
-			if (end < 0) continue;
-			const raw = text.slice(match.index, end);
-			let value: string;
 			// Not JSON after all: go on right after the quote, as in plain text.
-			try { value = JSON.parse(raw); } catch { continue; }
-			// Its value would be in the next string.
-			if (OPEN_HEADER.test(value)) continue;
+			const string = aside ? jsonStringAt(text, match.index) : undefined;
+			if (!string) continue;
+			const { value, end, next } = string;
+			const isValue = valueAt === match.index;
+			const isOpen = OPEN_HEADER.test(value);
+			if (isOpen || (text[next] === ":" && KEY_NAME.test(value))) {
+				valueAt = credentialAt(text, next);
+				if (isOpen && valueAt === undefined) {
+					if (!isValue) continue;
+					// A credential itself, before text that is not JSON: hide the line.
+					out += `${text.slice(from, match.index)}"<redacted>`;
+					while (scan.lastIndex < text.length && !/[\r\n]/.test(text[scan.lastIndex]!)) scan.lastIndex++;
+					from = scan.lastIndex;
+					continue;
+				}
+			}
 			scan.lastIndex = end;
 			if (!value) continue;
-			const clean = redactText(value);
-			const content = (clean === value ? raw : JSON.stringify(clean)).slice(1, -1);
+			const clean = isValue ? "<redacted>" : redactText(value);
+			const content = (clean === value ? text.slice(match.index, end) : JSON.stringify(clean)).slice(1, -1);
 			const name = KEY_NAME.exec(content)?.[0] ?? "";
 			strings.push(name ? content.slice(0, -name.length) : content);
 			replacement = `"\0${strings.length - 1}\0${name}"`;

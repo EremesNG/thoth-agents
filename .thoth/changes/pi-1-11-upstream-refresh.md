@@ -46,6 +46,10 @@ Move the Pi packages to SDK 1.11.0, repair what it breaks, and adopt the upstrea
 - Port behavior, not files. Keep local names, prompt epochs, private bridge discovery and per-instance runtimes.
 - The five uncommitted Claude bridge files belong to the user. Keep their content, add Sonnet 5.6 and commit them with S-3.
 - Sonnet 5.6 relies on upstream's recorded measurement (`40da06c`, SDK 0.3.321, Max and Pro without Extra Usage), not a local one.
+- Claude Code drops narration-only records on load (contract test in `int-cc-contracts.mjs`), so narration counts as hidden here, unlike upstream.
+- S-10 also repairs `agy__ask`: agy 1.6.3 lists no Flash or Pro, so the default `flash` alias failed. `flash` and `gemini` now use Gemini Helium and `pro` uses Gemini Carbon when their family is absent. An explicit version is never replaced.
+- S-11 counts a built-in provider key in settings or the environment as explicit plugin configuration, so working setups keep their route.
+- S-9 keeps the existing rule that only turns without tool or thinking activity are reclassified.
 - Upstream clones are untrusted: read them with Git only and never run their code.
 
 **Review base tree**: 4652fbc3c6bfa0a01404c3eab57164f2cb33a42f

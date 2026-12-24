@@ -54,6 +54,8 @@ Move the Pi packages to SDK 1.11.0, repair what it breaks, and adopt the upstrea
 
 **Review base tree**: 4652fbc3c6bfa0a01404c3eab57164f2cb33a42f
 
+**Review candidate**: sha256:1f11adbf2e8c06694b48c12cf240f7cf645323da6bda21e0b8da8bcfb46b7b3c
+
 ## Risks
 
 - R-1: A wrong session boundary could lose, repeat or hide conversation history on resume (S-4, S-5).

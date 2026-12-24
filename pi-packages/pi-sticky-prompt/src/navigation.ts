@@ -19,19 +19,17 @@ export function firstLine(text: string): string {
   );
 }
 
-export interface ChildLines {
-  width: number;
-  lines: readonly string[];
-  children: Component[];
-  parts: (readonly string[])[];
+export interface ChildRows {
+  children: readonly Component[];
+  heights: readonly number[];
 }
 
 // Pi already measured the full chat at the actual column width. Never re-render
 // messages (including markdown transformers and images) to estimate offsets.
-export function collectPrompts(chat: ChildLines, row: number): PromptAnchor[] {
+export function collectPrompts(chat: ChildRows, row: number): PromptAnchor[] {
   const anchors: PromptAnchor[] = [];
   for (const [index, component] of chat.children.entries()) {
-    const height = chat.parts[index].length;
+    const height = chat.heights[index];
     if (
       height &&
       typeof UserMessageComponent === 'function' &&

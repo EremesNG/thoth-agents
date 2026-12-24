@@ -4,11 +4,7 @@ import {
   type ScrollView,
   type TUI,
 } from '@earendil-works/pi-tui';
-import {
-  type ChildLines,
-  collectPrompts,
-  precedingPrompt,
-} from './navigation.js';
+import { collectPrompts, precedingPrompt } from './navigation.js';
 
 // Private Pi fullscreen seams. Use the incoming layout, not currentLayout,
 // which still describes the previous frame during highlighting.
@@ -67,28 +63,51 @@ function findBox(box: Box, view: ScrollView): Box | undefined {
     if (found) return found;
   }
 }
-function childLines(
-  node: Component,
-  width: number,
-  lines: readonly string[] | undefined,
-) {
+
+// Pi 1.9 keeps each child's lines in `parts` and their join in `lines`.
+// Pi 1.11 keeps `entries`, where a nested container holds its own cache, and
+// joins lines on demand.
+interface ChildCache {
+  width: number;
+  children: Component[];
+  lines?: readonly string[];
+  parts?: (readonly string[])[];
+  height?: number;
+  entries?: (
+    | { kind: 'lines'; lines: readonly string[] }
+    | { kind: 'nested'; childLines: ChildCache }
+  )[];
+  joinLines?(): readonly string[];
+}
+type Output = readonly string[] | ChildCache;
+
+function outputHeight(output: Output) {
+  return 'children' in output ? output.height : output.length;
+}
+
+/** The node's rendered children, when its cache produced exactly `output`. */
+function childRows(node: Component, width: number, output?: Output) {
   const { childLines: cache, children } = node as Component & {
-    childLines?: ChildLines;
+    childLines?: ChildCache;
     children?: Component[];
   };
+  if (!cache || !output || cache.width !== width) return;
+  const outputs: Output[] | undefined = cache.entries
+    ? cache.entries.map((entry) =>
+        entry.kind === 'nested' ? entry.childLines : entry.lines,
+      )
+    : cache.parts;
   if (
-    cache &&
-    cache.width === width &&
-    cache.lines === lines &&
-    Array.isArray(lines) &&
-    cache.children.length === cache.parts.length &&
-    children?.length === cache.children.length &&
-    children.every(
-      (child, i) =>
-        child === cache.children[i] && Array.isArray(cache.parts[i]),
-    )
+    !outputs ||
+    (cache !== output && (cache.lines ?? cache.joinLines?.()) !== output) ||
+    outputs.length !== cache.children.length ||
+    children?.length !== cache.children.length ||
+    !children.every((child, i) => child === cache.children[i])
   )
-    return cache;
+    return;
+  const heights = outputs.map(outputHeight);
+  if (heights.every((height) => typeof height === 'number'))
+    return { children, heights: heights as number[], outputs };
 }
 
 export function locate(frame: Frame) {
@@ -130,13 +149,13 @@ function readSnapshot(frame: Frame) {
     y >= frame.height
   )
     return;
-  const d = childLines(doc, contentWidth, box.scrollContentLines);
+  const d = childRows(doc, contentWidth, box.scrollContentLines);
   if (!d?.children[2]) return;
-  const chat = childLines(d.children[2], contentWidth, d.parts[2]);
+  const chat = childRows(d.children[2], contentWidth, d.outputs[2]);
   if (!chat) return;
   const top = view.scrollTop + y - box.rect.y;
   const anchor = precedingPrompt(
-    collectPrompts(chat, d.parts[0].length + d.parts[1].length),
+    collectPrompts(chat, d.heights[0] + d.heights[1]),
     top,
   );
   if (!anchor || anchor.row >= top) return;

@@ -22,7 +22,27 @@ const rows = (count: number, value = 'reply') => ({
   render: () => Array<string>(count).fill(value),
   invalidate() {},
 });
-function fixture() {
+/** Pi 1.9 container: caches each child's lines and their join. */
+class LegacyContainer extends Container {
+  override render(width: number) {
+    const parts = this.children.map((child) => child.render(width));
+    const cache = this as unknown as {
+      childLines?: { width: number; lines: string[] };
+    };
+    const lines = parts.flat();
+    const previous = cache.childLines;
+    const same =
+      previous?.width === width &&
+      previous.lines.length === lines.length &&
+      previous.lines.every((line, i) => line === lines[i]);
+    if (!same)
+      Object.assign(this, {
+        childLines: { width, lines, parts, children: [...this.children] },
+      });
+    return same ? previous.lines : lines;
+  }
+}
+function fixture(Box = Container) {
   const terminal = {
     columns: 104,
     rows: 16,
@@ -48,13 +68,13 @@ function fixture() {
       requestViewRender: vi.fn(),
     },
   );
-  const chat = new Container();
+  const chat = new Box();
   const first = new UserMessageComponent(`First ${'界'.repeat(90)}\nsecret`);
   chat.addChild(first);
   chat.addChild(rows(3));
   chat.addChild(new UserMessageComponent('Later'));
   chat.addChild(rows(45));
-  const doc = new Container();
+  const doc = new Box();
   doc.addChild(rows(2));
   doc.addChild(rows(1));
   doc.addChild(chat);
@@ -135,6 +155,17 @@ it('tracks rendered starts, including a partial prompt and a later visible turn'
   expect(f.render()).toContain('↥ Later');
   f.view.scrollToEnd();
   expect(f.render()).not.toContain('↥');
+  await f.stop();
+});
+it('reads the child-line layout of Pi 1.9', async () => {
+  const f = fixture(LegacyContainer);
+  await f.start();
+  f.render();
+  f.view.scrollTo(4);
+  expect(f.render()).toContain('↥ First');
+  f.mouse();
+  f.mouse(0, true);
+  expect(f.view.scrollTop).toBe(3);
   await f.stop();
 });
 it('reflows with sidebar and resize, jumps on click without replacing the root', async () => {

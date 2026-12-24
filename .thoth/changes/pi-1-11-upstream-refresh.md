@@ -77,19 +77,19 @@ Test first in each package, then port. S-1 lands first because every later check
   - Owner: root
   - Writes: `pi-packages/pi-sticky-prompt/`
   - Check: package suite passes on 1.11.0, plus a case for the earlier layout
-- [ ] S-3: Serve Opus 5.6 and Sonnet 5.6 with 1M context
+- [x] S-3: Serve Opus 5.6 and Sonnet 5.6 with 1M context
   - Owner: root
   - Writes: `pi-packages/pi-claude-bridge/{src/models.ts,diag,tests/unit-models.mjs,CHANGELOG.md}`
   - Check: `unit-models.mjs` passes
-- [ ] S-4: Resolve, cut and rebuild sessions only at records Claude Code keeps
+- [x] S-4: Resolve, cut and rebuild sessions only at records Claude Code keeps
   - Owner: root
   - Writes: `pi-packages/pi-claude-bridge/src/{session-transcript,session-sync,index}.ts` and unit tests
   - Check: focused session tests and the full unit suite pass
-- [ ] S-5: Drop an unreplayable final thinking turn
+- [x] S-5: Drop an unreplayable final thinking turn
   - Owner: root
   - Writes: `pi-packages/pi-claude-bridge/src/convert.ts` and unit tests
   - Check: import and convert unit tests pass
-- [ ] S-6: Keep the interactive UI after a headless session start
+- [x] S-6: Keep the interactive UI after a headless session start
   - Owner: root
   - Writes: `pi-packages/pi-claude-bridge/src/index.ts` and unit tests
   - Check: instance lifecycle tests pass

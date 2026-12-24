@@ -3488,7 +3488,8 @@ export default function (pi: ExtensionAPI) {
 			ctx.ui?.notify(`Claude command conflict: ${conflicts.join(", ")}. Resolve duplicate extension commands to restore /claude quota; the bridge command still works when invoked.`, "warning");
 			quotaConflictNotified = true;
 		}
-		piUI = ctx.ui;
+		// A headless subagent shares this module; its no-op UI must not swallow notices.
+		if (ctx.ui && ctx.hasUI !== false) piUI = ctx.ui;
 		piMode = ctx.mode;
 		const sessionId = ctx.sessionManager?.getSessionId() ?? null;
 		if (sessionId) rememberSessionCwd(sessionId, ctx.cwd);

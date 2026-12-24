@@ -139,10 +139,108 @@ The user chose "Implementar todo (1-5)" on 2026-12-23: local commits, no push.
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "Both round 9 blockers are closed. Independent checks found no blocking regression in the amended S-8 scope.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "binding",
+      "locator": ".thoth/changes/pi-1-11-upstream-refresh.md",
+      "claim": "Verify returned valid:true with candidate e1d4c4399807c5a54d49ea5045ee567839f2369142427ff861993962e4caa903. HEAD 5f295ce1 is clean. Independent record-prefix hashes agree. The repair diff contains only the assigned package files and record updates.",
+      "basis": "observed",
+      "uncertainty": ""
+    },
+    {
+      "id": "E2",
+      "kind": "timing",
+      "locator": "pi-packages/pi-antigravity-bridge/src/redact.ts:33,84",
+      "claim": "The original 32768-backslash reproduction fell from 1958.22 ms at 865ee96f to 3.34 ms at HEAD. At 204800/409600/819200 characters, the proportional reproduction measured 3.14/6.17/12.23 ms; uninterrupted backslash runs followed by z measured 4.28/8.55/17.71 ms.",
+      "basis": "observed",
+      "uncertainty": "Empirical Node 24.22.2 timings, not a formal complexity proof."
+    },
+    {
+      "id": "E3",
+      "kind": "tests",
+      "locator": "pi-packages/pi-antigravity-bridge/tests/{redact,daily-log}.test.ts",
+      "claim": "Focused Vitest suites passed 43/43. The exact password='a'x\"@OnlyTheProbe\" reproduction leaked at 865ee96f and was masked at HEAD in plain text, JSON strings, nested JSON and daily-log data, message and stack. All 252 independent logger fixtures passed, including 240 SQLite-validated adjacent credential cases.",
+      "basis": "observed",
+      "uncertainty": "Additional logger probes intercepted appendFile in memory; focused tests exercised actual temporary files."
+    },
+    {
+      "id": "E4",
+      "kind": "differential",
+      "locator": "pi-packages/pi-antigravity-bridge/src/redact.ts:33,46,81-135",
+      "claim": "Compared 20736 unique credential combinations against all six assigned historical Git blobs. HEAD exposed zero sentinels and introduced zero regressions. Separately, 21285 unique string-valued JSON inputs had no parse failures or exposed sentinels, and all 50 ordinary-prose checks passed.",
+      "basis": "observed",
+      "uncertainty": "Finite structured probes; no guarantee beyond the amended S-8 formats."
+    },
+    {
+      "id": "E5",
+      "kind": "timing",
+      "locator": "pi-packages/pi-antigravity-bridge/src/redact.ts:46,81-147",
+      "claim": "Twenty additional hostile families exercised closing and unterminated touching quotes, overlapping names, escaped runs and linked values at 204800–819200 characters. No quadratic growth was observed; the largest median was 281.36 ms at 819200 characters.",
+      "basis": "observed",
+      "uncertainty": "The unchanged binary search and span sorting mean these measurements do not establish a strict whole-function O(n) bound."
+    }
+  ],
+  "verification": [
+    {
+      "check": "Frozen record and committed candidate",
+      "method": "Verify validator, Git diff/status and independent prefix hashing",
+      "outcome": "pass",
+      "evidenceIds": ["E1"],
+      "reason": "Candidate, record digest and reviewed scope match."
+    },
+    {
+      "check": "Round 9 quadratic backslash blocker",
+      "method": "Replayed the original input against 865ee96f and HEAD, then measured proportional and uninterrupted runs",
+      "outcome": "pass",
+      "evidenceIds": ["E2", "E5"],
+      "reason": "The repaired expression avoids repeated suffix scans and the tested hostile families show no comparable regression."
+    },
+    {
+      "check": "Round 9 mixed-quote blocker and daily-log coverage",
+      "method": "Focused Vitest and independent differential wrapper/logger probes",
+      "outcome": "pass",
+      "evidenceIds": ["E3"],
+      "reason": "The exact prior leak is closed on every assigned representation."
+    },
+    {
+      "check": "S-8/R-3 repair regressions",
+      "method": "Six-baseline differential matrix, nested JSON parsing, prose comparisons and hostile-input timings",
+      "outcome": "pass",
+      "evidenceIds": ["E3", "E4", "E5"],
+      "reason": "No blocking leakage, prose, parsing or performance regression attributable to this repair was found."
+    }
+  ],
+  "risks": [
+    {
+      "description": "The unchanged firstFrom binary search and spans.sort operations at src/redact.ts:105,130,138-147 preclude inferring a strict whole-function linear bound from timing alone. This is not a regression of the two-regex repair.",
+      "severity": "low",
+      "blocking": false,
+      "evidenceIds": ["E5"]
+    }
+  ],
+  "openQuestions": [],
+  "nextAction": "Root: validate the envelope and complete record verification and archive checks.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/pi-1-11-upstream-refresh.md",
+    "reviewedRecordSha256": "5e83706093f00f15d3d906204f26d756f3b58aa80243aa7fa3389ac291a5297f"
+  }
+}
 ```
 
-- S-1: PENDING | check | evidence
+- S-1: PASS | Root and package typechecks, check:ci, build and package suites at 5f295ce1 | Development Pi dependencies are 1.11.0 and peer floors are unchanged. Vitest passed in 14 packages and the Claude bridge unit suite passed 1028 tests. pi-subagents failed 2 tests in one run under load, one on the 5 s test timeout and one on MCP discovery timing; both files then passed 3 of 3 focused runs and the full suite passed twice (2961 tests). The paid Claude live tests and the full root suite were not run.
+- S-2: PASS | pi-sticky-prompt suite | 7 tests passed on Pi 1.11.0, including the earlier layout.
+- S-3, S-4, S-5, S-6: PASS | Claude bridge unit suite | 1028 tests passed. Earlier Oracle rounds closed R-1 for S-4 and S-5. The 1M context for Sonnet 5.6 relies on upstream's measurement.
+- S-7, S-9, S-10: PASS | Antigravity package suite | 2187 tests passed at 5f295ce1. Earlier Oracle rounds closed R-2 for S-7 and the S-9 part of R-3. One run_command guard test fails intermittently; it failed in 1 of 3 earlier runs of this code.
+- S-8: PASS | Independent Oracle PASS, focused suites and differential searches | 43 focused tests passed. Root's searches against six earlier versions found regressions only with mispaired quotes, or where 08613ee7 hid text after a closed value.
+- S-11: PASS | pi-image-gen suite | 70 tests passed, with registry and legacy-host cases.
 - Source: .thoth/specs/pi-ecosystem/spec.md | sha256:0d6ae30f10ed51738a8deb2807664befb5122b841b2c0d8d916738f5247d15c4
 
-**Archive**: PENDING
+**Archive**: READY

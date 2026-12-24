@@ -10,6 +10,7 @@
 - 2026-12-23, verbatim request: "Debemos actualizar, hay varias cosas que debemos actualizar. Nuestros plugins de Pi, revisar los upstreams y ver qué podemos aprovechar. Pi actualizó a 1.11.0 ver que podemos aprovechar y que nos afecta."
 - Review of Pi 1.9.0 to 1.11.0 and thirteen upstreams. In a detached worktree on 1.11.0 every typecheck and the extension bundles pass. pi-sticky-prompt fails 4 of 6 tests because pi-tui replaced the private `childLines` `{parts, lines}` shape with nested `entries`. Two Antigravity cost tests fail on a changed Gemini 3.6 Flash catalog price. The other failures are 1.9.0 version assertions.
 - The user chose to implement all five units, to include the existing uncommitted Opus 5.6 edits in the Claude bridge unit, and to keep `agy__ask` approval behavior as it is.
+- 2026-12-24: the fifth independent verification failed on S-8 (an empty header exposed the quoted password on the next line). The user chose "Arreglar y acotar S-8": fix it, state the guaranteed formats and known limits in S-8, and run a sixth round.
 
 ## Specs
 
@@ -35,7 +36,7 @@ Move the Pi packages to SDK 1.11.0, repair what it breaks, and adopt the upstrea
 - S-5: A final assistant turn whose thinking cannot be replayed and converts to nothing is dropped instead of leaving a placeholder that repeats a 400 error.
 - S-6: A headless session start does not replace the interactive session's notification UI in the Claude bridge.
 - S-7: Antigravity "always" permission answers apply only to requests with the same kind, title, input and locations.
-- S-8: Antigravity redaction covers OAuth codes, client secrets, JWTs, URL credentials, bare Bearer values, passwords and whole credential header lines, stays linear on hostile input, and leaves ordinary prose intact.
+- S-8: Antigravity redaction hides credentials in these formats: credential header lines with any horizontal space or padding around the separator; `key: value` and `key=value` pairs of known credential names, bare or quoted; valid JSON, also nested as text; and tokens known by shape (OAuth codes, client secrets, JWTs, URL credentials, API keys, Bearer values). An empty header or key never exposes the credential on the next line. It stays linear on hostile input and leaves ordinary prose intact. Known limits, not failures: malformed text with mispaired quotes, separators that are not spaces (U+0085, zero-width space), and JSON that stops being valid when a masked value is not a string.
 - S-9: Antigravity hyphenated quota notices and login failures end the turn as errors with fixed guidance and without echoing upstream login text; ordinary answers that discuss them stay answers.
 - S-10: Antigravity passes `xhigh` to models that list it, clamps it elsewhere, lists Gemini Helium and current models offline, and its cost tests follow the catalog price.
 - S-11: pi-image-gen resolves `provider/model-id` through Pi's image registry when available, with explicit plugin configuration taking priority and unchanged behavior on hosts without that API.
@@ -54,7 +55,7 @@ Move the Pi packages to SDK 1.11.0, repair what it breaks, and adopt the upstrea
 
 **Review base tree**: 4652fbc3c6bfa0a01404c3eab57164f2cb33a42f
 
-**Review candidate**: sha256:e7261a1486ff213fb2b84a7d1704161e7abc2a614b5c17d0257bd150ff87c23e
+**Review candidate**: sha256:ed88c89e576450826eb8a74d0e89373ccab23cfc83b0ccca14cb05b798a84c11
 
 ## Risks
 

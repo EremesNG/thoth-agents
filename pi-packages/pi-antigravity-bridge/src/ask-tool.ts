@@ -74,14 +74,20 @@ const FAMILY_DEFAULT_TIER: Record<Family, ThinkingTier> = {
 	other: "medium",
 };
 
-const TIER_RANK: Record<ThinkingTier, number> = { low: 0, medium: 1, high: 2 };
+const TIER_RANK: Record<ThinkingTier, number> = { low: 0, medium: 1, high: 2, xhigh: 3 };
 
-// Static alias overlay for non-Gemini models agy may or may not surface.
+// Friendly names that outlive their catalog family: agy 1.6 lists no Flash or
+// Pro. Used only when the family is absent and no version was requested.
+const FAMILY_SUCCESSOR = { flash: "gemini-helium", pro: "gemini-4-carbon" } as const;
+
+// Static alias overlay for models agy may or may not surface.
 // Live catalog entries win on case-insensitive full-string equality; the
 // overlay resolves the alias when agy doesn't list it. Names are agy's stable
-// slugs (the same ids `agy models` prints and `--model` accepts). Claude's
-// overlay carries all three effort tiers, just like the discovered catalog.
+// slugs (the same ids `agy models` prints and `--model` accepts), with every
+// effort tier, just like the discovered catalog.
 const STATIC_ALIAS_OVERLAY: ReadonlyArray<ModelEntry> = [
+	...(["low", "medium", "high", "xhigh"] as const).map((tier) => ({ full: `${FAMILY_SUCCESSOR.flash}-${tier}`, family: "helium", version: null, tier })),
+	...(["low", "medium", "high"] as const).map((tier) => ({ full: `${FAMILY_SUCCESSOR.pro}-${tier}`, family: "carbon", version: "4", tier })),
 	{ full: "claude-sonnet-5-5-low", family: "other", version: null, tier: "low" },
 	{ full: "claude-sonnet-5-5-medium", family: "other", version: null, tier: "medium" },
 	{ full: "claude-sonnet-5-5-high", family: "other", version: null, tier: "high" },
@@ -155,11 +161,11 @@ function parseModelLine(line: string): ModelEntry | null {
 	if (!full) return null;
 	const lower = full.toLowerCase();
 	const family: Family = lower.startsWith("gemini-")
-		? lower.replace(/^gemini-(?:\d+(?:\.\d+)?-)?/, "").replace(/-(low|medium|high)$/, "")
+		? lower.replace(/^gemini-(?:\d+(?:\.\d+)?-)?/, "").replace(/-(low|medium|high|xhigh)$/, "")
 		: "other";
 	const versionMatch = lower.match(/\b(\d+(?:\.\d+)?)\b/);
 	const version = versionMatch ? versionMatch[1] : null;
-	const tierMatch = lower.match(/-(low|medium|high)$/);
+	const tierMatch = lower.match(/-(low|medium|high|xhigh)$/);
 	const tier = tierMatch ? (tierMatch[1] as ThinkingTier) : null;
 	return { full, family, version, tier };
 }
@@ -179,7 +185,7 @@ function nearestTier(available: ThinkingTier[], preferred: ThinkingTier): Thinki
  *  an unsupported --effort. */
 function toResolved(full: string, tier: ThinkingTier | null): ResolvedModel {
 	if (tier && /^(gemini|claude)-/.test(full.toLowerCase())) {
-		return { model: full.replace(/-(low|medium|high)$/, ""), effort: tier };
+		return { model: full.replace(/-(low|medium|high|xhigh)$/, ""), effort: tier };
 	}
 	return { model: full };
 }
@@ -235,13 +241,15 @@ export function resolveModel(
 	)?.family ?? null;
 	const versionMatch = lower.match(/\b(\d+(?:\.\d+)?)\b/);
 	const version = versionMatch ? versionMatch[1] : null;
-	const tierMatch = lower.match(/\b(low|medium|high)\b/);
+	const tierMatch = lower.match(/\b(low|medium|high|xhigh)\b/);
 	const tier = tierMatch ? (tierMatch[1] as ThinkingTier) : null;
 
 	if (!family && words.every((word) =>
-		word === "" || ["gemini", "default", "low", "medium", "high"].includes(word) || /^\d+(?:\.\d+)?$/.test(word),
+		word === "" || ["gemini", "default", "flash", "pro", "low", "medium", "high", "xhigh"].includes(word) || /^\d+(?:\.\d+)?$/.test(word),
 	)) {
-		family = "flash";
+		const wanted = words.includes("pro") ? "pro" : "flash";
+		if (entries.some((e) => e.family === wanted)) family = wanted;
+		else if (!version) return resolveTieredBase(FAMILY_SUCCESSOR[wanted], entries, defaultThinking, preferredTier ?? tier ?? undefined);
 	}
 	if (!family) {
 		// Provider-advertised Claude bases need the same tier pick as aliases.
@@ -470,13 +478,13 @@ export async function registerAskAntigravityTool(
 			model: Type.Optional(
 				Type.String({
 					description:
-						"Model alias (flash/pro/argon/gemini/catalogued family) or exact id; tiers ('flash high'), versions ('3.5 flash'). Default: configured.",
+						"Model alias (flash/pro/gemini/catalogued family like helium, neon, carbon) or exact id; tiers ('flash high'), versions ('4 neon'). Default: configured.",
 				}),
 			),
 			thinking: Type.Optional(
 				Type.String({
 					description:
-						"agy effort: minimal|low|medium|high|xhigh|max, clamped to low|medium|high; unknown=low. Overrides model tier. Default: configured.",
+						"agy effort: minimal|low|medium|high|xhigh|max, clamped to the model's tiers; unknown=low. Overrides model tier. Default: configured.",
 				}),
 			),
 			mode: Type.Optional(

@@ -23,8 +23,10 @@ import {
 	refreshModelsInBackground,
 	refreshModelCatalogIfNeeded,
 	spawnAgyModelsRaw,
+	toAgyEffort,
 	toPiModel,
 } from "../src/models.js";
+import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 
 test("an unprovided bare agy fixture cannot fall through to the operator's install", async () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "agy-no-fixture-"));
@@ -336,17 +338,35 @@ test("loadModelCatalogRaw: unwritable cache does not discard successful discover
 	assert.equal(raw, "gemini-4-argon-low");
 });
 
-test("fallback catalog refreshes Flash and Sonnet without removing Argon", () => {
+test("fallback catalog lists the current families, Helium first", () => {
 	assert.deepEqual(FALLBACK_MODELS.map(e => e.full), [
-		"gemini-4-argon", "gemini-3.8-flash", "gemini-3.1-pro", "claude-sonnet-5-5",
+		"gemini-helium", "gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon",
+		"gemini-pro-orchestrator-neon", "gemini-pro-orchestrator", "claude-opus-5-5", "claude-sonnet-5-5",
 	]);
 	assert.deepEqual(FALLBACK_MODELS.find(e => e.full === "claude-sonnet-5-5")?.efforts, ["low", "medium", "high"]);
 });
 
-test("fallback catalog exposes Argon with all three efforts", () => {
-	assert.deepEqual(FALLBACK_MODELS.find(e => e.full === "gemini-4-argon"), {
-		full: "gemini-4-argon", id: "gemini-4-argon", efforts: ["low", "medium", "high"],
-	});
+test("fallback catalog matches the `agy models` listing of 1.6.3", () => {
+	const tiers = (base: string, efforts: string[]) => efforts.map((effort) => `${base}-${effort}\tlabel`);
+	const all = ["low", "medium", "high", "xhigh"];
+	const three = all.slice(0, 3);
+	assert.deepEqual(entriesFromRaw([
+		...tiers("gemini-helium", all), ...tiers("gemini-4-hydrogen", all), ...tiers("gemini-4-neon", all),
+		...tiers("gemini-4-carbon", three), "gemini-pro-orchestrator-neon", "gemini-pro-orchestrator",
+		...tiers("claude-opus-5-5", three), ...tiers("claude-sonnet-5-5", three),
+	].join("\n")), FALLBACK_MODELS);
+});
+
+test("xhigh reaches models that list it and clamps to high elsewhere", () => {
+	const helium = FALLBACK_MODELS.find(e => e.full === "gemini-helium")!;
+	const carbon = FALLBACK_MODELS.find(e => e.full === "gemini-4-carbon")!;
+	assert.deepEqual(getSupportedThinkingLevels(toPiModel(helium)), ["low", "medium", "high", "xhigh"]);
+	assert.deepEqual(getSupportedThinkingLevels(toPiModel(carbon)), ["low", "medium", "high"]);
+	for (const level of ["xhigh", "max"] as const) {
+		assert.equal(toAgyEffort(level, helium.efforts!), "xhigh");
+		assert.equal(toAgyEffort(level, carbon.efforts!), "high");
+	}
+	assert.equal(toAgyEffort("high", helium.efforts!), "high");
 });
 
 test("loadModelCatalogRaw: concurrent stale loads share discovery and persist once", async () => {

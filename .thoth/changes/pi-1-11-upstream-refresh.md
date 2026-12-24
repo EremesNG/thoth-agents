@@ -105,7 +105,7 @@ Test first in each package, then port. S-1 lands first because every later check
   - Owner: root
   - Writes: `pi-packages/pi-antigravity-bridge/src/{quota-notice,auth-state,provider}.ts` and tests
   - Check: provider quota and new auth tests pass
-- [ ] S-10: Support xhigh, Helium and the current offline catalog
+- [x] S-10: Support xhigh, Helium and the current offline catalog
   - Owner: root
   - Writes: `pi-packages/pi-antigravity-bridge/src/{models,config,ask-tool}.ts`, tests and README
   - Check: models, config, ask-tool and message-cost tests pass

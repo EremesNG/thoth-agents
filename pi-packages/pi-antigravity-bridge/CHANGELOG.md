@@ -5,11 +5,20 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+### Added
+
+- Offer the `xhigh` thinking level on models that list it (Gemini Helium, Hydrogen and Neon); other models use their highest level. `/agy thinking` and `AGY_DEFAULT_THINKING` accept it too.
+
+### Changed
+
+- Update the offline model list to agy 1.6.3, with Gemini Helium first.
+
 ### Fixed
 
 - Reuse an "always allow" or "always reject" answer only for a request with the same input and locations, not for any request with the same title.
 - Redact Google authorization codes and client secrets, JWTs, URL credentials, bare Bearer values, passwords, and complete credential headers and quoted values.
 - Report the third-party quota notice as a retryable error, and a missing or expired login as an error with sign-in instructions, instead of a normal reply. The login text from agy is not repeated.
+- Make `agy__ask` work again with the default `flash` alias. agy no longer lists Flash or Pro, so `flash` and `gemini` now use Gemini Helium and `pro` uses Gemini Carbon.
 
 ## [0.12.0] - 2026-12-12
 

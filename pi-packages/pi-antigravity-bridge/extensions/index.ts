@@ -1526,7 +1526,7 @@ function statusText(ctx: AgyCommandCtx): string {
 		`  sessions:      ${ctx.store.size} bound`,
 		`  config:        ${CONFIG_PATH}`,
 		"",
-		"Subcommands: /agy auth, /agy auth-manual, /agy engine stream-json|acp, /agy mode plan|accept-edits, /agy readonly on|off, /agy permissions on|off, /agy ask on|off, /agy model <alias>, /agy thinking low|medium|high, /agy agent <name|off>, /agy subagents, /agy quota, /agy artifacts [open <n|name>], /agy tasks [tail <id>], /agy bridge all|mcp|none, /agy tools [hide|show <name>|reset], /agy web on|off, /agy digest on|off, /agy system-prompt on|off, /agy timeout <1-1440|off>, /agy clear, /agy doctor",
+		"Subcommands: /agy auth, /agy auth-manual, /agy engine stream-json|acp, /agy mode plan|accept-edits, /agy readonly on|off, /agy permissions on|off, /agy ask on|off, /agy model <alias>, /agy thinking low|medium|high|xhigh, /agy agent <name|off>, /agy subagents, /agy quota, /agy artifacts [open <n|name>], /agy tasks [tail <id>], /agy bridge all|mcp|none, /agy tools [hide|show <name>|reset], /agy web on|off, /agy digest on|off, /agy system-prompt on|off, /agy timeout <1-1440|off>, /agy clear, /agy doctor",
 	].join("\n");
 }
 
@@ -1534,7 +1534,7 @@ function statusText(ctx: AgyCommandCtx): string {
 function registerAgyCommand(pi: ExtensionAPI, ctx: AgyCommandCtx): void {
 	pi.registerCommand("agy", {
 		description:
-			"Antigravity provider: doctor (health + settings), settings picker, clear sessions. Usage: /agy [doctor|auth|auth-manual|engine stream-json|acp|mode plan|accept-edits|readonly on|off|permissions on|off|ask on|off|model <alias>|thinking low|medium|high|agent <name|off>|subagents|quota|artifacts [open <n|name>]|tasks [tail <id>]|bridge all|mcp|none|tools [hide|show <name>|reset]|web on|off|digest on|off|system-prompt on|off|timeout <1-1440|off>|clear]",
+			"Antigravity provider: doctor (health + settings), settings picker, clear sessions. Usage: /agy [doctor|auth|auth-manual|engine stream-json|acp|mode plan|accept-edits|readonly on|off|permissions on|off|ask on|off|model <alias>|thinking low|medium|high|xhigh|agent <name|off>|subagents|quota|artifacts [open <n|name>]|tasks [tail <id>]|bridge all|mcp|none|tools [hide|show <name>|reset]|web on|off|digest on|off|system-prompt on|off|timeout <1-1440|off>|clear]",
 		handler: async (args, cmdCtx: ExtensionCommandContext) => {
 			const ui = cmdCtx.ui;
 			if (ui) ctx.setUi(ui);
@@ -1955,7 +1955,7 @@ function registerAgyCommand(pi: ExtensionAPI, ctx: AgyCommandCtx): void {
 					const next = saveConfig({ defaultModel: val });
 					notifyUi(ui, `agy__ask default model set to ${next.defaultModel}`, "info");
 				} else {
-					notifyUi(ui, `agy__ask model: ${loadConfig().defaultModel} (fallback; callers may override per call)\nusage: /agy model flash|pro|argon|gemini|<exact>`, "info");
+					notifyUi(ui, `agy__ask model: ${loadConfig().defaultModel} (fallback; callers may override per call)\nusage: /agy model flash|pro|gemini|<exact>`, "info");
 				}
 				return;
 			}
@@ -2017,11 +2017,11 @@ function registerAgyCommand(pi: ExtensionAPI, ctx: AgyCommandCtx): void {
 			}
 
 			if (sub === "thinking") {
-				if (val === "low" || val === "medium" || val === "high") {
+				if (val === "low" || val === "medium" || val === "high" || val === "xhigh") {
 					const next = saveConfig({ defaultThinking: val as ThinkingTier });
 					notifyUi(ui, `agy__ask default thinking set to ${next.defaultThinking}`, "info");
 				} else {
-					notifyUi(ui, `agy__ask thinking: ${loadConfig().defaultThinking} (fallback; callers may override per call)\nusage: /agy thinking low|medium|high`, "info");
+					notifyUi(ui, `agy__ask thinking: ${loadConfig().defaultThinking} (fallback; callers may override per call)\nusage: /agy thinking low|medium|high|xhigh`, "info");
 				}
 				return;
 			}
@@ -2097,17 +2097,17 @@ async function openAgyPicker(ui: ExtensionUIContext, ctx: AgyCommandCtx): Promis
 			id: "model",
 			label: "AskAntigravity model",
 			description:
-				"agy__ask one-shot delegation tool: model used when its caller omits the model param. Callers may override per call; this is only the fallback. flash/pro/argon/gemini, another catalogued Gemini family, or an exact id. Does not affect the provider model you pick in /model.",
+				"agy__ask one-shot delegation tool: model used when its caller omits the model param. Callers may override per call; this is only the fallback. flash/pro/gemini, another catalogued Gemini family, or an exact id. Does not affect the provider model you pick in /model.",
 			currentValue: config.defaultModel,
-			values: ["flash", "pro", "argon", "gemini"],
+			values: ["flash", "pro", "gemini", "helium", "neon", "carbon"],
 		},
 		{
 			id: "thinking",
 			label: "AskAntigravity thinking",
 			description:
-				"agy__ask one-shot delegation tool: thinking tier used when the call names none. Callers may override per call; this is only the fallback. Pro has no Medium; it falls back to nearest.",
+				"agy__ask one-shot delegation tool: thinking tier used when the call names none. Callers may override per call; this is only the fallback. Models without the tier use the nearest one.",
 			currentValue: config.defaultThinking,
-			values: ["low", "medium", "high"],
+			values: ["low", "medium", "high", "xhigh"],
 		},
 		{
 			id: "bridge",

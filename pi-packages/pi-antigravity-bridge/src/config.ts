@@ -43,7 +43,7 @@ export function logsDir(): string {
  *  "stream-json" is the persistent stream-json CLI engine. */
 export type Engine = "stream-json" | "acp";
 export type AgyMode = "accept-edits" | "plan";
-export type ThinkingTier = "low" | "medium" | "high";
+export type ThinkingTier = "low" | "medium" | "high" | "xhigh";
 export type BridgeTools = "none" | "mcp" | "all";
 export type BridgeDiscovery = "private" | "legacy-global";
 
@@ -100,7 +100,7 @@ export interface AgyConfig {
 	 *  without review. Plan runs never receive this flag; plan is not a
 	 *  read-only guarantee. */
 	skipPermissions: boolean;
-	/** AskAntigravity tool: default model alias (flash/pro/argon/gemini or exact). */
+	/** AskAntigravity tool: default model alias (flash/pro/gemini, a Gemini family, or exact). */
 	defaultModel: string;
 	/** AskAntigravity tool: default thinking tier when the alias names none. */
 	defaultThinking: ThinkingTier;
@@ -315,7 +315,7 @@ export function loadConfig(configPath: string = CONFIG_PATH): AgyConfig {
 	const envThink = process.env.AGY_DEFAULT_THINKING;
 	const thinkRaw = (envThink ?? file.defaultThinking ?? DEFAULTS.defaultThinking).toLowerCase();
 	const defaultThinking: ThinkingTier =
-		thinkRaw === "low" || thinkRaw === "high" ? thinkRaw : "medium";
+		thinkRaw === "low" || thinkRaw === "high" || thinkRaw === "xhigh" ? thinkRaw : "medium";
 
 	const askTool = process.env.AGY_ASK_TOOL !== undefined
 		? ["1", "true", "on"].includes(process.env.AGY_ASK_TOOL.toLowerCase())

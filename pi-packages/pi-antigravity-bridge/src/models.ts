@@ -2,9 +2,9 @@
 // they appear in the /model picker as antigravity/<slug>.
 //
 // agy prints TWO columns per line: "<slug>  <display label>". --model takes
-// ONLY the slug (col 1); the label is display-only. Upstream catalog (2026-10):
-//   gemini-3.8-flash-high     Gemini 3.8 Flash (High)    (+ -medium, -low)
-//   gemini-3.1-pro-high       Gemini 3.1 Pro (High)      (Pro has NO medium)
+// ONLY the slug (col 1); the label is display-only. agy 1.6.3 (2026-12):
+//   gemini-helium-xhigh       Gemini Helium (XHigh)      (+ -high, -medium, -low)
+//   gemini-4-carbon-high      Gemini Carbon (High)       (+ -medium, -low; no xhigh)
 //   claude-sonnet-5-5-high    Claude Sonnet 5.5 (High)   (+ -medium, -low)
 //
 // Gemini and Claude tier variants collapse to a BASE slug with a thinking
@@ -31,13 +31,13 @@ const DISCOVERY_TIMEOUT_MS = 8_000;
 export const MODELS_OUTPUT_CAP_BYTES = 1024 * 1024;
 
 /** Reasoning-effort tiers agy accepts via --effort. */
-export type AgyEffort = "low" | "medium" | "high";
+export type AgyEffort = "low" | "medium" | "high" | "xhigh";
 
-/** low < medium < high, for sorting/clamping. */
-const EFFORT_RANK: Record<AgyEffort, number> = { low: 0, medium: 1, high: 2 };
+/** low < medium < high < xhigh, for sorting/clamping. */
+const EFFORT_RANK: Record<AgyEffort, number> = { low: 0, medium: 1, high: 2, xhigh: 3 };
 
 /** pi thinking-effort order mirrors agy's, for clamping. */
-export const AGY_EFFORT_ORDER: readonly AgyEffort[] = ["low", "medium", "high"];
+export const AGY_EFFORT_ORDER: readonly AgyEffort[] = ["low", "medium", "high", "xhigh"];
 
 /** Map pi's thinking level onto one of the tiers `efforts` the base actually
  *  supports, clamping to the nearest available. agy rejects an effort tier a
@@ -59,9 +59,11 @@ export function toAgyEffort(
 			candidate = "medium";
 			break;
 		case "high":
+			candidate = "high";
+			break;
 		case "xhigh":
 		case "max":
-			candidate = "high";
+			candidate = "xhigh";
 			break;
 		default:
 			candidate = efforts[0] ?? "low";
@@ -78,8 +80,8 @@ export function toAgyEffort(
 }
 
 /** Split an agy slug into (base, tier). Unverified families stay whole even
- *  when a -high/-medium/-low suffix matches. */
-const TIER_RE = /^(.+)-(high|medium|low)$/;
+ *  when a tier suffix matches. */
+const TIER_RE = /^(.+)-(xhigh|high|medium|low)$/;
 
 /** agy emits clean slug ids (gemini-3.6-flash-high). Validate col1 of each
  *  line so a banner / auth / "Fetching models…" line can't register as a
@@ -334,13 +336,14 @@ export function slugify(full: string): string {
 /** Build the thinkingLevelMap for an effort-driven base: hide "off" and
  *  "minimal" always (agy has no no-thinking mode; a base REQUIRES an effort),
  *  and hide any of low/medium/high the base doesn't offer (e.g. Pro has no
- *  medium). pi's getSupportedThinkingLevels treats a null value as hidden, so
- *  the toggle then shows exactly agy's slider stops. */
+ *  medium). pi's getSupportedThinkingLevels treats a null value as hidden, and
+ *  hides xhigh unless it is mapped, so the toggle shows exactly agy's stops. */
 function thinkingLevelMapFor(efforts: readonly AgyEffort[]): ThinkingLevelMap {
 	const map: Record<string, string | null> = { off: null, minimal: null };
 	for (const level of ["low", "medium", "high"] as const) {
 		if (!efforts.includes(level)) map[level] = null;
 	}
+	if (efforts.includes("xhigh")) map.xhigh = "xhigh";
 	return map as ThinkingLevelMap;
 }
 
@@ -377,11 +380,16 @@ export function toPiModel(entry: AgyModelEntry, input: Array<"text" | "image"> =
 /** Fallback catalog used when `agy models` fails at load (binary missing,
  *  auth not yet done, network stall). Keeps the picker populated so the user
  *  can still select a model and get a clear runtime error instead of an empty
- *  list. Update these when agy ships new Gemini versions. */
+ *  list. Tiers match `agy models` 1.6.3 (2026-12-23); the first entry
+ *  is the offline default. */
 export const FALLBACK_MODELS: AgyModelEntry[] = [
-	{ full: "gemini-4-argon", id: "gemini-4-argon", efforts: ["low", "medium", "high"] },
-	{ full: "gemini-3.8-flash", id: "gemini-3-8-flash", efforts: ["low", "medium", "high"] },
-	{ full: "gemini-3.1-pro", id: "gemini-3-1-pro", efforts: ["low", "high"] },
+	{ full: "gemini-helium", id: "gemini-helium", efforts: ["low", "medium", "high", "xhigh"] },
+	{ full: "gemini-4-hydrogen", id: "gemini-4-hydrogen", efforts: ["low", "medium", "high", "xhigh"] },
+	{ full: "gemini-4-neon", id: "gemini-4-neon", efforts: ["low", "medium", "high", "xhigh"] },
+	{ full: "gemini-4-carbon", id: "gemini-4-carbon", efforts: ["low", "medium", "high"] },
+	{ full: "gemini-pro-orchestrator-neon", id: "gemini-pro-orchestrator-neon" },
+	{ full: "gemini-pro-orchestrator", id: "gemini-pro-orchestrator" },
+	{ full: "claude-opus-5-5", id: "claude-opus-5-5", efforts: ["low", "medium", "high"] },
 	{ full: "claude-sonnet-5-5", id: "claude-sonnet-5-5", efforts: ["low", "medium", "high"] },
 ];
 

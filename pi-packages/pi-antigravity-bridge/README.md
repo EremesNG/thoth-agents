@@ -5,7 +5,7 @@ A Gemini model provider **and** the `agy__ask` delegation tool for [pi](https://
 
 If you also have [`@estebanforge/pi-ask-antigravity`](https://github.com/EstebanForge/pi-extensions/tree/main/packages/pi-ask-antigravity) installed, this bridge takes over: pi-ask-antigravity detects the bridge and registers nothing, so the `agy__ask` tool is never duplicated.
 
-For per-call reasoning, set `thinking` (`minimal|low|medium|high|xhigh|max`), clamped to agy's `low|medium|high` tiers. It overrides tiers in friendly Gemini aliases (such as `flash high`) and the configured default; exact catalog slugs and fixed-thinking families keep their resolved tier. `effort` is agy's CLI term, not a tool parameter.
+For per-call reasoning, set `thinking` (`minimal|low|medium|high|xhigh|max`), clamped to the tiers the model lists (`xhigh` on Gemini Helium, Hydrogen and Neon; up to `high` elsewhere). It overrides tiers in friendly Gemini aliases (such as `flash high`) and the configured default; exact catalog slugs and fixed-thinking families keep their resolved tier. `effort` is agy's CLI term, not a tool parameter.
 
 ## What it does
 
@@ -200,8 +200,8 @@ The `activate_skill` catalog mirrors pi's directory-based skill discovery: the t
 /agy readonly on|off      refuse provider turns AND agy__ask outright (default off)
 /agy permissions on|off   auto-approve / prompt for tool calls (see warning)
 /agy ask on|off           register the agy__ask delegation tool (default off: only the provider and models, even with pi-ask-antigravity installed)
-/agy model flash|pro|argon|gemini   fallback model for the agy__ask tool; callers may override per call
-/agy thinking low|medium|high fallback thinking tier for the agy__ask tool; callers may override per call
+/agy model flash|pro|gemini   fallback model for the agy__ask tool; callers may override per call
+/agy thinking low|medium|high|xhigh fallback thinking tier for the agy__ask tool; callers may override per call
 /agy digest on|off        inject pi-side context into agy prompts (default off; see table above)
 /agy system-prompt on|off portable carrier + one-shot inline retry on stream-json; full inline prompt on ACP (default on)
 /agy bridge all|mcp|none  which pi tools the MCP bridge exposes to agy (default all; none = bridge off; a running server picks up the new catalog immediately, a stopped one on the next start)
@@ -222,7 +222,7 @@ Enable `askTool` to delegate a self-contained task:
 | --- | --- | --- |
 | `prompt` | Required | Task and all required context. |
 | `cwd` | Current Pi working directory | Workspace directory agy runs in. |
-| `model` | Configured default | Alias (`flash`, `pro`, `argon`, `gemini`, or a catalogued family) or exact id; aliases support tiers (`flash high`) and versions (`3.5 flash`). |
+| `model` | Configured default | Alias (`flash`, `pro`, `gemini`, or a catalogued family such as `helium`, `neon` or `carbon`) or exact id; aliases support tiers (`flash high`) and versions (`4 neon`). When agy lists no Flash or Pro family, `flash` and `gemini` use Gemini Helium and `pro` uses Gemini Carbon. |
 | `thinking` | Model tier/configured default | Per-call reasoning as described above; exact slugs and fixed-thinking families retain their resolved tier. |
 | `mode` | Configured mode (`accept-edits` by default) | `plan` for a review-shaped run with a restricted reviewer as a damper, **not a read-only guarantee**; `accept-edits` for workspace edits. Explicit mode wins unless `readOnly` refuses the call. Supply review material: plan commands are not auto-approved and may fail. See [Permissions](#permissions). |
 | `digest` | `true` for plan, otherwise `false` | Request compact digests instead of full files. |
@@ -287,8 +287,8 @@ For isolation when running any agent that executes commands without a confirmati
 | `AGY_SKIP_PERMISSIONS` | `1`/`true` (default) to pass `--dangerously-skip-permissions` so commands don't hang on an unanswerable prompt in `-p` mode. `0`/`false` to prompt (may hang non-interactive commands). Never passed on plan runs; see Permissions. Wins over the config file. |
 | `AGY_USAGE_ESTIMATE` | ACP token display: `estimate` (default; live client-side per-delta text estimates), `direct` (one output token per streamed text/thought delta; input remains regex/text-estimated), `off` (no estimated usage display). Real server usage supersedes estimates. Anything else falls back to `estimate`. Wins over the config file. |
 | `AGY_AGENT` | Custom agy agent name for stream-json provider turns only; overrides config `agent`. ACP ignores it. |
-| `AGY_DEFAULT_MODEL` | Default model alias for the `agy__ask` tool (`flash`/`pro`/`argon`/`gemini`, or a tier/version qualifier). Wins over the config file. |
-| `AGY_DEFAULT_THINKING` | Default thinking tier for the `agy__ask` tool: `low`/`medium`/`high`. Anything else falls back to `medium`. Wins over the config file. |
+| `AGY_DEFAULT_MODEL` | Default model alias for the `agy__ask` tool (`flash`/`pro`/`gemini`, a catalogued family, or a tier/version qualifier). Wins over the config file. |
+| `AGY_DEFAULT_THINKING` | Default thinking tier for the `agy__ask` tool: `low`/`medium`/`high`/`xhigh`. Anything else falls back to `medium`. Wins over the config file. |
 | `AGY_DEBUG` | `1`/`true`/`on` writes the full trail to the daily log (driver lifecycle, raw bridge traffic). Default off: **only `error` records land on disk** - routine disk writes are zero for regular users, and warnings surface as UI toasts instead. |
 | `AGY_APPROVALS` | Approval gate mode: `auto` (default; gate on only when a pi permission extension is detected), `shadow` (force the shadow-tool gate on), `dedicated`, `off`. Unknown values fall back to `auto`, so a typo can never force the gate on. Wins over `config.approvals.gateMode`. |
 | `AGY_APPROVALS_MODE` | Fallback decision when no permission extension answers a gated call: `ask` (interactive prompt), `allow`, `deny` (headless default). Wins over `config.approvals.mode`. |

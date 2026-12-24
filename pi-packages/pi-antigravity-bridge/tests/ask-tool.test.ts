@@ -579,3 +579,23 @@ test("resolveModel: integer-version Argon aliases use their own family and defau
 	assert.deepEqual(resolveModel("Gemini 4 Nova", catalog, "medium"), { model: "gemini-4-nova", effort: "high" });
 	assert.equal(resolveModel("gemini-4-unknown", catalog, "medium"), null);
 });
+
+// agy 1.6 lists no Flash or Pro family; "flash" is still the configured default.
+test("resolveModel: flash, gemini and pro follow the current catalog when their family is gone", () => {
+	const current = toolModelsFromRaw([
+		...["low", "medium", "high", "xhigh"].flatMap((tier) => [`gemini-helium-${tier}`, `gemini-4-neon-${tier}`]),
+		...["low", "medium", "high"].map((tier) => `gemini-4-carbon-${tier}`),
+		"gemini-pro-orchestrator",
+	].join("\n"));
+	for (const catalog of [current, toolModelsFromRaw("")]) {
+		assert.deepEqual(resolveModel("flash", catalog, "medium"), { model: "gemini-helium", effort: "medium" });
+		assert.deepEqual(resolveModel("gemini", catalog, "medium"), { model: "gemini-helium", effort: "medium" });
+		assert.deepEqual(resolveModel("flash xhigh", catalog, "medium"), { model: "gemini-helium", effort: "xhigh" });
+		assert.deepEqual(resolveModel("pro high", catalog, "medium"), { model: "gemini-4-carbon", effort: "high" });
+		assert.deepEqual(resolveModel("pro", catalog, "medium", "xhigh"), { model: "gemini-4-carbon", effort: "high" });
+		assert.equal(resolveModel("3.8 flash", catalog, "medium"), null, "a pinned version is not replaced");
+	}
+	assert.deepEqual(resolveModel("gemini-4-neon-xhigh", current, "medium"), { model: "gemini-4-neon", effort: "xhigh" });
+	assert.deepEqual(resolveModel("gemini-pro-orchestrator", current, "medium"), { model: "gemini-pro-orchestrator" });
+	assert.equal(resolveModel("pro orchestrator", current, "medium"), null);
+});

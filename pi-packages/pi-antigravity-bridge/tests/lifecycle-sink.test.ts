@@ -12,6 +12,7 @@ import type { DriverActivity, TurnDriver, TurnHandle } from "../src/driver-types
 import { createStreamSimple, ToolRoundTrips, type NativeDisplayEvent } from "../src/provider.js";
 import { SessionStore } from "../src/sessions.js";
 import { withoutUnhandledRejections } from "./helpers/unhandled-rejections.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 // Each isolated file owns a fresh Windows job helper.
 beforeAll(warmJobLauncher, 60_000);
@@ -74,7 +75,7 @@ for await (const line of readline.createInterface({input:process.stdin})) {
 		await driver.close("shutdown");
 		vi.restoreAllMocks();
 		vi.unstubAllEnvs();
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	} };
 }
 
@@ -86,7 +87,7 @@ test("provider: a throwing pre-dispatch error sink cannot escape or prevent stre
 		// This rejection ends synchronously, before collect can instrument end().
 		assert.deepEqual(result.events.filter(event => event.type === "done" || event.type === "error").map(event => event.type), ["error"]);
 	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	}
 });
 
@@ -97,7 +98,7 @@ test("provider: a rejected async lifecycle sink does not become an unhandled rej
 		const result = await collect(simple(model, user));
 		assert.equal(result.events.at(-1)?.type, "error");
 	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	}
 });
 
@@ -128,7 +129,7 @@ function nativeFixture(activities: DriverActivity[], onNativeEvent: (event: Nati
 	const simple = createStreamSimple({ entries: [], store: new SessionStore(path.join(dir, "sessions.json")), acpDriver: driver, engine: "acp", roundTrips: new ToolRoundTrips(driver), onNativeEvent });
 	return { simple, runs: () => runs, cleanup() {
 		vi.unstubAllEnvs();
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	} };
 }
 

@@ -10,6 +10,7 @@ import { SessionStore } from "../src/sessions.js";
 import { StreamDriver } from "../src/driver.js";
 import { AcpDriver } from "../src/acp/driver.js";
 import { warmJobLauncher } from "./helpers/warm-job-launcher.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 beforeAll(warmJobLauncher, 60_000);
 
@@ -19,7 +20,7 @@ const model = { id: "gemini-flash", name: "Gemini Flash", api: "agy-bridge", pro
 const dirs: string[] = [];
 afterEach(() => {
 	vi.unstubAllEnvs();
-	for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+	for (const dir of dirs.splice(0)) removeDir(dir);
 });
 const user = (content: string): Message => ({ role: "user", content, timestamp: 0 });
 const assistant = (text: string, provider = "antigravity"): Message => ({ role: "assistant", provider,

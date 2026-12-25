@@ -15,6 +15,7 @@ import { ToolRoundTrips, createStreamSimple } from "../src/provider.js";
 import { resetSyspromptAgentForTests } from "../src/sysprompt-agent.js";
 import { SessionStore } from "../src/sessions.js";
 import type { StreamDriver, DriverTurnRequest, TurnOutcome } from "../src/driver.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 const model: Model<Api> = {
 	id: "gemini-flash",
@@ -137,7 +138,7 @@ test("silent over-cap drop: turn fails visibly and never stores the binding", as
 		await runTurn(h, "retry");
 		assert.equal(h.seen.opts?.conversationId ?? null, null);
 	} finally {
-		fs.rmSync(h.dir, { recursive: true, force: true });
+		removeDir(h.dir);
 	}
 });
 
@@ -165,7 +166,7 @@ test("poisoned resumed conversation: deadline with no result clears the binding"
 		await runTurn(h, "turn three");
 		assert.equal(h.seen.opts?.conversationId ?? null, null);
 	} finally {
-		fs.rmSync(h.dir, { recursive: true, force: true });
+		removeDir(h.dir);
 	}
 });
 
@@ -193,7 +194,7 @@ test("a deadline error WITH a result frame keeps the binding (not a poison signa
 		await runTurn(h, "turn three");
 		assert.equal(h.seen.opts?.conversationId, "conv-alive");
 	} finally {
-		fs.rmSync(h.dir, { recursive: true, force: true });
+		removeDir(h.dir);
 	}
 });
 
@@ -214,7 +215,7 @@ test("a real terse OK turn (modelOutputSeen=true) still settles as a normal repl
 		const t = await runTurn(h, "hello");
 		assert.equal(t.type, "done");
 	} finally {
-		fs.rmSync(h.dir, { recursive: true, force: true });
+		removeDir(h.dir);
 	}
 });
 
@@ -248,8 +249,8 @@ test("interleaved conversations stage isolated carriers (no cross-talk)", async 
 			assert.equal(hA.seen.opts?.agent, agentA);
 			assert.equal(hA.seen.opts?.prompt, "task a2");
 		} finally {
-			for (const h of [hA, hB]) fs.rmSync(h.dir, { recursive: true, force: true });
-			fs.rmSync(root, { recursive: true, force: true });
+			for (const h of [hA, hB]) removeDir(h.dir);
+			removeDir(root);
 		}
 	});
 });
@@ -275,7 +276,7 @@ test("a deadline drop is reported as a timeout, not an over-cap drop", async () 
 		assert.match(t.message ?? "", /time limit/);
 		assert.doesNotMatch(t.message ?? "", /silently dropped/);
 	} finally {
-		fs.rmSync(h.dir, { recursive: true, force: true });
+		removeDir(h.dir);
 	}
 });
 
@@ -291,5 +292,5 @@ test.each(["timeout", "stall"] as const)("a %s without a result keeps the bindin
 		assert.equal(terminal.message, "retryable deadline");
 		await runTurn(h, "retry");
 		assert.equal(h.seen.opts?.conversationId, "conv-working");
-	} finally { fs.rmSync(h.dir, { recursive: true, force: true }); }
+	} finally { removeDir(h.dir); }
 });

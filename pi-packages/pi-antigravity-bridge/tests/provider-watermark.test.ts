@@ -33,6 +33,7 @@ import { resetSyspromptAgentForTests } from "../src/sysprompt-agent.js";
 import { SessionStore } from "../src/sessions.js";
 import type { StreamDriver, DriverTurnRequest } from "../src/driver.js";
 import type { DriverActivity, TurnDriver, TurnHandle, TurnOutcome } from "../src/driver-types.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 const SYS = "You are pi. Follow AGENTS.md.";
 
@@ -161,7 +162,7 @@ test("same conversation across turns: watermark advances normally (happy path)",
 			assert.equal(rec.conversationId, "conv-a");
 			assert.equal(rec.lastMessageCount, 3);
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
+			removeDir(h.dir);
 		}
 	});
 });
@@ -195,7 +196,7 @@ test("recreated conversation: stale record is dropped and the backlog is re-deli
 			assert.ok(prompt.includes("first task"), "backlog must include the pre-recreation turn");
 			assert.ok(prompt.endsWith("continue"));
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
+			removeDir(h.dir);
 		}
 	});
 });
@@ -226,8 +227,8 @@ test("recreated conversation: system-prompt gate re-arms on the next turn", asyn
 			assert.ok(md.includes(SYS2), "carrier body refreshed on re-arm");
 			assert.ok(!(h.seen.opts?.prompt ?? "").includes(SYS2));
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
-			fs.rmSync(root, { recursive: true, force: true });
+			removeDir(h.dir);
+			removeDir(root);
 		}
 	});
 });
@@ -271,8 +272,8 @@ test("failed turn on the same conversation: watermark is not advanced (backlog r
 			assert.ok(!(prompt.includes(SYS)), "no inline system prompt");
 			assert.ok((h.seen.opts?.agent ?? "").startsWith("pi-bridge-sys-"));
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
-			fs.rmSync(root, { recursive: true, force: true });
+			removeDir(h.dir);
+			removeDir(root);
 		}
 	});
 });
@@ -293,7 +294,7 @@ test("unknown-status turn on the same conversation: watermark is not advanced", 
 			assert.equal(rec.conversationId, "conv-a");
 			assert.equal(rec.lastMessageCount, 1, "unknown outcome must not advance the watermark");
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
+			removeDir(h.dir);
 		}
 	});
 });
@@ -314,7 +315,7 @@ test("aborted turn on the same conversation: watermark is not advanced", async (
 			assert.equal(rec.conversationId, "conv-a");
 			assert.equal(rec.lastMessageCount, 1, "aborted turn must not advance the watermark");
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
+			removeDir(h.dir);
 		}
 	});
 });
@@ -351,7 +352,7 @@ function parkingHarness(engine: "stream-json" | "acp", conversationId: string | 
 			return run(context);
 		},
 		cleanup() { rt.failAll("cleanup"); finish({ status: "ERROR", response: "", finished: true, aborted: true });
-			fs.rmSync(dir, { recursive: true, force: true }); },
+			removeDir(dir); },
 	};
 }
 
@@ -457,7 +458,7 @@ test("first park transfers the staged carrier to the bound conversation", async 
 				{ cwd: h.requests[0].cwd } as SimpleStreamOptions)) void event;
 			assert.equal(request?.agent, agent);
 			assert.equal(request?.conversationId, "park-carrier");
-		} finally { h.cleanup(); fs.rmSync(root, { recursive: true, force: true }); }
+		} finally { h.cleanup(); removeDir(root); }
 	});
 });
 
@@ -514,7 +515,7 @@ test("a rotation queued during an in-flight binding write is persisted", async (
 	} finally {
 		release();
 		spy.mockRestore();
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	}
 });
 

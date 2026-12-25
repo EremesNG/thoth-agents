@@ -1448,6 +1448,7 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 				}
 				gateScriptPath = null;
 			}
+			await store.flush();
 		})().finally(() => { if (shutdownFlight === flight) shutdownFlight = null; });
 		shutdownFlight = flight;
 		await flight;

@@ -19,12 +19,13 @@ import { SessionStore } from "../src/sessions.js";
 import type { StreamDriver, DriverTurnRequest } from "../src/driver.js";
 import type { Model, Api } from "@earendil-works/pi-ai";
 import { normalizeContext, type SimpleStreamOptions, type TranscriptContext } from "@earendil-works/pi-ai";
+import { removeDir } from "./helpers/remove-dir.js";
 
 // Helpers that create temp dirs register them here; vitest's global afterAll
 // removes them (captureTurn and the argv-capturing bin have no natural finally).
 const tempDirs: string[] = [];
 afterAll(() => {
-	for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true });
+	for (const d of tempDirs) removeDir(d);
 });
 
 function withEnvsSync<T>(values: Record<string, string | undefined>, fn: () => T): T {
@@ -89,7 +90,7 @@ test("config: AGY_READONLY env wins over file; file key parses; default false", 
 		assert.equal(withEnvsSync({ AGY_READONLY: " 1" }, () => loadConfig(cfgPath)).readOnly, true);
 		assert.equal(withEnvsSync({ AGY_READONLY: "yes-please" }, () => loadConfig(cfgPath)).readOnly, true);
 	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	}
 });
 
@@ -118,7 +119,7 @@ test("saveConfig: env overrides are not baked into the file; null nested keys to
 			});
 		}
 	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	}
 });
 
@@ -312,8 +313,8 @@ test("ask tool: AGY_READONLY refuses the tool entirely (fail-closed, even with a
 			},
 		);
 	} finally {
-		fs.rmSync(agentsRoot, { recursive: true, force: true });
-		fs.rmSync(cwd, { recursive: true, force: true });
+		removeDir(agentsRoot);
+		removeDir(cwd);
 	}
 });
 
@@ -345,8 +346,8 @@ test("ask tool: config mode plan defaults the delegation to plan with no skip fl
 			},
 		);
 	} finally {
-		fs.rmSync(agentsRoot, { recursive: true, force: true });
-		fs.rmSync(cwd, { recursive: true, force: true });
+		removeDir(agentsRoot);
+		removeDir(cwd);
 	}
 });
 
@@ -372,8 +373,8 @@ test("ask tool: accept-edits default keeps the skip flag", async () => {
 			},
 		);
 	} finally {
-		fs.rmSync(agentsRoot, { recursive: true, force: true });
-		fs.rmSync(cwd, { recursive: true, force: true });
+		removeDir(agentsRoot);
+		removeDir(cwd);
 	}
 });
 
@@ -406,8 +407,8 @@ test("ask tool: AGY_EXTRA_ARGS cannot re-inject the skip flag on plan runs", asy
 			},
 		);
 	} finally {
-		fs.rmSync(agentsRoot, { recursive: true, force: true });
-		fs.rmSync(cwd, { recursive: true, force: true });
+		removeDir(agentsRoot);
+		removeDir(cwd);
 	}
 });
 

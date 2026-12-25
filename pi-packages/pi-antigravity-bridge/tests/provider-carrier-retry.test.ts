@@ -8,12 +8,13 @@ import { createStreamSimple, ToolRoundTrips, TOOL_PRIORITY_NOTE } from "../src/p
 import { SessionStore } from "../src/sessions.js";
 import type { DriverActivity, DriverTurnRequest, TurnDriver, TurnOutcome } from "../src/driver-types.js";
 import { resetSyspromptAgentForTests } from "../src/sysprompt-agent.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 const dirs: string[] = [];
 afterEach(() => {
 	vi.unstubAllEnvs();
 	resetSyspromptAgentForTests();
-	for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+	for (const dir of dirs.splice(0)) removeDir(dir);
 });
 const model = {
 	id: "gemini-flash",

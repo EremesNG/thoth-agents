@@ -9,6 +9,7 @@ import { ToolRoundTrips, createStreamSimple } from "../src/provider.js";
 import { SessionStore } from "../src/sessions.js";
 import { StreamDriver } from "../src/driver.js";
 import { warmJobLauncher } from "./helpers/warm-job-launcher.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 beforeAll(warmJobLauncher, 60_000);
 
@@ -26,7 +27,7 @@ function tempRoot() {
 afterEach(() => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
-	for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+	for (const root of roots.splice(0)) removeDir(root);
 });
 
 function handle(conversationId?: string, outcome?: Promise<TurnOutcome>): TurnHandle {

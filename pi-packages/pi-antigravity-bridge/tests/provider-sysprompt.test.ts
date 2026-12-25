@@ -22,6 +22,7 @@ import {
 import { resetSyspromptAgentForTests } from "../src/sysprompt-agent.js";
 import { SessionStore } from "../src/sessions.js";
 import type { StreamDriver, DriverTurnRequest } from "../src/driver.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 const SYS = "You are pi. Follow AGENTS.md.";
 
@@ -198,8 +199,8 @@ test("gate: fresh conversation stages the system prompt as an agent, not prompt 
 			assert.ok(md.includes(SYS));
 			assert.ok(md.includes(TOOL_PRIORITY_NOTE));
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
-			fs.rmSync(root, { recursive: true, force: true });
+			removeDir(h.dir);
+			removeDir(root);
 		}
 	});
 });
@@ -214,8 +215,8 @@ test("print sessions stage tool guidance without the background preference", asy
 			assert.ok(md.includes("Long-running bridge calls do not fail"));
 			assert.ok(!md.includes("prefer exec_command's session-output pattern or background agents"));
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
-			fs.rmSync(root, { recursive: true, force: true });
+			removeDir(h.dir);
+			removeDir(root);
 		}
 	});
 });
@@ -231,7 +232,7 @@ test.each(["tui", "print", "unknown", null])("ACP inline guidance for %s preserv
 			);
 			assert.ok(h.seen.opts!.prompt.includes(expected));
 			assert.equal(h.seen.opts!.prompt.includes(TOOL_PRIORITY_NOTE), mode === "tui");
-		} finally { fs.rmSync(h.dir, { recursive: true, force: true }); }
+		} finally { removeDir(h.dir); }
 	});
 });
 
@@ -250,8 +251,8 @@ test("stream-json stages distinct reusable carriers for tui and print with the s
 			assert.ok(printBody.includes("Long-running bridge calls do not fail"));
 			assert.ok(!printBody.includes("prefer exec_command's session-output pattern or background agents"));
 		} finally {
-			for (const h of sessions) fs.rmSync(h.dir, { recursive: true, force: true });
-			fs.rmSync(root, { recursive: true, force: true });
+			for (const h of sessions) removeDir(h.dir);
+			removeDir(root);
 		}
 	});
 });
@@ -270,10 +271,10 @@ test.each(["tui", "print"])("stream-json inline fallback keeps %s guidance on st
 					assert.ok(prompt.includes("Long-running bridge calls do not fail"));
 					assert.equal(prompt.includes(TOOL_PRIORITY_NOTE), mode === "tui");
 					assert.equal(prompt.includes("prefer exec_command's session-output pattern or background agents"), mode === "tui");
-				} finally { fs.rmSync(h.dir, { recursive: true, force: true }); }
+				} finally { removeDir(h.dir); }
 			});
 		}
-	} finally { fs.rmSync(root, { recursive: true, force: true }); }
+	} finally { removeDir(root); }
 });
 
 test("gate: bound conversation keeps the carrier agent and never re-sends the block", async () => {
@@ -290,8 +291,8 @@ test("gate: bound conversation keeps the carrier agent and never re-sends the bl
 			assert.equal(h.seen.opts?.prompt, "turn two");
 			assert.ok((h.seen.opts?.agent ?? "").startsWith("pi-bridge-sys-"));
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
-			fs.rmSync(root, { recursive: true, force: true });
+			removeDir(h.dir);
+			removeDir(root);
 		}
 	});
 });
@@ -306,8 +307,8 @@ test("gate: systemPrompt off suppresses the block and the carrier agent", async 
 			assert.equal(h.seen.opts?.prompt, "hello");
 			assert.equal(h.seen.opts?.agent, undefined);
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
-			fs.rmSync(root, { recursive: true, force: true });
+			removeDir(h.dir);
+			removeDir(root);
 		}
 	});
 });
@@ -326,8 +327,8 @@ test("gate: a user-configured agent wins; the block falls back inline (never clo
 			// Nothing staged: the user's agent directory stays untouched.
 			assert.equal(fs.readdirSync(root).length, 0);
 		} finally {
-			fs.rmSync(h.dir, { recursive: true, force: true });
-			fs.rmSync(root, { recursive: true, force: true });
+			removeDir(h.dir);
+			removeDir(root);
 		}
 	});
 });
@@ -345,7 +346,7 @@ test("carrier projects away Pi harness while preserving appended policy", async 
    assert.ok(!md.includes(SYSTEM_PROMPT_PREAMBLE));
    assert.ok(!md.includes("You are a coding assistant running inside pi"));
    assert.ok(!md.includes("\nPi tools\n"));
-  } finally { fs.rmSync(h.dir, { recursive:true, force:true }); fs.rmSync(root, { recursive:true, force:true }); }
+  } finally { removeDir(h.dir); removeDir(root); }
  });
 });
 
@@ -359,7 +360,7 @@ test("carrier uses the latest structured capture rather than assembled default s
    const md=fs.readFileSync(path.join(root,h.seen.opts!.agent!,"agent.md"),"utf8");
    for(const text of ["structured appended policy","operator override","loaded project policy"]) assert.ok(md.includes(text));
    assert.ok(!md.includes("assembled defaults"));
-  } finally { fs.rmSync(h.dir,{recursive:true,force:true});fs.rmSync(root,{recursive:true,force:true}); }
+  } finally { removeDir(h.dir);removeDir(root); }
  });
 });
 
@@ -408,9 +409,9 @@ test("AC-3: tool priority note routes shell commands to Pi bash bridge tool when
 			assert.match(acpH.seen.opts!.prompt, /pi-agy-cafebabe\/bash/);
 			assert.match(acpH.seen.opts!.prompt, /run_command is refused/i);
 		} finally {
-			fs.rmSync(streamH.dir, { recursive: true, force: true });
-			fs.rmSync(acpH.dir, { recursive: true, force: true });
-			fs.rmSync(root, { recursive: true, force: true });
+			removeDir(streamH.dir);
+			removeDir(acpH.dir);
+			removeDir(root);
 		}
 	});
 });

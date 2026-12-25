@@ -29,6 +29,7 @@ import {
 import { SessionStore } from "../src/sessions.js";
 import type { StreamDriver, DriverActivity, DriverTurnRequest } from "../src/driver.js";
 import type { TurnHandle, TurnOutcome } from "../src/driver-types.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 const model: Model<Api> = {
 	id: "gemini-flash",
@@ -987,5 +988,5 @@ test("concurrent first parks bind their originating handles even when another ha
 		await a;
 		assert.equal(store.get("sid:a")?.conversationId, "conv-a");
 		assert.equal(store.get("sid:b")?.conversationId, "conv-b");
-	} finally { releaseA(); fs.rmSync(dir, { recursive: true, force: true }); }
+	} finally { releaseA(); removeDir(dir); }
 });

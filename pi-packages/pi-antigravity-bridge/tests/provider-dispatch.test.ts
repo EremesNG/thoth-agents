@@ -14,6 +14,7 @@ import { ToolRoundTrips, createStreamSimple } from "../src/provider.js";
 import { SessionStore } from "../src/sessions.js";
 import { warmJobLauncher } from "./helpers/warm-job-launcher.js";
 import { makeAgyRuntimeFixture } from "./helpers/agy-runtime-fixture.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 vi.mock("@thoth-agents/pi-core/windows-job", async (original) => {
 	const actual = await original<typeof import("@thoth-agents/pi-core/windows-job")>();
@@ -75,7 +76,7 @@ function acpFixture() {
 	const driver = new AcpDriver({ bin: process.execPath, binArgs: [server], extraEnv: env });
 	return { dir, log, env, driver, cleanup: async () => {
 		await driver.close("shutdown");
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	} };
 }
 
@@ -198,7 +199,7 @@ for await (const line of readline.createInterface({input:process.stdin})) {
 	return { dir, log, fail, hold, driver, cleanup: async () => {
 		await driver.close("shutdown");
 		vi.unstubAllEnvs();
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	} };
 }
 

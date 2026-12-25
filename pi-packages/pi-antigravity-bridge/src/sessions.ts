@@ -8,6 +8,7 @@
 // conversation-per-process fallback). Stored at
 // ~/.pi/agent/antigravity-bridge/sessions.json with atomic rename.
 
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -19,6 +20,11 @@ const STORE_PATH = path.join(
 	"antigravity-bridge",
 	"sessions.json",
 );
+
+/** Windows refuses to replace a file while another process has it open. */
+const SHARING_ERRORS = new Set(["EPERM", "EACCES", "EBUSY"]);
+const WRITE_ATTEMPTS = 11;
+const WRITE_RETRY_MS = 50;
 
 export interface AgySession {
 	conversationId: string;
@@ -200,9 +206,49 @@ export class SessionStore {
 			});
 	}
 
-	private async persist(): Promise<void> {
-		const dir = path.dirname(this.path);
-		await fs.promises.mkdir(dir, { recursive: true });
+	/** Wait until every queued write has finished. A session that resumes
+	 *  right after shutdown reads the file, so shutdown must not outrun it. */
+	async flush(): Promise<void> {
+		let pending: Promise<void>;
+		do {
+			pending = this.writeChain;
+			await pending;
+		} while (pending !== this.writeChain);
+	}
+
+	private async replaceFile(map: StoreMap): Promise<void> {
+		const tmp = `${this.path}.${process.pid}.${randomUUID()}.tmp`;
+		try {
+			await fs.promises.writeFile(tmp, JSON.stringify(map, null, 2) + "\n", { mode: 0o600 });
+			await fs.promises.rename(tmp, this.path);
+		} catch (error) {
+			await fs.promises.rm(tmp, { force: true }).catch(() => {});
+			throw error;
+		}
+	}
+
+	/** Retry the whole write, not just the rename, so each attempt merges with
+	 *  what another process may have saved in between. */
+	private async retryWhileInUse(write: () => Promise<void>): Promise<void> {
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return await write();
+			} catch (error) {
+				if (attempt === WRITE_ATTEMPTS || !SHARING_ERRORS.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+				await new Promise(resolve => setTimeout(resolve, WRITE_RETRY_MS));
+			}
+		}
+	}
+
+	private persist(): Promise<void> {
+		return this.retryWhileInUse(() => this.publishChanges());
+	}
+
+	private async publishChanges(): Promise<void> {
+		// An earlier write already published these changes. Replacing the file
+		// again could only overwrite what another process saved meanwhile.
+		if (this.dirty.size === 0 && this.removed.size === 0) return;
+		await fs.promises.mkdir(path.dirname(this.path), { recursive: true });
 
 		// Re-read the current file so we merge against the latest on-disk state,
 		// not our possibly-stale in-memory snapshot. Overlay only OUR dirty keys
@@ -222,11 +268,7 @@ export class SessionStore {
 			delete merged[key];
 		}
 
-		const tmp = `${this.path}.${process.pid}.tmp`;
-		await fs.promises.writeFile(tmp, JSON.stringify(merged, null, 2) + "\n", {
-			mode: 0o600,
-		});
-		await fs.promises.rename(tmp, this.path);
+		await this.replaceFile(merged);
 		// A rotation or another set may have queued a newer mutation while the
 		// rename was pending. Retire only the mutations this write published.
 		for (const [key, value] of writes) {
@@ -243,12 +285,10 @@ export class SessionStore {
 		this.dirty.clear();
 		this.removed.clear();
 		this.writeChain = this.writeChain
-			.then(async () => {
-				const tmp = `${this.path}.${process.pid}.tmp`;
+			.then(() => this.retryWhileInUse(async () => {
 				await fs.promises.mkdir(path.dirname(this.path), { recursive: true });
-				await fs.promises.writeFile(tmp, "{}\n", { mode: 0o600 });
-				await fs.promises.rename(tmp, this.path);
-			})
+				await this.replaceFile({});
+			}))
 			.catch(() => {
 				/* swallow; user can retry */
 			});

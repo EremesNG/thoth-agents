@@ -36,6 +36,7 @@ import {
 	runCommandGuardGroupKey,
 	stageRunCommandGuardHooks,
 } from "../src/run-command-guard.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 beforeAll(warmJobLauncher, 60_000);
 
@@ -51,7 +52,7 @@ afterEach(async () => {
 	resetSyspromptAgentForTests();
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
-	for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+	for (const dir of tempDirs.splice(0)) removeDir(dir);
 });
 
 function mkTmp(): string {
@@ -1150,8 +1151,15 @@ describe("R4 same-sessionId /resume guard refresh", () => {
 		shutdowns.push(() => s1.emit("session_shutdown"));
 		await extension(s1.pi);
 		await s1.emit("session_start");
+		// A slow disk: shutdown must still save the binding before a resume reads it.
+		const rename = fs.promises.rename;
+		const slowRename = vi.spyOn(fs.promises, "rename").mockImplementation(async (from, to) => {
+			await new Promise(resolve => setTimeout(resolve, 300));
+			return rename(from, to);
+		});
 		assert.deepEqual(await s1.turn(sid, "System prompt"), []);
 		await s1.emit("session_shutdown");
+		slowRename.mockRestore();
 
 		// Resume with the same guard state in a fresh extension instance
 		const stageSpy = vi.spyOn(await import("../src/sysprompt-agent.js"), "stageSyspromptAgent");

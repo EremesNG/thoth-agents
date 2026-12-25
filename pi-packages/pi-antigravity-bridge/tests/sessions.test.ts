@@ -120,6 +120,49 @@ test("SessionStore: a removed key stops being deleted once its persist lands (mu
 	});
 });
 
+test("SessionStore: a write already covered by an earlier one does not replace the file again", async () => {
+	const store = new SessionStore(tmpStorePath());
+	const rename = vi.spyOn(fs.promises, "rename");
+	try {
+		store.set("a", { conversationId: "conv-a", lastStepIdx: 0, lastMessageCount: 1 });
+		store.delete("a");
+		await store.flush();
+		// A second replacement could overwrite what another process just saved.
+		assert.equal(rename.mock.calls.length, 1);
+	} finally {
+		rename.mockRestore();
+	}
+});
+
+test.each(["EPERM", "EACCES", "EBUSY"])("SessionStore: a transient %s while another process reads the file does not lose the write", async (code) => {
+	const p = tmpStorePath();
+	const store = new SessionStore(p);
+	const rename = vi.spyOn(fs.promises, "rename");
+	for (let i = 0; i < 2; i++) rename.mockRejectedValueOnce(Object.assign(new Error("sharing violation"), { code }));
+	try {
+		store.set("a", { conversationId: "conv-a", lastStepIdx: 0, lastMessageCount: 1 });
+		await store.flush();
+	} finally {
+		rename.mockRestore();
+	}
+	assert.equal(new SessionStore(p).get("a")?.conversationId, "conv-a");
+	assert.deepEqual(fs.readdirSync(path.dirname(p)), ["sessions.json"]);
+});
+
+test("SessionStore: a failed write leaves no temporary file and the next one publishes both", async () => {
+	const p = tmpStorePath();
+	const store = new SessionStore(p);
+	const rename = vi.spyOn(fs.promises, "rename").mockRejectedValue(Object.assign(new Error("disk"), { code: "EIO" }));
+	store.set("a", { conversationId: "conv-a", lastStepIdx: 0, lastMessageCount: 1 });
+	await store.flush();
+	assert.equal(rename.mock.calls.length, 1, "only sharing errors are retried");
+	rename.mockRestore();
+	assert.deepEqual(fs.readdirSync(path.dirname(p)), []);
+	store.set("b", { conversationId: "conv-b", lastStepIdx: 0, lastMessageCount: 1 });
+	await store.flush();
+	assert.equal(new SessionStore(p).size, 2);
+});
+
 test("SessionStore: runCommandGuardActive boolean round-trips and tolerates legacy or non-boolean entries", async () => {
 	const p = tmpStorePath();
 	fs.writeFileSync(

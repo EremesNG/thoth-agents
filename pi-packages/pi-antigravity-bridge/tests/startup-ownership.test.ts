@@ -13,6 +13,7 @@ import { AcpDriver } from "../src/acp/driver.js";
 import type { TurnHandle } from "../src/driver-types.js";
 import { createStreamSimple, ToolRoundTrips } from "../src/provider.js";
 import { SessionStore } from "../src/sessions.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 // Each isolated file owns a fresh Windows job helper.
 beforeAll(warmJobLauncher, 60_000);
@@ -77,7 +78,7 @@ for await (const line of readline.createInterface({input:process.stdin})) {
 		await driver.close("shutdown");
 		vi.restoreAllMocks();
 		vi.unstubAllEnvs();
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	} };
 }
 

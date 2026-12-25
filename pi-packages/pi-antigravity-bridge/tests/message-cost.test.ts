@@ -12,6 +12,7 @@ import { type AgyModelEntry, toPiModel } from "../src/models.js";
 import { createStreamSimple, ToolRoundTrips } from "../src/provider.js";
 import { SessionStore } from "../src/sessions.js";
 import { toPiUsage } from "../src/stream-events.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 // Each isolated file owns a fresh Windows job helper.
 beforeAll(warmJobLauncher, 60_000);
@@ -155,7 +156,7 @@ async function finalUsage(driver: TurnDriver, entry: AgyModelEntry, engine: "str
 		throw new Error("missing terminal message");
 	} finally {
 		await driver.close("shutdown");
-		fs.rmSync(dir, { recursive: true, force: true });
+		removeDir(dir);
 	}
 }
 
@@ -271,5 +272,5 @@ test.each(["occupancy-park", "occupancy-park-text"])("ACP %s retains occupancy b
 		expect(answer.stopReason).toBe("toolUse");
 		expect(answer.usage).toMatchObject({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 40 });
 		expect(answer.usage.cost.total).toBe(0);
-	} finally { rt.failAll("fixture cleanup"); await driver.close("shutdown"); fs.rmSync(dir, { recursive: true, force: true }); }
+	} finally { rt.failAll("fixture cleanup"); await driver.close("shutdown"); removeDir(dir); }
 });

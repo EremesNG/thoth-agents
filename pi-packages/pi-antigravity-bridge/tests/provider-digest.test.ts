@@ -14,6 +14,7 @@ import { normalizeContext, type Api, type Model, type Message, type Usage } from
 import type { DriverActivity, DriverTurnRequest, TurnDriver, TurnOutcome } from "../src/driver-types.js";
 import { SessionStore } from "../src/sessions.js";
 import { buildContextDigest, createStreamSimple, rotateAgySession, ToolRoundTrips } from "../src/provider.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 // pi wraps compaction summaries with this boilerplate (core/messages.js).
 const COMP_PREFIX = "The conversation history before this point was compacted into the following summary:\n\n<summary>\n";
@@ -211,7 +212,7 @@ function compactionHarness(engine: "stream-json" | "acp", first: TurnOutcome | "
 	if (rotateInitially) rotate();
 	return { requests, roundTrips, useNextHandle: (make: NonNullable<typeof nextHandle>) => { nextHandle = make; }, respondNext: (outcome: TurnOutcome) => { nextOutcome = outcome; }, own: (handle: typeof activeHandle) => { activeHandle = handle; }, binding: () => store.get(key), rotate, run: (messages: Message[]) =>
 		simple(model, normalizeContext({ messages }), { sessionId }).result(),
-		cleanup: () => { roundTrips.clearReplayTurns(); fs.rmSync(dir, { recursive: true, force: true }); } };
+		cleanup: () => { roundTrips.clearReplayTurns(); removeDir(dir); } };
 }
 
 for (const engine of ["stream-json", "acp"] as const) {

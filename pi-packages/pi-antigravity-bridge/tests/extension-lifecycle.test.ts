@@ -24,6 +24,7 @@ import * as providerModule from "../src/provider.js";
 import { StreamDriver } from "../src/driver.js";
 import type { TurnOutcome } from "../src/driver-types.js";
 import { withoutUnhandledRejections } from "./helpers/unhandled-rejections.js";
+import { removeDir } from "./helpers/remove-dir.js";
 
 // Each isolated file owns a fresh Windows job helper.
 beforeAll(warmJobLauncher, 60_000);
@@ -41,7 +42,7 @@ afterEach(async () => {
 	for (const s of sessions.splice(0)) await s.emit("session_shutdown");
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
-	for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+	for (const dir of dirs.splice(0)) removeDir(dir);
 	fs.rmSync(mcpConfigPath(), { force: true });
 });
 
@@ -380,7 +381,7 @@ test.each([
 if (process.argv.includes('--version'))`));
  } else {
   const base = path.join(os.homedir(), ".pi", "agent", "antigravity-bridge", "acp-homes");
-  fs.rmSync(base, { recursive: true, force: true });
+  removeDir(base);
   fs.mkdirSync(path.dirname(base), { recursive: true }); fs.writeFileSync(base, "block staging"); dirs.push(base);
  }
  const output: string[] = []; vi.spyOn(console, "error").mockImplementation((...args) => { output.push(args.join(" ")); });
@@ -395,7 +396,7 @@ if (process.argv.includes('--version'))`));
 test("ACP staging failure fails the native turn visibly without an agent launch", async () => {
  fixture(); vi.stubEnv("AGY_ENGINE", "acp");
  const base = path.join(os.homedir(), ".pi", "agent", "antigravity-bridge", "acp-homes");
- fs.rmSync(base, { recursive: true, force: true });
+ removeDir(base);
  fs.mkdirSync(path.dirname(base), { recursive: true }); fs.writeFileSync(base, "block staging"); dirs.push(base);
  const s = session("other"); await extension(s.pi);
  assert.match((await s.turn()).join(" "), /isolat|staging|EEXIST/i);

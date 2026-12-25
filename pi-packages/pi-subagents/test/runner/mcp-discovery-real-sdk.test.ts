@@ -8,7 +8,7 @@ import {
   ProjectTrustStore,
   SettingsManager,
 } from '@earendil-works/pi-coding-agent';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readSubagentsConfig } from '../../src/config.js';
 import { processSubagentRunner } from '../../src/process-host/runner.js';
 import { sdkSubagentRunner } from '../../src/runner/sdk-runner.js';
@@ -72,7 +72,7 @@ const fakeServer = fileURLToPath(
   new URL('./fixtures/stdio-mcp.cjs', import.meta.url),
 );
 let root: string | undefined;
-afterEach(() => {
+function reset() {
   sdkFixture.version = undefined;
   sdkFixture.session = undefined;
   sdkFixture.verificationHooks = [];
@@ -80,9 +80,28 @@ afterEach(() => {
   sdkFixture.construction = undefined;
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  if (root) fs.rmSync(root, { recursive: true, force: true });
+  // Windows can keep a just-terminated server's directory in use for a moment.
+  if (root)
+    fs.rmSync(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   root = undefined;
-});
+}
+afterEach(reset);
+// The first run transpiles and loads the adapter and its configuration modules.
+// Pay for that here so it does not consume a test's discovery deadline.
+beforeAll(async () => {
+  try {
+    const f = await fixture({ deadline: 60_000 });
+    f.globalServers({ warm: f.server('warm') });
+    await f.run(['read', 'mcp__warm']);
+  } finally {
+    reset();
+  }
+}, 120_000);
 
 const write = (file: string, value: unknown) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -295,7 +314,6 @@ export default (pi) => {
 
 describe('stock pi-mcp-adapter with the real SDK', () => {
   it('registers a private child-only match before the provider and keeps a cold sibling closed', async () => {
-    // The first in-process SDK load may transpile the adapter from npm source.
     const f = await fixture({ deadline: 10_000 });
     f.globalServers({
       'private-docs': f.server('docs'),

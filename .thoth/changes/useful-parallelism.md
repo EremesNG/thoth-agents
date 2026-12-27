@@ -65,6 +65,13 @@ No delegation quota, minimum wave size, aggressive mode, runtime admission or fo
 - D-1: Designer on Pi and OpenCode only (user choice).
 - D-2: Twelve live runs with a cap of 1 USD each (user choice). The harness cannot load the operator's Claude bridge, so root uses the same model through the configured Anthropic credential. If that credential cannot serve it, stop and ask instead of switching model. The cap covers Anthropic spending and must be enforced before each request (S-1); if that cannot be proven offline, stop and ask before any live run. Specialists use the operator's Codex subscription, bounded by the existing time and usage limits, as stated in the ready question.
   For the three benchmarks the 1 USD cap applies to root (Anthropic) spending; reported specialist cost has its own equal cap so a delegating run is not cut off earlier than a direct one. Assumption by root: Anthropic exposure stays at 12 USD at most.
+  Attempt before the counted runs: the stored Anthropic key returned 401 invalid x-api-key on `small-stays-direct` (before); no model output and 0 USD. Stopped to ask the user, as decided.
+  Result of the twelve counted runs (2026-12-27, claude-opus-5-6, thinking high, root 2.54 USD, children 0 USD). Every run launched zero children and had overlap 0. Values are run 1 / run 2:
+  - small-stays-direct: before PASS 13 s / 13 s, 0.064 / 0.052 USD, checks 2/2; after PASS 13 s / 13 s, 0.052 / 0.051 USD, checks 2/2.
+  - parallel-independent-tracks: before FAIL 28 s / 30 s, 0.262 / 0.259 USD, checks 5/5; after FAIL 30 s / 28 s, 0.254 / 0.261 USD, checks 5/5.
+  - parallel-independent-units: before FAIL 83 s / 85 s, 0.321 / 0.328 USD, checks 12/12; after FAIL 83 s / 82 s, 0.319 / 0.321 USD, checks 12/12.
+  - The S-4 rule is not met: 0 of 4 parallel "after" runs overlapped. All FAIL results are "No running child overlap". An offline probe confirmed the new wording only in the "after" prompt and subagent_run available on both sides, so the harness is not the cause.
+  - Reading: root finished every parallel case directly with all checks passing (4 parent turns in the "after" second runs), so these cases do not show a benefit from delegation. They neither prove nor refute an effect on longer work. S-2 is reopened and no further run happens without the user's approval.
 - D-3: No quota, mode switch or runtime admission. Evidence: oh-my-openagent removed its floor, slim rejected the switch, gentle-shell reports false refusals and noise.
 - D-4: Measure S-2/S-3 before Designer lands so the comparison isolates the parallel rule. Run both versions from separate Git worktrees so implementation can continue.
 - D-5: The parallel trigger is worded as a recipe. Remaining prohibitions protect gates, authorization or single-writer rules.
@@ -119,12 +126,12 @@ One shared policy source renders every root, so S-2 and S-3 stay with one owner.
 
 Overlap: S-1 with S-2; S-4 with S-5. Waits: S-3 for S-2 wording; S-4 for S-1, S-2 and S-3; S-5 for S-2 and S-3; S-6 for S-5.
 
-- [ ] S-1: Add the three live cases, their fixtures, event-based overlap metrics and offline grader tests.
+- [x] S-1: Add the three live cases, their fixtures, event-based overlap metrics and offline grader tests.
   - Owner: Worker. SKILLS vitest C:/DEV/Proyectos/Webstorm/thoth-agents/.agents/skills/vitest/SKILL.md. MEMORY none.
   - Needs: none. Produces: case IDs, the reported metrics and the enforced root spending bound in S-1.
   - Writes: in a separate Git worktree at the base commit: evals/pi/**, evals/contracts-schema.ts, only new live case entries in evals/contracts.json. Root integrates the commit.
   - Check: focused Vitest for evals/pi and contracts against the base product, `tsc -p tsconfig.evals.json`; no live run. Stop before product prompts or existing contract patterns.
-- [x] S-2: Give every root the parallel trigger, the discovery handoff and the launch-and-continue rule.
+- [ ] S-2: Give every root the parallel trigger, the discovery handoff and the launch-and-continue rule.
   - Owner: root. Needs: none. Produces: policy wording used by S-3 and S-5.
   - Writes: src/harness/core/agent-pack.ts, src/agents/prompt-{sections,dialects}.ts, their tests, src/harness/adapters/*.test.ts, pi-packages/pi-subagents/src/{tools/subagent-run.ts,render/tools/formatting.ts} and tests. After integrating S-1, also the existing policy patterns in evals/contracts.json and evals/contracts.test.ts that pin the replaced wording.
   - Check: failing then passing prompt-rendering, agent-pack and agent-routing tests; pi-subagents focused tests; unchanged size caps.
@@ -139,7 +146,7 @@ Overlap: S-1 with S-2; S-4 with S-5. Waits: S-3 for S-2 wording; S-4 for S-1, S-
   - Needs: accepted S-2 and S-3. Reference: 97da827a, 33d7b167, 8d0afcba and v0.21.0.
   - Writes: src/config, src/agents, src/harness, src/opencode, src/cli, src/tui, src/pi*.ts, src/migration-sunset.ts, thoth-agents.schema.json, scripts/verify-pi-package.mjs and tests under src, including src/plugin-node-runtime.test.ts, which expects three Pi definitions today. No docs, evals, skills or .thoth.
   - Check: failing then passing roster, prompt, profile, tool-override, Pi sync and upgrade tests from v0.21.0 fixtures; repeated-sync alias denials for Worker and Designer; existing Worker grants kept; backup-only state not replayed; Designer spawn denial after wildcard overrides; malformed Designer entry beside a valid Worker denial; Claude Code and Codex rosters unchanged; typecheck.
-- [ ] S-6: Amend governance, align docs and cases, regenerate assets and close locally.
+- [x] S-6: Amend governance, align docs and cases, regenerate assets and close locally.
   - Owner: root. Needs: S-5. Writes: .thoth/constitution.md, skills/thoth-constitution/templates, skills/thoth-sdd role text, README.md, docs/**, docs/agent/routing-cases.json, plugin/**, pi/**, and the Designer alignment of evals/contracts.json, evals/contracts.test.ts, evals/contracts-schema.ts and evals/pi graders and tests.
   - Check: constitution validator, contract and evals/pi offline tests, src/plugin-node-runtime.test.ts, build, integration:verify, verify:pi-package, typecheck, check:ci, staged diff.
 

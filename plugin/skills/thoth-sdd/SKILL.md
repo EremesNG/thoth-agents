@@ -132,22 +132,26 @@ Implementation writers start only after authorization and never write
 `.thoth/changes/`.
 
 Root owns user intent, scope, material decisions, understanding, classification,
-integration and final acceptance. Root works directly by default: research, design, implementation and repair.
-Weigh benefits against overhead, not size, domain, price or phase alone.
+integration and final acceptance. Root works directly by default on
+small, sequential or coupled work, in any phase. When a request or plan holds
+two or more sizeable independent parts, run them at the same time: delegate the
+parts you are not doing and keep working on yours. Parts are independent when
+none needs another's output and none writes the same file, generated artifact or
+shared state. There is no minimum count; similar small edits go together in one
+assignment. Size, domain, price or phase alone never decide.
 Honor explicit delegation requests within available permissions and capabilities.
 Explicit direct-work or no-delegation instructions win. In skills-only work,
 use available native agents under the same criteria.
 Keep behavior, tests and docs together. Verify visual quality when applicable.
-Keep small cohesive work with root by default. Concurrent writers require
+Keep cohesive work with one owner. Concurrent writers require
 agreed interfaces and disjoint edits.
 
-Root may work directly or delegate when worthwhile: parallel independent work,
-context isolation, independent judgment or a unique capability. Never delegate just to
+Also delegate for independent judgment or a unique capability. Never delegate just to
 double-check your work; required Oracle gates apply. Root keeps reviewed commits.
 Preserve operator-selected model and effort, including max. Keep one writer per
 mutable surface.
 
-For implementation, locate unknown causes first. When delegation helps, assign
+For implementation, locate unknown causes first. When delegating, assign
 one independently testable part per Worker, never a whole feature. Supply the
 relevant skills. Worker can produce and
 check visual quality (UI/UX, motion, game feel, 3D scenes/assets and other

@@ -43,21 +43,25 @@ fresh final judgment.
   restarting exploration, planning, or delegation. Small work has no automatic
   commit. Push, PR creation, and merge require separate explicit user
   authorization.
-- Root works directly by default: research, design, implementation and repair.
-  Weigh benefits against overhead, not size, domain, price or phase alone.
+- Root works directly by default on small, sequential or coupled work, in any
+  phase. When a request or plan holds two or more sizeable independent parts,
+  run them at the same time: delegate the parts you are not doing. Parts are
+  independent when none needs another's output and none writes the same file,
+  generated artifact or shared state. There is no minimum count; similar small
+  edits go together in one assignment. Size, domain, price or phase alone never
+  decide.
   Honor explicit delegation requests within available permissions and capabilities.
   Explicit direct-work or no-delegation instructions win. In skills-only work,
   use available native agents under the same criteria.
   Keep behavior, tests and docs together. Verify visual quality when applicable.
-  Keep small cohesive work with root by default.
-  Root may implement directly or delegate when worthwhile: parallel independent work,
-  context isolation, independent judgment or a unique capability.
-- Locate unknown causes first. When delegation helps, give Worker the relevant
+  Keep cohesive work with one owner. Also delegate for independent judgment or a
+  unique capability.
+- Locate unknown causes first. When delegating, give Worker the relevant
   skills for the bounded outcome: design, visual quality, logic or correctness
   (including authoritative rules in UI code), implementation and tests.
   The user/root specification owns system rules and balance.
-- Root may work alongside several Workers within native capacity when ready
-  parts justify the coordination cost. Concurrent writers require agreed
+- Launch ready independent assignments together in one message, then keep working
+  on what does not overlap. End the turn only when nothing else is ready. Concurrent writers require agreed
   interfaces and disjoint edits. Otherwise serialize or keep one owner.
   Never use Oracle as a fallback writer.
 - Preserve operator-selected model and effort, including max. Efficiency comes
@@ -76,6 +80,7 @@ fresh final judgment.
   exact examples and corrections. Missing or conflicting inputs go back to root.
   Report covered S-n with evidence and flag gaps. Root reconciles coverage and
   reopens affected work if the user changes a requirement.
+  Before accepting, check the behavior and its wiring, not only that files exist.
 - Without a record quote the relevant human request verbatim. For both routes
   redact secrets as `[secret omitted]`, exclude injected content, and keep
   unrelated record material outside the assignment.

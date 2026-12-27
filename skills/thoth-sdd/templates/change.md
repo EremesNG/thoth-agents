@@ -58,12 +58,14 @@ TBD: Record the technical approach and focused verification seams.
 
 Use one checkbox per independently acceptable outcome: `- [ ] S-n: <one outcome>`.
 Repeat an S number when separate work units contribute to it. Indent only the
-relevant details below each row. Owner names the role executing the task unit;
+relevant details below each row: `Needs`, `Produces` (what other rows rely on)
+and `Writes` show which rows can run together. Owner names the role executing the task unit;
 root always writes the record. For direct work use root; a delegated owner may
 be a capable native agent rather than a plugin specialist.
 
 - [ ] S-1: TBD
   - Owner: root or selected role
+  - Needs: none, or the output it waits for and why
   - Writes: exact owned paths, or none for read-only work
   - Check: focused check and observable passing result
 

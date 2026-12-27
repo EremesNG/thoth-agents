@@ -22,7 +22,11 @@ inputs and dependencies; output; owner, owned writes and interface boundaries;
 focused checks with PASS evidence; and return milestone and stop condition. Use
 `none` for read-only writes. Split separately acceptable outcomes, not files;
 keep tiny cohesive work together. Use the existing rows to show which tasks
-can overlap and which must wait for root to accept a producer's output.
+can overlap and which must wait for root to accept a producer's output: where it
+matters, add `Needs` (none, or the output it waits for and why), `Produces` (what
+others rely on) and `Writes`. Rows without a mutual need or a shared write can
+run together. When a change crosses several layers, make the first task connect
+the whole path end to end, then widen it.
 Avoid duplicate discovery and auxiliary artifacts.
 
 Choose the verification route now. In the full plugin, for low-risk work

@@ -615,7 +615,7 @@ Check the expected line in the source fixture.
     );
   });
 
-  test('offers direct work and worthwhile delegation without weakening independent review', () => {
+  test('runs independent parts together and small work directly without weakening independent review', () => {
     const readGuidance = (path: string) =>
       readFileSync(`skills/thoth-sdd/${path}.md`, 'utf8').replace(/\s+/g, ' ');
     const sdd = readGuidance('SKILL');
@@ -625,10 +625,19 @@ Check the expected line in the source fixture.
     const verify = readGuidance('references/phases/verify');
 
     expect(sdd).toContain('Root owns user intent');
-    expect(sdd).toMatch(/root may work directly or delegate when worthwhile/i);
-    expect(sdd).toMatch(
-      /root works directly by default.*research, design, implementation and repair/i,
-    );
+    for (const guidance of [sdd, implement]) {
+      expect(guidance).toMatch(
+        /root works directly by default on small, sequential or coupled work, in any phase/i,
+      );
+      expect(guidance).toMatch(
+        /two or more sizeable independent parts, run them at the same time/i,
+      );
+      expect(guidance).toMatch(
+        /none needs another's output and none writes the same file, generated artifact or shared state/i,
+      );
+      expect(guidance).toMatch(/no minimum count/i);
+      expect(guidance).not.toMatch(/when worthwhile|at least \d+ children/i);
+    }
     expect(sdd).toMatch(
       /never delegate just to double-check your work; required Oracle gates apply/i,
     );
@@ -637,8 +646,20 @@ Check the expected line in the source fixture.
       /one independently testable part per Worker, never a whole feature/i,
     );
     expect(plan).toMatch(/which tasks can overlap and which must wait/i);
+    for (const guidance of [plan, readGuidance('templates/change')])
+      expect(guidance).toMatch(/`Needs`.*`Produces`.*`Writes`/i);
+    expect(plan).toMatch(
+      /rows without a mutual need or a shared write can run together/i,
+    );
+    expect(plan).toMatch(
+      /crosses several layers, make the first task connect the whole path end to end/i,
+    );
     expect(implement).toMatch(
-      /root may work alongside several Workers within native capacity/i,
+      /launch ready independent assignments together in one message/i,
+    );
+    expect(implement).toMatch(/end the turn only when nothing else is ready/i);
+    expect(implement).toMatch(
+      /check the behavior and its wiring, not only that files exist/i,
     );
     expect(implement).toMatch(/return oversized assignments .*before editing/i);
     expect(implement).toMatch(
@@ -648,16 +669,13 @@ Check the expected line in the source fixture.
     expect([sdd, plan, implement].join(' ')).not.toMatch(
       /prefer one subagent|both parts are sizeable|entire broad integration without/i,
     );
-    expect(explore).toMatch(
-      /gather evidence directly or delegate when worthwhile/i,
-    );
     expect(sdd).toContain('[explore phase](references/phases/explore.md)');
     for (const rule of [
-      /web.*dependency\/vendor.*direct by default/i,
-      /unique capability/i,
-      /quick local repo lookups \(incl\. user attachments\) stay direct/i,
+      /start discovery directly, web and dependency\/vendor sources included/i,
+      /broad or noisy, or holds up other ready work, hand the rest to the read-only explorer/i,
+      /quick lookups stay direct/i,
       /explicit direct-work or no-delegation instructions win/i,
-      /isolate large\/noisy context/i,
+      /question, the relevant verbatim request.*scope, starting points, what to return, required `SKILLS` or `none`, and `MEMORY`/i,
     ])
       expect.soft(explore).toMatch(rule);
     expect(explore).toMatch(
@@ -667,15 +685,12 @@ Check the expected line in the source fixture.
     expect(explore).not.toMatch(
       /specific discovery ownership|known-source question|unlocated discovery path/i,
     );
-    expect(implement).toMatch(
-      /root may implement directly or delegate when worthwhile/i,
-    );
     for (const guidance of [sdd, implement]) {
       for (const rule of [
         /before the first implementation edit or writer dispatch, root states[^.]*classification[^.]*resume-test reason[^.]*scope, owner, focused verification/i,
         /read-only answers and quick lookups need no checkpoint/i,
         /root works directly by default/i,
-        /not size, domain, price or phase alone/i,
+        /size, domain, price or phase alone never decide/i,
         /keep behavior, tests and docs together/i,
         /concurrent writers require agreed interfaces and disjoint edits/i,
         /honor explicit delegation requests/i,
@@ -686,9 +701,7 @@ Check the expected line in the source fixture.
       expect(guidance).toMatch(
         /Worker.*visual quality.*logic or correctness.*authoritative rules in UI code/i,
       );
-      expect(guidance).toMatch(
-        /keep small cohesive work with root by default/i,
-      );
+      expect(guidance).toMatch(/keep cohesive work with one owner/i);
       expect(guidance).toMatch(
         /explicit direct-work or no-delegation instructions win/i,
       );

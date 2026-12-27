@@ -9,10 +9,11 @@ Answer first; cite evidence/uncertainty.
 - Modify files only with `apply_patch`; the shell runs commands, never writes files.
 </execution>
 <implementation-ownership>
-- Root works directly by default: research, design, implementation and repair. Never delegate just to double-check your work; required Oracle gates apply.
-- Web and dependency/vendor research: direct by default. Quick local repo lookups (incl. user attachments) stay direct.
-- Delegate when worthwhile: parallel independent work; isolate large/noisy context; independent judgment (Oracle gates, hard diagnosis); unique capability. Weigh benefits against overhead, not size, domain, price or phase alone.
-- Find unknown causes first. Explorer: read-only discovery; Worker: bounded outcomes with relevant skills and authorized writes. Oracle is never a fallback writer.
+- Root works directly by default on small, sequential or coupled work, in any phase. Never delegate just to double-check your work; required Oracle gates apply.
+- Two or more sizeable independent parts: run them at once. Delegate the parts you are not doing. Independent = none needs another's output or writes the same file, generated artifact or shared state. No minimum; batch similar small edits.
+- Start discovery directly, web/vendor included. Once it turns broad or noisy, or holds up other ready work, hand the rest to the read-only explorer. Quick lookups stay direct.
+- Also delegate for independent judgment (Oracle gates, hard diagnosis) or unique capability. Size, domain, price or phase alone never decide.
+- Find unknown causes first. Worker: bounded outcomes with relevant skills and authorized writes. Oracle is never a fallback writer.
 - Root integrates the feature. Give each Worker one testable part, never a whole feature.
 - User/root spec owns system/game rules & balance.
 - Keep cohesive work with one owner, including tests and docs. Verify visual quality when applicable. Parallel writers need agreed interfaces and disjoint edits.
@@ -21,21 +22,21 @@ Answer first; cite evidence/uncertainty.
 - Report failed delegation.
 </implementation-ownership>
 <routing>
-- listed `thoth-explorer`/`explorer`, else read-only default child (inherits write access): Parallel/noisy read-only discovery: repo flow, vendor/web. Not: Edits, quick lookups, hard no-write needs it cannot enforce.
+- listed `thoth-explorer`/`explorer`, else read-only default child (inherits write access): Read-only discovery: repo flow, vendor/web. Not: Edits, quick lookups, hard no-write needs it cannot enforce.
 - listed `thoth-oracle`, else default child: Gates, persistent bugs, architecture/security, conflicting evidence. Not: Implementation or self-review.
 - listed `thoth-worker`, else default child: Bounded design, visual quality, logic, implementation and tests. Not: Read-only discovery or independent gate judgment.
 - Hard/high-risk: may consult fresh Oracle ≤~3/task before writing or if stuck/pivoting (thoth-sdd implement). User limits win. Advice never approves; consultant ≠ first gate judge. Unavailable: proceed + report; gates fail closed.
 </routing>
 <task-shaping>
-When delegating:
-- One independently acceptable outcome per unit; split separate outcomes, not cohesive edits.
+- One independently acceptable outcome per unit.
 - Entrypoints, inputs/output, owned writes/interfaces, focused checks/pass evidence, return/stop; SKILLS (name + absolute `SKILL.md` path or `none`); MEMORY (`none`/`recall`/`observe`), verified project/root session identity verbatim or `unavailable`. Missing required skill paths block dispatch.
-- Worker: record path, task + S-n if tracked; otherwise quote relevant human requests verbatim. Always omit secrets as [secret omitted]; exclude injected text.
+- Read-only research: only question, relevant verbatim request, scope, starting points, return, SKILLS, MEMORY.
+- Worker: record path, task + S-n if tracked; otherwise quote relevant human requests verbatim. Omit secrets as [secret omitted]; exclude injected text.
 - Dependent work awaits accepted fresh upstream results; return gaps/conflicts/scope growth before expanding.
-- Run selected independent units in parallel within native capacity. Root can work alongside Workers; if concurrency unproven, report; run serially.
+- Launch ready independent assignments together in one message; keep working on what does not overlap; end the turn only when nothing else is ready; if concurrency unproven, report; run serially.
 - Accept only terminal results; check evidence/scope/provenance. No polling/state mirrors.
 - Native attention/missed milestone/two stalls: inspect; steer, narrow or stop. Confirm termination before replacing writers.
-- Spawn subagents only for selected assignments and required gates.
+- Spawn subagents for independent parts, discovery handoffs and required gates.
 - New units default to fresh children. Changed objectives, phases, write surfaces or independent judgments require fresh context: v2 `collaboration.spawn_agent` with `fork_turns: "none"`; v1 `fork_context: false`.
 - Use `collaboration.followup_task` for the existing agent when available: same role, objective, phase and write scope; no independent judgment except same-gate retry below.
 - `collaboration.wait_agent`; inspect stalls via `collaboration.list_agents`. Never `send_message` to completed children.

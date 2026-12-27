@@ -147,7 +147,8 @@ verification, which is mandatory for substantial work even when root wrote the
 change. Each gate starts with a fresh independent Oracle. See the
 [SDD guide](sdd-pipeline.md) for unanswered decisions and closeout.
 
-The ambient session works directly by default. For a bounded assignment it
+The ambient session works directly by default on small, sequential or coupled work
+and launches ready independent parts together. For a bounded assignment it
 passes the packaged Worker or Oracle instructions in the native task. No custom
 `agent_type` or named `SubagentStart` match is needed. Use fresh context
 (`fork_context: false` on v1, `fork_turns: "none"` on v2). Keep one writer per

@@ -127,7 +127,8 @@ describe('bundled thoth-init', () => {
       );
       expect(governance).toMatch(/independent read-only Oracle/);
       expect(governance).toMatch(/Pi\s+ships Explorer/);
-      expect(governance).not.toMatch(/\bDesigner\b/);
+      expect(governance).toMatch(/Designer on Pi and OpenCode/);
+      expect(governance).toMatch(/two or more sizeable independent parts/);
 
       const second = runInit(script, project, unrelatedCwd);
       expect(second.status, second.stderr).toBe(0);
@@ -681,7 +682,10 @@ Check the expected line in the source fixture.
     expect(explore).toMatch(
       /read-only explorer.*Pi Explorer.*native explorer/is,
     );
-    expect([sdd, explore, implement].join(' ')).not.toMatch(/\bDesigner\b/i);
+    for (const guidance of [sdd, implement])
+      expect(guidance).toMatch(
+        /Pi and OpenCode.*Designer.*visual or creative result decides success/i,
+      );
     expect(explore).not.toMatch(
       /specific discovery ownership|known-source question|unlocated discovery path/i,
     );

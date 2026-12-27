@@ -13,7 +13,7 @@ Provider memory lifecycle remains external.
 The entry exports a plain object satisfying `Plugin.Plugin`; `@opencode/plugin`
 2.3.0 is a type-only devDependency, not a bundled runtime import. Setup composes
 agent, tool, MCP, command, skill, permission, delegation and session registrars.
-It registers three roles, defaults to `orchestrator`, keeps the host's read-only
+It registers four roles (orchestrator, Designer, Worker and Oracle), defaults to `orchestrator`, keeps the host's read-only
 `explore` subagent for optional discovery and removes `general`. Models use `{providerID,id,variant}`; only the `openai` built-in
 model profile ships.
 
@@ -85,7 +85,7 @@ validator fields.
   `<opencode-config-dir>/thoth/tools.json` and
   `<project>/.opencode/thoth/tools.json`, with the same config-dir resolution as
   profiles. Schema: `{version:1, roles:{<specialist>:{overrides:[{action,effect}]}}}`;
-  effects are `allow|ask|deny`. Only Oracle and Worker
+  effects are `allow|ask|deny`. Only Designer, Oracle and Worker
   are editable. Ordered entries survive writes; invalid input loads with warnings,
   writes are atomic and whole-file revision conflicts return `TOOLS_CONFLICT`.
 - Per role, global rules precede project rules. An absent or empty project list

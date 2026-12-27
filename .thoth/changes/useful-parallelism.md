@@ -64,6 +64,7 @@ No delegation quota, minimum wave size, aggressive mode, runtime admission or fo
 
 - D-1: Designer on Pi and OpenCode only (user choice).
 - D-2: Twelve live runs with a cap of 1 USD each (user choice). The harness cannot load the operator's Claude bridge, so root uses the same model through the configured Anthropic credential. If that credential cannot serve it, stop and ask instead of switching model. The cap covers Anthropic spending and must be enforced before each request (S-1); if that cannot be proven offline, stop and ask before any live run. Specialists use the operator's Codex subscription, bounded by the existing time and usage limits, as stated in the ready question.
+  For the three benchmarks the 1 USD cap applies to root (Anthropic) spending; reported specialist cost has its own equal cap so a delegating run is not cut off earlier than a direct one. Assumption by root: Anthropic exposure stays at 12 USD at most.
 - D-3: No quota, mode switch or runtime admission. Evidence: oh-my-openagent removed its floor, slim rejected the switch, gentle-shell reports false refusals and noise.
 - D-4: Measure S-2/S-3 before Designer lands so the comparison isolates the parallel rule. Run both versions from separate Git worktrees so implementation can continue.
 - D-5: The parallel trigger is worded as a recipe. Remaining prohibitions protect gates, authorization or single-writer rules.
@@ -123,17 +124,17 @@ Overlap: S-1 with S-2; S-4 with S-5. Waits: S-3 for S-2 wording; S-4 for S-1, S-
   - Needs: none. Produces: case IDs, the reported metrics and the enforced root spending bound in S-1.
   - Writes: in a separate Git worktree at the base commit: evals/pi/**, evals/contracts-schema.ts, only new live case entries in evals/contracts.json. Root integrates the commit.
   - Check: focused Vitest for evals/pi and contracts against the base product, `tsc -p tsconfig.evals.json`; no live run. Stop before product prompts or existing contract patterns.
-- [ ] S-2: Give every root the parallel trigger, the discovery handoff and the launch-and-continue rule.
+- [x] S-2: Give every root the parallel trigger, the discovery handoff and the launch-and-continue rule.
   - Owner: root. Needs: none. Produces: policy wording used by S-3 and S-5.
   - Writes: src/harness/core/agent-pack.ts, src/agents/prompt-{sections,dialects}.ts, their tests, src/harness/adapters/*.test.ts, pi-packages/pi-subagents/src/{tools/subagent-run.ts,render/tools/formatting.ts} and tests. After integrating S-1, also the existing policy patterns in evals/contracts.json and evals/contracts.test.ts that pin the replaced wording.
   - Check: failing then passing prompt-rendering, agent-pack and agent-routing tests; pi-subagents focused tests; unchanged size caps.
-- [ ] S-3: Align the SDD skill, template and phase contract.
+- [x] S-3: Align the SDD skill, template and phase contract.
   - Owner: root. Needs: S-2 wording. Writes: skills/thoth-sdd/**, src/harness/core/sdd.ts, src/harness/bundled-skills.test.ts, src/harness/core/sdd-protocol.test.ts.
   - Check: those tests plus record validation of this file and of an archived record's plan format.
 - [ ] S-4: Run and record the before and after comparison.
   - Owner: root. Needs: accepted S-1, S-2, S-3 commits. Writes: none in the product; results go to this record's Verification.
   - Check: twelve reported runs judged against S-4.
-- [ ] S-5: Restore Designer on Pi and OpenCode and remove its unreleased retirement and migration.
+- [x] S-5: Restore Designer on Pi and OpenCode and remove its unreleased retirement and migration.
   - Owner: Worker. SKILLS vitest and typescript-advanced-types under C:/DEV/Proyectos/Webstorm/thoth-agents/.agents/skills/. MEMORY none.
   - Needs: accepted S-2 and S-3. Reference: 97da827a, 33d7b167, 8d0afcba and v0.21.0.
   - Writes: src/config, src/agents, src/harness, src/opencode, src/cli, src/tui, src/pi*.ts, src/migration-sunset.ts, thoth-agents.schema.json, scripts/verify-pi-package.mjs and tests under src, including src/plugin-node-runtime.test.ts, which expects three Pi definitions today. No docs, evals, skills or .thoth.

@@ -34,7 +34,7 @@ npm's `codex.cmd` shim. Linux and macOS execute those commands directly.
 | OpenCode | `npx thoth-agents@latest install --agent=opencode` configures thoth-agents, registers package-owned skills and installs external skills, and sets up thoth-mem | Restart, then `/thoth-init` in each repository for minimum `.thoth/` governance |
 | Codex | `npx thoth-agents@latest install --agent=codex` registers the marketplace and installs the plugin through Codex's native manager | The CLI adds external skills and thoth-mem; review hook trust, restart, then `$thoth-init` per repository |
 | Claude Code | Add the central marketplace and install `thoth-agents@thoth-plugins` | `npx thoth-agents@latest install --agent=claude` installs external skills and thoth-mem; restart, then `/thoth-agents:thoth-init` per repository |
-| Pi | `npx thoth-agents@latest install --agent=pi` installs and proves the executing first-party package before `npm:@thoth-agents/pi-subagents@>=0.3.0`, the research/interaction and task-list packages, plus `npm:@thoth-agents/pi-thoth-theme@>=0.3.0`, `npm:@thoth-agents/pi-background-tasks@>=0.3.0`, `npm:@thoth-agents/pi-sidebar@>=0.3.0` and `npm:@thoth-agents/pi-contained-shell@>=0.1.0` | The package injects one bounded adaptive-root block, configures lean child resources with continuation disabled, synchronizes Explorer, Worker and Oracle, exposes its owned skills, and the CLI invokes provider-owned `thoth-mem setup pi` |
+| Pi | `npx thoth-agents@latest install --agent=pi` installs and proves the executing first-party package before `npm:@thoth-agents/pi-subagents@>=0.3.0`, the research/interaction and task-list packages, plus `npm:@thoth-agents/pi-thoth-theme@>=0.3.0`, `npm:@thoth-agents/pi-background-tasks@>=0.3.0`, `npm:@thoth-agents/pi-sidebar@>=0.3.0` and `npm:@thoth-agents/pi-contained-shell@>=0.1.0` | The package injects one bounded adaptive-root block, configures lean child resources with continuation disabled, synchronizes Explorer, Designer, Worker and Oracle, exposes its owned skills, and the CLI invokes provider-owned `thoth-mem setup pi` |
 
 ## Common CLI options
 
@@ -71,7 +71,7 @@ from both `plugins` and legacy `plugin` converge to one exact entry; unrelated
 plugins retain relative order. It no longer writes `agent.*.disable`. If package identity or version cannot be verified, installation fails
 before changing configuration and never substitutes `latest`.
 
-The plugin registers three roles using the effective model profile, makes orchestrator default,
+The plugin registers four roles (orchestrator, Designer, Worker and Oracle) using the effective model profile, makes orchestrator default,
 removes native explore/general, and exposes `/thoth-init` plus six owned
 skills at package `skills/<name>/SKILL.md` paths. OpenCode applies
 config-discovered skills after external plugins, so same-ID copies shadow the
@@ -83,7 +83,7 @@ initialize missing `.thoth/` governance, preserving project content. SDD loads
 its references, templates and validators from the packaged skill.
 
 Delegation uses native `subagent` with host permissions; only orchestrator may
-delegate. `/subagents-tools` cannot unlock `subagent` for either child, or
+delegate. `/subagents-tools` cannot unlock `subagent` for any child, or
 `edit`, `todowrite`, `ast_grep_replace` and `lsp_rename` for Oracle. These
 [permission rules](provider-configurations.md#manage-tool-permissions-inside-opencode)
 do not isolate arbitrary shell or MCP calls. Background Oracle gate completion reports receive a frozen compact
@@ -108,7 +108,7 @@ global selection exists. Project profiles live in
 `OPENCODE_CONFIG_DIR` → `$XDG_CONFIG_HOME/opencode` → `~/.config/opencode`.
 
 Run `/subagents-model` in the OpenCode TUI to create, clone, rename, delete,
-and edit named profiles for all three roles, including orchestrator. The package's
+and edit named profiles for all four roles, including orchestrator. The package's
 `./tui` entry loads automatically. Native dialogs provide model/variant editing,
 session-model capture for the orchestrator, draft-until-save editing, conflict
 reload, activation and clearing selections. Use action rows, not single-letter
@@ -518,7 +518,7 @@ Before external setup, the CLI rejects unowned or ambiguous first-party state,
 requires configured, loadable, and real-Pi observed evidence, and atomically
 commits `${XDG_CONFIG_HOME:-~/.config}/thoth-agents/pi-package.json`. The native
 extension supplies one bounded root block per turn; it and the CLI share one
-safe synchronizer for Explorer, Worker and Oracle under `~/.pi/agent/agents/` (user scope)
+safe synchronizer for Explorer, Designer, Worker and Oracle under `~/.pi/agent/agents/` (user scope)
 or `.pi/agents/` (project scope).
 Pi discovers the six owned skills from the package manifest. The CLI installs
 only the four external skills with `--agent pi --global --yes --copy`. No
@@ -592,8 +592,8 @@ Pi filters child tools, not process permissions. Verify the relevant Context7,
 web-access or MCP provider and the child's effective tools before claiming
 research evidence.
 
-The three shipped definitions use `thoth-explorer`, `thoth-worker` and `thoth-oracle` in filenames
-and frontmatter. For example, `~/.pi/agent/agents/thoth-worker.md` declares
+The four shipped definitions use `thoth-explorer`, `thoth-designer`, `thoth-worker`
+and `thoth-oracle` in filenames and frontmatter. For example, `~/.pi/agent/agents/thoth-worker.md` declares
 `name: thoth-worker`. Custom agents can coexist. An unowned collision with a
 reserved active name blocks setup; resolve it manually rather than overwriting
 it. See [retired role settings](#retired-role-settings) for upgrades.
@@ -674,7 +674,7 @@ the shared host restores regular-mode mouse reporting when the panel closes.
 
 Pi-subagents owns `/subagents-tools` from `0.3.0`; Thoth supplies an optional
 adapter, not the command. Run it in Pi's interactive TUI to configure the
-resolved global or project definitions, including Explorer, Worker and Oracle
+resolved global or project definitions, including Explorer, Designer, Worker and Oracle
 unless shadowed by project definitions. It uses the same list-editor shell as
 `/subagents-model`, with a wide table at 84 columns. The panel discovers
 registered tools from your current Pi environment, including user extensions
@@ -748,7 +748,7 @@ root-owned. Only Oracle's generated definition has this field, denying
 `ask_orchestrator` for independent judgment, while keeping `notify_orchestrator`.
 Other enabled children receive the question channel regardless of `tools`.
 `ask_orchestrator({ message })` carries questions only and waits for the root's
-`subagent_reply`. Independently, both children receive
+`subagent_reply`. Independently, every child receives
 `notify_orchestrator({ message })` when enabled and not denied: it returns
 immediately, records progress/checkpoint updates (latest five) on the task, and
 triggers no root turn or reply; a `kind: "problem"` report also wakes the root once per task without blocking the child. Both flags default to true and follow the
@@ -780,37 +780,15 @@ the extension to register the command.
 
 ### Retired role settings
 
-Designer and Librarian are no longer shipped; Explorer ships only on Pi. **Pi**
-upgrades append missing tool names and globs from a live `thoth-designer`
-definition to `thoth-worker` in the same scope and keep `thoth-explorer`
-live with its own tools, model and overlays. Custom tool
-lists qualify when the name, Thoth ownership and shipped v0.21 prompt body
-match. Worker keeps its denials; native `subagent_*` exclusions still apply.
-No source model, effort, denial or Librarian grant transfers. Oracle is not a
-destination. OpenCode does not transfer retired settings.
+Librarian is no longer shipped. Designer ships on Pi and OpenCode, and Explorer
+only on Pi. A v0.21 `thoth-designer` or `thoth-explorer` stays live with its own
+model, effort, tools, denials and project overlay; nothing merges into
+`thoth-worker`. Settings of retired roles never transfer to another role.
 
-On trusted Pi project activation, only the current `.pi/subagents.json` is
-eligible. Retired `agents.<name>.tools.add` patterns extend Worker's project
-`tools.add`, never the global definition. Worker's `tools.remove` still wins.
-Consumed tool-only entries disappear even if every pattern was already present;
-other fields stay for manual review. A project installation also requires its
-matching receipt. Other projects wait until opened. If either scope still has a
-live definition for a role being retired, or another definition shadows the
-managed Worker, Pi leaves the overlay intact. Resolve the reported definition
-before retrying so its project removals stay in force.
-
-Before replacement, Pi saves changed Worker and overlay files alongside the
-originals as `.bak-<pid>-<uuid>` copies. It verifies the Worker result and backs
-up each retired definition as `.md.bak` before removal. Backups are never grant
-sources: removing a merged tool later does not cause it to be copied again.
-For recovery, close Pi and compare the backups with current files before
-restoring. Review warnings for ambiguous ownership, edited prompts, invalid or
-inherited lists, and backup collisions; preserved definitions can still be
-discoverable. Pi also skips a merge if native parsing would change a grant or
-if the Context7 proxy would bypass a denied operation. Concurrent merges use
-`.thoth-worker-tools.lock` in the selected Pi directory. If a crash leaves the
-lock behind, stop all writers and check the live files and backups before
-removing the stale lock and retrying. Reload Pi to pick up changed definitions.
+Pi removes a retired definition only when its ownership is proven, after saving
+an `.md.bak` copy. Edited or unattributed definitions stay in place with a
+warning and may still be discoverable. Backups are never grant sources. Reload
+Pi to pick up changed definitions.
 
 ## OpenCode legacy skill copies
 
@@ -998,7 +976,7 @@ Applied Update is installation-equivalent for the selected harness:
 | OpenCode | Exact `plugins` pin and managed configuration, package-provided owned skills, required external skills, provider setup, then the CLI record |
 | Codex | Native plugin-manager setup, legacy checks and optional hook trust, required external skills, provider setup, then the CLI record |
 | Claude Code | Native marketplace/plugin refresh, required external skills, provider setup, then the CLI record |
-| Pi | Receipt-bound first-party package proof, Explorer, Worker and Oracle synchronization, nine minimum-constrained selected packages (including task list, theme, background tasks, sidebar and Windows shell containment), exact Context7 and grep.app entries, required external skills, provider setup, then the CLI record |
+| Pi | Receipt-bound first-party package proof, Explorer, Designer, Worker and Oracle synchronization, nine minimum-constrained selected packages (including task list, theme, background tasks, sidebar and Windows shell containment), exact Context7 and grep.app entries, required external skills, provider setup, then the CLI record |
 
 The versioned CLI-owned ledger is located at
 `${XDG_CONFIG_HOME:-~/.config}/thoth-agents/install-state.json`. It keeps
@@ -1064,7 +1042,7 @@ values. **Cancel** is selected initially; returning to the editor preserves any
 unapplied manual edits. A successful restore reloads saved values and clears
 those edits.
 
-OpenCode restores all three roles. Pi restores Explorer, Worker and Oracle; the ambient
+OpenCode restores all four roles. Pi restores Explorer, Designer, Worker and Oracle; the ambient
 root remains host-owned. Codex has no managed role editor or defaults to
 restore. Use [native model controls](codex-model-customization.md). Other settings,
 prompts and permissions are preserved. Catalog and runtime validation still

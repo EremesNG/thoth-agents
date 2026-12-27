@@ -10,6 +10,7 @@ you can create your own profiles using models available to your account.
 | --- | --- | --- |
 | `orchestrator` | `openai/gpt-6.2-sol` | `high` |
 | `oracle` | `openai/gpt-6.2-sol` | `xhigh` |
+| `designer` | `openai/gpt-6-luna` | `max` |
 | `worker` | `openai/gpt-6-luna` | `max` |
 
 Model IDs and supported variants depend on the active harness catalog.
@@ -20,7 +21,7 @@ settings](codex-model-customization.md) for session and assignment controls.
 
 ## OpenCode profile files and selection
 
-Profiles store only model and variant assignments for the three roles, including
+Profiles store only model and variant assignments for the four roles, including
 `orchestrator`. They do not contain prompts, tools, or permissions.
 
 | Scope | File |
@@ -107,7 +108,7 @@ entry loads automatically; this is not a headless/server command.
 
 - Overview markers: `●` effective, `S` session selection, `P` project pin,
   `G` global active, `~` shadowed global profile.
-- Open a profile to inspect all three role rows and edit models (provider → model)
+- Open a profile to inspect all four role rows and edit models (provider → model)
   and variants. Create from `default`, clone, rename, or delete saved profiles.
   Clone `default` to customize it; it cannot be edited directly.
 - Capture the current session model into the orchestrator row when needed.
@@ -122,7 +123,7 @@ entry loads automatically; this is not a headless/server command.
 
 Run **`/subagents-tools`** in OpenCode's interactive TUI, beside
 `/subagents-model`. It works on the home route without a session and edits the
-two child roles: `worker` and `oracle`.
+three child roles: `designer`, `worker` and `oracle`.
 The orchestrator is not editable. This is an OpenCode permission editor, not
 Pi's tool allowlist.
 
@@ -176,7 +177,7 @@ case-insensitive on Windows.
 
 With no effective overrides, shipped permissions stay unchanged. Otherwise,
 rules are shipped role permissions → ordered overrides with `resource: "*"`
-→ final locked denials. Both children are denied `subagent`. Oracle also has
+→ final locked denials. Every child is denied `subagent`. Oracle also has
 locked denials for `edit` (including native write and patch), `todowrite`,
 `ast_grep_replace` and `lsp_rename`. Even a wildcard allow cannot unlock them.
 These locks do not prevent arbitrary shell or MCP side effects.
@@ -190,7 +191,7 @@ rule with the intended effect.
 
 ### Retired role settings
 
-Review warnings for `librarian`, `explorer` or `designer` in global and project
+Review warnings for `librarian` or `explorer` in global and project
 files. OpenCode preserves retired entries without applying their permissions or
 model preferences to active roles. Loading, refreshing or saving does not copy
 an old grant to Worker. Check each active role's effective rules and explicitly

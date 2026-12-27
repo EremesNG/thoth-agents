@@ -58,7 +58,9 @@ fresh final judgment.
   unique capability.
 - Locate unknown causes first. When delegating, give Worker the relevant
   skills for the bounded outcome: design, visual quality, logic or correctness
-  (including authoritative rules in UI code), implementation and tests.
+  (including authoritative rules in UI code), implementation and tests. On Pi
+  and OpenCode, give Designer the part whose visual or creative result decides
+  success.
   The user/root specification owns system rules and balance.
 - Launch ready independent assignments together in one message, then keep working
   on what does not overlap. End the turn only when nothing else is ready. Concurrent writers require agreed

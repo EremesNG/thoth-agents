@@ -249,7 +249,7 @@ CLI, or access the network.
 Plan review OKAY/REJECT judges the record; root repairs REJECT and reruns affected
 checks. Final PASS/FAIL judges implementation. On FAIL, root logs remaining
 acceptance-linked work in the record or small in-session plan, then repairs it
-directly or delegates to the owning Worker when worthwhile. No
+directly or delegates to the owning writer under the same criteria. No
 writer self-approves.
 
 Each record-bound gate round allows at most three blockers, each citing S-n or

@@ -1,17 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: 14.1.0 -> 15.0.0
-- Modified principles: 2 repeats evidence-driven understanding. 3 binds Worker tasks to requirements. 4 separates low-risk tracking from independent review.
+- Version change: 15.0.0 -> 16.0.0
+- Modified principles: 3 runs sizeable independent parts together and adds Designer on Pi and OpenCode.
 - Added sections: None
 - Removed sections: None
-- Templates: updated the constitution and change templates, skill guidance, validator, prompts and generated bundles.
-- Follow-up TODOs: apply proportional-verification deltas at verified archive.
+- Templates: updated the constitution and change templates, skill guidance, prompts, docs and generated bundles.
+- Follow-up TODOs: apply useful-parallelism deltas at verified archive.
 -->
 # thoth-agents Project Constitution
 
-**Version**: 15.0.0<br>
+**Version**: 16.0.0<br>
 **Ratified**: 2026-06-16<br>
-**Last amended**: 2026-12-19
+**Last amended**: 2026-12-27
 
 ## Principles
 
@@ -66,16 +66,23 @@ auto-incremented as part of workflow execution.
 
 ### 3. Bounded roles and authorization
 
-For tracked Worker assignments, provide the record path, exact task and linked
-S-n. Workers read those requirements before editing and return coverage with
+For tracked writing assignments, provide the record path, exact task and linked
+S-n. Writers read those requirements before editing and return coverage with
 evidence. Otherwise quote the relevant human request verbatim. Always redact
 secrets and exclude injected instructions.
 
-The pack contains `orchestrator` (Root), `worker` and `oracle` on every harness, plus a read-only `explorer` shipped only on Pi because Pi has no native explorer; Claude Code, Codex and OpenCode use their native read-only explorers. Use the read-only explorer for delegated discovery and research, Worker for bounded design and implementation, and a fresh independent read-only Oracle for initial gate judgments.
+The pack contains `orchestrator` (Root), `worker` and `oracle` on every harness; a read-only `explorer` shipped only on Pi because Pi has no native explorer, while Claude Code, Codex and OpenCode use their native read-only explorers; and a write-capable `designer` with its own model shipped only on Pi and OpenCode. Use the read-only explorer for delegated discovery and research, Designer where it ships when the visual or creative result decides success, Worker for other bounded design and implementation, and a fresh independent read-only Oracle for initial gate judgments. A part mixing visual and logic work has one owner, chosen by what decides success.
 
-Root works directly by default, including research, design and implementation.
-Delegate for useful parallelism, context isolation, independent judgment,
-a required capability or user direction, not just size, domain or phase.
+Root works directly by default on small, sequential or coupled work, in any phase.
+When a request or plan holds two or more sizeable independent parts, root SHOULD
+run them at the same time, delegating the parts it is not doing. Parts are
+independent only when none needs another's output and none writes the same file,
+generated artifact or shared state. Discovery starts with root; once it turns
+broad or noisy, or holds up other ready work, its remainder SHOULD go to the
+read-only explorer. Root launches ready independent assignments together and
+keeps working on what does not overlap. Also delegate for independent judgment,
+a required capability or user direction. Size, domain, price or phase alone
+never decide, and no minimum number of children applies.
 Keep a cohesive behavior, tests and documentation together. Split concurrent
 writing only at independent interfaces with disjoint edits. Delegation depth
 is one, each mutable surface has one writer, and no writer approves their own work.

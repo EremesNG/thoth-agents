@@ -158,7 +158,9 @@ check visual quality (UI/UX, motion, game feel, 3D scenes/assets and other
 creative work), and handle logic or correctness, including authoritative rules
 in UI code. Delegated read-only discovery goes to the read-only explorer: Pi
 ships Explorer; Claude Code, Codex and OpenCode provide a native one (Codex's
-inherits write access, so it is not a sandbox). The user/root specification owns
+inherits write access, so it is not a sandbox). Pi and OpenCode also ship
+Designer: give it the part whose visual or creative result decides success, and
+keep a cohesive mixed part with one owner. The user/root specification owns
 system rules and balance. Oracle never substitutes for a writer.
 
 Every orchestrator choice with a meaningful recommended action states that

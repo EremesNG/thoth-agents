@@ -30,18 +30,20 @@
 
 Describe what you want to build or fix. Thoth keeps your goals, constraints,
 decisions, acceptance, and final synthesis in one root thread. The Orchestrator
-works directly by default, including research, design, implementation and repair.
+does small or coupled work directly and runs larger independent parts at the same
+time.
 
 Small changes stay small. Larger changes get a specification, a plan, and
 verification you can follow—without manually coordinating every agent.
 
-- **One conversation, two delegated roles.** Worker owns a bounded outcome;
-  Oracle gives an independent judgment.
+- **One conversation, focused specialists.** Worker owns a bounded outcome;
+  Designer takes visual and creative work on Pi and OpenCode; Oracle gives an
+  independent judgment.
 - **Proportional process.** Small, clear, low-risk work stays artifact-free;
   substantial work uses one ID-named record and proportionate verification.
-- **Delegation when it helps.** Run independent work in parallel, isolate
-  noisy discovery or research, get independent judgment, or give a distinct
-  outcome to Worker. Named high risks require independent Oracle verification,
+- **Parallel when it pays off.** Sizeable independent parts run together, broad
+  or noisy research goes to a read-only explorer, and small work stays direct.
+  There is no minimum number of agents. Named high risks require independent Oracle verification,
   even when the Orchestrator wrote the change.
 - **Models you can tune.** Use the model and effort controls your harness
   supports.
@@ -70,7 +72,7 @@ The commands below install at **global/user scope**.
 | <a href="https://github.com/anomalyco/opencode"><picture><source media="(prefers-color-scheme: dark)" srcset="https://svgl.app/library/opencode-dark.svg"><img src="https://svgl.app/library/opencode.svg" alt="OpenCode logo" width="48" height="48"></picture></a><br>**OpenCode** | OpenCode >=2.3.0 native v2 plugin, package skills, agent team, and memory setup. | `npx thoth-agents@latest install --agent=opencode` |
 | <a href="https://github.com/openai/codex"><img src="https://github.com/openai.png?size=120" alt="OpenAI logo — Codex" width="48" height="48"></a><br>**Codex** | Native plugin with trusted hooks. The CLI adds external skills and memory setup. **Close Codex first.** | `npx thoth-agents@latest install --agent=codex` |
 | <a href="https://claude.com/product/claude-code"><img src="https://github.com/anthropics.png?size=120" alt="Anthropic logo — Claude Code" width="48" height="48"></a><br>**Claude Code** | Marketplace agents and skills, completed by the CLI's external skills and memory setup. | `npx thoth-agents@latest install --agent=claude` |
-| <a href="https://github.com/earendil-works/pi"><img src="https://raw.githubusercontent.com/EremesNG/thoth-mem/master/img/pi.svg" alt="Pi logo" width="48" height="48"></a><br>**Pi** | Native package, Explorer, Worker and Oracle, delegation, research, theme, sidebar and background-task extensions, workflow skills, and memory setup. | `npx thoth-agents@latest install --agent=pi` |
+| <a href="https://github.com/earendil-works/pi"><img src="https://raw.githubusercontent.com/EremesNG/thoth-mem/master/img/pi.svg" alt="Pi logo" width="48" height="48"></a><br>**Pi** | Native package, Explorer, Designer, Worker and Oracle, delegation, research, theme, sidebar and background-task extensions, workflow skills, and memory setup. | `npx thoth-agents@latest install --agent=pi` |
 
 For [native Codex setup](docs/codex-install.md), no CLI bootstrap, role TOMLs,
 global `AGENTS.md` edits or capacity tuning are required. Codex hooks require
@@ -137,7 +139,7 @@ Do not use it as a substitute for a scoped grant.
 Manual rows show session match counts and case hints.
 Globs (including `*`) remain advanced, case-sensitive selections over all registered
 root tools; unmatched globs contribute nothing when a tool/server is not registered. Edit `disallowed_tools` manually for injected tools and trimming
-globs; only Oracle denies `ask_orchestrator` by default, while both children keep
+globs; only Oracle denies `ask_orchestrator` by default, while every child keeps
 `notify_orchestrator`. Child `ask_orchestrator({ message })` carries blocking
 questions only; `notify_orchestrator({ message })` records one-way progress or
 checkpoints and returns immediately without a root turn; `kind: "problem"` reports a task or environment problem and wakes the root once per task without blocking the child. Both are `model-only`
@@ -308,7 +310,7 @@ then chooses whether to work directly or delegate.
 <table>
   <tr>
     <td width="25%" align="center"><img src="img/agents/orchestrator.webp" width="160" alt="Thoth as the Orchestrator"></td>
-    <td><b>Orchestrator · Keeps the work moving</b><br><br>Your main point of contact. Owns intent, decisions, acceptance, and synthesis. Can investigate, implement, and repair directly or delegate when worthwhile.</td>
+    <td><b>Orchestrator · Keeps the work moving</b><br><br>Your main point of contact. Owns intent, decisions, acceptance, and synthesis. Does small or coupled work directly and runs sizeable independent parts together.</td>
   </tr>
 </table>
 
@@ -317,12 +319,12 @@ optional; substantial final verification is mandatory. After a gate repair,
 an independent Oracle rechecks the prior findings and regressions in the repair
 diff. Writers never approve their own work.
 
-### Explorer, Worker and Oracle
+### Explorer, Designer, Worker and Oracle
 
-| Explorer | Worker | Oracle |
-| :---: | :---: | :---: |
-| <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
-| **Finds the facts.** Read-only discovery of local and external sources with evidence and gaps. Shipped on Pi; Claude Code, Codex and OpenCode use their native explorer (Codex's can still write). | **Owns one outcome.** Designs, implements, tests and checks visual quality using relevant skills. | **Challenges the result.** Gives independent advice or reviews a plan or change against decisive evidence. Never implements repairs or approves its own work. |
+| Explorer | Designer | Worker | Oracle |
+| :---: | :---: | :---: | :---: |
+| <img src="img/agents/explorer.webp" width="150" alt="Anubis as the Explorer"> | <img src="img/agents/designer.webp" width="150" alt="Hathor as the Designer"> | <img src="img/agents/worker.webp" width="150" alt="Ptah as the Worker"> | <img src="img/agents/oracle.webp" width="150" alt="Ma'at as the Oracle"> |
+| **Finds the facts.** Read-only discovery of local and external sources with evidence and gaps. Shipped on Pi; Claude Code, Codex and OpenCode use their native explorer (Codex's can still write). | **Makes it look and feel right.** Owns work whose visual or creative result decides success: UI/UX, motion, game feel, sprites and 3D. Shipped on Pi and OpenCode with its own model; elsewhere Worker does this. | **Owns one outcome.** Designs, implements, tests and checks visual quality using relevant skills. | **Challenges the result.** Gives independent advice or reviews a plan or change against decisive evidence. Never implements repairs or approves its own work. |
 
 Root normally handles a small, cohesive change directly, including its tests
 and documentation. For a larger feature the SDD plan shows which parts can
@@ -331,9 +333,8 @@ run together and which need an accepted result first.
 For example, once the payment statuses are agreed, one Worker can map provider
 errors while another implements checkout status messages. Each tests its own
 part. Root can prepare checkout fixtures in parallel, then integrate both
-parts and verify the full flow. Root chooses how many Workers to involve
-based on the time saved, coordination cost and available capacity. Keep
-overlapping edits with one writer.
+parts and verify the full flow. Parts run together only when neither needs the
+other's output nor writes the same files. Overlapping edits stay with one writer.
 
 A consultation is advice, not a gate. If a required independent judgment is
 unavailable, report the gap rather than claiming a pass. Read-only instructions
@@ -420,7 +421,7 @@ Add `--apply` to apply a reviewed `sync` or `model` plan.
 
 Choose models your harness and provider account can access. OpenCode ships the
 **`openai` model profile**. Run `/subagents-model` inside OpenCode to edit named
-model/variant profiles for all three roles, including orchestrator. Selection is
+model/variant profiles for all four roles, including orchestrator. Selection is
 session → project pin → global active → read-only `default`. Profiles live in
 `<opencode-config-dir>/thoth/profiles.json` and
 `<project>/.opencode/thoth/profiles.json`; the CLI manages global profiles only.
@@ -430,10 +431,10 @@ Claude Code, Worker defaults to `sonnet` with `medium` effort and Oracle to
 requires visual inspection. In Codex, use native session or assignment settings.
 
 In OpenCode, `/subagents-tools` edits global/project allow/ask/deny overrides for
-Worker and Oracle, independently of model profiles. Project rules layer on
+Designer, Worker and Oracle, independently of model profiles. Project rules layer on
 top of global rules: the last matching rule wins, and an absent or empty project
 list inherits global rules. If a project relied on replacing the global list,
-review its effective permissions after upgrading. Delegation stays locked for both children,
+review its effective permissions after upgrading. Delegation stays locked for every child,
 as do Oracle's protected write actions. See
 the [tool-permission guide and limits](docs/provider-configurations.md#manage-tool-permissions-inside-opencode).
 
@@ -459,11 +460,11 @@ complete CLI-managed installation and follow any reported recovery actions.
 
 #### Upgrading from earlier roles
 
-Designer and Librarian are retired, not aliases; Explorer remains only on Pi.
-Review the preview and warnings for each scope. [Pi](docs/installation.md#retired-role-settings)
-appends Designer tool grants to Worker within each scope, keeping Worker denials,
-and keeps Explorer live with its own settings. [OpenCode](docs/provider-configurations.md#retired-role-settings)
-does not transfer retired grants. Check custom definitions manually;
+Librarian is retired everywhere, not an alias. Designer ships on Pi and OpenCode,
+and Explorer only on Pi; both keep their own model, tools and denials.
+Review the preview and warnings for each scope: retired settings never transfer
+to another role ([Pi](docs/installation.md#retired-role-settings),
+[OpenCode](docs/provider-configurations.md#retired-role-settings)). Check custom definitions manually;
 they may still be discoverable. [Codex](docs/codex-install.md#2-assisted-setup-and-legacy-files)
 backs up unchanged, attributable role files before removal and reports uncertain
 files for manual review. Do not force replacement.

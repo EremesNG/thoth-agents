@@ -60,12 +60,14 @@ orchestration without a CLI bootstrap. Use native model and effort controls.
 
 | Role | Mode | Use |
 | --- | --- | --- |
-| `orchestrator` | root | Works directly by default; owns intent, decisions, acceptance and synthesis |
+| `orchestrator` | root | Does small or coupled work directly and runs sizeable independent parts together; owns intent, decisions, acceptance and synthesis |
 | `explorer` | read-only (Pi only) | Discovery and research with evidence and gaps; other harnesses use their native explorer |
 | `worker` | bounded assignment | Design, implementation and checks, including visual QA |
+| `designer` | bounded assignment (Pi and OpenCode only) | Work whose visual or creative result decides success |
 | `oracle` | non-writing | Independent advice, optional plan review and mandatory substantial final judgment |
 
-Delegate when requested, worthwhile or required for independent judgment. Keep
+Delegate when requested, when sizeable independent parts can run together, when
+discovery turns broad or noisy, or for independent judgment. Keep
 one behavior with its tests and docs. Parallel writers need independent interfaces
 and disjoint edits. Read-only instructions are not a sandbox; if enforced
 isolation is required, verify it first.
@@ -89,8 +91,9 @@ other S-n outcomes. Record the unchanged PASS envelope and evidence for every
 outcome, then run `archive.mjs`, which validates before archiving. See the
 [SDD guide](sdd-pipeline.md) for unanswered decisions, gates, and retries.
 
-Root works directly or delegates when worthwhile. For parallel delegation,
-dispatch independent ready units within native capacity before waiting. Accept
+Root works directly on small, sequential or coupled work. When two or more
+sizeable parts are independent, it launches the ones it is not doing in one
+message and keeps working on the rest. There is no minimum number of agents. Accept
 only terminal native results and start dependent work after accepting the
 upstream results. Keep one writer per mutable surface. Material choices require
 human authority.
@@ -136,7 +139,7 @@ explicit compact-validator fallback only when no verdict was delivered. See
 ## OpenCode model profiles
 
 Run `/subagents-model` in OpenCode's TUI (auto-loaded package `./tui` entry).
-Native dialogs edit model/variant pairs for all three roles, including orchestrator.
+Native dialogs edit model/variant pairs for all four roles, including orchestrator.
 Use action rows to save drafts, activate/clear session or global selection, and
 pin/unpin the project. Markers: `●` effective, `S` session, `P` project, `G` global,
 `~` shadowed. Session-only actions require a session.

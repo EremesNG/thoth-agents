@@ -25,7 +25,7 @@ sequentially in a separate project; `*.live.ts` is excluded.
 | build | `pnpm run build` | root | `package.json`, `release.yml` |
 | offline OpenCode host E2E | `pnpm run test:opencode-e2e` | root after build and CLI bootstrap | [OpenCode mock E2E lane](#opencode-mock-e2e-lane) |
 | built Pi extension bundles | `pnpm run test:pi-extensions` | root after build | `scripts/pi-extension-bundles.test.mjs` |
-| packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, six attributable runtime-discovered skills, one `session_start` materializing three specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
+| packed Pi package | `pnpm run verify:pi-package` | root after build | real-Pi local install/list normalization, six attributable runtime-discovered skills, one `session_start` materializing four specialists without an orchestrator child, unrelated-directory import, and isolated provider observation |
 
 Replace `path/to/test` with a real test; do not literally run the placeholder.
 

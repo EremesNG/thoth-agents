@@ -52,9 +52,16 @@ Provider memory is independent of project records.
 
 ### III. Bounded ownership and verification
 
-Root works directly by default, including research, design and implementation.
-Delegate for useful parallelism, context isolation, independent judgment,
-a required capability or user direction, not just size, domain or phase.
+Root works directly by default on small, sequential or coupled work, in any phase.
+When a request or plan holds two or more sizeable independent parts, root SHOULD
+run them at the same time, delegating the parts it is not doing. Parts are
+independent only when none needs another's output and none writes the same file,
+generated artifact or shared state. Discovery starts with root; once it turns
+broad or noisy, or holds up other ready work, its remainder SHOULD go to the
+read-only explorer. Root launches ready independent assignments together and
+keeps working on what does not overlap. Also delegate for independent judgment,
+a required capability or user direction. Size, domain, price or phase alone
+never decide, and no minimum number of children applies.
 Keep a cohesive behavior, tests and documentation together. Split concurrent
 writing only at independent interfaces with disjoint edits. Delegation depth
 is one, each mutable surface has one writer, and no writer approves their own work.
@@ -65,7 +72,8 @@ the affected work.
 
 With the full plugin, use a read-only explorer for delegated discovery (Pi
 ships Explorer; other harnesses use their native explorer), Worker for bounded
-design and implementation, and a fresh independent read-only Oracle for
+design and implementation, Designer on Pi and OpenCode when the visual or
+creative result decides success, and a fresh independent read-only Oracle for
 initial gate judgments. In skills-only
 mode use capable native agents when appropriate. Root accepts terminal
 dependency results before releasing consumers.

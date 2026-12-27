@@ -43,8 +43,11 @@ decisions, grouping independent questions with settled prerequisites in rounds.
 
 For substantial work, root alone authors `.thoth/changes/<id>.md` at every stage;
 specialists supply planning context without writing SDD files. Root may gather
-evidence directly. After authorization, it may implement directly or delegate
-when worthwhile. Root commits each accepted verified unit locally without adding
+evidence directly. After authorization, it implements small or
+coupled tasks directly and runs sizeable independent rows together. Rows can state
+`Needs`, `Produces` and `Writes`: without a mutual need or a shared write they can
+overlap. When a change crosses several layers, the first task connects the whole
+path. Root commits each accepted verified unit locally without adding
 its commit SHA to the record; push, PR, and merge require separate explicit
 authorization.
 

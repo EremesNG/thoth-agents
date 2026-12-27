@@ -104,11 +104,12 @@ Plan review is optional, and substantial
 final verification is mandatory even when root wrote the change. Each gate's
 first judgment uses a fresh independent Oracle.
 
-Root works directly by default. Use `thoth-agents:worker` for a bounded
+Root works directly by default on small, sequential or coupled work and runs
+sizeable independent parts together. Use `thoth-agents:worker` for a bounded
 assignment spanning discovery, design, implementation and testing, or
 `thoth-agents:oracle` for independent advice or a gate. Neither delegates.
-For parallel delegation, send independent ready units within native `Agent`
-capacity before waiting. Keep one writer per mutable surface and accept only
+Send ready independent assignments in one message, keep working on what does not
+overlap, and wait only when nothing else is ready. Keep one writer per mutable surface and accept only
 terminal native results. Use Claude's native lifecycle; proceed sequentially
 when concurrency is unavailable.
 

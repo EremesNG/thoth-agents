@@ -3,7 +3,7 @@
 ## Entrypoints
 
 - `src/harness/registry.ts`: supported/default harnesses
-- `src/harness/core/agent-pack.ts`: role contract (three shared roles plus Pi-only Explorer)
+- `src/harness/core/agent-pack.ts`: role contract (three shared roles, Pi-only Explorer, Designer on Pi and OpenCode)
 - `src/harness/core/sdd.ts`: route, phase and artifact contract
 - `src/harness/adapters/`: native translation
 - `src/harness/generate-integration-packages.ts`: shared Codex/Claude plugin
@@ -17,7 +17,7 @@
 - OpenCode remains default and requires >=2.3.0. `package.json#exports["."]`
   points to `dist/index.js`: the host prefers `server`, then the root export
   for both local directories and npm packages. The v2 domain plugin registers
-  three roles, six tools, MCPs, `/thoth-init` and six owned skills directly
+  four roles, six tools, MCPs, `/thoth-init` and six owned skills directly
   from absolute package paths. OpenCode config-discovered same-ID copies
   shadow them. Installation offers a confirmed backup move of legacy copies,
   never deletion; otherwise it warns. See [CLI installation](cli-installation.md)
@@ -115,7 +115,7 @@
   package-owned `pi/agents/*.md` assets plus `.thoth-agents-assets.json`; no
   orchestrator child or external implementation tree is packaged. Pi discovers
   the six owned skills from the manifest, while the shared synchronizer
-  materializes Explorer, Worker and Oracle for the separate
+  materializes Explorer, Designer, Worker and Oracle for the separate
   `@thoth-agents/pi-subagents` runtime from
   `npm:@thoth-agents/pi-subagents@>=0.3.0`.
   The root package and `pi-packages/*` members declare package-specific Pi SDK
@@ -268,7 +268,7 @@
   `read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get`
   for Oracle; Explorer adds `codemode` and research tools
   (`mcp__context7`, `mcp`, `web_search`, `fetch_content`,
-  `get_search_content`, `source_check`); Worker adds `edit, write`. All roles grant only the
+  `get_search_content`, `source_check`); Designer and Worker add `edit, write`. All roles grant only the
   namespaced thoth-mem tools. All omit `ask_user_question`, `todo` and
   third-party delegation tools. Every enabled child receives `ask_orchestrator`
   regardless of selection form unless denied. Only Oracle's generated definition
@@ -277,16 +277,10 @@
   Manual advanced globs, including `*`, expand against all registered root tools
   (active and inactive), minus native
   `subagent_*` exclusions and the definition's `disallowed_tools`.
-  `src/cli/pi-resources.ts` appends live Designer positive selections to
-  same-scope Worker during sync; Explorer is a live specialist, never merged. Require canonical names,
-  ownership, matching v0.21 prompt bodies and explicit tools. Preserve
-  ambiguous or inherited settings with diagnostics. Verify the backed-up
-  Worker update before removing sources and compensate failed retirement;
-  never replay backups. Only trusted `session_start` activation supplies
-  `activeProjectRoot` for `src/cli/pi-project-tools.ts` to merge current
-  `.pi/subagents.json` `tools.add` patterns atomically, retaining Worker
-  `remove` and unrelated fields. No transfer of profiles, denials or
-  Librarian settings. See [retired roles](../installation.md#retired-role-settings).
+  Designer and Explorer are live specialists: sync keeps their models, tools,
+  denials and project overlays, and never merges them into Worker or replays
+  backups. Librarian settings do not transfer. See
+  [retired roles](../installation.md#retired-role-settings).
   `disallowed_tools` is a comma-separated string or YAML list of exact names,
   subtracted after resolution, including injected tools. Manual frontmatter
   editing covers injected tools absent from the panel and trimming glob results.

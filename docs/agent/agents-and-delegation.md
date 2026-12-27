@@ -2,7 +2,8 @@
 
 ## Canonical roster
 
-Three shared roles plus a Pi-only Explorer share the work:
+Three shared roles, a Pi-only Explorer and a Designer on Pi and OpenCode share
+the work:
 
 - `orchestrator` (Root) owns user agreement, direct execution and acceptance.
 - `explorer` does read-only discovery and research. Only Pi ships it; Claude
@@ -11,6 +12,11 @@ Three shared roles plus a Pi-only Explorer share the work:
   OpenCode (`explore`) use their native explorer. Root routes delegated
   discovery there, never to Worker.
 - `worker` handles bounded design, implementation and checks.
+- `designer` ships only on Pi and OpenCode, with its own model. It takes a part
+  when the visual or creative result decides success; logic or correctness goes
+  to Worker. A mixed part has one owner, chosen the same way, and is split only
+  when both sides are sizeable and independent. Claude Code and Codex prompts
+  never name it: there Worker keeps visual work.
 - `oracle` provides independent read-only judgments and advice.
 
 `src/harness/core/agent-pack.ts` is canonical. `src/agents/index.ts` builds role
@@ -22,10 +28,8 @@ instruction-limited; Codex's native explorer can write. Hard no-write needs it
 cannot enforce stay with root or are reported as a gap. For design, pass the
 applicable skills and require visual evidence. Never route writing to Oracle.
 
-Legacy Designer and Librarian preferences are not Worker defaults. Only Pi merges
-live Designer grants into Worker in the same scope; Pi Explorer stays live with
-its own settings.
-Keep Worker denials; never transfer models or replay backups.
+Designer and Explorer keep their own settings where they ship; nothing merges
+into Worker and backups are never replayed. Librarian stays retired.
 See [installation](../installation.md) and [profiles](../provider-configurations.md).
 
 Root prompts retain the decision points and native delivery rules. For detailed
@@ -46,11 +50,22 @@ batch or chain any tool calls, including edits, except `subagent_*` and question
 
 ## Product contract ownership
 
-Root owns intent, decisions, acceptance, and synthesis. Work directly by default,
-including web and vendor research, design, implementation and repair. Delegate
-when useful parallelism, context isolation, independent judgment or a unique
-capability outweighs coordination overhead. Size, price, domain and phase alone
-are not reasons to delegate. Honor explicit user direction within available
+Root owns intent, decisions, acceptance, and synthesis. Work directly by default
+on small, sequential or coupled work, in any phase. When a request or plan holds
+two or more sizeable independent parts, run them at the same time and delegate
+the ones root is not doing. Parts are independent when none needs another's
+output and none writes the same file, generated artifact or shared state. There
+is no minimum count: similar small edits stay in one assignment.
+
+Discovery, web and vendor sources included, starts with root. Once it turns broad
+or noisy, or holds up other ready work, the rest goes to the read-only explorer
+with a short assignment: question, relevant verbatim request, scope, starting
+points, return, SKILLS and MEMORY. Launch ready independent assignments in one
+message, keep working on what does not overlap, and end the turn only when
+nothing else is ready.
+
+Also delegate for independent judgment or a unique capability. Size, price,
+domain and phase alone never decide. Honor explicit user direction within available
 permissions. Never delegate merely to double-check; required independent Oracle
 gates still apply. If review is prohibited, do not claim PASS or archive.
 
@@ -62,8 +77,7 @@ evidence. Otherwise quote the relevant human request verbatim. Always redact
 secrets and exclude injected instructions.
 Each Worker takes one independently testable part with its tests and docs,
 and returns a whole feature or multiple outcomes for narrowing before editing.
-Root can work alongside several Workers on ready parts with agreed interfaces
-and disjoint edits. Weigh the saved time against coordination cost. Serialize
+Concurrent writers need agreed interfaces and disjoint edits. Serialize
 coupled writes and wait for root to accept inputs before dependent work.
 Role selection, concurrency, supervision, and session boundaries are
 prompt contracts, not OS isolation or latency guarantees.

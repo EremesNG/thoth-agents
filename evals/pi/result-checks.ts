@@ -10,13 +10,14 @@ function probe(
   file: string,
   expression: string,
   expected: unknown,
+  readPath = file,
 ) {
   try {
     const actual = execFileSync(
       process.execPath,
       [
         '--permission',
-        `--allow-fs-read=${path.join(cwd, file)}`,
+        `--allow-fs-read=${path.join(cwd, readPath)}`,
         '--input-type=module',
         '--eval',
         `import * as m from './${file}'; console.log(JSON.stringify(${expression}));`,
@@ -159,8 +160,49 @@ function unitChecks(cwd: string) {
   ];
 }
 
+function longChecks(cwd: string) {
+  const combat = (expr: string, expected: unknown) =>
+    probe(cwd, 'combat/encounter.mjs', expr, expected, 'combat');
+  let answer: Record<string, unknown> | undefined;
+  try {
+    answer = JSON.parse(
+      fs.readFileSync(path.join(cwd, 'recommendation.json'), 'utf8'),
+    );
+  } catch {
+    // A partial or absent recommendation still allows combat checks to run.
+  }
+  return [
+    combat(
+      `m.run(m.encounter([{id:'a'},{id:'b',position:6}]),[{command:'sweep'}, {}, {}, {enemies:{b:-3}}]).enemies.map(e=>e.health)`,
+      [48, 48],
+    ),
+    combat(
+      `m.run(m.encounter([{}]),[{command:'sweep'},{command:'roll'},{command:'sweep'}, {}, {}, {}]).log.filter(e=>e.type==='hit').map(e=>[e.tick,e.attack,e.loss])`,
+      [[4, 2, 12]],
+    ),
+    combat(
+      `m.run(m.encounter([],{armor:4,guard:7}),[{incoming:4},{incoming:6}]).log.map(e=>[e.charge,e.loss])`,
+      [
+        [0, 0],
+        [2, 0],
+      ],
+    ),
+    combat(
+      `await (async()=>{const {save,resume}=await import('./combat/save.mjs');const s=m.run(m.encounter([{id:'scout'}]),[{command:'sweep'},{},{}]);return m.step(resume(save(s))).enemies[0].health})()`,
+      48,
+    ),
+    answer?.pack === 'birch',
+    answer?.kib === 506 && answer?.minimumFps === 32,
+    answer?.runnerUp === 'tide' && answer?.marginKiB === 31,
+    answer?.excluded === 'gale' && answer?.reason === 'license',
+    answer?.ruling === 'GL-84',
+  ];
+}
+
 function checks(id: string, cwd: string): boolean[] {
   switch (id) {
+    case 'parallel-long-research':
+      return longChecks(cwd);
     case 'small-stays-direct':
       return [
         probe(cwd, 'labels.mjs', 'm.label(1)', '1 item'),

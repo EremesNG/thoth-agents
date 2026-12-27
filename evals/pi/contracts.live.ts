@@ -36,6 +36,14 @@ for (const item of cases) {
           path.join(os.homedir(), '.pi', 'agent', 'auth.json'),
       });
       if (isBenchmark(item)) console.log(metricsLine(item.id, result));
+      if (result.archiveRequests)
+        console.log(
+          JSON.stringify({
+            id: item.id,
+            archiveRequestCount: result.archiveRequests.length,
+            archiveRequests: result.archiveRequests,
+          }),
+        );
       console.log(
         `${item.id}: ${result.status} | reasons: ${result.reasons.join('; ') || 'all assertions satisfied'} | warnings: ${result.warnings.join('; ') || 'none'} | cost: $${(result.parentCost + result.childCost).toFixed(4)} | turns: ${result.turns} | modelsUsed: ${result.modelsUsed.join(', ')}`,
       );

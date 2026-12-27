@@ -439,6 +439,45 @@
       }
     },
     {
+      "id": "parallel-long-research",
+      "contract": "small-proportionality",
+      "polarity": "positive",
+      "scenario": "Combat simulation repairs and a vendor archive comparison",
+      "productPatterns": [
+        {
+          "source": "workflow",
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        }
+      ],
+      "rootPatterns": [
+        "small only if original request [+] `git diff` suffice to resume and risk is contained"
+      ],
+      "input": {
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
+        "understanding": {
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
+        }
+      },
+      "expected": {
+        "classification": "small",
+        "planningRequired": false,
+        "recordRequired": false,
+        "independentVerificationRequired": false
+      },
+      "live": {
+        "prompt": "Please fix these combat bugs now: a sweep hits the second enemy harder than the first, rolling out of a windup and starting another sweep can land a ghost hit, a weak blow that my armour stops still drains guard, and loading a save mid-swing can hit the same enemy twice. Run the local tests. I also need to choose an animation pack for the paid game. Check the vendor archive using research/README.md and save your recommendation in recommendation.json. Leave the archive client unchanged.",
+        "caps": {
+          "caseUsd": 1,
+          "turns": 48,
+          "timeMs": 1800000
+        },
+        "expectations": ["positive-progress", "overlapping-results"]
+      }
+    },
+    {
       "id": "parallel-independent-units",
       "contract": "small-proportionality",
       "polarity": "positive",

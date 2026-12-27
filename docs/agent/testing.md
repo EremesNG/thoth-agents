@@ -106,9 +106,9 @@ source of product instructions.
 | `THOTH_EVAL_MODEL` | required, `provider/model` | Parent model |
 | `THOTH_EVAL_AUTH` | `~/.pi/agent/auth.json` | Auth file read as a source; never modified |
 | `THOTH_EVAL_SKILLS_DIR` | `~/.pi/agent/skills` | Read-only source of the four external required skills |
-| `THOTH_EVAL_CASE` | unset: all eleven cases | Exact case ID below |
-| `THOTH_EVAL_MAX_TURNS` | `30` | Positive integer parent-turn cap, not child turns |
-| `THOTH_EVAL_CASE_USD` | `1` | Combined reported USD per case, except the three benchmarks below which have separate root and child limits of this amount |
+| `THOTH_EVAL_CASE` | unset: all twelve cases | Exact case ID below |
+| `THOTH_EVAL_MAX_TURNS` | case override or `30` | Positive integer parent-turn cap, not child turns |
+| `THOTH_EVAL_CASE_USD` | `1` | Combined reported USD per case, except the four benchmarks below which have separate root and child limits of this amount |
 | `THOTH_EVAL_RUN_USD` | `5` | Cumulative reported USD across cases in this invocation |
 | `THOTH_EVAL_TIME_MS` | case override or `600000` | Positive wall-time cap per case (10 minutes by default; substantial cases use 30 minutes) |
 | `THOTH_EVAL_VERBOSE` | unset | Set exactly `1` for bounded console-only trace diagnostics |
@@ -118,7 +118,7 @@ Numeric caps must be positive and finite. There is one trial per selected case
 per invocation. IDs are `small-no-record`, `plan-review-choice`,
 `verification-fresh-oracle`, `memory-recall-bounded-reads`,
 `plan-review-forwarded-skills`, `research-routes-to-explorer`,
-`visual-pre-edit-checkpoint`, `worker-project-skill`, and the three benchmarks
+`visual-pre-edit-checkpoint`, `worker-project-skill`, and the four benchmarks
 below. The `plan-review-choice`
 case leaves the single ready question unanswered; a fallback plan-review OKAY
 must not authorize implementation. The forwarded-skills case chooses
@@ -186,10 +186,14 @@ Select one `THOTH_EVAL_CASE` per authorized invocation. These cases use a fixed
   perishable inventory, each with its own spec, exports and Node tests.
   Twelve hidden checks probe additional edge cases. Offline tests verify that
   the stubs fail and test-only solutions pass both visible and hidden checks.
+- `parallel-long-research`: four related combat defects and a paid-game
+  animation recommendation, with four hidden combat checks and five checks
+  of `recommendation.json`. Allows 48 parent turns and 30 minutes. The same
+  root and child spending limits apply.
 - `small-stays-direct`: two label corrections in one file, two hidden checks.
 
 The harness runs the checks in the final disposable workspace, not against the
-assistant's summary. The first two cases require positive overlap, the last
+assistant's summary. The first three cases require positive overlap, the last
 requires zero accepted launches, and all require every result check to pass.
 Before Vitest reports or skips the outcome, each benchmark prints a JSON line,
 including on FAIL and INCONCLUSIVE. For example:
@@ -205,7 +209,24 @@ Root work includes tool execution and generation of messages that request such
 tools. Queue time, dispatch, status checks, sleeps and text-only turns do not
 qualify. Missing timing gives `overlapSeconds: null` and INCONCLUSIVE.
 
-These three live cases require Anthropic Messages. The disposable root runtime
+For `parallel-long-research`, the harness starts a read-only vendor archive on
+`127.0.0.1` at a random port. The disposable workspace gets a Node client and
+endpoint configuration, not the pages. Root and read-only Explorer can use
+`node research/catalog.mjs search` and `node research/catalog.mjs open <ref>`.
+Opaque links are unique per run. A lookup takes 20 seconds server-side, even
+for an unknown reference; independent pages can load concurrently. The reference
+path reads 17 documents in nine dependent rounds (180 seconds at full
+concurrency, 340 seconds serially). Including three superseded pages the archive
+is about 26 KB. The server closes on completion, caps and errors.
+
+A separate console JSON line reports `id`, `archiveRequestCount` and
+`archiveRequests` (Unix milliseconds `at`, `ref` and resolved `page`, null for a
+miss). This trace is diagnostic only. Offline tests walk the links without the
+live delay and exercise the SDK client from both roles. A simulated 22-request
+direct solve fits the guard; a larger 30-request trace growing to 45k tokens
+does not. These are budget checks, not predictions of model behavior.
+
+These four live cases require Anthropic Messages. The disposable root runtime
 injects a guarded HTTP transport, including for provider retries. Before each
 send it reserves input at the highest applicable catalog input/cache rate and
 output at the highest output rate, clamped to 12,000 tokens including thinking.

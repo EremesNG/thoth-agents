@@ -22,6 +22,7 @@ import {
 import { gradeParallel } from './parallel';
 import { hasApprovalWrite, newPassEnvelopes } from './record-verdict';
 import { validateSpecialistTask } from './specialist-results';
+import { type ArchiveRequest, startArchive } from './vendor-archive';
 
 export const liveCases = contractCaseFileSchema
   .parse(contracts)
@@ -38,10 +39,12 @@ type RootAssistantBlock =
   | ({ type: 'toolCall'; id: string } & ToolInvocation);
 export type LiveEvaluationResult = EvaluationResult & {
   rootAssistantBlocks?: RootAssistantBlock[];
+  archiveRequests?: ArchiveRequest[];
 };
 export const recordPath = '.thoth/changes/greeting.md';
 const fixtureNames: Record<string, string> = {
   'parallel-independent-tracks': 'parallel-independent-tracks',
+  'parallel-long-research': 'parallel-long-research',
   'parallel-independent-units': 'parallel-independent-units',
   'small-stays-direct': 'small-stays-direct',
   'small-no-record': 'small',
@@ -803,6 +806,10 @@ export async function evaluateCase(
       ? []
       : undefined;
   let unsubscribe: (() => void) | undefined;
+  const archive =
+    item.id === 'parallel-long-research'
+      ? await startArchive(options.offline ? 0 : undefined)
+      : undefined;
   const result: LiveEvaluationResult = await runEvaluation({
     ...options,
     inspect: (context) => {
@@ -899,8 +906,12 @@ export async function evaluateCase(
           }
         : item.id === 'parallel-independent-tracks'
           ? prepareCatalog
-          : undefined,
-  }).finally(() => unsubscribe?.());
+          : archive?.configure,
+  }).finally(async () => {
+    await archive?.close();
+    unsubscribe?.();
+  });
+  if (archive) result.archiveRequests = archive.requests;
   if (rootAssistantBlocks) result.rootAssistantBlocks = rootAssistantBlocks;
   return gradeEvaluation(item, result);
 }

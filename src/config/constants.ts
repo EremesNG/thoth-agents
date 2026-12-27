@@ -10,6 +10,7 @@ type PresetRole = BuiltinAgentName | typeof EXPLORER_NAME;
 export {
   ALL_AGENT_NAMES,
   ORCHESTRATOR_NAME,
+  SHARED_SUBAGENT_NAMES,
   SUBAGENT_NAMES,
 } from './role-names';
 
@@ -19,6 +20,7 @@ export type AgentName = BuiltinAgentName | (string & {});
 // orchestrator: can spawn all subagents (full delegation)
 export const SUBAGENT_DELEGATION_RULES: Record<AgentName, readonly string[]> = {
   orchestrator: SUBAGENT_NAMES,
+  designer: [],
   oracle: [],
   worker: [],
 };
@@ -26,6 +28,7 @@ export const SUBAGENT_DELEGATION_RULES: Record<AgentName, readonly string[]> = {
 // @migration-sunset 2027-03-17 openai-pairs
 /** Previous shipped defaults, retained only for upgrade comparison. */
 export const LEGACY_OPENAI_PRESET = {
+  designer: { model: 'gpt-6-sol', effort: 'medium' },
   explorer: { model: 'gpt-6-luna', effort: 'low' },
   oracle: { model: 'gpt-6-astra', effort: 'medium' },
   worker: { model: 'gpt-6-luna', effort: 'max' },
@@ -47,6 +50,7 @@ export function previousOpenAIPresets(role: PresetRole) {
 }
 
 export const CONFIRMED_OPENAI_SUBAGENT_PRESET = {
+  designer: { model: 'gpt-6-luna', effort: 'max' },
   oracle: { model: 'gpt-6.2-sol', effort: 'xhigh' },
   worker: { model: 'gpt-6-luna', effort: 'max' },
 } as const satisfies Record<
@@ -71,6 +75,7 @@ export const OPENCODE_OPENAI_ORCHESTRATOR_PRESET = {
 function buildDefaultModels(): Record<AgentName, string | undefined> {
   const defaults: Record<AgentName, string | undefined> = {
     orchestrator: undefined,
+    designer: undefined,
     oracle: undefined,
     worker: undefined,
   };

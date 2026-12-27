@@ -61,6 +61,7 @@ test.each([
   const snapshot = readPiToolConfig(piRoot);
   expect(snapshot.roles.map(({ role }) => role)).toEqual([
     'explorer',
+    'designer',
     'oracle',
     'worker',
   ]);
@@ -631,6 +632,7 @@ test('reports partial writes with a refreshed retry snapshot', () => {
   });
   expect(readPiToolConfig(piRoot).roles.map(({ tools }) => tools)).toEqual([
     snapshot.roles.find(({ role }) => role === 'explorer')?.tools,
+    snapshot.roles.find(({ role }) => role === 'designer')?.tools,
     ['first_tool'],
     ['second_tool'],
   ]);
@@ -661,12 +663,15 @@ test('refuses a managed-file race after the snapshot preflight', () => {
   expect(readFileSync(target, 'utf8')).toBe('operator replacement');
 });
 
-test('Thoth tools adapter scopes defaults and validation to owned global canonical specialists', () => {
+test.each([
+  'thoth-designer',
+  'thoth-worker',
+])('Thoth tools adapter scopes defaults and validation to owned global %s', (name) => {
   const piRoot = fixture();
   const adapter = createPiToolsPanelAdapter(piRoot);
   const target = {
-    role: 'thoth-worker',
-    filePath: join(piRoot, 'agents', 'thoth-worker.md'),
+    role: name,
+    filePath: join(piRoot, 'agents', `${name}.md`),
     scope: 'global' as const,
   };
   const content = readFileSync(target.filePath, 'utf8');
@@ -689,7 +694,7 @@ test('Thoth tools adapter scopes defaults and validation to owned global canonic
   expect(adapter.appliesTo({ ...target, role: 'custom' }, content)).toBe(false);
   expect(
     adapter.appliesTo(
-      { ...target, filePath: join(piRoot, 'subagents', 'thoth-worker.md') },
+      { ...target, filePath: join(piRoot, 'subagents', `${name}.md`) },
       content,
     ),
   ).toBe(false);

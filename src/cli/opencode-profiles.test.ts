@@ -72,7 +72,7 @@ it('warns when reading a mixed legacy profile and root config without changing W
             agents: {
               librarian: null,
               explorer: { variant: 'max' },
-              designer: false,
+              designer: { variant: 'low' },
               worker: { variant: 'high' },
             },
           },
@@ -83,7 +83,7 @@ it('warns when reading a mixed legacy profile and root config without changing W
       agents: {
         librarian: { model: 'ignored/model' },
         explorer: { model: 'retired/explorer' },
-        designer: false,
+        designer: { model: 'custom/art' },
         worker: { model: 'custom/worker' },
       },
     });
@@ -91,7 +91,11 @@ it('warns when reading a mixed legacy profile and root config without changing W
       model: 'custom/worker',
       variant: 'high',
     });
-    for (const role of ['librarian', 'explorer', 'designer']) {
+    expect(profile.agents.designer).toEqual({
+      model: 'custom/art',
+      variant: 'low',
+    });
+    for (const role of ['librarian', 'explorer']) {
       expect(profile.agents).not.toHaveProperty(role);
       for (const file of ['profiles[.]json', 'thoth-agents[.]json']) {
         expect(warn).toHaveBeenCalledWith(

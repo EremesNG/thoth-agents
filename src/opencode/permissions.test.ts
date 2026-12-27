@@ -106,7 +106,9 @@ describe('ordered OpenCode role permissions', () => {
     const event = { agent, action: 'subagent', effect: 'allow' };
     evaluate(event);
     expect(event.effect).toBe(
-      agent === 'worker' || agent === 'oracle' ? 'deny' : 'allow',
+      agent === 'worker' || agent === 'designer' || agent === 'oracle'
+        ? 'deny'
+        : 'allow',
     );
     if (event.effect === 'deny')
       expect(event).toHaveProperty(

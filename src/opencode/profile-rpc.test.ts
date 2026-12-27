@@ -491,7 +491,12 @@ it('returns portable state with shadowed entries, revision tokens, roles, defaul
     selectedBy: 'project',
     source: 'project',
   });
-  expect(result.value.roles).toHaveLength(3);
+  expect(result.value.roles).toEqual([
+    'orchestrator',
+    'designer',
+    'oracle',
+    'worker',
+  ]);
   expect(result.value.orchestrator).toEqual({
     model: 'p/base',
     variant: 'high',
@@ -714,7 +719,7 @@ it('reload reapplies the registered transform from refreshed mutable defaults', 
   await registerProfileRpc(ctx, deps);
   deps.profileState.store.create('global', 'complete', {
     agents: Object.fromEntries(
-      ['orchestrator', 'oracle', 'worker'].map((role) => [
+      ['orchestrator', 'designer', 'oracle', 'worker'].map((role) => [
         role,
         { model: 'p/fast', variant: 'low' },
       ]),
@@ -729,7 +734,7 @@ it('reload reapplies the registered transform from refreshed mutable defaults', 
       name: 'complete',
     }),
   ).toMatchObject({ ok: true });
-  expect(modelUpdates).toHaveLength(3);
+  expect(modelUpdates).toHaveLength(4);
   for (const agent of modelUpdates)
     expect(agent).toMatchObject({
       model: { providerID: 'p', id: 'fast', variant: 'low' },

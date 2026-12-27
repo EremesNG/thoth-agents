@@ -67,9 +67,9 @@ describe('providers', () => {
     expect((agents.oracle as Record<string, unknown>).mcps).toBeUndefined();
   });
 
-  test('OpenAI profile includes the canonical three-role roster', () => {
+  test('OpenAI profile includes the canonical four-role roster', () => {
     const agents = Object.keys(MODEL_MAPPINGS.openai).sort();
-    expect(agents).toEqual(['oracle', 'orchestrator', 'worker']);
+    expect(agents).toEqual(['designer', 'oracle', 'orchestrator', 'worker']);
   });
 
   test('every maintained provider mapping covers the canonical roster', () => {

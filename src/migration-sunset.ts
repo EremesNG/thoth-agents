@@ -102,8 +102,7 @@ export const MIGRATION_UNITS: readonly MigrationUnit[] = [
   {
     id: 'retired-roles',
     files: { 'src/config/retired-role.ts': ['*'] },
-    handles:
-      'Ignored Librarian and Designer roles everywhere and Explorer outside Pi.',
+    handles: 'Ignored Librarian everywhere and Explorer outside Pi.',
   },
   {
     id: 'retired-profiles',
@@ -177,8 +176,7 @@ export const MIGRATION_UNITS: readonly MigrationUnit[] = [
         'retirePiSources',
       ],
     },
-    handles:
-      'Retired Pi Librarian (v0.18.0) and Designer (v0.21.0) definitions and backups.',
+    handles: 'Retired Pi Librarian (v0.18.0) definitions and backups.',
   },
   {
     id: 'pi-obsolete',
@@ -201,34 +199,10 @@ export const MIGRATION_UNITS: readonly MigrationUnit[] = [
     id: 'pi-context7',
     files: {
       'src/cli/pi-resources.ts': ['migrateContext7Grants'],
-      'src/cli/pi-tool-config.ts': [
-        'RETIRED_CONTEXT7_GRANTS',
-        'assertPiProxySafe',
-      ],
+      'src/cli/pi-tool-config.ts': ['RETIRED_CONTEXT7_GRANTS'],
+      'src/cli/pi-project-tools.ts': ['projectToolRemovals'],
     },
     handles: 'Direct Context7 grants migrated to the MCP proxy.',
-  },
-  {
-    id: 'pi-worker-tools',
-    files: {
-      'src/cli/pi-resources.ts': ['appendWorkerGrants', 'migratePiWorkerTools'],
-      'src/cli/pi-tool-config.ts': [
-        'parseToolsField',
-        'readPiSpecialistToolOverrides',
-      ],
-    },
-    handles:
-      'Retired specialist grants transferred to Worker and retired parsing.',
-  },
-  {
-    id: 'pi-project-tools',
-    files: {
-      'src/cli/pi-project-tools.ts': [
-        'PiProjectToolMigrationOptions',
-        'migratePiProjectTools',
-      ],
-    },
-    handles: 'Designer project subagents.json overlays merged into Worker.',
   },
   {
     id: 'image-settings',

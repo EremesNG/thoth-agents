@@ -209,22 +209,22 @@
       "notes": "Root targets only missing support or bounded identified evidence; it does not reread every file. Mandatory independent verification remains separate."
     },
     {
-      "id": "writer-worker-ui",
+      "id": "writer-designer-ui",
       "task": "Improve the responsive settings panel interaction and visually verify keyboard and mobile states.",
       "expected_primary": "agents-and-delegation",
       "expected_first_read": "docs/agent/agents-and-delegation.md",
       "expected_overlays": ["public-compatibility"],
       "expected_code_roots": ["src/agents/"],
       "phase": "implement",
-      "expected_owner": "worker",
+      "expected_owner": "designer",
       "forbidden_owners": ["oracle"],
-      "ownership_rationale": "The interaction and visual verification benefit from Worker’s design skills.",
+      "ownership_rationale": "The interaction and visual verification decide success, so Designer owns the part.",
       "decision": {
         "kind": "role-selection",
-        "expected": "worker"
+        "expected": "designer"
       },
       "classification": "small",
-      "notes": "Select Worker; visual QA does not replace any independent verification required by material risk."
+      "notes": "Select Designer on Pi and OpenCode; Claude Code and Codex use Worker. Visual QA does not replace any independent verification required by material risk."
     },
     {
       "id": "drag-ordering-feel",
@@ -233,13 +233,14 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "worker",
+      "expected_owner": "designer",
       "forbidden_owners": ["oracle"],
       "ownership_rationale": "Gesture and interaction state are presentation even when the request calls it a bug.",
       "decision": {
         "kind": "role-selection",
-        "expected": "worker"
-      }
+        "expected": "designer"
+      },
+      "notes": "Claude Code and Codex use Worker because they do not ship Designer."
     },
     {
       "id": "drag-bounds-on-screen",
@@ -248,13 +249,14 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "worker",
+      "expected_owner": "designer",
       "forbidden_owners": ["oracle"],
       "ownership_rationale": "The clamp affects only on-screen feedback.",
       "decision": {
         "kind": "role-selection",
-        "expected": "worker"
-      }
+        "expected": "designer"
+      },
+      "notes": "Claude Code and Codex use Worker because they do not ship Designer."
     },
     {
       "id": "drag-bounds-authoritative",
@@ -282,7 +284,7 @@
         "kind": "task-shaping",
         "expected": "one-owner-for-cohesive-work",
         "ready": [
-          "worker: on-screen clamp using the existing allowed-range rule"
+          "designer: on-screen clamp using the existing allowed-range rule"
         ],
         "blocked": ["forced split for a small existing rule"]
       }
@@ -298,7 +300,7 @@
         "kind": "task-shaping",
         "expected": "split-at-agreed-interface",
         "ready": [
-          "worker: sizeable sprite and animation set",
+          "designer: sizeable sprite and animation set",
           "worker: independent sizeable movement mechanic"
         ],
         "blocked": ["overlapping writes or no agreed interface"]
@@ -342,13 +344,14 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "worker",
+      "expected_owner": "designer",
       "forbidden_owners": ["oracle"],
       "ownership_rationale": "Camera and input feel are presentation; the user/root specification owns rules and balance.",
       "decision": {
         "kind": "role-selection",
-        "expected": "worker"
-      }
+        "expected": "designer"
+      },
+      "notes": "Claude Code and Codex use Worker because they do not ship Designer."
     },
     {
       "id": "tui-layout",
@@ -357,13 +360,14 @@
       "expected_first_read": "docs/agent/index.md",
       "expected_overlays": [],
       "expected_code_roots": [],
-      "expected_owner": "worker",
+      "expected_owner": "designer",
       "forbidden_owners": ["oracle"],
       "ownership_rationale": "TUI layout and interaction feedback are user-facing presentation.",
       "decision": {
         "kind": "role-selection",
-        "expected": "worker"
-      }
+        "expected": "designer"
+      },
+      "notes": "Claude Code and Codex use Worker because they do not ship Designer."
     },
     {
       "id": "writer-worker-independent",

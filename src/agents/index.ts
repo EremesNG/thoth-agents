@@ -14,6 +14,7 @@ import {
   renderAgentRoutingDescription,
 } from '../harness/core/agent-pack';
 import type { AgentConfig as SDKAgentConfig } from './agent-config';
+import { createDesignerAgent } from './designer';
 import { createOracleAgent } from './oracle';
 import { type AgentDefinition, createOrchestratorAgent } from './orchestrator';
 import {
@@ -42,6 +43,26 @@ type BuiltinPermissionPresetName = BuiltinAgentName;
 type AgentOverrideWithPermission = AgentOverrideConfig & {
   permission?: SDKAgentConfig['permission'];
 };
+
+const WRITER_PERMISSIONS = {
+  read: 'allow',
+  edit: 'allow',
+  glob: 'allow',
+  grep: 'allow',
+  list: 'allow',
+  bash: 'allow',
+  codesearch: 'allow',
+  lsp: 'allow',
+  skill: 'allow',
+  question: 'allow',
+  webfetch: 'allow',
+  exa: 'allow',
+  todowrite: 'deny',
+  task: 'deny',
+  external_directory: {
+    '~/.config/opencode/skills/**': 'allow',
+  },
+} as const;
 
 const BUILTIN_PERMISSION_PRESETS = {
   orchestrator: {
@@ -79,25 +100,8 @@ const BUILTIN_PERMISSION_PRESETS = {
     todowrite: 'deny',
     task: 'deny',
   },
-  worker: {
-    read: 'allow',
-    edit: 'allow',
-    glob: 'allow',
-    grep: 'allow',
-    list: 'allow',
-    bash: 'allow',
-    codesearch: 'allow',
-    lsp: 'allow',
-    skill: 'allow',
-    question: 'allow',
-    webfetch: 'allow',
-    exa: 'allow',
-    todowrite: 'deny',
-    task: 'deny',
-    external_directory: {
-      '~/.config/opencode/skills/**': 'allow',
-    },
-  },
+  designer: WRITER_PERMISSIONS,
+  worker: WRITER_PERMISSIONS,
 } as const satisfies Record<
   BuiltinPermissionPresetName,
   BuiltinPermissionPreset
@@ -206,6 +210,7 @@ export function isSubagent(name: string): name is SubagentName {
 }
 
 const SUBAGENT_FACTORIES: Record<CanonicalOpenAISubagentName, AgentFactory> = {
+  designer: createDesignerAgent,
   oracle: createOracleAgent,
   worker: createWorkerAgent,
 };

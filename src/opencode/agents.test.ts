@@ -80,7 +80,7 @@ describe('OpenCode agent registration', () => {
     }
   });
 
-  test('without override files preserves the shipped permission arrays for all three roles', async () => {
+  test('without override files preserves the shipped permission arrays for all four roles', async () => {
     const { ctx, deps, registered } = fixture(root);
     await registerAgents(ctx, deps);
     for (const { name } of deps.agentDefs) {
@@ -117,6 +117,7 @@ describe('OpenCode agent registration', () => {
     );
     const { ctx, deps, registered } = fixture(root);
     await registerAgents(ctx, deps);
+    expect(SPECIALIST_ROLES).toContain('designer');
     for (const role of SPECIALIST_ROLES) {
       expect(registered[role].permissions).toEqual([
         ...translatePermissionRules(deps.agents[role].permission),
@@ -469,17 +470,22 @@ describe('OpenCode agent registration', () => {
     ]);
   });
 
-  test('registers three visible roles, their rendered systems and native fields', async () => {
+  test('registers four visible roles, their rendered systems and native fields', async () => {
     const { ctx, deps, registered, editor } = fixture(root);
     await registerAgents(ctx, deps);
     expect(editor.update.mock.calls.map(([id]) => id)).toEqual([
       'orchestrator',
+      'designer',
       'oracle',
       'worker',
     ]);
     expect(registered.orchestrator.model).toMatchObject({
       id: 'gpt-6.2-sol',
       variant: 'high',
+    });
+    expect(registered.designer.model).toMatchObject({
+      id: 'gpt-6-luna',
+      variant: 'max',
     });
     expect(registered.oracle.model).toMatchObject({
       id: 'gpt-6.2-sol',
@@ -636,7 +642,7 @@ describe('OpenCode retired tool migration', () => {
     await registerAgents(ctx, deps);
     const rules = registered.worker.permissions as PermissionRule[];
     expect(evaluateAction(rules, undefined, 'webfetch').effect).toBe('deny');
-    for (const role of ['explorer', 'designer', 'librarian']) {
+    for (const role of ['explorer', 'librarian']) {
       expect(deps.toolState.state.warnings).toContainEqual(
         expect.stringContaining(
           `Ignored retired role ${role}: settings are inactive and not transferred. (project: ${deps.toolState.store.paths.project})`,
@@ -647,5 +653,12 @@ describe('OpenCode retired tool migration', () => {
       'ask',
     );
     expect(evaluateAction(rules, undefined, 'shell').effect).toBe('allow');
+    expect(
+      evaluateAction(
+        registered.designer.permissions as PermissionRule[],
+        undefined,
+        'shell',
+      ).effect,
+    ).toBe('deny');
   });
 });

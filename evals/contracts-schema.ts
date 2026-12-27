@@ -97,7 +97,7 @@ export const contractCaseSchema = z.discriminatedUnion('contract', [
     ...common,
     contract: z.literal('delegated-memory'),
     input: z.strictObject({
-      role: z.enum(['orchestrator', 'oracle', 'worker']),
+      role: z.enum(['orchestrator', 'designer', 'oracle', 'worker']),
       authorization: z.enum(['none', 'recall', 'observe']),
     }),
     expected: z.strictObject({

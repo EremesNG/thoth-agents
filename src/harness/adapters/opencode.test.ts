@@ -19,7 +19,7 @@ describe('OpenCode harness adapter v0.3', () => {
         /<implementation-ownership>\n([\s\S]*?)\n<\/implementation-ownership>/,
       )?.[1] ?? '';
     expect(block).toBe(
-      getImplementationOwnershipInstructions(ownership)
+      getImplementationOwnershipInstructions(ownership, true)
         .map((instruction) => `- ${instruction}`)
         .join('\n'),
     );
@@ -29,7 +29,7 @@ describe('OpenCode harness adapter v0.3', () => {
     expect(block).toMatch(/two or more sizeable independent parts/i);
     expect(block).toMatch(/root works directly by default/i);
   });
-  test('renders the canonical three-role roster without adaptation drift', () => {
+  test('renders the canonical four-role roster without adaptation drift', () => {
     const rendered = renderOpenCodeAgentConfigs();
 
     expect(Object.keys(rendered)).toEqual(['orchestrator', ...SUBAGENT_NAMES]);

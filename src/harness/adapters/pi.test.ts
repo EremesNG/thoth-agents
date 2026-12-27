@@ -16,7 +16,7 @@ describe('Pi adapter', () => {
         /<implementation-ownership>\n([\s\S]*?)\n<\/implementation-ownership>/,
       )?.[1] ?? '';
     expect(block).toBe(
-      getImplementationOwnershipInstructions(ownership)
+      getImplementationOwnershipInstructions(ownership, true)
         .map((instruction) => `- ${instruction}`)
         .join('\n'),
     );
@@ -48,6 +48,7 @@ describe('Pi adapter', () => {
 
   test('assigns the shared specialist model and effort preset through the Pi provider', () => {
     const expected = {
+      designer: ['gpt-6-luna', 'max'],
       oracle: ['gpt-6.2-sol', 'xhigh'],
       worker: ['gpt-6-luna', 'max'],
     };

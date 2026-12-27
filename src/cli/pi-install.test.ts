@@ -1260,6 +1260,7 @@ describe('Pi setup', () => {
       'agent',
       'agent',
       'agent',
+      'agent',
     ]);
     expect(applyPiSetup(plan)).toMatchObject({
       success: true,

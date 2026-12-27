@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   lstatSync,
@@ -20,29 +20,20 @@ import {
   assertSafePiManagedPath,
   writePiManagedText,
 } from './pi-managed-write';
+import { projectToolRemovals } from './pi-project-tools';
 import {
-  migratePiProjectTools,
-  projectWorkerRemovals,
-} from './pi-project-tools';
-import {
-  matchesRetiredPiBody,
   PI_RETIRED_MIGRATION_SKIPPED,
-  PI_WORKER_MIGRATION_LOCK,
-  PI_WORKER_TOOL_SOURCES,
   retiredDefinition,
 } from './pi-retired-tools';
 import {
-  assertPiProxySafe,
   CONTEXT7_PROXY,
   type PiSpecialistToolOverrides,
   RETIRED_CONTEXT7_GRANTS,
-  readNativePiWorker,
   readPiSpecialistToolOverrides,
   replaceToolsField,
   selectsContext7Tool,
   UnsafePiToolSequenceError,
 } from './pi-tool-config';
-export { migratePiProjectTools };
 
 // @migration-sunset 2027-03-17 pi-retired-defs
 export const PI_RETIRED_MIGRATION_PLANNED =
@@ -54,34 +45,23 @@ interface PiRetiredSource {
   name: string;
   path: string;
   bytes: Buffer;
-  grants?: string[];
 }
 
 function readRetiredSources(
   piRoot: string,
   conflicts: string[],
   diagnostics: string[],
-  workerOnly = false,
 ): PiRetiredSource[] {
   const sources: PiRetiredSource[] = [];
   const liveNames = new Set<string>();
   const duplicates = new Set<string>();
-  let shadowWorker: string | undefined;
   for (const dir of ['agents', 'subagents']) {
     const root = join(piRoot, dir);
     if (!existsSync(root)) continue;
     for (const filename of readdirSync(root).sort()) {
-      if (
-        filename.endsWith('.md') &&
-        filename.slice(0, -3).trim().toLowerCase() === 'thoth-worker' &&
-        (dir !== 'agents' || filename !== 'thoth-worker.md')
-      )
-        shadowWorker = join(root, filename);
       const definition = retiredDefinition(filename);
       if (!definition) continue;
       const { name, live, shippedDigest } = definition;
-      const workerSource = PI_WORKER_TOOL_SOURCES.includes(name);
-      if (workerOnly && (!workerSource || !live)) continue;
       if (live) {
         if (liveNames.has(name)) duplicates.add(name);
         liveNames.add(name);
@@ -103,22 +83,14 @@ function readRetiredSources(
           continue;
         }
         const digest = createHash('sha256').update(bytes).digest('hex');
-        if (
-          !live &&
-          (digest === shippedDigest ||
-            (workerSource && matchesRetiredPiBody(name, text)))
-        )
-          continue;
-        const { tools } = readPiSpecialistToolOverrides(text, {
-          requireOwnership: workerSource,
+        if (!live && digest === shippedDigest) continue;
+        readPiSpecialistToolOverrides(text, {
           retired: true,
           expectedName: name,
         });
         if (
           !live ||
-          (workerSource
-            ? !matchesRetiredPiBody(name, text)
-            : digest !== shippedDigest) ||
+          digest !== shippedDigest ||
           filename !== `${name}.md` ||
           lstatSync(`${path}.bak`, { throwIfNoEntry: false })
         ) {
@@ -127,16 +99,7 @@ function readRetiredSources(
           );
           continue;
         }
-        if (workerSource && !tools?.length)
-          throw new Error(
-            'Missing or inherited tools; preserved for manual review.',
-          );
-        sources.push({
-          name,
-          path,
-          bytes,
-          grants: workerSource ? tools : undefined,
-        });
+        sources.push({ name, path, bytes });
       } catch (error) {
         diagnostics.push(
           `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ${error instanceof Error ? error.message : String(error)}`,
@@ -144,13 +107,7 @@ function readRetiredSources(
       }
     }
   }
-  return sources.filter(({ name, path, grants }) => {
-    if (grants && shadowWorker) {
-      diagnostics.push(
-        `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): ambiguous Worker definition at ${shadowWorker}; preserved for manual review.`,
-      );
-      return false;
-    }
+  return sources.filter(({ name, path }) => {
     if (!duplicates.has(name)) return true;
     diagnostics.push(
       `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): conflicting retired definitions; preserved for manual review.`,
@@ -193,21 +150,16 @@ export function retiredPiSettingsWarnings(piRoot: string): string[] {
 }
 
 export const PI_SPECIALIST_NAMES = PI_SPECIALIST_ROLES.map(piSpecialistName);
-export interface PiToolMigrationOptions {
+export interface PiSpecialistSyncOptions {
   piRoot: string;
   globalPiRoot?: string;
-  dryRun?: boolean;
-
-  /** Test-only seam for exercising replacement races before retirement. */
-  beforeRetireForTest?: () => void;
-  beforeRemoveForTest?: (target: string) => void;
-}
-
-export interface PiSpecialistSyncOptions extends PiToolMigrationOptions {
   packageRoot: string;
+  dryRun?: boolean;
   projectRoots?: readonly string[];
   /** Current trusted project's .pi directory, only during native activation. */
   activeProjectRoot?: string;
+  /** Test-only seam for exercising replacement races before retirement. */
+  beforeRetireForTest?: () => void;
 }
 
 interface PiPreparedWrite {
@@ -216,64 +168,15 @@ interface PiPreparedWrite {
   expectedBefore: string | null;
 }
 
-function verifyWorker(worker: PiPreparedWrite): void {
-  assertSafePiManagedPath(worker.target);
-  if (!readFileSync(worker.target).equals(Buffer.from(worker.content)))
-    throw new Error(`Worker changed before retirement: ${worker.target}`);
-}
-
-// Two writers can observe identical Worker bytes even when only one of them
-// committed retirement. Serialize grant writes through compensation, and
-// recheck preflight snapshots inside the lock before publishing any grants.
-function withWorkerMigrationLock(
-  piRoot: string,
-  sources: PiRetiredSource[],
-  diagnostics: string[],
-  commit: () => void,
-): void {
-  const path = join(piRoot, PI_WORKER_MIGRATION_LOCK);
-  const owner = `${process.pid}:${randomUUID()}`;
-  assertSafePiManagedPath(path);
-  writeFileSync(path, owner, { flag: 'wx', mode: 0o600 });
-  try {
-    for (const source of sources) {
-      assertSafePiManagedPath(source.path);
-      if (
-        !readFileSync(source.path).equals(source.bytes) ||
-        lstatSync(`${source.path}.bak`, { throwIfNoEntry: false })
-      )
-        throw new Error(
-          `Managed Pi obsolete role changed before migration: ${source.path}`,
-        );
-    }
-    commit();
-  } finally {
-    try {
-      assertSafePiManagedPath(path);
-      if (readFileSync(path, 'utf8') === owner) rmSync(path);
-      else
-        diagnostics.push(
-          `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): migration lock changed and was preserved.`,
-        );
-    } catch (error) {
-      diagnostics.push(
-        `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): could not release migration lock: ${String(error)}`,
-      );
-    }
-  }
-}
-
 function retirePiSources(
   sources: PiRetiredSource[],
   changed: string[],
   diagnostics: string[],
-  options: PiToolMigrationOptions,
-  worker?: PiPreparedWrite,
+  options: PiSpecialistSyncOptions,
 ): void {
   const journal: PiRetiredSource[] = [];
   try {
     options.beforeRetireForTest?.();
-    if (worker) verifyWorker(worker);
     for (const source of sources) {
       const { path: target, bytes } = source;
       assertSafePiManagedPath(target);
@@ -285,7 +188,6 @@ function retirePiSources(
       writeFileSync(backup, bytes, { flag: 'wx', mode: 0o600 });
       journal.push(source);
       changed.push(backup);
-      options.beforeRemoveForTest?.(target);
       assertSafePiManagedPath(target);
       assertSafePiManagedPath(backup);
       if (
@@ -293,11 +195,9 @@ function retirePiSources(
         !readFileSync(backup).equals(bytes)
       )
         throw new Error(`Pi obsolete role changed after backup: ${target}`);
-      if (worker) verifyWorker(worker);
       rmSync(target);
       changed.push(target);
     }
-    if (worker) verifyWorker(worker);
   } catch (error) {
     for (const { path: target, bytes } of journal.reverse()) {
       const backup = `${target}.bak`;
@@ -321,23 +221,6 @@ function retirePiSources(
       } catch (rollbackError) {
         diagnostics.push(
           `Pi retirement rollback incomplete (${target}): ${String(rollbackError)}`,
-        );
-      }
-    }
-    if (worker && changed.includes(worker.target)) {
-      try {
-        verifyWorker(worker);
-        if (worker.expectedBefore === null) rmSync(worker.target);
-        else
-          writePiManagedText(
-            worker.target,
-            worker.expectedBefore,
-            worker.content,
-          );
-        changed.splice(changed.indexOf(worker.target), 1);
-      } catch (rollbackError) {
-        diagnostics.push(
-          `Pi Worker rollback incomplete (${worker.target}): ${String(rollbackError)}`,
         );
       }
     }
@@ -484,7 +367,7 @@ function preserveOverrides(
   frontmatter = replaceField(frontmatter, 'effort', effort);
   frontmatter = replaceField(frontmatter, 'thinking', undefined);
   const tools = toolOverrides.tools;
-  // Both roles inherit native default_tools when the operator omitted tools.
+  // Roles inherit native default_tools when the operator omitted tools.
   frontmatter = replaceField(
     frontmatter,
     'tools',
@@ -643,14 +526,14 @@ function migrateContext7Grants(
 }
 
 function findContext7Conflict(
+  role: (typeof PI_SPECIALIST_ROLES)[number],
   installed: PiSpecialistToolOverrides,
   proposed: PiSpecialistToolOverrides,
   projectRoot?: string,
 ): string | undefined {
-  // A transferred alias can first reach this upgrade on a later activation.
   // Even an existing proxy may be removed locally, leaving only the alias.
   if (projectRoot) {
-    const removals = projectWorkerRemovals(projectRoot);
+    const removals = projectToolRemovals(projectRoot, piSpecialistName(role));
     const removed = [CONTEXT7_PROXY, ...RETIRED_CONTEXT7_GRANTS].find((name) =>
       selectsContext7Tool(removals, name),
     );
@@ -678,10 +561,13 @@ function refreshManagedRole(
   const tools = proposed.tools ?? [];
   const convertsAlias = tools.some((tool) => RETIRED_CONTEXT7_GRANTS.has(tool));
   const checkProject =
-    role === 'worker' && current !== undefined && convertsAlias;
+    (role === 'worker' || role === 'designer') &&
+    current !== undefined &&
+    convertsAlias;
   const context7Conflict =
     convertsAlias || tools.includes(CONTEXT7_PROXY)
       ? findContext7Conflict(
+          role,
           installed,
           proposed,
           checkProject ? projectRoot : undefined,
@@ -704,55 +590,6 @@ function refreshManagedRole(
   return migrated;
 }
 
-// @migration-sunset 2027-03-17 pi-worker-tools
-function appendWorkerGrants(
-  content: string,
-  incoming: readonly string[],
-  current: string | undefined,
-  projectRoot?: string,
-): string {
-  const before = readNativePiWorker(content);
-  if (!before.tools?.length) throw new Error('Worker inherits default tools.');
-  const raw = readPiSpecialistToolOverrides(content, {
-    managedSync: true,
-  }).tools;
-  if (!raw) throw new Error('Missing explicit Worker tools.');
-  const expected = [...new Set([...before.tools, ...incoming])];
-  const additions = expected.slice(before.tools.length);
-  const candidate = additions.length
-    ? replaceToolsField(content, [...raw, ...additions])
-    : content;
-  const after = readNativePiWorker(candidate);
-  if (
-    JSON.stringify(after.tools) !== JSON.stringify(expected) ||
-    JSON.stringify(after.disallowedTools) !==
-      JSON.stringify(before.disallowedTools)
-  )
-    throw new Error(
-      'The native loader would reinterpret the merged tool list.',
-    );
-  // Full sync can already have substituted the proxy for a legacy alias.
-  // Check the final result against the installed grants, not that intermediate list.
-  const installed =
-    current !== undefined && current !== content
-      ? readNativePiWorker(current)
-      : before;
-  const grants = after.tools ?? [];
-  const removals =
-    projectRoot && selectsContext7Tool(grants, CONTEXT7_PROXY)
-      ? projectWorkerRemovals(projectRoot)
-      : [];
-  assertPiProxySafe(installed, grants, removals);
-  return candidate;
-}
-
-// Selective migration does not refresh packaged prompts, models or other roles.
-export function migratePiWorkerTools(
-  options: PiToolMigrationOptions,
-): PiSpecialistSyncResult {
-  return synchronize(options);
-}
-
 export function syncPiSpecialists(
   options: PiSpecialistSyncOptions,
 ): PiSpecialistSyncResult {
@@ -764,35 +601,18 @@ export function syncPiSpecialists(
     options.activeProjectRoot && directories.has(options.activeProjectRoot)
       ? options.activeProjectRoot
       : undefined;
-  const result = synchronize(
-    options,
-    options.packageRoot,
-    options.projectRoots,
-    activeProject,
-  );
-  if (result.success && activeProject) {
-    const overlay = migratePiProjectTools({
-      piRoot: activeProject,
-      globalPiRoot: options.globalPiRoot ?? options.piRoot,
-      workerPiRoot: options.piRoot,
-      dryRun: options.dryRun,
-    });
-    result.changed.push(...overlay.changed);
-    result.diagnostics.push(...overlay.diagnostics);
-  }
+  const result = synchronize(options, activeProject);
   for (const dir of directories)
     result.diagnostics.push(...retiredPiSettingsWarnings(dir));
   return result;
 }
 
 function synchronize(
-  options: PiToolMigrationOptions,
-  packageRoot?: string,
-  projectRoots: readonly string[] = [],
+  options: PiSpecialistSyncOptions,
   activeProject?: string,
 ): PiSpecialistSyncResult {
-  // Assisted and selective project migrations target .pi directly. A global
-  // installation only consults the currently activated, trusted project.
+  const { packageRoot, projectRoots = [] } = options;
+  // A global installation only consults the currently activated, trusted project.
   const directProject =
     !projectRoots.length &&
     basename(resolve(options.piRoot)) === '.pi' &&
@@ -827,27 +647,10 @@ function synchronize(
   }
   try {
     const prepared: PiPreparedWrite[] = [];
-    let retired = readRetiredSources(
-      options.piRoot,
-      conflicts,
-      diagnostics,
-      packageRoot === undefined,
-    );
-    const incoming = PI_WORKER_TOOL_SOURCES.flatMap(
-      (name) => retired.find((source) => source.name === name)?.grants ?? [],
-    );
-    let worker: PiPreparedWrite | undefined;
-    if (
-      packageRoot === undefined &&
-      incoming.length === 0 &&
-      conflicts.length === 0
-    )
-      return { success: true, changed, conflicts, diagnostics };
+    const retired = readRetiredSources(options.piRoot, conflicts, diagnostics);
     // Preflight every write and retirement before mutating anything. A role
     // filename alone is never ownership evidence.
-    for (const name of packageRoot !== undefined
-      ? PI_SPECIALIST_NAMES
-      : ['thoth-worker']) {
+    for (const name of PI_SPECIALIST_NAMES) {
       const target = join(agentsRoot, `${name}.md`);
       assertSafePiManagedPath(target);
       if (existsSync(target)) {
@@ -855,9 +658,7 @@ function synchronize(
         if (!hasPiSpecialistOwnership(current)) conflicts.push(target);
       }
     }
-    for (const name of packageRoot !== undefined
-      ? OBSOLETE_PI_SPECIALIST_NAMES
-      : []) {
+    for (const name of OBSOLETE_PI_SPECIALIST_NAMES) {
       const target = join(agentsRoot, `${name}.md`);
       assertSafePiManagedPath(target);
       if (!existsSync(target)) continue;
@@ -881,63 +682,38 @@ function synchronize(
 
     for (const role of PI_SPECIALIST_ROLES) {
       const name = piSpecialistName(role);
-      const merging = name === 'thoth-worker' && incoming.length > 0;
-      if (packageRoot === undefined && !merging) continue;
       const target = join(agentsRoot, `${name}.md`);
       const current = existsSync(target)
         ? readFileSync(target, 'utf8')
         : undefined;
-      let content = current;
-      if (packageRoot !== undefined) {
-        const source = join(packageRoot, 'pi', 'agents', `${name}.md`);
-        if (!existsSync(source))
-          throw new Error(
-            `Missing package-owned Pi specialist asset: ${source}`,
-          );
-        content = readFileSync(source, 'utf8');
-        if (
-          field(content, 'name') !== name ||
-          !hasPiSpecialistOwnership(content)
-        )
-          throw new Error(
-            `Invalid package-owned Pi specialist asset: ${source}`,
-          );
-      }
-      if (content === undefined) continue;
+      const source = join(packageRoot, 'pi', 'agents', `${name}.md`);
+      if (!existsSync(source))
+        throw new Error(`Missing package-owned Pi specialist asset: ${source}`);
+      const packaged = readFileSync(source, 'utf8');
+      if (
+        field(packaged, 'name') !== name ||
+        !hasPiSpecialistOwnership(packaged)
+      )
+        throw new Error(`Invalid package-owned Pi specialist asset: ${source}`);
       try {
         const installed =
           current === undefined
             ? {}
             : readPiSpecialistToolOverrides(current, {
                 managedSync: true,
-                requireOwnership: merging,
                 expectedName: name,
               });
-        if (packageRoot !== undefined) {
-          content = refreshManagedRole(
-            role,
-            target,
-            content,
-            current,
-            installed,
-            diagnostics,
-            project,
-          );
-          if (content === undefined) continue;
-        }
-        if (merging) {
-          try {
-            content = appendWorkerGrants(content, incoming, current, project);
-          } catch (error) {
-            diagnostics.push(
-              `${PI_RETIRED_MIGRATION_SKIPPED} (${target}): ${String(error)}`,
-            );
-            if (current === undefined)
-              prepared.push({ target, content, expectedBefore: null });
-            continue;
-          }
-          worker = { target, content, expectedBefore: current ?? null };
-        }
+        const content = refreshManagedRole(
+          role,
+          target,
+          packaged,
+          current,
+          installed,
+          diagnostics,
+          project,
+        );
+        if (content !== undefined && content !== current)
+          prepared.push({ target, content, expectedBefore: current ?? null });
       } catch (error) {
         if (error instanceof UnsafePiToolSequenceError) {
           diagnostics.push(`Preserved ${target} unchanged: ${error.message}`);
@@ -946,42 +722,24 @@ function synchronize(
         diagnostics.push(
           `Preserved ${name} unchanged because its frontmatter override is malformed: ${error instanceof Error ? error.message : String(error)}. Fix the frontmatter explicitly before synchronizing this role.`,
         );
-        continue;
       }
-      if (!merging && content !== current)
-        prepared.push({ target, content, expectedBefore: current ?? null });
     }
-    if (!worker && incoming.length) {
-      for (const { path, grants } of retired)
-        if (grants)
-          diagnostics.push(
-            `${PI_RETIRED_MIGRATION_SKIPPED} (${path}): cannot safely resolve Worker tools; live definition preserved.`,
-          );
-      retired = retired.filter((source) => !source.grants);
-    }
-    for (const { name, path, grants } of retired) {
+    for (const { name, path } of retired) {
       diagnostics.push(
-        `${PI_RETIRED_MIGRATION_PLANNED}${name.slice('thoth-'.length)} (${path}): backup: ${path}.bak; ${grants ? 'only positive tools merged into Worker' : 'unchanged packaged definition; no settings transferred'}.`,
+        `${PI_RETIRED_MIGRATION_PLANNED}${name.slice('thoth-'.length)} (${path}): backup: ${path}.bak; unchanged packaged definition; no settings transferred.`,
       );
     }
-    if (worker && worker.content !== worker.expectedBefore)
-      prepared.push(worker);
     if (options.dryRun) {
       changed.push(
         ...prepared.map(({ target }) => target),
         ...retired.flatMap(({ path }) => [`${path}.bak`, path]),
       );
     } else {
-      const commit = () => {
-        for (const item of prepared) {
-          writePiManagedText(item.target, item.content, item.expectedBefore);
-          changed.push(item.target);
-        }
-        retirePiSources(retired, changed, diagnostics, options, worker);
-      };
-      if (worker)
-        withWorkerMigrationLock(options.piRoot, retired, diagnostics, commit);
-      else commit();
+      for (const item of prepared) {
+        writePiManagedText(item.target, item.content, item.expectedBefore);
+        changed.push(item.target);
+      }
+      retirePiSources(retired, changed, diagnostics, options);
     }
     return { success: true, changed, conflicts, diagnostics };
   } catch (error) {

@@ -872,7 +872,10 @@ describe('JSONC config support', () => {
     const config = loadPluginConfig(projectDir);
     expect(config.agents).toEqual({ worker: { model: 'user-worker' } });
     expect(config.fallback?.chains).toEqual({ worker: ['openai/worker'] });
-    for (const role of ['librarian', 'explorer', 'designer']) {
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/invalid designer/i),
+    );
+    for (const role of ['librarian', 'explorer']) {
       expect(warn).toHaveBeenCalledWith(
         expect.stringMatching(new RegExp(`${role}.*not transferred`)),
       );

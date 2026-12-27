@@ -1854,8 +1854,9 @@ describe('restore defaults menu', () => {
     expect(ops.applied).toEqual([]);
     await press(stdin, 'a');
     expect(ops.applied).toHaveLength(1);
-    expect(ops.applied[0]?.items).toHaveLength(3);
+    expect(ops.applied[0]?.items).toHaveLength(4);
     await press(stdin, 'c');
+    expect(lastFrame()).toContain('designer: openai/gpt-6-luna');
     expect(lastFrame()).toContain('oracle: openai/gpt-6.2-sol');
     expect(lastFrame()).not.toContain('*oracle');
   });

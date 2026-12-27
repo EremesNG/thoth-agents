@@ -18,7 +18,7 @@ const ORACLE_LOCKS = [
 ];
 export function lockedActions(role: string): readonly string[] {
   if (role === 'oracle') return ORACLE_LOCKS;
-  return role === 'worker' ? ['subagent'] : [];
+  return role === 'worker' || role === 'designer' ? ['subagent'] : [];
 }
 
 /** Rules to append to the shipped array; an empty override list is a no-op. */

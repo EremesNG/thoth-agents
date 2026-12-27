@@ -519,7 +519,7 @@ async function runInstall(
   const modelsInfo = 'Default configuration uses OpenAI models.';
   console.log(`${BOLD}${modelsInfo}${RESET}`);
   console.log(
-    `  ${DIM}Includes the three-role adaptive roster, native parallel delegation, and proportional SDD governance.${RESET}`,
+    `  ${DIM}Includes the four-role adaptive roster, native parallel delegation, and proportional SDD governance.${RESET}`,
   );
   return 0;
 }

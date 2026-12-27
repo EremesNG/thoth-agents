@@ -21,8 +21,6 @@ const NOT_MIGRATION: Record<string, string> = {
     'Current desktop result contract field, not old stored state.',
   'pi-packages/pi-subagents/src/tools-panel/write.ts:retireDefinitionText':
     'Operator-initiated definition conversion in the tools panel.',
-  'src/cli/pi-resources.ts:PiToolMigrationOptions':
-    'Options type shared with ordinary specialist synchronization.',
 };
 
 const MARKER = /@migration-sunset (\S+) ([a-z0-9-]+)/g;

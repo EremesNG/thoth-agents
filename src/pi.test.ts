@@ -21,7 +21,12 @@ function capturePiHandlers(): Map<string, PiHandler> {
   return handlers;
 }
 
-const PI_SPECIALIST_ROLES = ['explorer', 'oracle', 'worker'] as const;
+const PI_SPECIALIST_ROLES = [
+  'explorer',
+  'designer',
+  'oracle',
+  'worker',
+] as const;
 
 function seedPackageSpecialists(packageRoot: string): void {
   mkdirSync(join(packageRoot, 'pi', 'agents'), { recursive: true });
@@ -266,7 +271,7 @@ describe('native Pi extension', () => {
     }
   });
 
-  test('activates only the trusted current project overlay, preserving restrictions and unrelated fields', () => {
+  test('leaves live Designer and Worker overlays intact across trusted project changes', () => {
     const root = mkdtempSync(join(tmpdir(), 'thoth-pi-activation-'));
     try {
       const packageRoot = join(root, 'package');
@@ -308,37 +313,20 @@ describe('native Pi extension', () => {
         });
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, before);
-        return { cwd, path, before, other, worker, name };
+        return { cwd, path, before };
       });
       start(projects[0].cwd, false);
       expect(readFileSync(projects[0].path, 'utf8')).toBe(projects[0].before);
-      for (const { cwd, path, before, other, worker, name } of projects) {
+      for (const { cwd, path, before } of projects) {
         expect(readFileSync(path, 'utf8')).toBe(before);
         start(cwd);
         start(cwd);
-        const migrated = JSON.parse(readFileSync(path, 'utf8'));
-        expect(migrated).toEqual({
-          enable_continue: true,
-          agents: {
-            ...other,
-            'thoth-worker': {
-              ...worker,
-              tools: { ...worker.tools, add: ['shared*', name] },
-            },
-            'thoth-designer': { model: 'legacy' },
-          },
-        });
-        const backups = readdirSync(dirname(path)).filter((name) =>
-          name.startsWith('subagents.json.bak-'),
-        );
-        expect(backups).toHaveLength(1);
-        expect(readFileSync(join(dirname(path), backups[0]), 'utf8')).toBe(
-          before,
-        );
-        migrated.agents['thoth-worker'] = worker;
-        writeFileSync(path, JSON.stringify(migrated));
-        start(cwd);
-        expect(readFileSync(path, 'utf8')).toBe(JSON.stringify(migrated));
+        expect(readFileSync(path, 'utf8')).toBe(before);
+        expect(
+          readdirSync(dirname(path)).filter((name) =>
+            name.startsWith('subagents.json.bak-'),
+          ),
+        ).toEqual([]);
       }
       expect(
         readFileSync(join(piRoot, 'agents/thoth-worker.md'), 'utf8'),

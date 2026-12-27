@@ -37,7 +37,7 @@ test('rejects malformed frontmatter and unsafe directory links, and no-op saves 
   const piRoot = fixture();
   const snapshot = readPiModelConfig(piRoot);
   expect(savePiModelConfig(snapshot, snapshot.roles).changedRoles).toEqual([]);
-  expect(readdirSync(join(piRoot, 'agents'))).toHaveLength(3);
+  expect(readdirSync(join(piRoot, 'agents'))).toHaveLength(4);
   const path = join(piRoot, 'agents', 'thoth-worker.md');
   writeFileSync(
     path,
@@ -112,7 +112,7 @@ test('reports partial writes and returns a retry snapshot without losing the dra
   spy.mockRestore();
   const retry = savePiModelConfig(result.snapshot, draft);
   expect(retry.success).toBe(true);
-  expect(retry.changedRoles).toEqual(['oracle', 'worker']);
+  expect(retry.changedRoles).toEqual(['designer', 'oracle', 'worker']);
   expect(
     readPiModelConfig(piRoot).roles.every(
       ({ model }) => model === 'provider/new',
@@ -208,16 +208,19 @@ test('rejects stale or unowned definitions before writing any role', () => {
   expect(() => readPiModelConfig(piRoot)).toThrow(/owned|managed/i);
 });
 
-test('reads and saves global specialist choices without changing prompt content', () => {
+test.each([
+  'designer',
+  'worker',
+] as const)('reads and saves global %s choices without changing prompt content', (targetRole) => {
   const piRoot = fixture();
   const snapshot = readPiModelConfig(piRoot);
-  expect(snapshot.roles).toHaveLength(3);
-  expect(snapshot.roles.find(({ role }) => role === 'worker')).toMatchObject({
+  expect(snapshot.roles).toHaveLength(4);
+  expect(snapshot.roles.find(({ role }) => role === targetRole)).toMatchObject({
     model: 'provider/old',
     effort: { kind: 'effort', value: 'low' },
   });
   const roles = snapshot.roles.map((role) =>
-    role.role === 'worker'
+    role.role === targetRole
       ? {
           ...role,
           model: 'provider/new',
@@ -227,12 +230,15 @@ test('reads and saves global specialist choices without changing prompt content'
   );
   const result = savePiModelConfig(snapshot, roles);
   expect(result.success).toBe(true);
-  expect(result.changedRoles).toEqual(['worker']);
+  expect(result.changedRoles).toEqual([targetRole]);
   expect(
-    readPiModelConfig(piRoot).roles.find(({ role }) => role === 'worker')
+    readPiModelConfig(piRoot).roles.find(({ role }) => role === targetRole)
       ?.model,
   ).toBe('provider/new');
-  const text = readFileSync(join(piRoot, 'agents', 'thoth-worker.md'), 'utf8');
+  const text = readFileSync(
+    join(piRoot, 'agents', `thoth-${targetRole}.md`),
+    'utf8',
+  );
   expect(text).toContain('effort: "high"');
   expect(text).toContain('tools: read\n---\nmodel: body-example\n');
   expect(text).not.toContain('thinking:');

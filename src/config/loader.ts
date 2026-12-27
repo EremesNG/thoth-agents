@@ -62,7 +62,30 @@ function loadConfigFromPath(
         `[thoth-agents] ${retiredRoleWarning(role)} (${configPath})`,
       );
     }
-    const result = PluginConfigSchema.safeParse(rawConfig);
+    // A malformed Designer entry used to be ignored. Don't let it disable
+    // other roles' settings when upgrading an otherwise valid config.
+    let result = PluginConfigSchema.safeParse(rawConfig);
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        const [section, key, role] = issue.path;
+        if (
+          (section === 'agents' || section === 'manualPlan') &&
+          key === 'designer'
+        )
+          delete rawConfig[section].designer;
+        else if (
+          section === 'fallback' &&
+          key === 'chains' &&
+          role === 'designer'
+        )
+          delete rawConfig.fallback.chains.designer;
+        else continue;
+        console.warn(
+          `[thoth-agents] Ignored invalid designer ${section} setting (${configPath})`,
+        );
+      }
+      result = PluginConfigSchema.safeParse(rawConfig);
+    }
 
     if (!result.success) {
       console.warn(`[thoth-agents] Invalid config at ${configPath}:`);

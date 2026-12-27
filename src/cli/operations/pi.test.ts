@@ -2015,7 +2015,7 @@ describe('Pi operations', () => {
   test.each([
     false,
     true,
-  ])('previews and blocks only unowned retired definitions (owned Designer shadow: %s)', (owned) => {
+  ])('blocks an unowned live Designer shadow without retiring Designer (owned: %s)', (owned) => {
     const homeDir = mkdtempSync(join(tmpdir(), 'thoth-pi-librarian-shadow-'));
     roots.push(homeDir);
     const packageRoot = join(homeDir, 'thoth-agents');
@@ -2056,19 +2056,19 @@ describe('Pi operations', () => {
       const preview = buildPlan(context);
       if (owned) {
         expect(preview.blockerTargets).toEqual([]);
-        for (const path of [shadow, designer])
-          expect(preview.warnings).toContainEqual(
-            expect.objectContaining({ message: expect.stringContaining(path) }),
-          );
+        expect(preview.warnings).not.toContainEqual(
+          expect.objectContaining({
+            message: expect.stringMatching(/retired role designer/i),
+          }),
+        );
       } else expect(preview.blockerTargets.length).toBeGreaterThan(0);
       expect(readFileSync(librarian, 'utf8')).toBe(shipped);
     }
     const result = applyPiPlan(buildPiSyncPlan(context));
     expect(result.applied, result.summary).toBe(owned);
     expect(readFileSync(shadow, 'utf8')).toBe(shadowContent);
-    expect(readFileSync(designer, 'utf8')).toBe(
-      '---\nname: thoth-designer\nmanaged-by: thoth-agents\ntools: read\n---\n',
-    );
+    expect(readFileSync(designer, 'utf8')).toMatch(/^tools: "?read"?$/m);
+    expect(existsSync(`${designer}.bak`)).toBe(false);
     expect(existsSync(librarian)).toBe(!owned);
     expect(readFileSync(owned ? `${librarian}.bak` : librarian, 'utf8')).toBe(
       shipped,

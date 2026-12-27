@@ -13,7 +13,7 @@ export function makeToolState(): ToolState {
       locked: action === 'subagent',
     })) as ToolState['roles'][number]['actions'];
   return {
-    specialists: ['oracle', 'worker'],
+    specialists: ['designer', 'oracle', 'worker'],
     inventory: [
       { action: 'bash', tools: ['bash'], locked: false },
       { action: 'webfetch', tools: ['webfetch'], locked: false },
@@ -24,7 +24,20 @@ export function makeToolState(): ToolState {
       },
       { action: 'subagent', tools: ['subagent_run'], locked: true },
     ],
-    roles: (['oracle', 'worker'] as const).map((role) => {
+    roles: (['designer', 'oracle', 'worker'] as const).map((role) => {
+      if (role === 'designer')
+        return {
+          role,
+          effectiveScope: 'default' as const,
+          global: empty,
+          project: empty,
+          actions: actions([
+            ['bash', 'allow', 'default'],
+            ['webfetch', 'allow', 'default'],
+            ['github', 'deny', 'default'],
+            ['subagent', 'deny', 'default'],
+          ]),
+        };
       if (role === 'oracle')
         return {
           role,

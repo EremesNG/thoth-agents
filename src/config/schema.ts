@@ -36,6 +36,7 @@ export const ManualPlanSchema = z.preprocess(
   omitRetiredRoles,
   z.strictObject({
     orchestrator: ManualAgentPlanSchema,
+    designer: ManualAgentPlanSchema.optional(),
     oracle: ManualAgentPlanSchema,
     worker: ManualAgentPlanSchema,
   }),

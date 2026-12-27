@@ -9,7 +9,7 @@ import {
   getAgentOverride,
   getPrimaryModelId,
   type PluginConfig,
-  type SUBAGENT_NAMES,
+  type SHARED_SUBAGENT_NAMES,
 } from '../../config';
 import { CONTEXT7_MCP_URL } from '../../mcp/context7';
 import { exa } from '../../mcp/exa';
@@ -52,7 +52,10 @@ export const CLAUDE_CODE_CAPABILITIES: HarnessCapabilities =
 export const CLAUDE_CODE_SUBAGENT_DEFAULT_MODELS = {
   oracle: 'opus',
   worker: 'sonnet',
-} as const satisfies Record<(typeof SUBAGENT_NAMES)[number], ClaudeCodeModel>;
+} as const satisfies Record<
+  (typeof SHARED_SUBAGENT_NAMES)[number],
+  ClaudeCodeModel
+>;
 
 type ClaudeCodeSubagentName = keyof typeof CLAUDE_CODE_SUBAGENT_DEFAULT_MODELS;
 

@@ -425,7 +425,7 @@ function targetForLiteConfig(
     path: getExistingLiteConfigPath(target),
     label: 'thoth-agents config',
     ...(state ? { state } : {}),
-    expected: `three-role ${OPENAI_PROFILE} roster`,
+    expected: `four-role ${OPENAI_PROFILE} roster`,
   };
 }
 
@@ -1080,8 +1080,8 @@ function getOpenCodeManagedStatus(
       displayName: 'OpenCode',
       state: 'drift',
       summary: selectedNamedProfile
-        ? 'A valid named OpenCode profile is active outside the managed three-role roster.'
-        : 'thoth-agents config does not match the expected three-role roster.',
+        ? 'A valid named OpenCode profile is active outside the managed four-role roster.'
+        : 'thoth-agents config does not match the expected four-role roster.',
       targets: [
         { ...mainTarget, state: 'installed' },
         { ...liteTarget, state: 'drift' },
@@ -1349,7 +1349,7 @@ function buildOpenCodeCompletePlan(
         backup: defaultBackup(getExistingConfigPath(target)),
       },
       {
-        title: 'Write thoth-agents three-role config',
+        title: 'Write thoth-agents four-role config',
         target: targetForLiteConfig(target),
         preview: JSON.stringify(generatedConfig, null, 2),
         backup: defaultBackup(getExistingLiteConfigPath(target)),
@@ -1455,7 +1455,7 @@ export function buildOpenCodeSyncPlan(
         backup: defaultBackup(getExistingConfigPath(target)),
       },
       {
-        title: 'Write thoth-agents three-role config',
+        title: 'Write thoth-agents four-role config',
         target: targetForLiteConfig(target),
         preview: JSON.stringify(generatedConfig, null, 2),
         backup: defaultBackup(litePath),
@@ -1560,7 +1560,7 @@ export function buildOpenCodeModelPlan(
       {
         title: `Materialize and ${target.scope === 'project' ? 'activate in the project' : 'globally activate'} the complete agents profile`,
         target: targetForProfiles(target),
-        preview: 'All three effective roles; active: agents',
+        preview: 'All four effective roles; active: agents',
       },
       {
         title: 'Remove unsupported preset keys, preserving root configuration',
@@ -2085,7 +2085,7 @@ export function applyOpenCodePlan(plan: OperationPlan): OperationApplyResult {
   }
   changedTargets.push({
     ...targetForLiteConfig(target, 'installed'),
-    observed: 'three-role roster written',
+    observed: 'four-role roster written',
   });
   changedTargets.push({
     ...targetForProfiles(target),

@@ -16,7 +16,7 @@ import piExtension, { type PiExtensionApi } from './pi';
 type PiHandler = Parameters<PiExtensionApi['on']>[1];
 
 const SOURCE = 'npm:thoth-agents@0.3.12';
-const ROLES = ['explorer', 'oracle', 'worker'] as const;
+const ROLES = ['explorer', 'designer', 'oracle', 'worker'] as const;
 const roots: string[] = [];
 
 afterEach(() => {
@@ -140,7 +140,7 @@ describe('Pi runtime project scope (D-5)', () => {
     'matching',
     'missing',
     'unowned',
-  ] as const)('migrates local project grants only after a successful trusted activation (%s)', (mode) => {
+  ] as const)('preserves local Designer grants regardless of trusted activation (%s)', (mode) => {
     const paths = sandbox();
     declare(paths.cwd);
     if (mode !== 'missing') receipt(paths.cwd);
@@ -159,11 +159,7 @@ describe('Pi runtime project scope (D-5)', () => {
     const before = snapshot(paths.piRoot);
     const notify = startSession(paths);
     expect(snapshot(paths.piRoot)).toEqual(before);
-    expect(JSON.parse(readFileSync(overlay, 'utf8'))).toEqual(
-      mode === 'matching'
-        ? { agents: { 'thoth-worker': { tools: { add: ['art_*'] } } } }
-        : original,
-    );
+    expect(JSON.parse(readFileSync(overlay, 'utf8'))).toEqual(original);
     if (mode === 'matching')
       expect(notify).not.toHaveBeenCalledWith(
         expect.stringContaining(overlay),
@@ -171,7 +167,7 @@ describe('Pi runtime project scope (D-5)', () => {
       );
   });
 
-  test('upgrades v0.21 global and project agents once, keeping Explorer grants separate', () => {
+  test('upgrades v0.21 global and project agents once, keeping Explorer and Designer grants separate', () => {
     const paths = sandbox();
     declare(paths.cwd);
     receipt(paths.cwd);
@@ -227,15 +223,17 @@ describe('Pi runtime project scope (D-5)', () => {
       expect(explorer).toContain('operator/model');
       expect(explorer).toContain('read, explorer_only');
       expect(existsSync(join(agents, 'thoth-explorer.md.bak'))).toBe(false);
-      expect(existsSync(join(agents, 'thoth-designer.md'))).toBe(false);
-      expect(existsSync(join(agents, 'thoth-designer.md.bak'))).toBe(true);
+      const designer = readFileSync(join(agents, 'thoth-designer.md'), 'utf8');
+      expect(designer).toContain('operator/model');
+      expect(designer).toContain('read, designer_only');
+      expect(existsSync(join(agents, 'thoth-designer.md.bak'))).toBe(false);
       expect(readFileSync(join(agents, 'thoth-worker.md'), 'utf8')).toMatch(
-        /^tools: "?read, designer_only"?$/m,
+        /^tools: "?read"?$/m,
       );
     }
     expect(JSON.parse(readFileSync(overlay, 'utf8')).agents).toEqual({
       'thoth-explorer': explorerOverlay,
-      'thoth-worker': { tools: { add: ['art_overlay'] } },
+      'thoth-designer': { tools: { add: ['art_overlay'] } },
     });
   });
 
@@ -411,7 +409,7 @@ describe('Pi runtime project scope (D-5)', () => {
       version: 1,
       active: 'custom',
       profiles: {
-        custom: { agents: { 'thoth-designer': { model: 'retired/model' } } },
+        custom: { agents: { 'thoth-librarian': { model: 'retired/model' } } },
       },
     });
     mkdirSync(dirname(profile), { recursive: true });

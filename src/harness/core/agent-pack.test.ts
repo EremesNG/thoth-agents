@@ -19,14 +19,15 @@ describe('agent-pack contract', () => {
     );
   });
 
-  test('exposes three shared roles and the Pi-only Explorer', () => {
+  test('exposes shared and harness-specific roles', () => {
     expect(getAgentPackContract().roles.map(({ name }) => name)).toEqual([
       'orchestrator',
       'explorer',
+      'designer',
       'oracle',
       'worker',
     ]);
-    expect(AGENT_ROLE_NAMES).toHaveLength(4);
+    expect(AGENT_ROLE_NAMES).toHaveLength(5);
     expect(getAgentRole('worker').scope).toMatch(
       /design.*implementation.*test/i,
     );
@@ -36,7 +37,12 @@ describe('agent-pack contract', () => {
       canMutateWorkspace: false,
       shippedHarnesses: ['pi'],
     });
-    for (const harness of ['opencode', 'codex', 'claude'] as const)
+    expect(getAgentRole('designer')).toMatchObject({
+      mode: 'write-capable',
+      canMutateWorkspace: true,
+      shippedHarnesses: ['opencode', 'pi'],
+    });
+    for (const harness of ['codex', 'claude'] as const)
       expect(getShippedAgentRoles(harness).map(({ name }) => name)).toEqual([
         'orchestrator',
         'oracle',
@@ -67,7 +73,7 @@ describe('agent-pack contract', () => {
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
     expect(ownership).toMatchObject({
-      eligibleOwners: ['orchestrator', 'worker'],
+      eligibleOwners: ['orchestrator', 'designer', 'worker'],
       workflowIndependent: true,
       delegationPosture: 'offered',
     });

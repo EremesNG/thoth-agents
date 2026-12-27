@@ -619,6 +619,7 @@ describe('shipped model restoration', () => {
   test('projects exact defaults for each harness independently of installed roles', async () => {
     const { getShippedModelRoles } = await import('../model-defaults');
     const expected = [
+      ['designer', 'gpt-6-luna', 'max'],
       ['oracle', 'gpt-6.2-sol', 'xhigh'],
       ['worker', 'gpt-6-luna', 'max'],
     ];

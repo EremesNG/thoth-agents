@@ -7,8 +7,9 @@ import {
 } from './constants';
 
 describe('OpenAI default model projection', () => {
-  test('defines the exact canonical model and effort for both specialists', () => {
+  test('defines the exact canonical model and effort for all OpenCode specialists', () => {
     expect(CONFIRMED_OPENAI_SUBAGENT_PRESET).toEqual({
+      designer: { model: 'gpt-6-luna', effort: 'max' },
       oracle: { model: 'gpt-6.2-sol', effort: 'xhigh' },
       worker: { model: 'gpt-6-luna', effort: 'max' },
     });
@@ -23,6 +24,7 @@ describe('OpenAI default model projection', () => {
 
   test('retains the previous shipped pairs solely for upgrade comparison', () => {
     expect(LEGACY_OPENAI_PRESET).toEqual({
+      designer: { model: 'gpt-6-sol', effort: 'medium' },
       explorer: { model: 'gpt-6-luna', effort: 'low' },
       oracle: { model: 'gpt-6-astra', effort: 'medium' },
       worker: { model: 'gpt-6-luna', effort: 'max' },

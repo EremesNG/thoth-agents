@@ -113,7 +113,7 @@ describe('commands plain operation formatters', () => {
     expect(output).toContain(
       'Run this CLI through a global install, npx, or pnpm dlx.',
     );
-    expect(output).toContain('three-role roster');
+    expect(output).toContain('four-role roster');
     expect(output).toContain(
       'simplify, tdd, progressive-context-router, and grill-me',
     );
@@ -363,7 +363,7 @@ describe('commands plain operation formatters', () => {
         expect(output).toContain(backupPath);
         expect(output.split(backupPath)).toHaveLength(2);
       }
-      expect(output).toContain('Write thoth-agents three-role config');
+      expect(output).toContain('Write thoth-agents four-role config');
       expect(output).not.toContain(
         'Refresh bundled thoth-agents OpenCode skills',
       );

@@ -9,10 +9,10 @@ type PermissionRecord = Exclude<
   'allow' | 'ask' | 'deny'
 >;
 
-const ROLE_NAMES = ['orchestrator', 'oracle', 'worker'] as const;
+const ROLE_NAMES = ['orchestrator', 'designer', 'oracle', 'worker'] as const;
 
 const READ_ONLY_ROLES = ['oracle'] as const;
-const WRITER_ROLES = ['worker'] as const;
+const WRITER_ROLES = ['designer', 'worker'] as const;
 
 function getAgent(name: string, config?: PluginConfig) {
   return createAgents(config).find((agent) => agent.name === name);
@@ -26,7 +26,7 @@ function permission(name: string, config?: PluginConfig): PermissionRecord {
 }
 
 describe('OpenCode v0.3 agent roster', () => {
-  test('creates the three-role adaptive roster', () => {
+  test('creates the four-role adaptive roster', () => {
     expect(createAgents().map((agent) => agent.name)).toEqual(ROLE_NAMES);
     expect(SUBAGENT_NAMES).toEqual(ROLE_NAMES.slice(1));
   });
@@ -41,7 +41,7 @@ describe('OpenCode v0.3 agent roster', () => {
     }
     expect(isSubagent('orchestrator')).toBe(false);
     expect(isSubagent('fixer')).toBe(false);
-    for (const role of ['explore', 'explorer', 'designer', 'librarian']) {
+    for (const role of ['explore', 'explorer', 'librarian']) {
       expect(isSubagent(role)).toBe(false);
       expect(configs).not.toHaveProperty(role);
     }

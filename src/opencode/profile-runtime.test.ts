@@ -54,6 +54,21 @@ async function setup() {
 }
 
 describe('native subagent profile runtime', () => {
+  it('uses Designer profile settings without changing Worker', async () => {
+    const { executeBefore, store } = await setup();
+    store.save('global', 'global', {
+      agents: { designer: { model: 'provider/art', variant: 'max' } },
+    });
+    for (const [agent, expected] of [
+      ['designer', 'provider/art#max'],
+      ['worker', 'base/worker#high'],
+    ]) {
+      const input: Record<string, unknown> = { agent };
+      await executeBefore({ tool: 'subagent', sessionID: 'parent', input });
+      expect(input.model).toBe(expected);
+    }
+  });
+
   it('injects the effective role model and variant when model is absent', async () => {
     const { executeBefore } = await setup();
     const input: Record<string, unknown> = { agent: 'worker' };
@@ -106,7 +121,6 @@ describe('native subagent profile runtime', () => {
     { tool: 'subagent', input: { agent: 'Worker' } },
     { tool: 'subagent', input: { agent: 'custom-worker' } },
     { tool: 'subagent', input: { agent: 'explorer' } },
-    { tool: 'subagent', input: { agent: 'designer' } },
     { tool: 'subagent', input: { agent: 'librarian' } },
     { tool: 'subagent', input: { agent: '__proto__' } },
     { tool: 'subagent', input: {} },

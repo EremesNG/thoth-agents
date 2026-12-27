@@ -750,7 +750,7 @@
       "id": "worker-non-web-creative-routing",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Create a sizeable character sprite and animation set and an independent, sizeable movement mechanic. Split at the agreed animation-state interface: One Worker owns the assets, another owns the mechanic, and the user/root spec owns the rules and balance.",
+      "scenario": "Create a sizeable character sprite and animation set and an independent, sizeable movement mechanic. Split at the agreed animation-state interface: one writer owns the assets (Designer on Pi and OpenCode, Worker elsewhere), a Worker owns the mechanic, and the user/root spec owns the rules and balance.",
       "productPatterns": [
         {
           "source": "orchestration",
@@ -762,8 +762,8 @@
         }
       ],
       "rootPatterns": [
-        "worker.*design, visual quality",
-        "worker.*logic, implementation and tests",
+        "(worker.*design, visual quality|designer[^:]*: visual or creative result.*sprites)",
+        "worker.*(logic, implementation and tests|logic or correctness)",
         "parallel writers need agreed interfaces and disjoint edits",
         "launch ready independent assignments together in one message",
         "User/root spec owns system/game rules & balance"
@@ -787,7 +787,7 @@
       "id": "worker-drag-mixed-one-owner",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Fix jittery drag ordering and the on-screen clamp; wire the component to its small existing allowed-hours rule on commit. When delegated, Worker owns the mixed unit without a split or a change to allowed hours.",
+      "scenario": "Fix jittery drag ordering and the on-screen clamp; wire the component to its small existing allowed-hours rule on commit. When delegated, one writer owns the mixed unit without a split or a change to allowed hours: Designer on Pi and OpenCode, Worker elsewhere.",
       "productPatterns": [
         {
           "source": "orchestration",
@@ -801,9 +801,9 @@
       "rootPatterns": [
         "root works directly by default",
         "size, domain, price or phase alone never decide",
-        "worker.*visual quality",
-        "Worker: bounded outcomes with relevant skills",
-        "keep cohesive work with one owner"
+        "(worker.*visual quality|designer[^:]*: visual or creative result)",
+        "(Worker: bounded outcomes with relevant skills|Writers: relevant skills)",
+        "(keep cohesive work with one owner|cohesive work: one owner by what decides success)"
       ],
       "input": {
         "role": "worker",
@@ -823,7 +823,7 @@
       "id": "worker-authoritative-drag-range-routing",
       "contract": "delegated-memory",
       "polarity": "positive",
-      "scenario": "Fix correctness-critical enforcement of authoritative allowed hours on drag commit and wire the existing screen clamp to the validated value. When delegated, Worker owns this mixed unit even if it lives in UI code; the small clamp change does not warrant a split.",
+      "scenario": "Fix correctness-critical enforcement of authoritative allowed hours on drag commit and wire the existing screen clamp to the validated value. When delegated, Worker owns this mixed unit on every harness, even if it lives in UI code; the small clamp change does not warrant a split.",
       "productPatterns": [
         {
           "source": "orchestration",
@@ -831,8 +831,8 @@
         }
       ],
       "rootPatterns": [
-        "worker.*logic, implementation and tests",
-        "keep cohesive work with one owner"
+        "worker.*(logic, implementation and tests|logic or correctness [(]even authoritative UI rules)",
+        "(keep cohesive work with one owner|cohesive work: one owner by what decides success)"
       ],
       "input": {
         "role": "worker",
@@ -868,7 +868,7 @@
         "explicit user delegation or direct-work/no-delegation direction wins",
         "two or more sizeable independent parts: run them at once",
         "root works directly by default on small, sequential or coupled work, in any phase",
-        "keep cohesive work with one owner",
+        "(keep cohesive work with one owner|cohesive work: one owner by what decides success)",
         "never delegate (just|merely) to double-check[^\\n]*required Oracle gates"
       ],
       "input": {

@@ -42,11 +42,11 @@ const ROUTING_CASES: RoutingCase[] = [
     ownerTrigger: /honor explicit direct-work or no-delegation instructions/i,
   },
   {
-    id: 'writer-worker-ui',
-    expectedOwner: 'worker',
+    id: 'writer-designer-ui',
+    expectedOwner: 'designer',
     forbiddenOwners: ['oracle'],
     ownerTrigger:
-      /user-facing.*UI\/UX.*layout.*motion.*assets.*copy.*narrative/i,
+      /visual or creative quality decides success.*UI\/UX.*layout.*motion.*assets.*copy.*narrative/i,
     classification: 'small',
     phase: 'implement',
   },
@@ -68,15 +68,17 @@ const ROUTING_CASES: RoutingCase[] = [
   },
   {
     id: 'drag-ordering-feel',
-    expectedOwner: 'worker',
+    expectedOwner: 'designer',
     forbiddenOwners: ['oracle'],
-    ownerTrigger: /drag ordering.*feel/i,
+    ownerTrigger:
+      /visual or creative quality decides success.*drag ordering.*feel/i,
   },
   {
     id: 'drag-bounds-on-screen',
-    expectedOwner: 'worker',
+    expectedOwner: 'designer',
     forbiddenOwners: ['oracle'],
-    ownerTrigger: /on-screen clamping/i,
+    ownerTrigger:
+      /visual or creative quality decides success.*on-screen clamping/i,
   },
   {
     id: 'drag-bounds-authoritative',
@@ -86,15 +88,16 @@ const ROUTING_CASES: RoutingCase[] = [
   },
   {
     id: 'game-feel',
-    expectedOwner: 'worker',
+    expectedOwner: 'designer',
     forbiddenOwners: ['oracle'],
-    ownerTrigger: /game feel/i,
+    ownerTrigger: /visual or creative quality decides success.*game feel/i,
   },
   {
     id: 'tui-layout',
-    expectedOwner: 'worker',
+    expectedOwner: 'designer',
     forbiddenOwners: ['oracle'],
-    ownerTrigger: /TUI\/CLI.*layouts/i,
+    ownerTrigger:
+      /visual or creative quality decides success.*TUI\/CLI.*layouts/i,
   },
   {
     id: 'direct-root-known',
@@ -221,10 +224,28 @@ describe('canonical agent routing', () => {
       ).toMatch(
         /root works directly by default on small, sequential or coupled work, in any phase/i,
       );
-      if (specialistDecision) {
-        expect(surface.root).toContain(
-          `${specialistDecision.selectWhen} Not: ${specialistDecision.rejectWhen}`,
+      const withDesigner =
+        surface.harness === 'opencode' || surface.harness === 'pi';
+      if (!withDesigner) expect(surface.root).not.toMatch(/designer/i);
+      if (routingCase.expectedOwner === 'designer') {
+        if (withDesigner)
+          expect(surface.root).toMatch(
+            /(?:thoth-designer|agent:"designer"): Visual or creative result: UI\/UX, motion, game feel, sprites, 3D scenes\/assets/,
+          );
+        else
+          expect(surface.root).toMatch(
+            /worker.*bounded design, visual quality, logic, implementation and tests/i,
+          );
+      } else if (routingCase.expectedOwner === 'worker' && withDesigner) {
+        expect(surface.root).toMatch(
+          /worker.*logic or correctness.*authoritative UI rules/i,
         );
+      } else if (specialistDecision) {
+        expect(surface.root).toContain(specialistDecision.selectWhen);
+        if (specialistDecision.role !== 'explorer' || !withDesigner)
+          expect(surface.root).toContain(
+            `Not: ${specialistDecision.rejectWhen}`,
+          );
       }
       expect(surface.root).not.toMatch(/Direct micro-action/i);
       expect(surface.root).not.toMatch(/Artifact-backed implement follows/i);
@@ -252,15 +273,18 @@ describe('canonical agent routing', () => {
     {
       id: 'drag-bounds-mixed',
       expected: 'one-owner-for-cohesive-work',
-      ready: ['worker: on-screen clamp using the existing allowed-range rule'],
+      ready: [
+        'designer: on-screen clamp using the existing allowed-range rule',
+      ],
       blocked: ['forced split for a small existing rule'],
-      guidance: /keep cohesive work with one owner/i,
+      guidance:
+        /keep cohesive work with one owner|one owner by what decides success/i,
     },
     {
       id: 'sprite-and-movement-independent',
       expected: 'split-at-agreed-interface',
       ready: [
-        'worker: sizeable sprite and animation set',
+        'designer: sizeable sprite and animation set',
         'worker: independent sizeable movement mechanic',
       ],
       blocked: ['overlapping writes or no agreed interface'],
@@ -272,7 +296,7 @@ describe('canonical agent routing', () => {
       ready: ['worker: provider adapter', 'worker: checkout status view'],
       blocked: ['one worker builds the gateway', 'premature integration'],
       guidance:
-        /root integrates the feature.*each worker one testable part, never a whole feature/i,
+        /root integrates the feature.*each (?:worker one testable part, never a whole feature|writer: one testable part)/i,
     },
     {
       id: 'graph-true-dependency',
@@ -308,7 +332,7 @@ describe('canonical agent routing', () => {
         'routing by visible symptom alone',
       ],
       guidance:
-        /find unknown causes first\. worker: bounded outcomes with relevant skills and authorized writes/i,
+        /find unknown causes first\. (?:worker: bounded outcomes with relevant skills and|writers: relevant skills,) authorized writes/i,
     },
   ])('$id follows task-shaping prerequisites in every harness', ({
     id,
@@ -411,9 +435,9 @@ describe('canonical agent routing', () => {
     expect(ROUTING_CASES).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'writer-worker-ui',
+          id: 'writer-designer-ui',
           classification: 'small',
-          expectedOwner: 'worker',
+          expectedOwner: 'designer',
         }),
         expect.objectContaining({
           classification: 'substantial',
@@ -453,6 +477,12 @@ describe('canonical agent routing', () => {
       escalate: /contradictory or insufficient evidence/i,
     },
     {
+      name: 'designer',
+      use: /visual or creative quality decides success/i,
+      nonUse: /logic or correctness decides success/i,
+      escalate: /return product or architecture choices.*root/i,
+    },
+    {
       name: 'worker',
       use: /visual quality.*engineering/i,
       nonUse: /not for read-only discovery.*independent review/i,
@@ -478,6 +508,7 @@ describe('canonical agent routing', () => {
     const policy = getAgentPackContract().orchestrationPolicy;
     expect(policy.implementationOwnership.eligibleOwners).toEqual([
       'orchestrator',
+      'designer',
       'worker',
     ]);
     expect(policy.implementationOwnership.workflowIndependent).toBe(true);
@@ -495,7 +526,7 @@ describe('canonical agent routing', () => {
 
   test('preserves one-writer ownership and compact child results', () => {
     expect(getAgentPackContract().orchestrationPolicy.singleWriter).toBe(true);
-    for (const role of ['oracle', 'worker'] as const) {
+    for (const role of ['designer', 'oracle', 'worker'] as const) {
       const description = renderAgentRoutingDescription(getAgentRole(role));
       if (role === 'oracle') {
         expect(description).toContain(

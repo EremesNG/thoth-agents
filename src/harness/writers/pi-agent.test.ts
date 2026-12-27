@@ -29,6 +29,7 @@ describe('Pi agent writer', () => {
         );
       const definitions = loadSubagentsFromDir(dir, 'global');
       expect(definitions.map(({ name }) => name)).toEqual([
+        'thoth-designer',
         'thoth-explorer',
         'thoth-oracle',
         'thoth-worker',
@@ -80,7 +81,10 @@ describe('Pi agent writer', () => {
     }
   });
 
-  test('includes minimal memory reads for all specialists, research only for Explorer and writing only for Worker', () => {
+  test('includes minimal memory reads for all specialists, research only for Explorer and writing only for Worker and Designer', () => {
+    expect(getPiSpecialistDefaultTools('designer')).toEqual(
+      getPiSpecialistDefaultTools('worker'),
+    );
     const roles = ['explorer', 'oracle', 'worker'] as const;
     expect(
       roles.map((role) => [role, getPiSpecialistDefaultTools(role)]),
@@ -133,7 +137,7 @@ describe('Pi agent writer', () => {
     ]);
   });
 
-  test('renders one ambient root block and exactly three owned specialists deterministically', () => {
+  test('renders one ambient root block and exactly four owned specialists deterministically', () => {
     const first = piAdapter.render({ projectRoot: process.cwd() });
     const second = piAdapter.render({ projectRoot: process.cwd() });
     expect(second.artifacts).toEqual(first.artifacts);
@@ -145,6 +149,7 @@ describe('Pi agent writer', () => {
     );
     expect(agents.map((artifact) => artifact.path)).toEqual([
       'agents/thoth-explorer.md',
+      'agents/thoth-designer.md',
       'agents/thoth-oracle.md',
       'agents/thoth-worker.md',
     ]);
@@ -156,6 +161,8 @@ describe('Pi agent writer', () => {
         'read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get, codemode, mcp__context7, mcp, web_search, fetch_content, get_search_content, source_check',
       'agents/thoth-oracle.md':
         'read, bash, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get',
+      'agents/thoth-designer.md':
+        'read, bash, edit, write, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get',
       'agents/thoth-worker.md':
         'read, bash, edit, write, grep, find, ls, thoth_mem__mem_recall, thoth_mem__mem_get',
     };

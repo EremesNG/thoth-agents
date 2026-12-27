@@ -230,7 +230,6 @@ export function validatePiSpecialistTools(tools: readonly string[]): void {
   }
 }
 
-// @migration-sunset 2027-03-17 pi-worker-tools
 function parseToolsField(
   mapping: YAMLMap,
   source: string,
@@ -368,23 +367,13 @@ export function readPiSpecialistToolOverrides(
     retired = false,
     managedSync = false,
     expectedName,
-    requireOwnership = false,
   }: {
     retired?: boolean;
     managedSync?: boolean;
     expectedName?: string;
-    requireOwnership?: boolean;
   } = {},
 ): PiSpecialistToolOverrides {
   const { mapping, source } = parseFrontmatter(content);
-  if (
-    requireOwnership &&
-    (mapping.get('managed-by') !== 'thoth-agents' ||
-      mapping.get('name') !== expectedName)
-  )
-    throw new Error(
-      `Missing or ambiguous Thoth ownership for ${expectedName}.`,
-    );
   if (managedSync || retired) assertSafeInlineConversion(mapping);
   if (expectedName) validateMigrationDefinition(mapping, expectedName);
   const parsedTools = parseToolsField(mapping, source, retired);
@@ -396,15 +385,6 @@ export function readPiSpecialistToolOverrides(
       : {}),
     ...(disallowedTools !== undefined ? { disallowedTools } : {}),
   };
-}
-
-/** Selection as seen by the native loader before default_tools and overlays. */
-export function readNativePiWorker(content: string): PiSpecialistToolOverrides {
-  return readPiSpecialistToolOverrides(content, {
-    retired: true,
-    expectedName: 'thoth-worker',
-    requireOwnership: true,
-  });
 }
 
 export const CONTEXT7_PROXY = 'mcp__context7';
@@ -425,31 +405,6 @@ export function selectsContext7Tool(
     if (!/^[a-z0-9_*]+$/.test(pattern)) return false;
     return new RegExp(`^${pattern.replace(/\*+/g, '.*')}$`).test(name);
   });
-}
-
-export function assertPiProxySafe(
-  before: PiSpecialistToolOverrides,
-  grants: readonly string[],
-  removals: readonly string[] = [],
-): void {
-  const denial = [CONTEXT7_PROXY, ...RETIRED_CONTEXT7_GRANTS].find(
-    (name) =>
-      before.disallowedTools?.includes(name) ||
-      selectsContext7Tool(removals, name),
-  );
-  if (!denial) return;
-  // Never add an explicitly conflicting proxy, even when a prior glob matches.
-  // A new glob cannot bypass an exact filter on the proxy itself.
-  const explicit =
-    grants.includes(CONTEXT7_PROXY) && !before.tools?.includes(CONTEXT7_PROXY);
-  const viaGlob =
-    denial !== CONTEXT7_PROXY &&
-    !selectsContext7Tool(before.tools ?? [], CONTEXT7_PROXY) &&
-    selectsContext7Tool(grants, CONTEXT7_PROXY);
-  if (explicit || viaGlob)
-    throw new Error(
-      `Introducing ${CONTEXT7_PROXY} conflicts with the explicit denial of ${denial}.`,
-    );
 }
 
 export function readPiToolConfig(

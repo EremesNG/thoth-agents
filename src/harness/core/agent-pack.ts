@@ -69,7 +69,7 @@ export interface SpecialistDecision {
   rejectWhen: string;
 }
 
-export type ImplementationOwner = 'orchestrator' | 'worker';
+export type ImplementationOwner = 'orchestrator' | 'designer' | 'worker';
 
 export interface ImplementationOwnershipPolicy {
   eligibleOwners: ImplementationOwner[];
@@ -155,6 +155,33 @@ export const AGENT_ROLES = [
     verification: ['reports inspected sources, confidence, and remaining gaps'],
   },
   {
+    name: 'designer',
+    shippedHarnesses: ['opencode', 'pi'],
+    mode: 'write-capable',
+    dispatch: 'task',
+    canMutateWorkspace: true,
+    scope: 'bounded visual and creative implementation and verification',
+    responsibility:
+      'Own the assigned part when the visual or creative result decides success. Use the relevant skills and verify the result.',
+    useWhen: [
+      'Visual or creative quality decides success: UI/UX, TUI/CLI layouts, drag ordering, on-screen clamping, motion, game feel, sprites, 3D scenes/assets, audio, copy and narrative.',
+    ],
+    doNotUseWhen: [
+      'Logic or correctness decides success, including authoritative rules in UI code. Not for independent review or reviewed commits.',
+    ],
+    escalateWhen: [
+      'Before editing, return a whole feature or multiple outcomes to root for narrowing.',
+      'Return product or architecture choices, missing evidence and scope conflicts to root.',
+    ],
+    toolGovernance: [
+      'may edit implementation and tests within the assigned surface',
+      'does not delegate further or change authoritative rules or balance without authorization',
+    ],
+    verification: [
+      'reports visual QA, creative checks and relevant edge-case evidence',
+    ],
+  },
+  {
     name: 'oracle',
     mode: 'read-only',
     dispatch: 'task',
@@ -225,7 +252,7 @@ export const USER_OWNERSHIP_DIRECTION_RULE =
   'Explicit user delegation or direct-work/no-delegation direction wins.';
 
 const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
-  eligibleOwners: ['orchestrator', 'worker'],
+  eligibleOwners: ['orchestrator', 'designer', 'worker'],
   workflowIndependent: true,
   delegationPosture: 'offered',
   rootIdentity: 'Root: own intent, decisions, acceptance and synthesis.',
@@ -252,15 +279,23 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   ],
 };
 
+const DESIGNER_WRITER_ROUTING = [
+  'Find unknown causes first. Writers: relevant skills, authorized writes. Oracle is never a fallback writer.',
+  'Root integrates the feature. Each writer: one testable part.',
+  'User/root spec owns system/game rules & balance.',
+  'Cohesive work: one owner by what decides success; split mixed work only if both sides are sizeable, independent. Parallel writers need agreed interfaces and disjoint edits.',
+];
+
 export function getImplementationOwnershipInstructions(
   policy: ImplementationOwnershipPolicy,
+  withDesigner = false,
 ): string[] {
   return [
     policy.directWork,
     PARALLEL_PARTS_RULE,
     DISCOVERY_CHECKPOINT,
     `Also delegate for ${policy.delegationCriteria.join(' or ')}. Size, domain, price or phase alone never decide.`,
-    ...policy.writerRouting,
+    ...(withDesigner ? DESIGNER_WRITER_ROUTING : policy.writerRouting),
     policy.userDirection,
     ...policy.evidenceHandling,
     ...policy.delegationFailure,
@@ -293,6 +328,12 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
       selectWhen:
         'Gates, persistent bugs, architecture/security, conflicting evidence.',
       rejectWhen: 'Implementation or self-review.',
+    },
+    {
+      role: 'designer',
+      selectWhen:
+        'Visual or creative result: UI/UX, motion, game feel, sprites, 3D scenes/assets.',
+      rejectWhen: 'Logic or correctness decides success.',
     },
     {
       role: 'worker',
@@ -363,6 +404,7 @@ export const AGENT_RETURN_CONTRACT = {
   orchestrator: HANDOFF_RETURN_FIELDS,
   explorer: DISCOVERY_RETURN_FIELDS,
   oracle: [...DISCOVERY_RETURN_FIELDS, 'nextAction?'],
+  designer: WRITER_RETURN_FIELDS,
   worker: WRITER_RETURN_FIELDS,
 } as const satisfies Record<AgentRoleName, readonly string[]>;
 

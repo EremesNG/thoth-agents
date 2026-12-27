@@ -51,7 +51,11 @@ it('resolves hermetic paths with the CLI precedence', () => {
   expect(
     toolsOverridePaths({ cwd: dir, paths: { global: 'g', project: 'p' } }),
   ).toEqual({ global: 'g', project: 'p' });
-  expect([...SPECIALIST_ROLES].sort()).toEqual(['oracle', 'worker']);
+  expect([...SPECIALIST_ROLES].sort()).toEqual([
+    'designer',
+    'oracle',
+    'worker',
+  ]);
 });
 
 it('preserves Oracle rules and warns about the retired role in a mixed document', () => {
@@ -75,7 +79,6 @@ it('preserves Oracle rules and warns about the retired role in a mixed document'
 it.each([
   'librarian',
   'explorer',
-  'designer',
 ])('retains Worker denials and reports inert %s grants across editor saves', (role) => {
   const worker = [{ action: 'webfetch', effect: 'deny' }];
   const inactive = {
@@ -101,6 +104,27 @@ it.each([
   expect(
     JSON.parse(fs.readFileSync(store.paths.project, 'utf8')).roles[role],
   ).toEqual(inactive);
+});
+
+it.each([
+  false,
+  { overrides: [null] },
+])('isolates malformed Designer settings from Worker denials (%j)', (designer) => {
+  raw(
+    'global',
+    JSON.stringify({
+      version: 1,
+      roles: { designer, worker: { overrides: deny } },
+    }),
+  );
+  const state = store.resolve();
+  expect(state.effective.worker?.overrides).toEqual(deny);
+  expect(state.effective.designer).toBeUndefined();
+  expect(state.warnings.join(' ')).toMatch(/designer/i);
+  store.save('global', 'oracle', allow, state.global.revision);
+  expect(
+    JSON.parse(fs.readFileSync(store.paths.global, 'utf8')).roles.designer,
+  ).toEqual(designer);
 });
 
 it('appends project rules to global rules and inherits global for empty or absent project entries', () => {

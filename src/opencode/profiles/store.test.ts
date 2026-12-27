@@ -79,21 +79,27 @@ it('keeps retired overrides only in their original scope through save, rename an
     version: 1,
     profiles: {
       mixed: {
-        agents: { librarian, explorer: false, designer: { variant: 'medium' } },
+        agents: {
+          librarian,
+          explorer: false,
+          designer: { model: 'custom/art', variant: 'medium' },
+        },
       },
       other: { agents: { librarian: false } },
     },
   });
+  const designer = { model: 'custom/art', variant: 'medium' };
+  expect(store.read('global').profiles.mixed.agents.designer).toEqual(designer);
   const worker = { model: 'active/model' };
-  store.save('global', 'mixed', { agents: { worker } });
+  store.save('global', 'mixed', { agents: { worker, designer } });
   store.rename('global', 'mixed', 'renamed');
   store.setGlobalActive('renamed');
-  expect(store.resolve().profile.agents).toEqual({ worker });
+  expect(store.resolve().profile.agents).toEqual({ worker, designer });
   store.save('project', 'renamed', store.resolve().profile);
   expect(
     JSON.parse(fs.readFileSync(store.paths.project, 'utf8')).profiles.renamed
       .agents,
-  ).toEqual({ worker });
+  ).toEqual({ worker, designer });
   expect(
     JSON.parse(fs.readFileSync(store.paths.global, 'utf8')).profiles,
   ).toEqual({
@@ -102,7 +108,7 @@ it('keeps retired overrides only in their original scope through save, rename an
         worker,
         librarian,
         explorer: false,
-        designer: { variant: 'medium' },
+        designer,
       },
     },
     other: { agents: { librarian: false } },

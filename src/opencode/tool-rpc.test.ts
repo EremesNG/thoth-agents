@@ -37,6 +37,7 @@ async function host() {
   const deps = {
     toolState,
     agents: {
+      designer: { permission: { edit: 'allow', read: 'allow', task: 'deny' } },
       worker: { permission: { edit: 'deny', read: 'allow', task: 'deny' } },
       oracle: { permission: { edit: 'deny', task: 'deny' } },
     },
@@ -77,7 +78,11 @@ it('groups inventory by permission action, evaluates shipped defaults, and expos
   const output = await call('state', {});
   expect(output.ok).toBe(true);
   if (!output.ok) return;
-  expect([...output.value.specialists].sort()).toEqual(['oracle', 'worker']);
+  expect([...output.value.specialists].sort()).toEqual([
+    'designer',
+    'oracle',
+    'worker',
+  ]);
   expect(output.value.inventory).toEqual([
     { action: 'edit', tools: ['patch-id', 'write-id'], locked: false },
     { action: 'read', tools: ['read'], locked: false },

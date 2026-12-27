@@ -44,7 +44,7 @@ export function parseToolsRoles(value: unknown) {
   return value.roles;
 }
 
-/** Unknown roles warn and are ignored; malformed known roles invalidate the file. */
+/** Never discard other roles' denials because of a formerly ignored Designer entry. */
 export function parseToolsDocument(
   value: unknown,
   warnings: string[] = [],
@@ -60,8 +60,14 @@ export function parseToolsDocument(
       );
       continue;
     }
-    if (!isJsonObject(entry)) throw new Error(`Invalid overrides for ${role}`);
-    roles[canonical] = { overrides: parseActionOverrides(entry.overrides) };
+    try {
+      if (!isJsonObject(entry))
+        throw new Error(`Invalid overrides for ${role}`);
+      roles[canonical] = { overrides: parseActionOverrides(entry.overrides) };
+    } catch (error) {
+      if (canonical !== 'designer') throw error;
+      warnings.push(`Ignored invalid designer overrides: ${String(error)}`);
+    }
   }
   return { version: 1, roles };
 }

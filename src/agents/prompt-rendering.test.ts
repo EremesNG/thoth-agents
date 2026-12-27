@@ -65,7 +65,7 @@ test.each(
   const taskShaping = render().match(
     /<task-shaping>([\s\S]*?)<\/task-shaping>/,
   )?.[1];
-  expect(taskShaping).toMatch(/worker.*record path.*task.*S-n/i);
+  expect(taskShaping).toMatch(/(?:worker|writers).*record path.*task.*S-n/i);
   expect(taskShaping).toMatch(
     /otherwise quote relevant human requests verbatim/i,
   );
@@ -263,12 +263,12 @@ test('Pi launches and continuations default to background without inheriting mod
 });
 
 const SHARED_SPECIALISTS = ['oracle', 'worker'] as const;
-const PI_SPECIALISTS = ['explorer', 'oracle', 'worker'] as const;
+const PI_SPECIALISTS = ['explorer', 'designer', 'oracle', 'worker'] as const;
 
 const HARNESS_RENDERERS = [
   {
     harness: 'OpenCode',
-    roles: SHARED_SPECIALISTS,
+    roles: ['designer', ...SHARED_SPECIALISTS],
     questionTool: 'question',
     render(role: SpecialistRole, config?: PluginConfig) {
       const agent = renderOpenCodeAgentConfigs(config)[role];
@@ -675,7 +675,7 @@ describe('AI-first prompt rendering', () => {
 
   test.each(
     SHIPPED_ROOT_RENDERERS,
-  )('offers bounded delegation and allows direct work in %s', (_harness, render) => {
+  )('offers bounded delegation and allows direct work in %s', (harness, render) => {
     const prompt = render();
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
@@ -683,7 +683,10 @@ describe('AI-first prompt rendering', () => {
       /<implementation-ownership>\n([\s\S]*?)\n<\/implementation-ownership>/,
     )?.[1];
     expect(block).toBe(
-      getImplementationOwnershipInstructions(ownership)
+      getImplementationOwnershipInstructions(
+        ownership,
+        harness === 'Pi' || harness === 'OpenCode',
+      )
         .map((instruction) => `- ${instruction}`)
         .join('\n'),
     );
@@ -696,7 +699,7 @@ describe('AI-first prompt rendering', () => {
       /also delegate for independent judgment.*Oracle gates.*(?:hard|difficult) diagnosis/i,
       /unique capability/i,
       /root works directly by default on small, sequential or coupled work/i,
-      /keep cohesive work with one owner/i,
+      /keep cohesive work with one owner|one owner by what decides success/i,
       /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
       /reuse anchored evidence.*ask for gaps/i,
     ])
@@ -790,21 +793,32 @@ describe('AI-first prompt rendering', () => {
 
   test.each(
     SHIPPED_ROOT_RENDERERS,
-  )('routes bounded work to Worker in %s', (_harness, render) => {
+  )('routes bounded work by what decides success in %s', (harness, render) => {
     const prompt = render();
+    if (harness === 'Pi' || harness === 'OpenCode') {
+      expect(prompt).toMatch(/designer.*visual or creative/i);
+      expect(prompt).toMatch(
+        /worker.*logic or correctness.*authoritative.*UI/i,
+      );
+      expect(prompt).toMatch(
+        /one owner by what decides success.*split mixed work only.*sizeable.*independent/i,
+      );
+    } else {
+      expect(prompt).not.toMatch(/designer/i);
+      expect(prompt).toMatch(
+        /worker.*bounded design, visual quality, logic, implementation and tests/i,
+      );
+    }
     for (const rule of [
-      /find unknown causes first\. worker: bounded outcomes with relevant skills/i,
+      /find unknown causes first\. (?:worker: bounded outcomes with |writers: )relevant skills/i,
       /root integrates the feature/i,
-      /each worker one testable part, never a whole feature/i,
+      /each (?:worker one testable part, never a whole feature|writer: one testable part)/i,
       /parallel writers need agreed interfaces and disjoint edits/i,
       /user\/root spec owns system\/game rules & balance/i,
       /oracle is never a fallback writer/i,
-      /worker.*bounded design, visual quality, logic, implementation and tests/i,
     ])
       expect.soft(prompt).toMatch(rule);
-    expect(prompt).not.toMatch(
-      /designer|split mixed presentation\/engineering/i,
-    );
+    expect(prompt).not.toMatch(/split mixed presentation\/engineering/i);
   });
 
   test.each(
@@ -1133,12 +1147,16 @@ describe('AI-first prompt rendering', () => {
   }) => {
     const shell =
       /before destructive or broad shell commands, verify targets, quote paths and dry-run when practical/i;
-    for (const role of WRITER_ROLES) {
+    for (const role of roles.filter(
+      (role) => role === 'worker' || role === 'designer',
+    )) {
       const prompt = render(role);
       expect(prompt, role).toMatch(shell);
       expect(prompt, role).toContain(WRITER_REPORT_RULE);
     }
-    for (const role of roles.filter((role) => role !== 'worker')) {
+    for (const role of roles.filter(
+      (role) => role !== 'worker' && role !== 'designer',
+    )) {
       const prompt = render(role);
       expect(prompt, role).not.toMatch(shell);
       expect(prompt, role).not.toContain(WRITER_REPORT_RULE);
@@ -1515,7 +1533,8 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "ddf9990bf8cb47b9d9a465d476023e66393c5333f29e9f7736040c429bdaeed1",
+          "b9936cac1372473f9d2b02719e58d80f93439327b21bad2fc881b7ba6f52cdcc",
+          "a98b8faa76110c6024c4024d59527efff4dfd01f34377eb53c74acb0b26f307f",
           "12f9b6422716466e40f81cad9189e406984e46021b7237c75f623cc60c59d51f",
           "2f03d5289ca84f07dba82fcbbbcf3c4aefb3eba55be6bc01a7b30ad815a56de5",
         ],
@@ -1544,7 +1563,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '40fc855ef7afabd00913065c762bdcca94d1df1e3809683a0e7ef0390de4d54b',
+    '2b37a8a036e023d56f5a2a42747cee1671c546fac5639392f7ba3510d0a48ec0',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
@@ -1552,7 +1571,7 @@ test.each([
   ],
   [
     PI_PROMPT_DIALECT,
-    '6d59bf41d8dabace0430f0680c46e95a221f4974934e078ef30766aa850ca1b6',
+    '9437788034262d4d44290178ca77267db4d409818427be40cdd75a2648e4dbf5',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>

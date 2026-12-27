@@ -306,7 +306,7 @@ describe('OpenCode operations adapter v0.3', () => {
     expect(titles).toEqual(
       expect.arrayContaining([
         'Ensure OpenCode plugin points at thoth-agents@0.4.8',
-        'Write thoth-agents three-role config',
+        'Write thoth-agents four-role config',
         'Inspect package-provided thoth-owned OpenCode skills',
         'Install required external skills',
         'Plan provider-owned thoth-mem setup',
@@ -585,7 +585,7 @@ describe('OpenCode operations adapter v0.3', () => {
     ).toBe(false);
   });
 
-  test('previews three-role sync and all global skill installation', () => {
+  test('previews four-role sync and all global skill installation', () => {
     const sync = buildOpenCodeSyncPlan(context());
     const install = buildOpenCodeInstallPlan(context());
     const previews = [...sync.items, ...install.items]
@@ -631,7 +631,7 @@ describe('OpenCode operations adapter v0.3', () => {
     ).toEqual(MODEL_MAPPINGS.openai);
     expect(result.changedTargets).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ observed: 'three-role roster written' }),
+        expect.objectContaining({ observed: 'four-role roster written' }),
         expect.objectContaining({ label: 'Required OpenCode skills' }),
       ]),
     );

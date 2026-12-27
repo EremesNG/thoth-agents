@@ -1,10 +1,6 @@
 // @migration-sunset 2027-03-17 retired-roles
 export const RETIRED_RESEARCH_ROLE = 'librarian';
-export const RETIRED_ROLES = [
-  RETIRED_RESEARCH_ROLE,
-  'explorer',
-  'designer',
-] as const;
+export const RETIRED_ROLES = [RETIRED_RESEARCH_ROLE, 'explorer'] as const;
 export type RetiredRole = (typeof RETIRED_ROLES)[number];
 /** Pi still ships the read-only Explorer; only these Pi roles are retired. */
 export const PI_RETIRED_ROLES = RETIRED_ROLES.filter(

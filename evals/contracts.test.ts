@@ -56,7 +56,10 @@ describe.each(
     ['quick local lookup', /quick lookups stay direct/i],
     ['one web page', /start discovery directly, web\/vendor included/i],
     ['one vendor symbol', /start discovery directly, web\/vendor included/i],
-    ['cohesive UI and logic', /keep cohesive work with one owner/i],
+    [
+      'cohesive UI and logic',
+      /keep cohesive work with one owner|cohesive work: one owner by what decides success/i,
+    ],
     [
       'broad discovery',
       /broad or noisy, or holds up other ready work, hand the rest to the read-only explorer/i,
@@ -68,14 +71,16 @@ describe.each(
     ['payment gateway integration', /root integrates the feature/i],
     [
       'oversized assignment',
-      /each worker one testable part, never a whole feature/i,
+      /each worker one testable part, never a whole feature|each writer: one testable part/i,
     ],
     [
       'explicit delegation',
       /explicit user delegation or direct-work\/no-delegation direction wins/i,
     ],
-    ['visual checks', /verify visual quality when applicable/i],
-    ['cohesive checks', /one owner, including tests and docs/i],
+    [
+      'visual checks',
+      /verify visual quality when applicable|designer[^:]*: visual or creative result/i,
+    ],
     ['concurrent writers', /agreed interfaces and disjoint edits/i],
     ['conflicting edits', /one writer per surface/i],
     ['independent risk review', /fresh independent Oracle/i],
@@ -86,6 +91,13 @@ describe.each(
   test('stays within the resident instruction budget', () => {
     expect(prompt.length, host).toBeLessThanOrEqual(9750);
   });
+});
+
+test('names Designer only where it ships', () => {
+  for (const [host, prompt] of Object.entries(roots))
+    expect(/designer/i.test(String(prompt)), host).toBe(
+      host === 'opencode' || host === 'pi',
+    );
 });
 
 describe('versioned behavioral contracts', () => {
@@ -145,7 +157,6 @@ describe('versioned behavioral contracts', () => {
   test.each([
     'librarian',
     'explorer',
-    'designer',
   ])('delegated memory cases reject retired role %s', (role) => {
     const worker = fixture.cases.find(
       (item) =>

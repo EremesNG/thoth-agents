@@ -1,9 +1,9 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { SUBAGENT_NAMES } from '../config/role-names';
+import { SHARED_SUBAGENT_NAMES } from '../config/role-names';
 
 export type CodexInstallScope = 'project' | 'user';
-export const CODEX_ROLE_NAMES = SUBAGENT_NAMES;
+export const CODEX_ROLE_NAMES = SHARED_SUBAGENT_NAMES;
 // @migration-sunset 2027-03-17 codex-roles
 // Cleanup is a closed historical allowlist, never expanded by a future roster.
 const LEGACY_ROLE_NAMES = [

@@ -1,0 +1,173 @@
+# Change: useful-parallelism
+
+**Classification**: substantial
+**Scope**: cross-cutting
+**Uncertainty**: medium
+**Risk**: high
+
+## Log
+
+Verbatim requests (2026-12-27):
+
+> Hicimos cambios importantes en nuestro flujo de trabajo del orquestador y subagentes, siguiendo las buenas practicas de invocación de subagentes donde realmente aporten valor y los comentarios de anthropic https://claude.dev/blog/unhobbling-agent-harnesses/
+> Pero casi no veo paralelismo, acá por ejemplo dijo el orquestador que haría en paralelo cosas, pero porque no utilizó un subagente? [screenshot of a Loot Legends session]
+
+> Si adelante
+> También debemos aprender de proyectos como el nuestro populares como
+> https://github.com/code-yeongyu/oh-my-openagent
+> https://github.com/Gentleman-Programming/gentle-shell
+> https://github.com/Yeachan-Heo/oh-my-claudecode
+> https://github.com/Yeachan-Heo/oh-my-codex
+> https://github.com/alvinunreal/oh-my-opencode-slim
+> https://github.com/obra/superpowers
+>
+> Y sobre el SDD, en su momento la verdad me llamó la atención GSD https://github.com/open-gsd/gsd-core
+>
+> A ver, el objetivo es robustecer nuestro workflow, nuestro flujo de trabajo y nuestro plugin, inspirados en los repositorios que te acabo de compartir. Todos y cada uno de ellos los debes analizar cuidadosamente. No te saltes ninguno, ni tampoco intentes adivinar, ni te bases únicamente en tu conocimiento. Debes analizarlo e investigarlo en tiempo real. Debemos inspirarnos en esos proyectos, pero también debemos mantener presente el comunicado o el blog de Anthropic que te acabo de pasar. Esto significa que, si es necesario, podemos restaurar los subagentes que ya habíamos eliminado, como son el designer.
+
+Answers (question tool): "¿Recuperamos Designer como subagente con modelo propio?"="Sí, en Pi y OpenCode"; "¿Autorizas ejecuciones reales con modelos para comparar el antes y el después?"="Sí, 12 ejecuciones" (3 cases × 2 repeats × before and after, harness cap 1 USD per case, about 12 USD at most).
+
+- Diagnosis. In the screenshot session five tool calls ran at once in root. The request held two independent tracks. Over the next four minutes root context grew from about 229K to 284K tokens, one search blocked it for over two minutes and no arm fix had been edited. Local Pi sessions since 2026-11-25: before 12-12, 70 sessions, 20.6 subagents each, 134 messages launching several; 12-12 to 12-18, 42 sessions, 5.6 and 9; from 12-19, 7 sessions, 1.4 and 1. The last group also changed root model, so the prompt is not the only cause.
+- Product causes: "Root works directly by default: research, design, implementation and repair" plus "Web and dependency/vendor research: direct by default" (8f8a853d) classify both tracks as direct; "Delegate when worthwhile" has no recognizable trigger; Pi says "never batch", "End the turn until native terminal notice" and "respond immediately", against "Root can work alongside Workers". The runtime allows it: seven `subagent_run` calls in one message ran here, five at once and two queued.
+- Reference projects, one Explorer each at pinned commits, decisive quotes rechecked by root: oh-my-openagent dc7aa739e9, gentle-shell 6c1f9e55, oh-my-claudecode 5be7d670d, oh-my-codex 0dac11a9, oh-my-opencode-slim 449f0414, superpowers 522986d, gsd-core f75f491c.
+  - gentle-shell measured its own collapse (6/6 to 0/6 delegated). Three independent modules under full delegation: ambiguous launch wording 0/2 overlap and 887–1,092 s, clarified wording 2/2 and 360–387 s. In its default mode, enabling overlap cut cost 38% with no real time change. Small samples.
+  - oh-my-openagent removed "Target 5-8 per wave; fewer than 3 means under-splitting" (b82f67d480) because it told the planner to add tasks until a wave was wide enough. Its plan lists writes, reasoned dependencies and what each task blocks.
+  - superpowers: positive recipes beat prohibitions; batching same-shaped small edits cut cost 73%; prompting for parallel calls alone gave no measurable gain in its test, so measure ours. Each planned task states what it consumes and produces.
+  - oh-my-claudecode execute: one unit is done directly, several independent units go to agents in parallel. oh-my-opencode-slim: parallel independent lanes with disjoint writes; it rejected an aggressive delegation switch. oh-my-codex: solo by default, delegate when it materially helps.
+  - gsd-core: dependencies and write overlap decide what can run together; the first task connects the whole path; checks look at behavior and wiring, not only at existing files.
+  - Visual work: slim, oh-my-claudecode and oh-my-codex keep a Designer role; oh-my-openagent routes to a category with its own model; gentle-shell and superpowers use skills. None published evidence that the role itself improves results. The benefit here is a separately selectable model, which matters on Pi and OpenCode.
+- Designer retirement is unreleased: v0.21.0 (2026-12-15) still ships it. Restoring it on Pi and OpenCode removes the pending Designer-to-Worker migration for those users.
+
+- Ready question (2026-12-27) listed the units, the Anthropic credential, both high risks and the Principle 3 amendment to 16.0.0. Answer: "Revisar el plan y, si pasa, implementar" (conditional consent).
+- Plan review round 1 REJECT (subtask_thoth-oracle_1798403794616_492f1210). Repairs: S-1/S-2/S-5/S-6 rows now own the contract and runtime tests that pin old wording or roster, and S-1 works in its own worktree; research assignments keep the redacted verbatim request and required skills (S-2 and adaptive-sdd delta); S-1 adds a pre-request spending reservation required by S-4 and D-2. Its cautions on overlap intervals, inconclusive runs and permission guards are now in S-1, S-4 and S-5.
+
+## Specs
+
+### Intent
+
+Bring back useful parallelism without mandatory delegation. Root recognizes independent parts, launches them together and keeps working; small or coupled work stays direct. Visual work can use its own model on Pi and OpenCode. The single-record plan shows what can overlap and why.
+
+### Non-goals
+
+No delegation quota, minimum wave size, aggressive mode, runtime admission or forced continuation. No per-task reviewer, second plan document, state file or scheduler. No change to gates, authorization, memory rules, retry limits, default models of existing roles or package versions. No Designer on Claude Code or Codex. No push, release or edits to the operator's installed definitions. No live run beyond the approved twelve.
+
+### Acceptance
+
+- S-1: Three live Pi cases exist with offline-tested deterministic graders: `parallel-independent-tracks` (two related bug fixes plus a broad read-only study of a noisy catalog, as in the reported session), `parallel-independent-units` (three separate modules with separate tests) and `small-stays-direct` (two related small edits). Each reports subagents, launch messages, seconds in which a child overlaps another child or root's own work, elapsed time, parent and child cost, and whether hidden result checks pass. Overlap uses wall-clock intervals from recorded events: a child counts only while running, not while queued or at dispatch, and root counts only while executing its own tools or generating non-waiting work. Missing timing makes the run INCONCLUSIVE, never a pass. Accepted launches are reported per role. Offline tests cover passing, failing and missing-evidence traces. For live runs the harness also enforces the root spending cap before each request: it clamps output tokens per request and refuses a request when reported root cost plus that request's worst case would exceed the case cap; an offline test proves no provider call happens past the bound.
+- S-2: Every root prompt (OpenCode, Codex payload, Claude Code, Pi) keeps direct work as the default for small, sequential or coupled work and states: when a request or plan holds two or more sizeable independent parts, run them at the same time, delegating the ones root is not doing; parts are independent when none needs another's output and none writes the same file, generated artifact or shared state; there is no minimum count and similar small edits go together in one assignment; discovery starts directly and its remainder goes to the read-only explorer once it turns broad or noisy or holds up other ready work, web and vendor research included; ready assignments launch together in one message and root then continues with work that does not overlap, ending the turn only when nothing else is ready. A read-only research assignment stays short: the question, the relevant redacted verbatim request, scope, starting points, what to return, required SKILLS or `none`, and MEMORY; it omits write ownership, interfaces and check lists that do not apply. "never batch", "End the turn until", "direct by default" for research and "respond immediately" are gone from product prompts, the `subagent_run` guidelines and its launch message. Explicit user direction, depth one, one writer per surface, gates and authorization text stay. Existing prompt size caps are not raised.
+- S-3: The thoth-sdd skill, its plan, implement and explore references, the record template and the `sdd.ts` contract agree with S-2. Each task row can state `Needs` (none, or the output it waits for and why), `Produces` (what others rely on) and `Writes`; rows without a mutual need or a shared write can run together. When a change crosses several layers, the first task connects the whole path end to end. Before accepting a delegated result root checks the behavior and its wiring, not only that files exist. Existing records remain valid and no new mandatory field or file appears.
+- S-4: The three cases run twice on the base product (with only S-1 added) and twice on the S-2/S-3 product with `anthropic/claude-opus-5-6` as root and shipped specialist models. The record keeps all twelve outcomes, including failures and inconclusive runs, with overlap, subagents, elapsed time, cost and result checks. The change is accepted when, counting the four "after" runs of the two parallel cases together, at least three show overlap and that is more than in the four "before" runs, neither "after" run of `small-stays-direct` launches a child, and no case has fewer passing result checks after than before. An inconclusive run counts as no overlap and as a failed result check on the "after" side and is excluded on the "before" side. Otherwise reopen S-2 and ask before any extra run.
+- S-5: Pi ships `thoth-designer` and OpenCode registers `designer`, with their own model, effort, profile, tools panel, permissions and override support like Worker, default `gpt-6-luna` `max` as in v0.21.0. Root uses it when the visual or creative result is what decides success. Logic or correctness goes to Worker. A mixed part has one owner chosen by what decides success and is split only when both sides are sizeable and independent. Worker keeps its visual guidance and may finish incidental visual work. Claude Code and Codex prompts never name Designer. A v0.21.0 Designer definition, project overlay or OpenCode setting stays live with its tools, denials and model; nothing is merged into Worker, and the unreleased Designer-to-Worker migration code is removed. Grants an earlier development build already added to Worker are left alone and backups are not replayed. Project tool removals, including exact and wildcard alias denials, keep applying to Worker and apply equally to Designer on repeated sync. On OpenCode the Designer cannot spawn subagents even with wildcard overrides, and a malformed Designer entry that used to be inert does not drop valid denials of other roles. Librarian stays retired everywhere, Explorer outside Pi and Designer in Codex.
+- S-6: Constitution Principle 3 becomes 16.0.0 with the new roster and parallel-work rule, keeping ratification date, approvals, single writer, depth and gates; its validator and template agree. README, docs, routing cases, contract cases, schema, generated `plugin/**` and `pi/**` agree. Local closeout passes: focused tests, typecheck, check:ci, build and package verification.
+
+## Decisions
+
+- D-1: Designer on Pi and OpenCode only (user choice).
+- D-2: Twelve live runs with a cap of 1 USD each (user choice). The harness cannot load the operator's Claude bridge, so root uses the same model through the configured Anthropic credential. If that credential cannot serve it, stop and ask instead of switching model. The cap covers Anthropic spending and must be enforced before each request (S-1); if that cannot be proven offline, stop and ask before any live run. Specialists use the operator's Codex subscription, bounded by the existing time and usage limits, as stated in the ready question.
+- D-3: No quota, mode switch or runtime admission. Evidence: oh-my-openagent removed its floor, slim rejected the switch, gentle-shell reports false refusals and noise.
+- D-4: Measure S-2/S-3 before Designer lands so the comparison isolates the parallel rule. Run both versions from separate Git worktrees so implementation can continue.
+- D-5: The parallel trigger is worded as a recipe. Remaining prohibitions protect gates, authorization or single-writer rules.
+- D-6: Designer returns to live contracts instead of being an alias of Worker, so profiles and tools stay independent.
+
+**Review base tree**: cc66e1fe3cd02a9c3b87194c58961f64a5639c93
+
+## Risks
+
+- R-1: The shared root prompts could over-delegate small work, let writers overlap, or weaken user direction, authorization or gates on any harness (S-2, S-3).
+- R-2: Restoring Designer or removing its migration could lose, broaden or silently transfer operator tools, denials, models or project overlays on Pi or OpenCode, or expose Designer where it does not exist (S-5).
+
+## Deltas
+
+- `MODIFIED agent-delegation` **Root delegates when worthwhile** — Root MUST do small, sequential or tightly coupled work directly. When a request or plan holds two or more sizeable independent parts, root SHOULD run them at the same time by delegating the parts it is not doing. Parts are independent only when none needs another's output and none writes the same file, generated artifact or shared state. Discovery, including web and vendor research, starts with root and its remainder SHOULD go to the harness's read-only explorer once it turns broad or noisy or holds up other ready work. No minimum child count, size, price, domain or phase MUST force delegation; similar small edits stay in one assignment. User direction, required gates and explicit limits prevail.
+  - GIVEN a request with two related bug fixes and a broad catalog study; WHEN root starts; THEN the study runs in a read-only explorer while root fixes the bugs, and a single documentation lookup needs no child.
+- `ADDED agent-delegation` **Launch together and keep working** — Root MUST launch ready independent assignments in one message where the harness allows it, continue with work that does not overlap them, and end its turn only when nothing else is ready, without polling. Shipped prompts and tool guidance MUST NOT instruct root to launch one child per message or stop merely because a child is running.
+  - GIVEN three ready independent parts; WHEN root delegates two; THEN both launches share one message and root works on the third before waiting for native completion.
+- `MODIFIED adaptive-sdd` **Shape independently acceptable work units** — Root MUST own understanding and acceptance and MAY gather evidence directly or delegate it when worthwhile. Each substantial-record task row MUST name one independently acceptable outcome with the details relevant to it, stating what it needs, produces and writes when other rows depend on it or could run with it. Rows without a mutual need or shared write MAY run together. When a change crosses several layers, the first task SHOULD connect the whole path end to end. Each delegated work unit MUST identify its outcome, concrete upstream inputs and produced result, owned writes and relevant interface boundaries, focused checks with pass evidence, and a meaningful return milestone/stop condition; a read-only research unit needs its question, the relevant redacted verbatim request, scope, starting points, return, required skills or none, and memory authorization. A delegated phase containing separable outcomes MUST be split before dispatch; cohesive tiny edits MUST NOT be fragmented mechanically. Missing context, ownership conflicts or material scope growth MUST return bounded evidence for root reassessment before expansion. Native lifecycle, operator settings and independent verification remain unchanged.
+  - GIVEN a planned delegated assignment containing several separately acceptable outcomes; WHEN the root prepares dispatch; THEN it separates the outcomes, records their concrete dependencies, and dispatches only ready conflict-free units with bounded ownership and return conditions.
+- `RENAMED multi-harness-agent-pack FROM Use three shared roles and a Pi Explorer` **Use shared roles with harness-specific specialists** — Canonical responsibilities MUST be orchestrator, Worker and independent read-only Oracle on every harness, a read-only Explorer shipped only in Pi, and a write-capable Designer with its own model shipped only in Pi and OpenCode; Claude Code, Codex and OpenCode use their native read-only explorers; Claude Code and Codex prompts MUST NOT name Designer; no built-in librarian, tier aliases or Pi orchestrator child; preserve ownership, memory, effort and result contracts.
+  - GIVEN a Pi or OpenCode part whose visual result decides success; WHEN root delegates it; THEN Designer receives it with its own configured model, and on Claude Code or Codex Worker receives it.
+- `MODIFIED multi-harness-agent-pack` **Support exactly four harnesses** — Support MUST remain limited to OpenCode (default), Codex, Claude Code and Pi with native dispatch, skills and truthful capability diagnostics; unsupported targets fail before output.
+  - GIVEN Pi; WHEN installed; THEN one ambient root and four shipped children (Explorer, Designer, Worker, Oracle) are available.
+- `MODIFIED multi-harness-agent-pack` **Publish a native Pi package with runtime-autonomous assets** — The Pi npm package MUST declare one compiled extension and six owned skills, ship Explorer, Designer, Worker and Oracle to the effective scope and inject one ambient root without duplicate APPEND_SYSTEM.md or runtime CLI/network dependencies.
+  - GIVEN a clean offline runtime; WHEN loaded; THEN all four definitions and packaged skills resolve.
+- `MODIFIED multi-harness-agent-pack` **Distinguish capability gaps from generation failure** — Pi MUST distinguish missing, conflicting, configured, loadable, observed-at-install, unobserved and unavailable evidence, requiring a real subprocess observing expected source, skills, all four effective specialist definitions and runtime for observed success.
+  - GIVEN an unowned shadow; WHEN probing; THEN preserve it and report the conflict.
+- `MODIFIED multi-harness-agent-pack` **Use OpenAI as the only OpenCode built-in profile** — OpenCode MUST keep only openai built in with orchestrator, Designer, Worker and Oracle in the chosen scope, preserving user profiles and supported overrides; generated agents MUST NOT set a default sampling temperature.
+  - GIVEN a user profile; WHEN agents render; THEN the profile is not replaced by generated defaults and no generated agent sets temperature.
+- `MODIFIED multi-harness-agent-pack` **Expose routable role contracts** — Root MUST explain direct execution, read-only exploration (Pi Explorer or the host-native explorer), bounded Worker assignments, Designer assignments on Pi and OpenCode when the visual or creative result decides success, and fresh non-writing Oracle judgment; size, domain and SDD phase alone MUST NOT trigger delegation.
+  - GIVEN parallel independent read-only questions; WHEN root chooses to delegate; THEN it uses the read-only explorer available on that harness.
+- `MODIFIED multi-harness-agent-pack` **Manage OpenCode subagent tool permissions** — OpenCode ./tui MUST expose /subagents-tools through native dialogs for Designer, Worker and Oracle. Preserve ordered allow/ask/deny name and wildcard overrides from global thoth/tools.json then project .opencode/thoth/tools.json, with empty project rules inheriting global. Apply effective resource:* overrides after shipped rules before non-editable subagent denial, preserving Oracle write restrictions. Without overrides keep shipped permissions exactly. Reload after save without affecting Root. Retired entries MUST be preserved and reported, never merged.
+  - GIVEN Worker denies webfetch globally and a project librarian wildcard grant; WHEN OpenCode loads or saves; THEN the denial remains, no grant transfers and the retired entry is preserved and reported.
+- `MODIFIED multi-harness-agent-pack` **Keep cohesive implementation with one owner** — One owner MUST keep visual and logic work of a cohesive part together, chosen by what decides success: Designer for the visual or creative result where it ships, otherwise Worker or root. Split only when both sides are sizeable, independent and have an agreed interface with disjoint edits. Locate unknown causes before repair, retain user/root authority over rules and balance, use available creative capabilities and report gaps without hardcoding tools.
+  - GIVEN a timeline combining layout and domain limits; WHEN delegated; THEN one writer owns both with no forced design handoff.
+- `REMOVED multi-harness-agent-pack` **Merge retired Designer tool grants by scope** — Designer is live again on Pi and OpenCode, so its settings stay its own and nothing merges into Worker.
+- `MODIFIED multi-harness-agent-pack` **Native lifecycle translation** — Pi root guidance MUST use one direct subagent_run with explicit canonical agent and bounded task per fresh assignment and place ready independent launches in the same message; omitted mode MUST run in background for both subagent_run and subagent_continue, task mode MUST occur only when the invocation explicitly passes `mode: "task"`, and agent definitions, subagent configuration and previous attempts MUST NOT select the execution mode. Native status/result/cancel or supported live messaging MUST be used only for a known task ID. Queued delivery, nonterminal state and cancellation requests MUST NOT prove termination or acceptance. New objectives, phases, mutable surfaces and first independent judgments MUST receive fresh assignments; a same-gate Oracle retry MAY use subagent_continue on that Oracle scoped to its findings ledger. Thoth MUST NOT use subagent orchestration APIs or claim instruction-only policy is runtime enforcement. Terminal notifications drive collection without polling; children MUST remain scoped to the parent Pi lifetime. The adopted delegation runtime MUST support Pi `>=1.5.0` through the `1.6.0` development pin with its registry and model-only exposure semantics, restrict child registered tools to the selected permitted implementations, and distinguish queued, extension-handled, rejected, and model-consumed live input. Updating this runtime MUST preserve its responsibility for LLM subagent delegation; non-LLM background task execution remains external.
+  - GIVEN an agent definition or configuration that previously requested task mode; WHEN root calls subagent_run or subagent_continue without mode; THEN the child runs in background, and only an explicit `mode: "task"` invocation blocks.
+- `MODIFIED cli-installation` **Materialize the complete effective roster** — Where a harness has managed role activation, it MUST resolve its existing managed roles (OpenCode orchestrator, Designer, Worker and Oracle; Pi Explorer, Designer, Worker and Oracle) by field precedence from the selected profile, config and defaults, preserving operator choices without transferring privileges between roles.
+  - GIVEN a v0.21.0 Pi Designer model, tool selection and project overlay; WHEN upgrading; THEN Designer keeps them and Worker is unchanged.
+- `MODIFIED external-required-skills` **Preserve harness-native discovery** — Pi MUST discover six owned skills from the package, Explorer, Designer, Worker and Oracle in the selected global or project agent scope, one injected root, and four required external skills from canonical sources in assisted setup; no runtime network/CLI, duplicate root or removal of uncertain legacy files.
+  - GIVEN a project install; WHEN opened; THEN project specialists and package skills resolve without global writes.
+- `MODIFIED external-required-skills` **Require the same four execution skills everywhere** — Assisted Pi installations MUST provide simplify, tdd, progressive-context-router and grill-me from the same canonical repositories required by OpenCode, Codex and Claude.
+  - GIVEN an empty isolated home; WHEN applying Pi setup; THEN all four external skills and the four shipped specialists Explorer, Designer, Worker and Oracle are available.
+- `MODIFIED model-catalog` **Apply role-specific specialist effort** — Built-in OpenAI defaults MUST retain Worker, Pi Explorer and the Pi and OpenCode Designer at gpt-6-luna max and Oracle gpt-6.2-sol xhigh where supported, OpenCode root gpt-6.2-sol high, ambient roots elsewhere and native Claude aliases; advance only previous defaults, preserve operator overrides and never silently downgrade effort.
+  - GIVEN an explicit effort; WHEN unsupported; THEN report the gap rather than silently substituting.
+
+## Plan
+
+One shared policy source renders every root, so S-2 and S-3 stay with one owner. The evaluation cases touch only `evals/**` and run beside them. Designer follows because it edits the same policy files; the live runs happen in separate worktrees at the same time. Governance and generated assets close the change.
+
+Overlap: S-1 with S-2; S-4 with S-5. Waits: S-3 for S-2 wording; S-4 for S-1, S-2 and S-3; S-5 for S-2 and S-3; S-6 for S-5.
+
+- [ ] S-1: Add the three live cases, their fixtures, event-based overlap metrics and offline grader tests.
+  - Owner: Worker. SKILLS vitest C:/DEV/Proyectos/Webstorm/thoth-agents/.agents/skills/vitest/SKILL.md. MEMORY none.
+  - Needs: none. Produces: case IDs, the reported metrics and the enforced root spending bound in S-1.
+  - Writes: in a separate Git worktree at the base commit: evals/pi/**, evals/contracts-schema.ts, only new live case entries in evals/contracts.json. Root integrates the commit.
+  - Check: focused Vitest for evals/pi and contracts against the base product, `tsc -p tsconfig.evals.json`; no live run. Stop before product prompts or existing contract patterns.
+- [ ] S-2: Give every root the parallel trigger, the discovery handoff and the launch-and-continue rule.
+  - Owner: root. Needs: none. Produces: policy wording used by S-3 and S-5.
+  - Writes: src/harness/core/agent-pack.ts, src/agents/prompt-{sections,dialects}.ts, their tests, src/harness/adapters/*.test.ts, pi-packages/pi-subagents/src/{tools/subagent-run.ts,render/tools/formatting.ts} and tests. After integrating S-1, also the existing policy patterns in evals/contracts.json and evals/contracts.test.ts that pin the replaced wording.
+  - Check: failing then passing prompt-rendering, agent-pack and agent-routing tests; pi-subagents focused tests; unchanged size caps.
+- [ ] S-3: Align the SDD skill, template and phase contract.
+  - Owner: root. Needs: S-2 wording. Writes: skills/thoth-sdd/**, src/harness/core/sdd.ts, src/harness/bundled-skills.test.ts, src/harness/core/sdd-protocol.test.ts.
+  - Check: those tests plus record validation of this file and of an archived record's plan format.
+- [ ] S-4: Run and record the before and after comparison.
+  - Owner: root. Needs: accepted S-1, S-2, S-3 commits. Writes: none in the product; results go to this record's Verification.
+  - Check: twelve reported runs judged against S-4.
+- [ ] S-5: Restore Designer on Pi and OpenCode and remove its unreleased retirement and migration.
+  - Owner: Worker. SKILLS vitest and typescript-advanced-types under C:/DEV/Proyectos/Webstorm/thoth-agents/.agents/skills/. MEMORY none.
+  - Needs: accepted S-2 and S-3. Reference: 97da827a, 33d7b167, 8d0afcba and v0.21.0.
+  - Writes: src/config, src/agents, src/harness, src/opencode, src/cli, src/tui, src/pi*.ts, src/migration-sunset.ts, thoth-agents.schema.json, scripts/verify-pi-package.mjs and tests under src, including src/plugin-node-runtime.test.ts, which expects three Pi definitions today. No docs, evals, skills or .thoth.
+  - Check: failing then passing roster, prompt, profile, tool-override, Pi sync and upgrade tests from v0.21.0 fixtures; repeated-sync alias denials for Worker and Designer; existing Worker grants kept; backup-only state not replayed; Designer spawn denial after wildcard overrides; malformed Designer entry beside a valid Worker denial; Claude Code and Codex rosters unchanged; typecheck.
+- [ ] S-6: Amend governance, align docs and cases, regenerate assets and close locally.
+  - Owner: root. Needs: S-5. Writes: .thoth/constitution.md, skills/thoth-constitution/templates, skills/thoth-sdd role text, README.md, docs/**, docs/agent/routing-cases.json, plugin/**, pi/**, and the Designer alignment of evals/contracts.json, evals/contracts.test.ts, evals/contracts-schema.ts and evals/pi graders and tests.
+  - Check: constitution validator, contract and evals/pi offline tests, src/plugin-node-runtime.test.ts, build, integration:verify, verify:pi-package, typecheck, check:ci, staged diff.
+
+## Authorization
+
+**Plan review**: OKAY
+**Implementation**: AUTHORIZED
+
+OKAY in round 2 of the same Oracle; the user's choice "Revisar el plan y, si pasa, implementar" authorizes implementation. Push, PR, merge and release stay unauthorized.
+
+## Verification
+
+**Oracle envelope**:
+
+```thoth-result
+PENDING
+```
+
+- S-1: PENDING | check | evidence
+- S-2: PENDING | check | evidence
+- S-3: PENDING | check | evidence
+- S-4: PENDING | check | evidence
+- S-5: PENDING | check | evidence
+- S-6: PENDING | check | evidence
+- Source: .thoth/specs/agent-delegation/spec.md | sha256:3d652be1b6db1fc5b4c6b27157210c8abb227d817dd1073f6e0e302e67d73d9a
+- Source: .thoth/specs/adaptive-sdd/spec.md | sha256:41467234ea820d81760b20873d43ac4157d0fedf4e55bac3ff2499348d6c6e9e
+- Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:c311d97770946c9c8fa072d8f54824e593038d4d4c2ff3fb0808eb6bc2b05ae7
+- Source: .thoth/specs/cli-installation/spec.md | sha256:ddd2ad09a94e93e1ae2f6c630b12f0592222d400c6763d592faf858ef0cefcb3
+- Source: .thoth/specs/external-required-skills/spec.md | sha256:52a81a2f1cabc3dca19a255abd37839e19b504846ee45ead7a0e4889808b93d0
+- Source: .thoth/specs/model-catalog/spec.md | sha256:7805961472c84242bdd4e565b73bd8bef8df7d154dbe579eace9b16d24c6a6e1
+
+**Archive**: PENDING

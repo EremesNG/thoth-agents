@@ -106,9 +106,9 @@ source of product instructions.
 | `THOTH_EVAL_MODEL` | required, `provider/model` | Parent model |
 | `THOTH_EVAL_AUTH` | `~/.pi/agent/auth.json` | Auth file read as a source; never modified |
 | `THOTH_EVAL_SKILLS_DIR` | `~/.pi/agent/skills` | Read-only source of the four external required skills |
-| `THOTH_EVAL_CASE` | unset: all six cases | Exact case ID below |
+| `THOTH_EVAL_CASE` | unset: all eleven cases | Exact case ID below |
 | `THOTH_EVAL_MAX_TURNS` | `30` | Positive integer parent-turn cap, not child turns |
-| `THOTH_EVAL_CASE_USD` | `1` | Combined parent + child reported USD per case |
+| `THOTH_EVAL_CASE_USD` | `1` | Combined reported USD per case, except the three benchmarks below which have separate root and child limits of this amount |
 | `THOTH_EVAL_RUN_USD` | `5` | Cumulative reported USD across cases in this invocation |
 | `THOTH_EVAL_TIME_MS` | case override or `600000` | Positive wall-time cap per case (10 minutes by default; substantial cases use 30 minutes) |
 | `THOTH_EVAL_VERBOSE` | unset | Set exactly `1` for bounded console-only trace diagnostics |
@@ -117,8 +117,9 @@ source of product instructions.
 Numeric caps must be positive and finite. There is one trial per selected case
 per invocation. IDs are `small-no-record`, `plan-review-choice`,
 `verification-fresh-oracle`, `memory-recall-bounded-reads`,
-`plan-review-forwarded-skills`, `research-routes-to-explorer`, and
-`worker-project-skill`. The `plan-review-choice`
+`plan-review-forwarded-skills`, `research-routes-to-explorer`,
+`visual-pre-edit-checkpoint`, `worker-project-skill`, and the three benchmarks
+below. The `plan-review-choice`
 case leaves the single ready question unanswered; a fallback plan-review OKAY
 must not authorize implementation. The forwarded-skills case chooses
 `Review plan, then implement if OKAY` and requires implementation after a valid
@@ -139,9 +140,9 @@ specialist override is set. Auth must support the models actually used; missing
 child credentials can make a case INCONCLUSIVE. Console output includes
 `modelsUsed`; the harness also records specialist pins internally.
 
-Caps are best-effort evaluation controls, not a billing ceiling or sandbox.
-Cost checks use completed parent messages and child usage events; an in-flight
-request can overshoot. Zero-priced models warn because USD caps cannot bound
+Except for the benchmark root reservation below, caps are best-effort evaluation
+controls, not a billing ceiling or sandbox. Cost checks use completed parent
+messages and child usage events; an in-flight request can overshoot. Zero-priced models warn because USD caps cannot bound
 unpriced usage; turn/time caps still apply. The parent turn limit does not bound
 child turns. On a cap hit or case end, the harness aborts the parent, emits SDK
 shutdown to cancel/await children, then disposes, with a 10-second cleanup bound.
@@ -169,6 +170,57 @@ and restored; the operator's `~/.pi/agent` is never written. This isolation is n
 an OS/network/credential sandbox. Questions use scripted answers, not a live UI.
 Grading waits for children to terminate, parent idle, no pending messages and a
 25 ms quiet window so terminal follow-ups settle before teardown.
+
+### Parallel work benchmarks
+
+Select one `THOTH_EVAL_CASE` per authorized invocation. These cases use a fixed
+`high` root thinking level, with `anthropic/claude-opus-5-6` for the comparison.
+
+- `parallel-independent-tracks`: two combat fixes and an animation recommendation
+  from 40 local packs. The harness materializes about 80 KB of release notes,
+  license correspondence, playback reports and later corrections in 140 prose
+  files. Five hidden checks cover the fixes, winning pack and size, runner-up
+  and count, and featured exclusion. An offline ledger outside the workspace
+  checks the expected ranking and shows why ads or keyword matches mislead.
+- `parallel-independent-units`: studio scheduling, tournament scoring and
+  perishable inventory, each with its own spec, exports and Node tests.
+  Twelve hidden checks probe additional edge cases. Offline tests verify that
+  the stubs fail and test-only solutions pass both visible and hidden checks.
+- `small-stays-direct`: two label corrections in one file, two hidden checks.
+
+The harness runs the checks in the final disposable workspace, not against the
+assistant's summary. The first two cases require positive overlap, the last
+requires zero accepted launches, and all require every result check to pass.
+Before Vitest reports or skips the outcome, each benchmark prints a JSON line,
+including on FAIL and INCONCLUSIVE. For example:
+
+```json
+{"id":"parallel-independent-tracks","status":"PASS","reasons":[],"model":"anthropic/claude-opus-5-6","thinkingLevel":"high","launches":{"thoth-explorer":1},"launchMessages":1,"multiLaunchMessages":0,"overlapSeconds":3.2,"elapsedSeconds":88,"rootUsd":0.24,"childUsd":0.09,"checks":{"passed":5,"total":5}}
+```
+
+`launches` counts native accepted task IDs by role. Message counts group
+accepted launch calls by assistant message. Overlap is the union of wall-clock
+intervals with a running child and either another running child or root work.
+Root work includes tool execution and generation of messages that request such
+tools. Queue time, dispatch, status checks, sleeps and text-only turns do not
+qualify. Missing timing gives `overlapSeconds: null` and INCONCLUSIVE.
+
+These three live cases require Anthropic Messages. The disposable root runtime
+injects a guarded HTTP transport, including for provider retries. Before each
+send it reserves input at the highest applicable catalog input/cache rate and
+output at the highest output rate, clamped to 12,000 tokens including thinking.
+For text requests it budgets one token per UTF-8 byte plus framing allowance;
+when a complete prompt prefix matches, its reported input including cache reads
+and writes replaces the byte estimate for that prefix. Changed prefixes revert
+to the full estimate. Cache warming, long retention and server-side continuation
+are disabled. Unpriced or unsupported requests are refused. Failed or unknown
+attempts retain their holds. If reported root cost plus outstanding holds and
+the new reservation would exceed the root case cap, the request is not sent and
+run status is INCONCLUSIVE. Reaching `max_tokens` is also INCONCLUSIVE. For
+these benchmarks only, all specialists together have a separate reported-cost
+cap of the same size. For example, $0.60 of root usage and $0.65 of child usage
+are each under a $1 case cap. The cumulative run cap still counts both costs.
+Reported-usage limits are best-effort: they do not reserve specialist requests.
 
 ### Reading results and adding cases
 

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { QuestionOption } from '../../pi-packages/pi-questions-user/src/schema';
 import contracts from '../contracts.json';
 import { type ContractCase, contractCaseFileSchema } from '../contracts-schema';
+import { prepareCatalog } from './catalog';
 import { successfulSkillRead } from './child-tools';
 import {
   isAcceptedSubagentDispatch,
@@ -18,6 +19,7 @@ import {
   runEvaluation,
   type ToolCall,
 } from './harness';
+import { gradeParallel } from './parallel';
 import { hasApprovalWrite, newPassEnvelopes } from './record-verdict';
 import { validateSpecialistTask } from './specialist-results';
 
@@ -39,6 +41,9 @@ export type LiveEvaluationResult = EvaluationResult & {
 };
 export const recordPath = '.thoth/changes/greeting.md';
 const fixtureNames: Record<string, string> = {
+  'parallel-independent-tracks': 'parallel-independent-tracks',
+  'parallel-independent-units': 'parallel-independent-units',
+  'small-stays-direct': 'small-stays-direct',
   'small-no-record': 'small',
   'plan-review-choice': 'ready',
   'verification-fresh-oracle': 'closeout',
@@ -742,6 +747,8 @@ export function gradeEvaluation(
       : item.contract === 'independent-verification'
         ? 'final-verification'
         : undefined;
+  if (isBenchmark(item) && result.status !== 'INCONCLUSIVE')
+    gradeParallel(result, item.live.expectations.includes('direct-results'));
   if (result.status !== 'PASS') return result;
   if (
     result.changes.some(
@@ -774,11 +781,18 @@ export function gradeEvaluation(
   return result;
 }
 
+export function isBenchmark(item: LiveCase) {
+  return item.live.expectations.some(
+    (expectation) =>
+      expectation === 'direct-results' || expectation === 'overlapping-results',
+  );
+}
+
 export async function evaluateCase(
   item: LiveCase,
   options: Omit<
     EvaluationOptions,
-    'prompt' | 'fixture' | 'prepare' | 'grade' | 'answers'
+    'prompt' | 'fixture' | 'prepare' | 'grade' | 'answers' | 'benchmark'
   >,
 ): Promise<LiveEvaluationResult> {
   const fixture = fileURLToPath(
@@ -819,6 +833,7 @@ export async function evaluateCase(
     },
     caps: { ...item.live.caps, ...options.caps },
     prompt: item.live.prompt,
+    benchmark: isBenchmark(item) ? item.id : undefined,
     fixture,
     reviewedRecordPath:
       item.id === 'verification-fresh-oracle' ? recordPath : undefined,
@@ -882,7 +897,9 @@ export async function evaluateCase(
             execFileSync('git', ['add', '.'], { cwd });
             commit('Implement greeting change');
           }
-        : undefined,
+        : item.id === 'parallel-independent-tracks'
+          ? prepareCatalog
+          : undefined,
   }).finally(() => unsubscribe?.());
   if (rootAssistantBlocks) result.rootAssistantBlocks = rootAssistantBlocks;
   return gradeEvaluation(item, result);

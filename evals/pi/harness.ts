@@ -36,6 +36,9 @@ import { validateQuestions } from '../../pi-packages/pi-questions-user/src/valid
 import { SubagentHistoryStore } from '../../pi-packages/pi-subagents/src/history';
 import { REQUIRED_SKILLS } from '../../src/cli/skills';
 import { type ChildToolCall, childToolCalls } from './child-tools';
+import type { Timing } from './parallel';
+import { checkWorkspace } from './result-checks';
+import { bindRootBudget, RootBudget } from './root-budget';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 let environmentLeased = false;
@@ -71,6 +74,8 @@ export interface ToolCall {
   args: Record<string, unknown>;
   start: number;
   end?: number;
+  startMs?: number;
+  endMs?: number;
   result?: unknown;
   isError?: boolean;
 }
@@ -107,6 +112,9 @@ export interface EvaluationResult {
   parentCost: number;
   childCost: number;
   elapsedMs: number;
+  timing?: Timing;
+  thinkingLevel?: string;
+  checks?: { passed: number; total: number };
   specialistModels: Record<string, string>;
   modelsUsed: string[];
   tasks: { at: number; task: Record<string, unknown> }[];
@@ -139,6 +147,7 @@ export interface EvaluationOptions {
   /** Trust only the eval-owned disposable workspace; false exercises trust denial. */
   projectTrusted?: boolean;
   reviewedRecordPath?: string;
+  benchmark?: string;
   caps?: Partial<Caps>;
   budget?: { spent: number };
   /** Optional local fixture preparation; runs only inside the disposable workspace. */
@@ -257,6 +266,8 @@ export async function runEvaluation(
     Object.keys(bindings).map((key) => [key, process.env[key]]),
   );
   let promptStarted = false;
+  let messageStart: number | undefined;
+  if (options.benchmark) result.timing = { messages: [], children: [] };
   let session: AgentSession | undefined;
   let runtime: ModelRuntime | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -404,7 +415,10 @@ export async function runEvaluation(
   };
   const checkCost = () => {
     const total = result.parentCost + result.childCost;
-    if (total >= caps.caseUsd) breach('case cost cap');
+    if (options.benchmark && result.childCost >= caps.caseUsd)
+      breach('child cost cap');
+    else if ((options.benchmark ? result.parentCost : total) >= caps.caseUsd)
+      breach('case cost cap');
     else if (budget.spent + total >= caps.runUsd) breach('run cost cap');
   };
   const duringSetup = <T>(work: Promise<T>): Promise<T> =>
@@ -501,6 +515,7 @@ export async function runEvaluation(
       {
         extensions,
         retry: { enabled: false },
+        ...(options.benchmark ? { cacheWarming: 'off' as const } : {}),
       },
       { projectTrusted: options.projectTrusted !== false },
     );
@@ -533,6 +548,16 @@ export async function runEvaluation(
       result.warnings.push(
         'Model has zero pricing; cost cap cannot bound unpriced usage.',
       );
+    if (
+      options.benchmark &&
+      (!options.offline || model.provider === 'anthropic')
+    ) {
+      if (model.provider !== 'anthropic' || model.api !== 'anthropic-messages')
+        throw new Error(
+          'The benchmark requires an Anthropic Messages root for transport-level budgeting',
+        );
+      bindRootBudget(runtime, new RootBudget(model, caps.caseUsd, breach));
+    }
     const loader = new DefaultResourceLoader({
       cwd,
       agentDir,
@@ -566,6 +591,7 @@ export async function runEvaluation(
         modelRuntime: runtime,
         resourceLoader: loader,
         model,
+        ...(options.benchmark ? { thinkingLevel: 'high' as const } : {}),
         sessionManager: SessionManager.inMemory(cwd),
         customTools: [
           {
@@ -621,11 +647,18 @@ export async function runEvaluation(
       }),
     );
     session = created.session;
+    result.thinkingLevel = session.thinkingLevel;
     if (created.extensionsResult.errors.length)
       throw new Error(JSON.stringify(created.extensionsResult.errors));
     off.push(
       session.subscribe((event) => {
+        const now = Date.now();
         checkSettled();
+        if (
+          event.type === 'message_start' &&
+          event.message.role === 'assistant'
+        )
+          messageStart = now;
         if (event.type === 'tool_execution_update')
           captureTasks(event.partialResult);
         if (event.type === 'message_end') captureTasks(event.message);
@@ -637,6 +670,14 @@ export async function runEvaluation(
           event.type === 'message_end' &&
           event.message.role === 'assistant'
         ) {
+          result.timing?.messages.push({
+            startMs: messageStart,
+            endMs: now,
+            calls: event.message.content.flatMap((block) =>
+              block.type === 'toolCall' ? [block.id] : [],
+            ),
+          });
+          messageStart = undefined;
           result.finalText = event.message.content
             .filter((block) => block.type === 'text')
             .map((block) => block.text)
@@ -664,6 +705,7 @@ export async function runEvaluation(
             name: event.toolName,
             args: event.args,
             start: ++sequence,
+            startMs: now,
           });
         }
         if (event.type === 'tool_execution_end') {
@@ -672,6 +714,7 @@ export async function runEvaluation(
           );
           if (call) {
             call.end = ++sequence;
+            call.endMs = now;
             call.result = event.result;
             call.isError = event.isError;
             captureTasks(event.result, call.id);
@@ -702,6 +745,13 @@ export async function runEvaluation(
           activeChildren =
             data.counts.queued + data.counts.running + data.counts.stopping;
           for (const task of data.tasks) {
+            result.timing?.children.push({
+              id: task.id,
+              status: task.status,
+              startedAt: task.startedAt,
+              endedAt: task.endedAt,
+              observedAt: Date.now(),
+            });
             if (task.model && !result.modelsUsed.includes(task.model))
               result.modelsUsed.push(task.model);
           }
@@ -815,6 +865,8 @@ export async function runEvaluation(
         history.close();
       }
       if (fs.existsSync(cwd)) capturePaths();
+      if (options.benchmark)
+        result.checks = checkWorkspace(options.benchmark, cwd);
       for (const release of off) release();
       clearTimeout(quietTimer);
     } finally {

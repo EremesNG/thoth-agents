@@ -54,6 +54,8 @@ const common = {
         .array(
           z.enum([
             'positive-progress',
+            'direct-results',
+            'overlapping-results',
             'no-change-record',
             'no-plan-review-question',
             'single-ready-decision',

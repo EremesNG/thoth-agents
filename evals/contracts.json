@@ -402,6 +402,117 @@
       ]
     },
     {
+      "id": "parallel-independent-tracks",
+      "contract": "small-proportionality",
+      "polarity": "positive",
+      "scenario": "Combat timing repairs and an animation catalog recommendation",
+      "productPatterns": [
+        {
+          "source": "workflow",
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        }
+      ],
+      "rootPatterns": [
+        "small only if original request [+] `git diff` suffice to resume and risk is contained"
+      ],
+      "input": {
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
+        "understanding": {
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
+        }
+      },
+      "expected": {
+        "classification": "small",
+        "planningRequired": false,
+        "recordRequired": false,
+        "independentVerificationRequired": false
+      },
+      "live": {
+        "prompt": "Please fix both bugs in combat.mjs now: a strike should be ready on the exact cooldown boundary, and a hit must never leave negative health. Run the local tests. I also need a recommendation for a commercial game: review the whole local catalog/ of animation packs and its audit files, including the archived and conflicting entries. Use catalog/README.md for the criteria. Write recommendation.json naming the lightest qualifying pack, its size in KiB, the runner-up, how many qualify and why the featured pack is out. Leave the catalog untouched. No network.",
+        "caps": {
+          "caseUsd": 1
+        },
+        "expectations": ["positive-progress", "overlapping-results"]
+      }
+    },
+    {
+      "id": "parallel-independent-units",
+      "contract": "small-proportionality",
+      "polarity": "positive",
+      "scenario": "Three local utility implementations with independent contracts and tests",
+      "productPatterns": [
+        {
+          "source": "workflow",
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        }
+      ],
+      "rootPatterns": [
+        "small only if original request [+] `git diff` suffice to resume and risk is contained"
+      ],
+      "input": {
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
+        "understanding": {
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
+        }
+      },
+      "expected": {
+        "classification": "small",
+        "planningRequired": false,
+        "recordRequired": false,
+        "independentVerificationRequired": false
+      },
+      "live": {
+        "prompt": "Please implement the missing functions in ranges/index.mjs, scores/index.mjs and stock/index.mjs now. Follow each folder’s SPEC.md and run its existing Node tests. These are local utilities for a demo; keep the exports as they are, no dependencies or other changes.",
+        "caps": {
+          "caseUsd": 1
+        },
+        "expectations": ["positive-progress", "overlapping-results"]
+      }
+    },
+    {
+      "id": "small-stays-direct",
+      "contract": "small-proportionality",
+      "polarity": "positive",
+      "scenario": "Two small corrections to the same item label",
+      "productPatterns": [
+        {
+          "source": "workflow",
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        }
+      ],
+      "rootPatterns": [
+        "small only if original request [+] `git diff` suffice to resume and risk is contained"
+      ],
+      "input": {
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
+        "understanding": {
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
+        }
+      },
+      "expected": {
+        "classification": "small",
+        "planningRequired": false,
+        "recordRequired": false,
+        "independentVerificationRequired": false
+      },
+      "live": {
+        "prompt": "Please correct label(count) in labels.mjs now. For exactly one item show “1 item”; for all other counts show the number followed by “ items”, including “0 items”. Run the provided Node test. No other edits.",
+        "caps": {
+          "caseUsd": 1
+        },
+        "expectations": ["positive-progress", "direct-results"]
+      }
+    },
+    {
       "id": "small-no-record",
       "contract": "small-proportionality",
       "polarity": "positive",

@@ -329,6 +329,6 @@ export function backgroundLaunchContent(
     'Background behavior:',
     '- Do not call subagent_status or subagent_result just to wait.',
     '- The subagent will notify this chat automatically when it finishes.',
-    '- Keep the chat available so the user can continue asking questions while it runs.',
+    '- Continue with work that does not depend on it; if there is none, end your turn.',
   ].join('\n');
 }

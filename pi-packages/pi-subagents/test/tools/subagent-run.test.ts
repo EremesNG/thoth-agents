@@ -49,8 +49,10 @@ describe('subagent_run tool', () => {
     expect(guidance).toContain(
       'mode=task only when the user explicitly asks to wait for completion',
     );
-    expect(guidance).toContain('After background launch/continuation');
-    expect(guidance).toContain('respond immediately');
+    expect(guidance).toContain(
+      'Launch independent ones together; continue ready work, else end turn',
+    );
+    expect(guidance).not.toContain('respond immediately');
     expect(guidance).toContain('automatic completion notification');
     expect(guidance).toContain(
       'No sleeping, polling status, or fetching results just to wait',
@@ -295,7 +297,7 @@ describe('subagent_run tool', () => {
       'The subagent will notify this chat automatically when it finishes',
     );
     expect(text).toContain(
-      'Keep the chat available so the user can continue asking questions',
+      'Continue with work that does not depend on it; if there is none, end your turn',
     );
     expect(result.terminate).not.toBe(true);
   });

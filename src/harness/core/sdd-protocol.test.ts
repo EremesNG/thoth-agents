@@ -54,9 +54,9 @@ describe('proportional SDD phase protocols', () => {
     const explore = instructions('explore');
     expect(explore).toMatch(/repository evidence in proportion/i);
     expect(explore).toMatch(
-      /root owns completing understanding and acceptance.*gather evidence directly or delegate when worthwhile/i,
+      /root owns completing understanding and acceptance[\s\S]*start discovery directly/i,
     );
-    expect(explore).toMatch(/independent.*questions.*parallel/i);
+    expect(explore).toMatch(/launch independent questions together/i);
     expect(explore).toMatch(/dependent.*wait.*accepted/i);
     expect(explore).toMatch(/do not duplicate discovery/i);
     for (const phase of ['explore', 'resolve'] as const) {
@@ -104,6 +104,15 @@ describe('proportional SDD phase protocols', () => {
       /concrete inputs, outputs, dependencies, owner, owned writes, interface boundaries, focused checks with PASS evidence/i,
     );
     expect(plan).toMatch(/meaningful return milestone and stop condition/i);
+    expect(plan).toMatch(
+      /Needs \(none, or the output it waits for and why\), Produces \(what others rely on\) and Writes/i,
+    );
+    expect(plan).toMatch(
+      /rows without a mutual need or a shared write can run together/i,
+    );
+    expect(plan).toMatch(
+      /crosses several layers, the first task connects the whole path end to end/i,
+    );
     expect(plan).toMatch(
       /root accepts producer outputs before consumers start/i,
     );
@@ -174,10 +183,10 @@ describe('proportional SDD phase protocols', () => {
     expect(implement).toMatch(/one writer per mutable surface/i);
     expect(implement).toMatch(/record path.*task.*S-n.*evidence/i);
     expect(implement).toMatch(
-      /root may implement directly or delegate when worthwhile: parallel independent work, context isolation, independent judgment, or a unique capability/i,
+      /two or more sizeable independent parts: run them at once/i,
     );
     expect(implement).toMatch(
-      /work directly by default.*delegate read-only discovery to the explorer and bounded design, implementation and verification to Worker/i,
+      /delegate read-only discovery to the explorer and bounded design, implementation and verification to Worker/i,
     );
     expect(implement).toMatch(/locate unknown causes first/i);
     expect(implement).toMatch(
@@ -186,7 +195,12 @@ describe('proportional SDD phase protocols', () => {
     expect(implement).toMatch(
       /parallel writers need agreed interfaces and disjoint edits/i,
     );
-    expect(implement).toMatch(/root can work alongside workers/i);
+    expect(implement).toMatch(
+      /launch ready independent assignments together in one message; keep working on what does not overlap/i,
+    );
+    expect(implement).toMatch(
+      /before accepting a delegated result, check the behavior and its wiring, not only that files exist/i,
+    );
     expect(implement).toMatch(/user\/root spec owns system rules and balance/i);
     expect(implement).toMatch(
       /explicit user delegation or direct-work\/no-delegation direction wins/i,
@@ -210,11 +224,10 @@ describe('proportional SDD phase protocols', () => {
   test('places ownership decisions before broad discovery and before implementation', () => {
     const explore = instructions('explore');
     for (const rule of [
-      /web.*dependency\/vendor.*direct by default/i,
-      /unique capability/i,
-      /quick local repo lookups.*user attachments.*stay direct/i,
+      /start discovery directly, web\/vendor included/i,
+      /broad or noisy, or holds up other ready work, hand the rest to the read-only explorer/i,
+      /quick lookups stay direct/i,
       /explicit user delegation or direct-work\/no-delegation direction wins/i,
-      /isolate large\/noisy context/i,
     ])
       expect.soft(explore).toMatch(rule);
     const implement = instructions('implement');
@@ -223,7 +236,7 @@ describe('proportional SDD phase protocols', () => {
       /read-only answers and quick lookups need no checkpoint/i,
       /root works directly by default/i,
       /explicit user delegation or direct-work\/no-delegation direction wins/i,
-      /not size, domain, price or phase alone/i,
+      /size, domain, price or phase alone never decide/i,
       /substantial work[^.]*record and ready decision/i,
     ])
       expect.soft(implement).toMatch(rule);
@@ -233,7 +246,7 @@ describe('proportional SDD phase protocols', () => {
     for (const phase of ['explore', 'implement'] as const) {
       const guidance = instructions(phase);
       for (const rule of [
-        /root works directly by default.*research, design, implementation and repair/i,
+        /root works directly by default on small, sequential or coupled work, in any phase/i,
         /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
       ])
         expect.soft(guidance, phase).toMatch(rule);

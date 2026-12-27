@@ -83,12 +83,12 @@ describe('agent-pack contract', () => {
   test('keeps delegation criteria independent in returned contracts', () => {
     const policy =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
-    expect(policy.delegationCriteria).toHaveLength(4);
+    expect(policy.delegationCriteria).toHaveLength(2);
     policy.delegationCriteria.pop();
     expect(
       getAgentPackContract().orchestrationPolicy.implementationOwnership
         .delegationCriteria,
-    ).toHaveLength(4);
+    ).toHaveLength(2);
   });
 
   test('reuses evidence and reports delegation failures', () => {
@@ -109,7 +109,7 @@ describe('agent-pack contract', () => {
       /dependent work awaits accepted fresh upstream results/i,
     );
     expect(decisions.readyDispatch).toMatch(
-      /run selected independent units in parallel within native capacity/i,
+      /launch ready independent assignments together in one message/i,
     );
   });
 

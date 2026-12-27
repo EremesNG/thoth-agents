@@ -219,7 +219,7 @@ describe('canonical agent routing', () => {
         surface.root,
         `${routingCase.id}:${surface.harness}:workflow-owner`,
       ).toMatch(
-        /root works directly by default: research, design, implementation and repair/i,
+        /root works directly by default on small, sequential or coupled work, in any phase/i,
       );
       if (specialistDecision) {
         expect(surface.root).toContain(
@@ -243,7 +243,7 @@ describe('canonical agent routing', () => {
         'Dependent work awaits accepted fresh upstream results',
       );
       expect(surface.root).toMatch(
-        /run selected independent units in parallel within native capacity/i,
+        /launch ready independent assignments together in one message/i,
       );
     }
   });
@@ -308,7 +308,7 @@ describe('canonical agent routing', () => {
         'routing by visible symptom alone',
       ],
       guidance:
-        /find unknown causes first\. explorer: read-only discovery; worker: bounded outcomes with relevant skills and authorized writes/i,
+        /find unknown causes first\. worker: bounded outcomes with relevant skills and authorized writes/i,
     },
   ])('$id follows task-shaping prerequisites in every harness', ({
     id,

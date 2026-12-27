@@ -86,7 +86,7 @@ export function createSubagentRunTool(manager: SubagentManager, pi: any) {
     promptSnippet: 'Omit mode: background by default.',
     promptGuidelines: [
       'mode=task only when the user explicitly asks to wait for completion.',
-      'After background launch/continuation, respond immediately; wait for the automatic completion notification. No sleeping, polling status, or fetching results just to wait.',
+      'Launch independent ones together; continue ready work, else end turn for the automatic completion notification. No sleeping, polling status, or fetching results just to wait.',
       'Replies, steering, and extensions require current Pi session task ownership.',
     ],
     parameters: Type.Object({

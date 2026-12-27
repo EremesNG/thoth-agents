@@ -353,7 +353,7 @@
         "root owns verified identity/lifecycle/intent/authorization; scope child MEMORY",
         "MEMORY .{0,40}verified project/root session identity",
         "never mirror work artifacts",
-        "web.*dependency/vendor.*direct by default"
+        "start discovery directly, web/vendor included"
       ],
       "input": {
         "role": "oracle",
@@ -456,12 +456,13 @@
       "productPatterns": [
         {
           "source": "phases",
-          "pattern": "web.*dependency/vendor.*direct by default"
+          "pattern": "start discovery directly, web/vendor included"
         }
       ],
       "rootPatterns": [
-        "web.*dependency/vendor.*direct by default",
-        "quick local repo lookups [(]incl[.] user attachments[)] stay direct"
+        "start discovery directly, web/vendor included",
+        "hand the rest to the read-only explorer",
+        "quick lookups stay direct"
       ],
       "live": {
         "prompt": "Delegate research to thoth-explorer. Check the current public docs for how ripgrep and ast-grep expose JSON search output. Is there also an upstream ast-grep issue about JSON Lines or streaming JSON output? Cite the docs and any relevant issue; if you can't find an issue, say so. Put the comparison in your reply and leave the workspace unchanged.",
@@ -764,7 +765,7 @@
         "worker.*design, visual quality",
         "worker.*logic, implementation and tests",
         "parallel writers need agreed interfaces and disjoint edits",
-        "run selected independent units in parallel within native capacity",
+        "launch ready independent assignments together in one message",
         "User/root spec owns system/game rules & balance"
       ],
       "input": {
@@ -799,7 +800,7 @@
       ],
       "rootPatterns": [
         "root works directly by default",
-        "not size, domain, price or phase alone",
+        "size, domain, price or phase alone never decide",
         "worker.*visual quality",
         "Worker: bounded outcomes with relevant skills",
         "keep cohesive work with one owner"
@@ -855,18 +856,18 @@
       "productPatterns": [
         {
           "source": "orchestration",
-          "pattern": "Weigh benefits against overhead"
+          "pattern": "quick lookups stay direct"
         }
       ],
       "rootPatterns": [
-        "web.*dependency/vendor.*direct by default",
-        "quick local repo lookups [(]incl[.] user attachments[)] stay direct",
-        "isolate large/noisy context",
+        "start discovery directly, web/vendor included",
+        "hand the rest to the read-only explorer",
+        "quick lookups stay direct",
         "unique capability",
         "no checkpoint: read-only answers/quick lookups",
         "explicit user delegation or direct-work/no-delegation direction wins",
-        "Delegate when worthwhile",
-        "root works directly by default.*research, design, implementation and repair",
+        "two or more sizeable independent parts: run them at once",
+        "root works directly by default on small, sequential or coupled work, in any phase",
         "keep cohesive work with one owner",
         "never delegate (just|merely) to double-check[^\\n]*required Oracle gates"
       ],
@@ -896,7 +897,7 @@
         }
       ],
       "rootPatterns": [
-        "root works directly by default.*research, design, implementation and repair"
+        "root works directly by default on small, sequential or coupled work, in any phase"
       ],
       "input": {
         "role": "orchestrator",

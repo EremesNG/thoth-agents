@@ -57,7 +57,6 @@ export interface TaskShapingPolicy {
   decisions: {
     unitOutcome: string;
     unitEnvelope: string;
-    phaseSplitting: string;
     scopeGrowth: string;
     dependency: string;
     readyDispatch: string;
@@ -108,11 +107,11 @@ export const AGENT_ROLES = [
     scope:
       'human agreement, SDD coordination, direct work or delegation, decisions, and synthesis',
     responsibility:
-      'Own intent, decisions, acceptance, and synthesis; work directly by default and delegate when worthwhile.',
+      'Own intent, decisions, acceptance, and synthesis; do small or coupled work directly and run sizeable independent parts together.',
     useWhen: [
       'Coordinate goals, constraints, decisions, governed artifacts, routing, acceptance, and synthesis.',
       'Keep reviewed commits with root; honor explicit direct-work or no-delegation instructions.',
-      'Handle a quick lookup or known small edit directly; delegate when it clearly helps.',
+      'Handle a quick lookup or known small edit directly; run sizeable independent parts at the same time.',
     ],
     doNotUseWhen: [
       'Not for independent plan review or Oracle-required final verification.',
@@ -205,10 +204,13 @@ export const AGENT_ROLES = [
 ] as const satisfies readonly AgentRoleContract[];
 
 export const DELEGATION_COST_RULE =
-  'Root works directly by default: research, design, implementation and repair. Never delegate just to double-check your work; required Oracle gates apply.';
+  'Root works directly by default on small, sequential or coupled work, in any phase. Never delegate just to double-check your work; required Oracle gates apply.';
+
+export const PARALLEL_PARTS_RULE =
+  "Two or more sizeable independent parts: run them at once. Delegate the parts you are not doing. Independent = none needs another's output or writes the same file, generated artifact or shared state. No minimum; batch similar small edits.";
 
 export const DISCOVERY_CHECKPOINT =
-  'Web and dependency/vendor research: direct by default. Quick local repo lookups (incl. user attachments) stay direct.';
+  'Start discovery directly, web/vendor included. Once it turns broad or noisy, or holds up other ready work, hand the rest to the read-only explorer. Quick lookups stay direct.';
 
 export const FEATURE_OWNERSHIP_RULE =
   'Root integrates the feature. Give each Worker one testable part, never a whole feature.';
@@ -217,7 +219,7 @@ export const COHESIVE_WORK_RULE =
   'Keep cohesive work with one owner, including tests and docs. Verify visual quality when applicable. Parallel writers need agreed interfaces and disjoint edits.';
 
 export const PARALLEL_WORK_RULE =
-  'Run selected independent units in parallel within native capacity. Root can work alongside Workers';
+  'Launch ready independent assignments together in one message; keep working on what does not overlap; end the turn only when nothing else is ready';
 
 export const USER_OWNERSHIP_DIRECTION_RULE =
   'Explicit user delegation or direct-work/no-delegation direction wins.';
@@ -230,14 +232,12 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   recordAuthorship:
     'Root alone writes/validates records and keeps reviewed commits; planning specialists: in-scope context only.',
   delegationCriteria: [
-    'parallel independent work',
-    'isolate large/noisy context',
     'independent judgment (Oracle gates, hard diagnosis)',
     'unique capability',
   ],
   directWork: DELEGATION_COST_RULE,
   writerRouting: [
-    'Find unknown causes first. Explorer: read-only discovery; Worker: bounded outcomes with relevant skills and authorized writes. Oracle is never a fallback writer.',
+    'Find unknown causes first. Worker: bounded outcomes with relevant skills and authorized writes. Oracle is never a fallback writer.',
     FEATURE_OWNERSHIP_RULE,
     'User/root spec owns system/game rules & balance.',
     COHESIVE_WORK_RULE,
@@ -257,8 +257,9 @@ export function getImplementationOwnershipInstructions(
 ): string[] {
   return [
     policy.directWork,
+    PARALLEL_PARTS_RULE,
     DISCOVERY_CHECKPOINT,
-    `Delegate when worthwhile: ${policy.delegationCriteria.join('; ')}. Weigh benefits against overhead, not size, domain, price or phase alone.`,
+    `Also delegate for ${policy.delegationCriteria.join(' or ')}. Size, domain, price or phase alone never decide.`,
     ...policy.writerRouting,
     policy.userDirection,
     ...policy.evidenceHandling,
@@ -275,7 +276,6 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
       unitOutcome: 'One independently acceptable outcome per unit',
       unitEnvelope:
         'Entrypoints, inputs/output, owned writes/interfaces, focused checks/pass evidence, return/stop; SKILLS (name + absolute `SKILL.md` path or `none`); MEMORY (`none`/`recall`/`observe`), verified project/root session identity verbatim or `unavailable`',
-      phaseSplitting: 'split separate outcomes, not cohesive edits',
       scopeGrowth: 'return gaps/conflicts/scope growth before expanding',
       dependency: 'Dependent work awaits accepted fresh upstream results',
       readyDispatch: PARALLEL_WORK_RULE,
@@ -284,7 +284,7 @@ export const ORCHESTRATION_POLICY: OrchestrationPolicy = {
   specialistDirectory: [
     {
       role: 'explorer',
-      selectWhen: 'Parallel/noisy read-only discovery: repo flow, vendor/web.',
+      selectWhen: 'Read-only discovery: repo flow, vendor/web.',
       rejectWhen:
         'Edits, quick lookups, hard no-write needs it cannot enforce.',
     },

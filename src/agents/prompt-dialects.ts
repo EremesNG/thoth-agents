@@ -217,7 +217,7 @@ export const CODEX_PROMPT_DIALECT: HarnessPromptDialect = {
     hostStatusSurface: 'collaboration.list_agents',
     lifecycle: {
       rootInstructions: [
-        '- Spawn subagents only for selected assignments and required gates.',
+        '- Spawn subagents for independent parts, discovery handoffs and required gates.',
         CODEX_DELEGATION_LIFECYCLE,
       ].join('\n'),
       freshDelegation: '`collaboration.spawn_agent` with `fork_turns: "none"`',
@@ -327,7 +327,7 @@ export const PI_PROMPT_DIALECT: HarnessPromptDialect = {
     backgroundDelegationTool: 'subagent_run({ agent, task })',
     backgroundStatusTool: 'subagent_status({ task_id })',
     backgroundWaitInstruction:
-      'Omit `mode` (background by default). End the turn while waiting; native terminal notifications wake the parent.',
+      'Omit `mode` (background by default); native terminal notifications wake the parent.',
     userQuestionTool: 'ask_user_question',
     fileEditTools: '`edit`/`write`',
     progressTool: 'todo',
@@ -336,8 +336,8 @@ export const PI_PROMPT_DIALECT: HarnessPromptDialect = {
     hostStatusSurface: 'subagent_status({ task_id })',
     lifecycle: {
       rootInstructions: [
-        '- One direct `subagent_run({ agent, task })` (canonical `agent`, bounded `task`) per fresh assignment; never batch. Fresh for new objective/phase/unit/surface or independent judgment.',
-        '- Omitted `mode`: background on `subagent_run`/`subagent_continue`, never inherited from definitions/config/prior attempts. End the turn until native terminal notice. Explicit `mode: "task"` only if asked to wait; returns directly.',
+        '- One direct `subagent_run({ agent, task })` (canonical `agent`, bounded `task`) per fresh assignment, independent ones in the same message. Fresh for new objective/phase/unit/surface or independent judgment.',
+        '- Omitted `mode`: background on `subagent_run`/`subagent_continue`, never inherited from definitions/config/prior attempts; a terminal notice wakes you. Explicit `mode: "task"` only if asked to wait; returns directly.',
         '- `subagent_continue`/`subagent_send_message` (if available): same assignment or gate retry only.',
       ].join('\n'),
       freshDelegation:

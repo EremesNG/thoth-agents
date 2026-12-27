@@ -23,7 +23,7 @@ describe('Pi adapter', () => {
     expect(root).toMatch(
       /Root: own intent, decisions, acceptance and synthesis/i,
     );
-    expect(block).toContain('Delegate when worthwhile:');
+    expect(block).toMatch(/two or more sizeable independent parts/i);
     expect(block).toMatch(/root works directly by default/i);
   });
   test.each([
@@ -221,7 +221,7 @@ describe('Pi adapter', () => {
 
   test('waits for terminal notifications and keeps acceptance separate', () => {
     const root = renderPiRootInstructions();
-    expect(root).toContain('End the turn until native terminal notice');
+    expect(root).toContain('a terminal notice wakes you');
     expect(root).toContain('No polling');
     expect(root).toContain('Accept only terminal results');
     for (const tool of [

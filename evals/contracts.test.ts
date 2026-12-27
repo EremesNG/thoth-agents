@@ -53,12 +53,18 @@ describe.each(
   Object.entries(roots),
 )('%s direct-first delegation', (host, prompt) => {
   test.each([
-    ['quick local lookup', /quick local repo lookups.*stay direct/i],
-    ['one web page', /web.*direct by default/i],
-    ['one vendor symbol', /dependency\/vendor.*direct by default/i],
+    ['quick local lookup', /quick lookups stay direct/i],
+    ['one web page', /start discovery directly, web\/vendor included/i],
+    ['one vendor symbol', /start discovery directly, web\/vendor included/i],
     ['cohesive UI and logic', /keep cohesive work with one owner/i],
-    ['broad discovery', /isolate large\/noisy context/i],
-    ['independent feature parts', /root can work alongside workers/i],
+    [
+      'broad discovery',
+      /broad or noisy, or holds up other ready work, hand the rest to the read-only explorer/i,
+    ],
+    [
+      'independent feature parts',
+      /two or more sizeable independent parts: run them at once/i,
+    ],
     ['payment gateway integration', /root integrates the feature/i],
     [
       'oversized assignment',

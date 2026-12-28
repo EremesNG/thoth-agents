@@ -186,21 +186,19 @@ function deepMerge<T extends Record<string, unknown>>(
  * deep-merged, while top-level arrays are replaced entirely
  * by project config.
  *
- * @param directory - Project directory to search for .opencode config
+ * @param directory - Project directory to search for .opencode config; omit it
+ *   to load only the user config
  * @returns Merged plugin configuration (empty object if no configs found)
  */
-export function loadPluginConfig(directory: string): PluginConfig {
+export function loadPluginConfig(directory?: string): PluginConfig {
   const userConfigBasePath = path.join(getConfigDir(), 'thoth-agents');
-
-  const projectConfigBasePath = path.join(
-    directory,
-    '.opencode',
-    'thoth-agents',
-  );
 
   // Find existing config files (preferring .jsonc over .json)
   const userConfigPath = findConfigPath(userConfigBasePath);
-  const projectConfigPath = findConfigPath(projectConfigBasePath);
+  const projectConfigPath =
+    directory === undefined
+      ? null
+      : findConfigPath(path.join(directory, '.opencode', 'thoth-agents'));
 
   const unsupportedKeyPaths = new Set<string>();
   let config: PluginConfigInput = userConfigPath

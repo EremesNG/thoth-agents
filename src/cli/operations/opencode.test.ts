@@ -799,11 +799,9 @@ describe('OpenCode operations adapter v0.3', () => {
     expect(
       getOpenCodeModelRoles().find(({ role }) => role === 'worker')?.effort,
     ).toEqual({ kind: 'inherit' });
-    expect(
-      effectiveOpenCodeProfile(
-        JSON.parse(readFileSync(liteConfigPath(), 'utf8')),
-      ).agents.worker,
-    ).toEqual({ model: 'openai/gpt-6-luna' });
+    expect(effectiveOpenCodeProfile().agents.worker).toEqual({
+      model: 'openai/gpt-6-luna',
+    });
   });
 
   test('applying with no role edits materializes every effective role and activates agents', () => {

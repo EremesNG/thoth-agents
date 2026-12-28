@@ -1,5 +1,5 @@
 import { previousOpenAIPresets } from '../config/constants';
-import { configRetiredRoles, retiredRoleWarning } from '../config/retired-role';
+import { loadPluginConfig } from '../config/loader';
 import {
   DEFAULT_PROFILE,
   type EffectiveRoster,
@@ -55,42 +55,27 @@ export function activeOpenCodeProfile(target: OpenCodePathScope = {}): {
   };
 }
 
-/** Configured pairs first, then the shipped defaults. */
-function configuredRoster(configured: EffectiveRoster): EffectiveRoster {
+/**
+ * Configured pairs first, then the shipped defaults. Uses the runtime loader so
+ * layering and ignored entries match what OpenCode registers.
+ */
+function configuredRoster(target: OpenCodePathScope): EffectiveRoster {
+  const configured: EffectiveRoster =
+    loadPluginConfig(
+      target.scope === 'project' ? target.projectRoot : undefined,
+    ).agents ?? {};
   return Object.fromEntries(
     PROFILE_ROLES.map((role) => [
       role,
-      resolveModelPair(
-        usableOverride(configured[role]),
-        MODEL_MAPPINGS.openai[role],
-      ),
+      resolveModelPair(configured[role], MODEL_MAPPINGS.openai[role]),
     ]),
   );
 }
 
-/** Raw config may hold values that the runtime loader ignores. */
-function usableOverride(
-  value: EffectiveRoster[keyof EffectiveRoster],
-): typeof value {
-  const { model, variant } = value || {};
-  const valid =
-    (model === undefined ||
-      typeof model === 'string' ||
-      Array.isArray(model)) &&
-    (variant === undefined || typeof variant === 'string');
-  return valid ? value : undefined;
-}
-
 export function effectiveOpenCodeProfile(
-  config: Record<string, unknown> | null,
   target: OpenCodePathScope = {},
 ): NamedModelProfile {
-  for (const role of configRetiredRoles(config)) {
-    console.warn(
-      `[thoth-agents] ${retiredRoleWarning(role)} (thoth-agents.json configuration)`,
-    );
-  }
-  const roster = configuredRoster((config?.agents ?? {}) as EffectiveRoster);
+  const roster = configuredRoster(target);
   const selected = activeOpenCodeProfile(target).profile ?? { agents: {} };
   return {
     agents: Object.fromEntries(
@@ -106,12 +91,11 @@ export function effectiveOpenCodeProfile(
 export function syncOpenCodeProfile(
   reset = false,
   target: OpenCodePathScope = {},
-  configured: EffectiveRoster = {},
 ): void {
   const store = openCodeProfileStore(undefined, target);
   const scope = target.scope === 'project' ? 'project' : 'global';
   const document = store.read(scope);
-  const roster = configuredRoster(configured);
+  const roster = reset ? MODEL_MAPPINGS.openai : configuredRoster(target);
   const names = ['openai'];
   if (document.active === 'agents' && document.profiles.agents)
     names.push('agents');

@@ -21,7 +21,6 @@ import type {
   OperationPlan,
 } from '../operations';
 
-const parseConfigMock = vi.hoisted(() => vi.fn());
 const operationDispatchSpies = vi.hoisted(() => ({
   opencodeUpdate: vi.fn(),
   codexUpdate: vi.fn(),
@@ -116,16 +115,6 @@ vi.mock('../operations/pi', async (importOriginal) => {
   };
 });
 
-vi.mock('../paths', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../paths')>()),
-  getExistingLiteConfigPath: vi.fn(() => 'managed-thoth-agents.json'),
-}));
-
-vi.mock('../config-io', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../config-io')>()),
-  parseConfig: parseConfigMock,
-}));
-
 vi.mock('../model-catalog', () => ({
   loadModelsDevCatalog: vi.fn(),
 }));
@@ -185,7 +174,9 @@ function dispatchApplyResult(
 const checkedAt = '2026-07-11T00:00:00.000Z';
 
 function useOpenCodeConfig(config: unknown): void {
-  parseConfigMock.mockReturnValue({ config });
+  const file = join(process.env.OPENCODE_CONFIG_DIR ?? '', 'thoth-agents.json');
+  if (config === undefined) rmSync(file, { force: true });
+  else writeFileSync(file, JSON.stringify(config));
 }
 
 function loadDeterministicModelCatalog() {
@@ -603,6 +594,7 @@ describe('TUI operations', () => {
   });
 
   test('defaults omitted provider evidence to unsupported without failing consumer status', async () => {
+    useOpenCodeConfig(undefined);
     const { defaultTuiOperations } = await import('./operations');
     const report = defaultTuiOperations.status('opencode');
 

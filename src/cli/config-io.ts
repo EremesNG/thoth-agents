@@ -251,11 +251,7 @@ export function writeLiteConfig(
     }
 
     config = withoutLegacyPresets(config);
-    syncOpenCodeProfile(
-      installConfig.reset,
-      target,
-      configObject(config.agents),
-    );
+    syncOpenCodeProfile(installConfig.reset, target);
 
     // Atomic write for lite config too
     const tmpPath = `${configPath}.tmp`;
@@ -314,8 +310,7 @@ export function detectCurrentConfig(
   // Try to detect from lite config
   const { config: liteConfig } = parseConfig(getLiteConfig(scoped));
   if (liteConfig && typeof liteConfig === 'object') {
-    const configObj = liteConfig as Record<string, unknown>;
-    const agents = effectiveOpenCodeProfile(configObj, scoped).agents;
+    const agents = effectiveOpenCodeProfile(scoped).agents;
 
     if (agents) {
       const models = Object.values(agents)

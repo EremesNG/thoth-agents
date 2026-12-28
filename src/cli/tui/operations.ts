@@ -8,7 +8,6 @@ import type {
   ProviderCapabilityEvidence,
   ProviderEvidenceInput,
 } from '../../harness/types';
-import { parseConfig } from '../config-io';
 import type { InstallScope } from '../install-scope';
 import { getShippedModelRoles } from '../model-defaults';
 import { effectiveOpenCodeProfile } from '../opencode-profiles';
@@ -56,7 +55,6 @@ import type {
   OperationPlan,
 } from '../operations/types';
 import { inspectLegacyOpenCodeSkills } from '../owned-skills';
-import { getExistingLiteConfigPath } from '../paths';
 import { getModelOptions, type ModelOption } from './model-catalog';
 
 export type TuiAction =
@@ -141,8 +139,7 @@ export function getPiModelRoles(): ModelRoleInput[] {
 }
 
 export function getOpenCodeModelRoles(): ModelRoleInput[] {
-  const parsed = parseConfig(getExistingLiteConfigPath());
-  const profile = effectiveOpenCodeProfile(parsed.config);
+  const profile = effectiveOpenCodeProfile();
   return ALL_AGENT_NAMES.map((role) => {
     const value = profile.agents[role];
     return {

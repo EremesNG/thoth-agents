@@ -1137,10 +1137,7 @@ export function getOpenCodeStatus(
         ...targetForProfiles(target),
         observed: JSON.stringify({
           active: activeOpenCodeProfile(target).name ?? 'default',
-          agents: effectiveOpenCodeProfile(
-            parseConfig(getExistingLiteConfigPath(target)).config,
-            target,
-          ).agents,
+          agents: effectiveOpenCodeProfile(target).agents,
         }),
       },
       getCliManagedInstallVersionTarget('opencode', {
@@ -1807,7 +1804,7 @@ function applyModelPlan(
   if (parsed.error) throw new Error(parsed.error);
   const base =
     parsed.config ?? generateLiteConfig({ agent: 'opencode', reset: false });
-  const profile = effectiveOpenCodeProfile(base, target);
+  const profile = effectiveOpenCodeProfile(target);
   const statePath = getOpenCodeManagedModelStatePath(target);
   const state = readManagedModelState(statePath, 1);
   const configuredEfforts = { ...(state.configuredEfforts ?? {}) };

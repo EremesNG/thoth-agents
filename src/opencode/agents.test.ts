@@ -122,20 +122,84 @@ describe('OpenCode agent registration', () => {
     }
   });
 
-  test.each([
-    { designer: { model: 'bare' }, worker: { model: 'bare' } },
-    { designer: { model: 7, variant: 'low' } },
-    { designer: false },
-  ])('sync accepts configured values that a profile cannot store: %j', async (agents) => {
-    writeFileSync(join(root, 'thoth-agents.json'), JSON.stringify({ agents }));
-    const models = async () => {
-      const { ctx, deps, registered } = fixture(root);
-      await registerAgents(ctx, deps);
-      return [registered.designer.model, registered.worker.model];
-    };
-    const before = await models();
-    expect(writeLiteConfig({ reset: false }).success).toBe(true);
-    expect(await models()).toEqual(before);
+  describe.each([
+    'user',
+    'project',
+  ] as const)('%s sync registers the models that were effective before it', (scope) => {
+    const art = { model: 'custom/art', variant: 'high' };
+    test.each([
+      ['a bare model ID', { designer: { model: 'bare' } }],
+      ['a model without variant', { designer: { model: 'custom/art' } }],
+      ['a variant alone', { designer: { variant: 'high' } }],
+      ['a model list', { designer: { model: ['custom/art', 'custom/next'] } }],
+      ['a variant the schema drops', { designer: { ...art, variant: 7 } }],
+      ['invalid steps', { designer: { ...art, steps: 0 } }],
+      ['an invalid list entry', { designer: { model: ['custom/art', false] } }],
+      ['an invalid model', { designer: { model: 7, variant: 'low' } }],
+      ['an invalid role value', { designer: false }],
+      ['an invalid Worker', { designer: art, worker: { model: 7 } }],
+    ])('with %s', async (_label, agents) => {
+      const worker = { model: 'custom/worker', variant: 'high' };
+      for (const project of [
+        undefined,
+        {},
+        { agents: { designer: { variant: 'medium' } } },
+        { agents: { designer: { model: 'project/art' } } },
+        { agents: { designer: { steps: 0, model: 'project/art' } } },
+      ])
+        for (const profile of [undefined, {}, { variant: 'low' }]) {
+          for (const dir of ['thoth', '.opencode'])
+            rmSync(join(root, dir), { recursive: true, force: true });
+          mkdirSync(join(root, 'thoth'));
+          mkdirSync(join(root, '.opencode/thoth'), { recursive: true });
+          const userFile = join(root, 'thoth-agents.json');
+          writeFileSync(
+            userFile,
+            JSON.stringify({ agents: { worker, ...agents } }),
+          );
+          if (project)
+            writeFileSync(
+              join(root, '.opencode/thoth-agents.json'),
+              JSON.stringify(project),
+            );
+          if (profile)
+            writeFileSync(
+              join(
+                root,
+                scope === 'project' ? '.opencode' : '',
+                'thoth/profiles.json',
+              ),
+              JSON.stringify({
+                version: 1,
+                active: 'agents',
+                profiles: { agents: { agents: { designer: profile } } },
+              }),
+            );
+          const models = async () => {
+            const { ctx, deps, registered } = fixture(root);
+            await registerAgents(ctx, deps);
+            return [registered.designer.model, registered.worker.model];
+          };
+          const before = await models();
+          const user = readFileSync(userFile, 'utf8');
+          for (let sync = 0; sync < 2; sync++) {
+            expect(
+              writeLiteConfig({
+                reset: false,
+                ...(scope === 'project' ? { scope, projectRoot: root } : {}),
+              }).success,
+            ).toBe(true);
+            // Completing a global profile cannot see one project's overrides.
+            if (scope === 'project' || !project?.agents)
+              expect(
+                await models(),
+                JSON.stringify({ project, profile }),
+              ).toEqual(before);
+          }
+          if (scope === 'project')
+            expect(readFileSync(userFile, 'utf8')).toBe(user);
+        }
+    });
   });
 
   test.each([

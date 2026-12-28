@@ -20,6 +20,13 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+function configure(config: unknown) {
+  fs.writeFileSync(
+    path.join(root, 'thoth-agents.json'),
+    JSON.stringify(config),
+  );
+}
+
 it('matches runtime scalar and array pairs through root and profile inheritance', () => {
   const config = {
     agents: {
@@ -31,12 +38,13 @@ it('matches runtime scalar and array pairs through root and profile inheritance'
       orchestrator: { variant: 'low' },
     },
   };
-  expect(effectiveOpenCodeProfile(config).agents).toMatchObject({
+  configure(config);
+  expect(effectiveOpenCodeProfile().agents).toMatchObject({
     worker: { model: 'p/base' },
     oracle: { model: 'p/oracle', variant: 'low' },
     orchestrator: { model: 'openai/gpt-6.2-sol', variant: 'low' },
   });
-  expect(effectiveOpenCodeProfile(config).agents.worker).not.toHaveProperty(
+  expect(effectiveOpenCodeProfile().agents.worker).not.toHaveProperty(
     'variant',
   );
   const store = openCodeProfileStore();
@@ -47,11 +55,11 @@ it('matches runtime scalar and array pairs through root and profile inheritance'
     },
   });
   store.setGlobalActive('custom');
-  expect(effectiveOpenCodeProfile(config).agents.worker).toEqual({
+  expect(effectiveOpenCodeProfile().agents.worker).toEqual({
     model: 'p/base',
     variant: 'max',
   });
-  expect(effectiveOpenCodeProfile(config).agents.oracle).toEqual({
+  expect(effectiveOpenCodeProfile().agents.oracle).toEqual({
     model: 'p/new',
   });
 });
@@ -79,7 +87,7 @@ it('warns when reading a mixed legacy profile and root config without changing W
         },
       }),
     );
-    const profile = effectiveOpenCodeProfile({
+    configure({
       agents: {
         librarian: { model: 'ignored/model' },
         explorer: { model: 'retired/explorer' },
@@ -87,6 +95,7 @@ it('warns when reading a mixed legacy profile and root config without changing W
         worker: { model: 'custom/worker' },
       },
     });
+    const profile = effectiveOpenCodeProfile();
     expect(profile.agents.worker).toEqual({
       model: 'custom/worker',
       variant: 'high',

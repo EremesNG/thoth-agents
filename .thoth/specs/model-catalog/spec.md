@@ -58,13 +58,13 @@ The system MUST preserve supported manual model definitions and their explicitly
 
 ### Requirement: Apply role-specific specialist effort
 
-Built-in OpenAI defaults MUST retain Worker, Pi Explorer and the Pi and OpenCode Designer at gpt-6-luna max and Oracle gpt-6.2-sol xhigh where supported, OpenCode root gpt-6.2-sol high, ambient roots elsewhere and native Claude aliases; advance only previous defaults, preserve operator overrides and never silently downgrade effort.
+Built-in OpenAI defaults MUST be gpt-6.3-astra medium for the Pi and OpenCode Designer, gpt-6.3-astra low for Worker, gpt-6.3-astra high for Oracle and gpt-6.2-sol low for the Pi Explorer where supported, OpenCode root gpt-6.2-sol high, ambient roots elsewhere and native Claude aliases; advance only exact previous defaults, preserve operator overrides and never silently downgrade effort. The documentation and the CLI model editor MUST list recommended models per role and advise an Oracle from a different model family than the orchestrator.
 
 #### Scenario: Apply role-specific specialist effort
 
-- **GIVEN** an explicit effort
-- **WHEN** unsupported
-- **THEN** report the gap rather than silently substituting
+- **GIVEN** an installed role on an exact previous default model and effort, another role with an operator choice and an explicit unsupported effort
+- **WHEN** the package synchronizes or a plan is built
+- **THEN** only the previous default advances, the operator choice stays and the unsupported effort is reported rather than substituted
 
 ### Requirement: Preview shipped model defaults
 

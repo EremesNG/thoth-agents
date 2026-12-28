@@ -57,15 +57,15 @@ New installations and untouched defaults use the models the user chose, and peop
 
 One constant holds the defaults and one the recommendations; every harness and the CLI read them. The upgrade list gains each default being replaced, so untouched installations advance and operator choices stay.
 
-- [ ] S-1: Change the defaults and the previous-pair upgrade list.
+- [x] S-1: Change the defaults and the previous-pair upgrade list.
   - Owner: root
   - Writes: src/config/constants.ts, src/cli/codex-install.ts, tests that pin defaults, generated pi and plugin assets
   - Check: tests failing first; config, cli, opencode and harness tests pass
-- [ ] S-2: Show recommendations.
+- [x] S-2: Show recommendations.
   - Owner: root
   - Writes: src/config/constants.ts, src/cli/tui, README.md, docs, codex-skills/thoth-codex-agents
   - Check: TUI and Codex skill tests; integration:sync without drift
-- [ ] S-3: Print child results in the live evaluation.
+- [x] S-3: Print child results in the live evaluation.
   - Owner: root
   - Writes: evals/pi/contracts.live.ts
   - Check: typecheck and offline evals
@@ -77,9 +77,9 @@ One constant holds the defaults and one the recommendations; every harness and t
 
 ## Verification
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
+- S-1: PASS | src suite with new default, upgrade and preserved-override cases failing first | 3617 of 3621 at first pass; the fixture was aligned and the three 5000 ms timeouts pass alone (75/75); commit 3d3ad56c
+- S-2: PASS | TUI recommendation tests, Codex skill tests, integration:sync, check:ci, build, verify-pi-package | all exit 0; docs/provider-configurations.md#recommended-models
+- S-3: PASS | typecheck and offline evals; the same print ran in the live diagnostic of 2026-12-28 | 22 files pass, commit a479b1c5; no failed child has been captured with it yet
 - Source: .thoth/specs/model-catalog/spec.md | sha256:dc06ddf947815226f6df8cc96257e48436631f601a3b9c0e2c218d38c740e735
 
-**Archive**: PENDING
+**Archive**: READY

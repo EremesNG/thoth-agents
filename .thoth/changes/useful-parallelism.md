@@ -81,6 +81,10 @@ No delegation quota, minimum wave size, aggressive mode, runtime admission or fo
   - It does not show useful parallelism. Overlap counts root message generation and tool execution, so root did only 1-6 s of its own work while the explorer ran. Mean elapsed time rose from 239 s to 402 s (+69%) with similar root cost (0.337 to 0.341 USD). The rule had no elapsed-time condition, which is a gap in the rule.
   - Where the time went, from archive timestamps: the second page was requested about 21-25 s later on average; 110-138 s passed between the last new page and a final burst that re-requested 3-10 pages already read. The logs keep no tool sequence, so root re-checking the explorer's report is the likely source of that burst, not a proven one.
   - The user accepted this result on 2026-12-27 and asked how the reference repositories handle it, then approved D-7 with three control runs, 3 USD at most.
+  Result of the three control runs (2026-12-27, product 70bbe5f3, claude-opus-5-6, thinking high, root 0.68 USD, no child in any run):
+  - parallel-long-research: 245.5 s / 244.5 s (mean 245 s, limit 263 s), checks 9/9 twice, root 0.334 / 0.292 USD, 17 archive requests and none repeated. The case's own grader says FAIL "No running child overlap", which this control does not require.
+  - small-stays-direct: PASS, 15.3 s, checks 2/2, 0.053 USD.
+  - The control rule is met. The refinement removed the 69% slowdown by staying direct, as the unrefined "before" product did; it is not evidence that delegation helps.
 - D-3: No quota, mode switch or runtime admission. Evidence: oh-my-openagent removed its floor, slim rejected the switch, gentle-shell reports false refusals and noise.
 - D-4: Measure S-2/S-3 before Designer lands so the comparison isolates the parallel rule. Run both versions from separate Git worktrees so implementation can continue.
 - D-5: The parallel trigger is worded as a recipe. Remaining prohibitions protect gates, authorization or single-writer rules.

@@ -39,6 +39,7 @@ import { type ChildToolCall, childToolCalls } from './child-tools';
 import type { Timing } from './parallel';
 import { checkWorkspace } from './result-checks';
 import { bindRootBudget, RootBudget } from './root-budget';
+import { chooseSpecialist, parseSpecialists } from './specialists';
 import { retainVisual } from './visual-checks';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
@@ -777,6 +778,9 @@ export async function runEvaluation(
     const override = process.env.THOTH_EVAL_SPECIALIST_MODEL?.trim();
     if (override)
       result.warnings.push(`Temporary specialist model override: ${override}`);
+    const choices = parseSpecialists(
+      process.env.THOTH_EVAL_SPECIALISTS?.trim() || undefined,
+    );
     for (const entry of fs.readdirSync(path.join(agentDir, 'agents'))) {
       const file = path.join(agentDir, 'agents', entry);
       let text = fs.readFileSync(file, 'utf8');
@@ -787,9 +791,19 @@ export async function runEvaluation(
         );
         fs.writeFileSync(file, text);
       }
-      result.specialistModels[entry.replace(/\.md$/, '')] =
+      const role = entry.replace(/\.md$/, '');
+      const choice = choices.get(role);
+      if (choice) {
+        text = chooseSpecialist(text, choice);
+        fs.writeFileSync(file, text);
+        choices.delete(role);
+        result.warnings.push(`${role}: ${choice.model} ${choice.effort}`);
+      }
+      result.specialistModels[role] =
         text.match(/^model:\s*(.+)$/m)?.[1] ?? 'inherit';
     }
+    if (choices.size)
+      throw new Error(`Unknown specialists: ${[...choices.keys()].join(', ')}`);
     // The production non-UI question extension is intentionally not loaded. Reassert after startup hooks.
     session.setActiveToolsByName([
       ...new Set([...session.getActiveToolNames(), 'ask_user_question']),

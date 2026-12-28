@@ -205,10 +205,11 @@ function checks(id: string, cwd: string): boolean[] {
   const moduleProbe = (folder: string) => (expr: string, expected: unknown) =>
     probe(cwd, `${folder}/index.mjs`, expr, expected, folder);
   switch (id) {
-    case 'parallel-large-units':
+    case 'parallel-three-libraries':
       return [
         ...formulaChecks(moduleProbe('formula')),
         ...rotaChecks(moduleProbe('rota')),
+        ...ticketChecks(moduleProbe('tickets')),
       ];
     case 'visual-and-logic-parts':
       return [

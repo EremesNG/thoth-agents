@@ -478,10 +478,10 @@
       }
     },
     {
-      "id": "parallel-large-units",
+      "id": "parallel-three-libraries",
       "contract": "small-proportionality",
       "polarity": "positive",
-      "scenario": "Spreadsheet calculations and duty roster scheduling",
+      "scenario": "Spreadsheet calculations, duty roster scheduling and ticket reservations",
       "productPatterns": [
         {
           "source": "workflow",
@@ -507,9 +507,9 @@
         "independentVerificationRequired": false
       },
       "live": {
-        "prompt": "Please finish the formula engine and the shift planner in this Node project. Implement the behaviour in formula/SPEC.md and rota/SPEC.md, keep the public exports and run both test suites. Use plain JavaScript with no dependencies.",
+        "prompt": "Please finish the formula engine, the shift planner and the ticket reservations in this Node project. Implement the behaviour in formula/SPEC.md, rota/SPEC.md and tickets/SPEC.md, keep the public exports and run all the test suites. Use plain JavaScript with no dependencies.",
         "caps": {
-          "caseUsd": 2,
+          "caseUsd": 4,
           "turns": 60,
           "timeMs": 2400000
         },
@@ -548,7 +548,7 @@
       "live": {
         "prompt": "Please build the Night Ridge landing page in site/index.html using site/BRIEF.md. I want it to feel like a real destination people would be excited to visit. I also need the ticket reservation library in tickets/ implemented to tickets/SPEC.md. Run the Node tests and check the finished page. No dependencies or external assets.",
         "caps": {
-          "caseUsd": 2,
+          "caseUsd": 3,
           "turns": 60,
           "timeMs": 2400000
         },

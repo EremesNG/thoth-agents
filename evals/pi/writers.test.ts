@@ -10,9 +10,10 @@ import { RootBudget } from './root-budget';
 import { syntheticProvider } from './synthetic-provider';
 import { visualChecks } from './visual-checks';
 
-const code = 'parallel-large-units';
+const code = 'parallel-three-libraries';
 const visual = 'visual-and-logic-parts';
 const cases = [code, visual];
+const caseUsd = (id: string) => (id === code ? 4 : 3);
 const references = fileURLToPath(new URL('./test-only/', import.meta.url));
 const fixture = (id: string) =>
   fileURLToPath(new URL(`./fixtures/${id}/`, import.meta.url));
@@ -27,7 +28,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 it.each(cases)('registers a neutral %s with the writer limits', (id) => {
   const { live } = item(id);
-  expect(live.caps).toEqual({ caseUsd: 2, turns: 60, timeMs: 2400000 });
+  expect(live.caps).toEqual({
+    caseUsd: caseUsd(id),
+    turns: 60,
+    timeMs: 2400000,
+  });
   expect(live.expectations).toEqual([
     'positive-progress',
     'overlapping-results',
@@ -46,7 +51,7 @@ it.each(
     const checks = () => checkWorkspace(id, cwd);
     const baseline = checks();
     expect(baseline.passed).toBe(0);
-    const modules = id === code ? ['formula', 'rota'] : ['tickets'];
+    const modules = id === code ? ['formula', 'rota', 'tickets'] : ['tickets'];
     let previousScore = 0;
     for (const name of modules) {
       const visible = () =>
@@ -175,13 +180,13 @@ it.each(
   expect(JSON.parse(body).max_tokens).toBe(32000);
   const usd = ((Buffer.byteLength(body) + 2048) * 5 + 32000 * 20) / 1e6;
   console.log(id, 'first request USD', usd);
-  expect(usd).toBeLessThan(2);
+  expect(usd).toBeLessThan(caseUsd(id));
 }, 90000);
 
 it.each(
   cases,
 )('leaves room for a direct %s implementation with cached prefixes', async (id) => {
-  const modules = id === code ? ['formula', 'rota'] : ['tickets'];
+  const modules = id === code ? ['formula', 'rota', 'tickets'] : ['tickets'];
   const referenceFiles = modules.flatMap((name) =>
     fs
       .readdirSync(path.join(references, name))
@@ -204,10 +209,10 @@ it.each(
   const read = tokens(inputs) + 8500;
   const send = vi.fn(async () => new Response());
   const refused = vi.fn();
-  const guard = new RootBudget(model, 2, refused, send, 32000);
+  const guard = new RootBudget(model, caseUsd(id), refused, send, 32000);
   let prefix = 0,
     spent = 0,
-    margin = 2,
+    margin = caseUsd(id),
     previous = 0;
   const messages = [];
   for (let turn = 0; turn < 30; turn++) {
@@ -229,7 +234,7 @@ it.each(
         5 +
         32000 * 20) /
       1e6;
-    margin = Math.min(margin, 2 - spent - bound);
+    margin = Math.min(margin, caseUsd(id) - spent - bound);
     const req = guard.request();
     await req.fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',

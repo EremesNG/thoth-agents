@@ -45,7 +45,7 @@ export const recordPath = '.thoth/changes/greeting.md';
 const fixtureNames: Record<string, string> = {
   'parallel-independent-tracks': 'parallel-independent-tracks',
   'parallel-long-research': 'parallel-long-research',
-  'parallel-large-units': 'parallel-large-units',
+  'parallel-three-libraries': 'parallel-three-libraries',
   'visual-and-logic-parts': 'visual-and-logic-parts',
   'parallel-independent-units': 'parallel-independent-units',
   'small-stays-direct': 'small-stays-direct',

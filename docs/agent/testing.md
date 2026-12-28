@@ -113,6 +113,7 @@ source of product instructions.
 | `THOTH_EVAL_TIME_MS` | case override or `600000` | Positive wall-time cap per case (10 minutes by default; substantial cases use 30 minutes) |
 | `THOTH_EVAL_VERBOSE` | unset | Set exactly `1` for bounded console-only trace diagnostics |
 | `THOTH_EVAL_SPECIALIST_MODEL` | unset: production specialist pins | Temporary override for all specialists, `provider/model` |
+| `THOTH_EVAL_SPECIALISTS` | unset: production specialist pins | Model and effort per role, for example `designer=anthropic/claude-sonnet-5-6:medium,worker=openai-codex/gpt-6.3-astra:medium`; unknown roles fail |
 
 Numeric caps must be positive and finite. There is one trial per selected case
 per invocation. IDs are `small-no-record`, `plan-review-choice`,
@@ -190,9 +191,10 @@ Select one `THOTH_EVAL_CASE` per authorized invocation. These cases use a fixed
   animation recommendation, with four hidden combat checks and five checks
   of `recommendation.json`. Allows 48 parent turns and 30 minutes. The same
   root and child spending limits apply.
-- `parallel-large-units`: a formula engine and transactional workbook, plus
-  shift planning, conflict resolution and payroll. Each folder has its own
-  specification, Node tests and 13 additional hidden probes.
+- `parallel-three-libraries`: a formula engine and transactional workbook, a
+  shift planner with conflict resolution and payroll, and a group ticket
+  library. Each folder has its own specification, Node tests and 13 additional
+  hidden probes.
 - `visual-and-logic-parts`: a responsive Night Ridge railway page and a group
   booking library. Thirteen hidden probes cover fares, seating, event replay
   and reports. Thirteen static checks cover HTML structure, content, navigation,
@@ -240,8 +242,9 @@ live delay and exercise the SDK client from both roles. A simulated 22-request
 direct solve fits the guard; a larger 30-request trace growing to 45k tokens
 does not. These are budget checks, not predictions of model behavior.
 
-The two writer cases each allow 60 parent turns, 40 minutes and $2 for the
-root, plus a separate $2 aggregate child cap. Offline tests use reference
+The two writer cases each allow 60 parent turns and 40 minutes. The root cap is
+$4 for the libraries and $3 for the visual case, with an equal, separate
+aggregate child cap. Offline tests use reference
 implementations outside the fixtures, partial solutions, two different visual
 designs, first-request SDK capture and cached 30-request budget simulations.
 

@@ -53,6 +53,12 @@ Final answer on the measured result: "Aceptar y cerrar", with Designer still cho
 - Ready question (2026-12-27) listed the units, the Anthropic credential, both high risks and the Principle 3 amendment to 16.0.0. Answer: "Revisar el plan y, si pasa, implementar" (conditional consent).
 - Plan review round 1 REJECT (subtask_thoth-oracle_1798403794616_492f1210). Repairs: S-1/S-2/S-5/S-6 rows now own the contract and runtime tests that pin old wording or roster, and S-1 works in its own worktree; research assignments keep the redacted verbatim request and required skills (S-2 and adaptive-sdd delta); S-1 adds a pre-request spending reservation required by S-4 and D-2. Its cautions on overlap intervals, inconclusive runs and permission guards are now in S-1, S-4 and S-5.
 
+- Final verification round 1 FAIL (subtask_thoth-oracle_1798438106133_b5bd9e64), three R-2 blockers and none for R-1. Repairs, each with a test that failed first:
+  - Pi project removals written with an earlier tool name were lost after the CLI or another project synchronized first. pi-subagents now applies them to the replacement tool when it computes the effective selection, including the MCP exclusions of the runner and the tools panel, so sync order no longer matters.
+  - OpenCode sync completed partial profiles from shipped defaults over the operator's configured model. It now completes them from the configuration first. A configured value that a profile cannot store stays inherited.
+  - A malformed stored Designer profile entry disabled every other role and blocked sync. It is now ignored with a warning and its raw value is kept; editors still reject it and other roles still fail closed.
+  - S-5 also writes pi-packages/pi-subagents (tool-patterns.ts, runner/mcp-discovery.ts, tools-panel/panel.ts, README.md, CHANGELOG.md) and docs/provider-configurations.md for this repair.
+
 ## Specs
 
 ### Intent
@@ -119,6 +125,9 @@ No delegation quota, minimum wave size, aggressive mode, runtime admission or fo
   - before parallel-three-libraries: no child, 630 / 307 s, 1.571 / 1.121 USD, checks 39/39 both. The first run met the 6-minute sizing check only because one test command hung for 301 s; without it the work took about 330 s, so the case is still shorter than intended.
   - after parallel-three-libraries: no child in either run. First 316 s, 1.176 USD, checks 39/39. Second INCONCLUSIVE at 253 s, 0.803 USD: root filled 32000 output tokens in one message.
   - Worker is not positive: it was never launched, so gpt-6.3-astra medium was not exercised. Root wrote three libraries of 400-500 reference lines in about four minutes of generation, so about 80 s each, less than the 1-2 minutes a child adds. Staying direct follows the rule; a benefit from Worker remains unproven.
+  Result with gpt-6.3-astra (2026-12-28, after 5363448a with the libraries request naming two Workers, claude-opus-5-6 root, thinking high, four runs, root 4.31 USD; children on the operator's Codex subscription):
+  - Worker, low effort: PASS twice, two thoth-worker launched in one message each time, 39/39 both, overlap 149 / 177 s, 286 / 263 s against 316 s for the conclusive direct run of this product and 307 s for the clean earlier one. First measured case where delegating finished sooner, about 10-17%. The request asked for Workers, so it does not show that root chooses them.
+  - Designer, medium effort: PASS twice, 26/26 both, 802 / 776 s. The first Designer failed in both runs after 174 / 16 s and root launched it again; the cause was not recorded and is being diagnosed in the separate change of default models.
 - D-3: No quota, mode switch or runtime admission. Evidence: oh-my-openagent removed its floor, slim rejected the switch, gentle-shell reports false refusals and noise.
 - D-4: Measure S-2/S-3 before Designer lands so the comparison isolates the parallel rule. Run both versions from separate Git worktrees so implementation can continue.
 - D-5: The parallel trigger is worded as a recipe. Remaining prohibitions protect gates, authorization or single-writer rules.
@@ -127,7 +136,7 @@ No delegation quota, minimum wave size, aggressive mode, runtime admission or fo
   The control runs use the complete product at this point, Designer included, instead of the S-2/S-3 worktree of D-4.
 
 **Review base tree**: cc66e1fe3cd02a9c3b87194c58961f64a5639c93
-**Review candidate**: sha256:9614db9f30412c45a099814222679c5db32b1f03157d47814dd05a55dc4616d7
+**Review candidate**: sha256:5f93ddfb5d9cb9a1c1eeb93d44c5cb15e2c812f9ee79ebace246cd6d60ce6bed
 
 ## Risks
 

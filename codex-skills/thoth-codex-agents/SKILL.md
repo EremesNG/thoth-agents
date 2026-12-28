@@ -54,12 +54,13 @@ and recommend:
 
 | Agent | Family | Effort |
 | --- | --- | --- |
-| `thoth-explorer` | luna | max |
-| `thoth-worker` | sol | medium |
+| `thoth-explorer` | sol | low |
+| `thoth-worker` | astra | low |
 | `thoth-oracle` | astra | high |
 
-Luna suits fast, narrow discovery; sol suits everyday implementation; astra
-suits complex, independent review. The user may pick any family and effort.
+Astra suits implementation at low effort and independent review at high effort;
+sol suits read-only discovery. Luna costs least and suits only narrow lookups.
+The user may pick any family and effort.
 
 ## 4. Resolve each family to the newest model
 
@@ -93,8 +94,8 @@ from steps 3 and 4:
 name = "thoth-explorer"
 description = "Thoth read-only discovery: repository flow and vendor or web research."
 developer_instructions = "You are thoth-explorer, Thoth's read-only discovery role. Follow the Thoth role instructions, scope and skills in your assignment. Do not edit files."
-model = "<resolved luna model>"
-model_reasoning_effort = "max"
+model = "<resolved sol model>"
+model_reasoning_effort = "low"
 ```
 
 `thoth-worker.toml`:
@@ -103,8 +104,8 @@ model_reasoning_effort = "max"
 name = "thoth-worker"
 description = "Thoth bounded implementation: design, logic, implementation and tests."
 developer_instructions = "You are thoth-worker, Thoth's implementation role. Follow the Thoth role instructions, scope and skills in your assignment."
-model = "<resolved sol model>"
-model_reasoning_effort = "medium"
+model = "<resolved astra model>"
+model_reasoning_effort = "low"
 ```
 
 `thoth-oracle.toml`:

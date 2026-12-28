@@ -155,9 +155,28 @@ describe('config-io', () => {
   });
 
   test.each([
-    ['oracle', 'openai/gpt-6-astra', 'medium', 'openai/gpt-6.2-sol', 'xhigh'],
+    ['oracle', 'openai/gpt-6-astra', 'medium', 'openai/gpt-6.3-astra', 'high'],
+    ['oracle', 'openai/gpt-6.2-sol', 'xhigh', 'openai/gpt-6.3-astra', 'high'],
+    ['oracle', 'openai/gpt-6.2-sol', 'high', 'openai/gpt-6.2-sol', 'high'],
+    [
+      'designer',
+      'openai/gpt-6-sol',
+      'medium',
+      'openai/gpt-6.3-astra',
+      'medium',
+    ],
+    ['designer', 'openai/gpt-6-luna', 'max', 'openai/gpt-6.3-astra', 'medium'],
+    ['designer', 'openai/gpt-6-luna', 'high', 'openai/gpt-6-luna', 'high'],
+    ['worker', 'openai/gpt-6-luna', 'max', 'openai/gpt-6.3-astra', 'low'],
+    [
+      'worker',
+      'openai/gpt-6.3-astra',
+      'medium',
+      'openai/gpt-6.3-astra',
+      'medium',
+    ],
     ['orchestrator', 'openai/gpt-6-sol', 'xhigh', 'openai/gpt-6.2-sol', 'high'],
-    ['oracle', 'openai/gpt-6.1-sol', 'xhigh', 'openai/gpt-6.2-sol', 'xhigh'],
+    ['oracle', 'openai/gpt-6.1-sol', 'xhigh', 'openai/gpt-6.3-astra', 'high'],
     [
       'orchestrator',
       'openai/gpt-6.1-sol',
@@ -226,7 +245,7 @@ describe('config-io', () => {
     store.save('global', 'openai', { agents: { worker: { variant: 'low' } } });
     expect(writeLiteConfig({ reset: false }).success).toBe(true);
     expect(store.read('global').profiles.openai.agents.worker).toEqual({
-      model: 'openai/gpt-6-luna',
+      model: 'openai/gpt-6.3-astra',
       variant: 'low',
     });
   });
@@ -271,8 +290,8 @@ describe('config-io', () => {
     const profiles = new ModelProfileStore({ cwd: tmpDir }).read('global');
     expect(profiles.active).toBe('openai');
     expect(profiles.profiles.openai.agents.worker).toEqual({
-      model: 'openai/gpt-6-luna',
-      variant: 'max',
+      model: 'openai/gpt-6.3-astra',
+      variant: 'low',
     });
     expect(saved).not.toHaveProperty('tmux');
   });

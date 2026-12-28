@@ -327,8 +327,8 @@ describe('TUI operations', () => {
     });
     expect(roles.find(({ role }) => role === 'worker')).toEqual({
       role: 'worker',
-      model: 'openai/gpt-6-luna',
-      effort: { kind: 'effort', value: 'max' },
+      model: 'openai/gpt-6.3-astra',
+      effort: { kind: 'effort', value: 'low' },
     });
   });
 
@@ -611,9 +611,9 @@ describe('shipped model restoration', () => {
   test('projects exact defaults for each harness independently of installed roles', async () => {
     const { getShippedModelRoles } = await import('../model-defaults');
     const expected = [
-      ['designer', 'gpt-6-luna', 'max'],
-      ['oracle', 'gpt-6.2-sol', 'xhigh'],
-      ['worker', 'gpt-6-luna', 'max'],
+      ['designer', 'gpt-6.3-astra', 'medium'],
+      ['oracle', 'gpt-6.3-astra', 'high'],
+      ['worker', 'gpt-6.3-astra', 'low'],
     ];
     const compact = (harness: HarnessId) =>
       getShippedModelRoles(harness).map(({ role, model, effort }) => [
@@ -624,7 +624,7 @@ describe('shipped model restoration', () => {
     expect(compact('codex')).toEqual([]);
     // Pi alone ships the read-only Explorer.
     expect(compact('pi')).toEqual(
-      [['explorer', 'gpt-6-luna', 'max'], ...expected].map(
+      [['explorer', 'gpt-6.2-sol', 'low'], ...expected].map(
         ([role, model, effort]) => [role, `openai-codex/${model}`, effort],
       ),
     );

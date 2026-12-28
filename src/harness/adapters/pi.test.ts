@@ -50,9 +50,10 @@ describe('Pi adapter', () => {
 
   test('assigns the shared specialist model and effort preset through the Pi provider', () => {
     const expected = {
-      designer: ['gpt-6-luna', 'max'],
-      oracle: ['gpt-6.2-sol', 'xhigh'],
-      worker: ['gpt-6-luna', 'max'],
+      designer: ['gpt-6.3-astra', 'medium'],
+      explorer: ['gpt-6.2-sol', 'low'],
+      oracle: ['gpt-6.3-astra', 'high'],
+      worker: ['gpt-6.3-astra', 'low'],
     };
     const rendered = piAdapter.render({ projectRoot: process.cwd() });
     for (const [role, [model, effort]] of Object.entries(expected)) {

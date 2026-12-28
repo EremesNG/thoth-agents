@@ -14,7 +14,7 @@ To give each role its own model, run `$thoth-codex-agents` in Codex:
    and its workspace-write sandbox protects `.codex/`, so approve the write
    when Codex asks.
 2. For each role, pick a model family and effort. Thoth recommends Explorer
-   luna max, Worker sol medium and Oracle astra high.
+   sol low, Worker astra low and Oracle astra high.
 3. Codex resolves each family to the newest model it lists, checks that the
    effort is supported, and writes `thoth-explorer.toml`, `thoth-worker.toml`
    and `thoth-oracle.toml`, backing up any file it replaces.

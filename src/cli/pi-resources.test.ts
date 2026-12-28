@@ -1369,8 +1369,15 @@ Keep this exact file on conflict.
   });
 
   test.each([
-    ['openai-codex/gpt-6-astra', 'medium', 'openai-codex/gpt-6.2-sol', 'xhigh'],
-    ['openai-codex/gpt-6.1-sol', 'xhigh', 'openai-codex/gpt-6.2-sol', 'xhigh'],
+    [
+      'openai-codex/gpt-6-astra',
+      'medium',
+      'openai-codex/gpt-6.3-astra',
+      'high',
+    ],
+    ['openai-codex/gpt-6.2-sol', 'xhigh', 'openai-codex/gpt-6.3-astra', 'high'],
+    ['openai-codex/gpt-6.2-sol', 'high', 'openai-codex/gpt-6.2-sol', 'high'],
+    ['openai-codex/gpt-6.1-sol', 'xhigh', 'openai-codex/gpt-6.3-astra', 'high'],
     ['openai-codex/gpt-6.1-sol', 'high', 'openai-codex/gpt-6.1-sol', 'high'],
     ['custom/model', 'medium', 'custom/model', 'medium'],
     ['openai-codex/gpt-6-astra', 'high', 'openai-codex/gpt-6-astra', 'high'],
@@ -1420,8 +1427,11 @@ Old body.
   });
 
   test.each([
-    ['oracle', 'gpt-6-astra', 'medium', 'gpt-6.2-sol', 'xhigh'],
-    ['worker', 'gpt-6-luna', 'max', 'gpt-6-luna', 'max'],
+    ['oracle', 'gpt-6-astra', 'medium', 'gpt-6.3-astra', 'high'],
+    ['worker', 'gpt-6-luna', 'max', 'gpt-6.3-astra', 'low'],
+    ['designer', 'gpt-6-luna', 'max', 'gpt-6.3-astra', 'medium'],
+    ['explorer', 'gpt-6-luna', 'max', 'gpt-6.2-sol', 'low'],
+    ['explorer', 'gpt-6-luna', 'high', 'gpt-6-luna', 'high'],
   ] as const)('advances legacy Pi %s with thinking migration', (role, model, thinking, expectedModel, expectedEffort) => {
     const options = fixture();
     for (const artifact of piAdapter.render({ projectRoot: process.cwd() })
@@ -1468,7 +1478,7 @@ Old body.
     );
     expect(syncPiSpecialists(options).success).toBe(true);
     const content = readFileSync(target, 'utf8');
-    expect(content).toContain('model: "openai-codex/gpt-6-luna"');
+    expect(content).toContain('model: "openai-codex/gpt-6.3-astra"');
     expect(content).not.toMatch(/^effort:/m);
     expect(syncPiSpecialists(options).changed).toEqual([]);
   });

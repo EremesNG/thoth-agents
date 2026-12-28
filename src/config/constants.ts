@@ -35,34 +35,49 @@ export const LEGACY_OPENAI_PRESET = {
   orchestrator: { model: 'gpt-6-sol', effort: 'xhigh' },
 } as const satisfies Record<PresetRole, { model: string; effort: string }>;
 
-/** Additional previous pairs for roles that changed in the GPT-6.2 update. */
+/** Later shipped pairs that current defaults have replaced. */
 const PREVIOUS_OPENAI_PAIRS: Partial<
-  Record<PresetRole, { model: string; effort: string }>
+  Record<PresetRole, readonly { model: string; effort: string }[]>
 > = {
-  oracle: { model: 'gpt-6.1-sol', effort: 'xhigh' },
-  orchestrator: { model: 'gpt-6.1-sol', effort: 'high' },
+  designer: [{ model: 'gpt-6-luna', effort: 'max' }],
+  explorer: [{ model: 'gpt-6-luna', effort: 'max' }],
+  oracle: [
+    { model: 'gpt-6.1-sol', effort: 'xhigh' },
+    { model: 'gpt-6.2-sol', effort: 'xhigh' },
+  ],
+  orchestrator: [{ model: 'gpt-6.1-sol', effort: 'high' }],
 };
 
 export function previousOpenAIPresets(role: PresetRole) {
-  const previous = PREVIOUS_OPENAI_PAIRS[role];
-  const legacy = LEGACY_OPENAI_PRESET[role];
-  return previous ? [legacy, previous] : [legacy];
+  return [LEGACY_OPENAI_PRESET[role], ...(PREVIOUS_OPENAI_PAIRS[role] ?? [])];
 }
 
 export const CONFIRMED_OPENAI_SUBAGENT_PRESET = {
-  designer: { model: 'gpt-6-luna', effort: 'max' },
-  oracle: { model: 'gpt-6.2-sol', effort: 'xhigh' },
-  worker: { model: 'gpt-6-luna', effort: 'max' },
+  designer: { model: 'gpt-6.3-astra', effort: 'medium' },
+  oracle: { model: 'gpt-6.3-astra', effort: 'high' },
+  worker: { model: 'gpt-6.3-astra', effort: 'low' },
 } as const satisfies Record<
   Exclude<BuiltinAgentName, 'orchestrator'>,
   { model: string; effort: string }
 >;
 
-/** Pi also ships the read-only Explorer (v0.21.0 defaults). */
+/** Pi also ships the read-only Explorer. */
 export const PI_OPENAI_SPECIALIST_PRESET = {
-  explorer: { model: 'gpt-6-luna', effort: 'max' },
+  explorer: { model: 'gpt-6.2-sol', effort: 'low' },
   ...CONFIRMED_OPENAI_SUBAGENT_PRESET,
 } as const;
+
+/** Advice only. Names carry no provider because each account differs. */
+export const RECOMMENDED_MODELS: Readonly<Record<string, readonly string[]>> = {
+  designer: ['claude-opus-5-6', 'claude-sonnet-5-6', 'gemini-4-neon'],
+  explorer: ['gpt-6.2-sol', 'claude-sonnet-5-6', 'gemini-helium'],
+  oracle: ['gpt-6.3-astra', 'claude-opus-5-6'],
+  worker: ['gpt-6.3-astra', 'claude-sonnet-5-6'],
+};
+
+/** Reviewers tend to be lenient with output from their own model family. */
+export const ORACLE_FAMILY_ADVICE =
+  'Use a different model family from the orchestrator.';
 
 export const OPENCODE_OPENAI_ORCHESTRATOR_PRESET = {
   model: 'gpt-6.2-sol',

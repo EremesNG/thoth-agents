@@ -146,8 +146,8 @@ it('advances previous shipped pairs in openai and the active agents roster, pres
   expect(document.active).toBe('agents');
   expect(document.profiles.openai.agents).toEqual(MODEL_MAPPINGS.openai);
   expect(document.profiles.agents.agents.oracle).toEqual({
-    model: 'openai/gpt-6.2-sol',
-    variant: 'xhigh',
+    model: 'openai/gpt-6.3-astra',
+    variant: 'high',
   });
   expect(document.profiles.agents.agents.worker).toEqual({
     model: 'custom/worker',

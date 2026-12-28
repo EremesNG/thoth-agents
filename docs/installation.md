@@ -621,8 +621,13 @@ provider. The ambient root retains Pi's selected model and effort settings:
 
 | Specialist | Model | Effort |
 | --- | --- | --- |
-| oracle | `openai-codex/gpt-6.2-sol` | `xhigh` |
-| worker | `openai-codex/gpt-6-luna` | `max` |
+| explorer | `openai-codex/gpt-6.2-sol` | `low` |
+| designer | `openai-codex/gpt-6.3-astra` | `medium` |
+| worker | `openai-codex/gpt-6.3-astra` | `low` |
+| oracle | `openai-codex/gpt-6.3-astra` | `high` |
+
+See [recommended models](provider-configurations.md#recommended-models) for
+alternatives, including why Oracle should use a different model family from root.
 
 Definitions use runtime-supported `model` and `effort` fields. Omitted invocation
 mode runs in background; waiting requires explicit `mode: "task"`.

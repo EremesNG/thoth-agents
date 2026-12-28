@@ -419,7 +419,8 @@ Other CLI commands (run with `npx thoth-agents@latest <command>`):
 
 Add `--apply` to apply a reviewed `sync` or `model` plan.
 
-Choose models your harness and provider account can access. OpenCode ships the
+Choose models your harness and provider account can access; see the
+[recommended models per role](docs/provider-configurations.md#recommended-models). OpenCode ships the
 **`openai` model profile**. Run `/subagents-model` inside OpenCode to edit named
 model/variant profiles for all four roles, including orchestrator. Selection is
 session → project pin → global active → read-only `default`. Profiles live in

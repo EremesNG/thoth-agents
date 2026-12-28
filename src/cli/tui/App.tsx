@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { Box, Text, useApp, useInput } from 'ink';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ORACLE_FAMILY_ADVICE, RECOMMENDED_MODELS } from '../../config';
 import type {
   HarnessId,
   ProviderCapabilityEvidence,
@@ -282,6 +283,24 @@ function choicesForRole(
     source: 'manual',
   };
   return [current, ...options.filter((option) => option.id !== draftModel)];
+}
+
+function RecommendedModels({
+  role,
+  harness,
+}: {
+  role: string;
+  harness: HarnessId;
+}) {
+  const models = RECOMMENDED_MODELS[role];
+  // Claude Code only runs Claude models.
+  if (!models || harness === 'claude') return null;
+  return (
+    <Text color={theme.dim}>
+      Recommended: {models.join(', ')}
+      {role === 'oracle' ? `. ${ORACLE_FAMILY_ADVICE}` : ''}
+    </Text>
+  );
 }
 
 export function App({
@@ -1117,6 +1136,7 @@ export function App({
         {modelsScopeNote ? (
           <Text color={theme.warning}>{modelsScopeNote}</Text>
         ) : null}
+        <RecommendedModels role={editingRole.role} harness={modelHarness} />
         <Text>
           Current: <Text color={theme.accent}>{editingRole.model}</Text>
         </Text>
@@ -1137,6 +1157,7 @@ export function App({
         {modelsScopeNote ? (
           <Text color={theme.warning}>{modelsScopeNote}</Text>
         ) : null}
+        <RecommendedModels role={editingRole.role} harness={modelHarness} />
         <ModelChoiceScreen
           currentModel={editingRole.currentModel}
           draftModel={editedModels[editingRole.role] ?? editingRole.model}

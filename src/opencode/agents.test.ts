@@ -561,8 +561,8 @@ describe('OpenCode agent registration', () => {
     await transform(editor as unknown as Parameters<typeof transform>[0]);
     expect(registered.worker.model).toEqual({
       providerID: 'openai',
-      id: 'gpt-6-luna',
-      variant: 'max',
+      id: 'gpt-6.3-astra',
+      variant: 'low',
     });
     expect(deps.effectiveModelArrays.worker).toBeUndefined();
     expect(deps.runtimeChains.worker).toBeUndefined();
@@ -583,8 +583,8 @@ describe('OpenCode agent registration', () => {
     expect(deps.profileState.selection.name).toBe('default');
     expect(registered.worker.model).toEqual({
       providerID: 'openai',
-      id: 'gpt-6-luna',
-      variant: 'max',
+      id: 'gpt-6.3-astra',
+      variant: 'low',
     });
   });
 
@@ -646,16 +646,16 @@ describe('OpenCode agent registration', () => {
       variant: 'high',
     });
     expect(registered.designer.model).toMatchObject({
-      id: 'gpt-6-luna',
-      variant: 'max',
+      id: 'gpt-6.3-astra',
+      variant: 'medium',
     });
     expect(registered.oracle.model).toMatchObject({
-      id: 'gpt-6.2-sol',
-      variant: 'xhigh',
+      id: 'gpt-6.3-astra',
+      variant: 'high',
     });
     expect(registered.worker.model).toMatchObject({
-      id: 'gpt-6-luna',
-      variant: 'max',
+      id: 'gpt-6.3-astra',
+      variant: 'low',
     });
     expect(editor.default).toHaveBeenCalledExactlyOnceWith('orchestrator');
     expect(editor.remove.mock.calls).toEqual([['general']]);

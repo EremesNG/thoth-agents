@@ -9,15 +9,33 @@ you can create your own profiles using models available to your account.
 | Role | Model | Effort/variant |
 | --- | --- | --- |
 | `orchestrator` | `openai/gpt-6.2-sol` | `high` |
-| `oracle` | `openai/gpt-6.2-sol` | `xhigh` |
-| `designer` | `openai/gpt-6-luna` | `max` |
-| `worker` | `openai/gpt-6-luna` | `max` |
+| `oracle` | `openai/gpt-6.3-astra` | `high` |
+| `designer` | `openai/gpt-6.3-astra` | `medium` |
+| `worker` | `openai/gpt-6.3-astra` | `low` |
 
 Model IDs and supported variants depend on the active harness catalog.
 These are reasoning-effort defaults, not measured task price, latency, token,
 or quality guarantees. `quick` and `deep` are not accepted effort aliases.
 Other harnesses retain their native model configuration: see [native Codex
 settings](codex-model-customization.md) for session and assignment controls.
+
+## Recommended models
+
+| Role | Default | Effort | Recommended models |
+| --- | --- | --- | --- |
+| Designer (Pi, OpenCode) | gpt-6.3-astra | `medium` | claude-opus-5-6, claude-sonnet-5-6, gemini-4-neon |
+| Worker | gpt-6.3-astra | `low` | gpt-6.3-astra, claude-sonnet-5-6 |
+| Oracle | gpt-6.3-astra | `high` | gpt-6.3-astra, claude-opus-5-6 |
+| Explorer (Pi) | gpt-6.2-sol | `low` | gpt-6.2-sol, claude-sonnet-5-6, gemini-helium |
+
+These are suggestions; use the matching provider ID from your own catalog.
+**Oracle should come from a different model family than your orchestrator:**
+models tend to be lenient with work from their own family. For example, keep
+gpt-6.3-astra when a Claude model orchestrates, and choose claude-opus-5-6 when
+a GPT model does. Nothing checks this for you.
+
+Installing or synchronizing moves a role to the current default only if it still
+has an exact earlier default. Any other model or effort you chose stays.
 
 ## OpenCode profile files and selection
 
@@ -41,7 +59,7 @@ Both files use this schema (assignments may be partial):
     "focused": {
       "agents": {
         "orchestrator": { "model": "openai/gpt-6.2-sol", "variant": "high" },
-        "worker": { "model": "openai/gpt-6-luna", "variant": "max" }
+        "worker": { "model": "openai/gpt-6.3-astra", "variant": "low" }
       }
     }
   }
@@ -218,7 +236,7 @@ configure only the permissions you still need.
 ## CLI customization
 
 ```bash
-npx thoth-agents@latest model --harness=opencode --role=worker --model=openai/gpt-6-luna --effort=max
+npx thoth-agents@latest model --harness=opencode --role=worker --model=openai/gpt-6.3-astra --effort=low
 ```
 
 The OpenCode CLI manages **global profiles only**; use `/subagents-model` for

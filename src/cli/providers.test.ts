@@ -25,8 +25,8 @@ describe('providers', () => {
     expect(agents.orchestrator.model).toBe('openai/gpt-6.2-sol');
     expect(agents.orchestrator.variant).toBe('high');
     expect(agents.worker).toEqual({
-      model: 'openai/gpt-6-luna',
-      variant: 'max',
+      model: 'openai/gpt-6.3-astra',
+      variant: 'low',
     });
   });
 
@@ -34,12 +34,12 @@ describe('providers', () => {
     const agents = MODEL_MAPPINGS.openai;
     expect(agents.orchestrator.model).toBe('openai/gpt-6.2-sol');
     expect(agents.oracle).toEqual({
-      model: 'openai/gpt-6.2-sol',
-      variant: 'xhigh',
+      model: 'openai/gpt-6.3-astra',
+      variant: 'high',
     });
     expect(agents.worker).toEqual({
-      model: 'openai/gpt-6-luna',
-      variant: 'max',
+      model: 'openai/gpt-6.3-astra',
+      variant: 'low',
     });
   });
 

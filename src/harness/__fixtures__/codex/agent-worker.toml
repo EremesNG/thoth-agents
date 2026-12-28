@@ -90,6 +90,6 @@ External provider memory governance:
 - Runtime enforcement: instruction-level unless the target harness validates per-agent memory controls.
 """
 
-model = "gpt-6-luna"
-model_reasoning_effort = "max"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "low"
 sandbox_mode = "workspace-write"

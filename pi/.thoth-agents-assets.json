@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "owner": "thoth-agents",
   "files": {
-    "agents/thoth-explorer.md": "a73d592b71f7c3b930641b052aab07118096365098248af09c88a2289793ab0f",
-    "agents/thoth-designer.md": "50d51c97510434e2d869d6cd2d90b596d83f2a9a7144a0af6ded9ffb6690f897",
-    "agents/thoth-oracle.md": "6f3e1803de1d064f215a9b720e218c086b61983395aa28af404a7b9b72bbb7e3",
-    "agents/thoth-worker.md": "a6d43a7b91759d2ace3b164bc511a5ded45b460e2e84ffa28695301602b165c0"
+    "agents/thoth-explorer.md": "07c10b391d21b70b34d789e2c066bf4c2567c86ddd5a4c4f62791bb33e5cb0a7",
+    "agents/thoth-designer.md": "df10c2b18376dc9713dc819dadee660775cf60d15c110e9e28905d99d6ce5061",
+    "agents/thoth-oracle.md": "69741b35643eaab6a06911f19df0b598bf236b2d041fb3e927757ccb0a2e3e63",
+    "agents/thoth-worker.md": "6743dbd81a3dac8d4699d3e3f5d350f5810f5c1e062bf26f47eedaaf10b5cf75"
   }
 }

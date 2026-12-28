@@ -1437,6 +1437,22 @@ describe('interactive TUI', () => {
     expect(lastFrame()).toContain('high');
   });
 
+  test('Oracle model choices recommend a different family from the orchestrator', async () => {
+    const current = modelOption('gpt-5.6-luna', ['high']);
+    const ops = operations({ codex: [current] }, undefined, {
+      codex: [{ role: 'oracle', model: current.id }],
+    });
+    const { lastFrame, stdin } = render(
+      <App operations={ops} exitOnQuit={false} />,
+    );
+    await openCodexModels(stdin);
+    await flushInk();
+    await press(stdin, '\r');
+    expect(lastFrame()?.replace(/\s+/g, ' ')).toContain(
+      'Recommended: gpt-6.3-astra, claude-opus-5-6. Use a different model family from the orchestrator.',
+    );
+  });
+
   test('manual model clears exact catalog metadata before and after apply', async () => {
     const current = modelOption('gpt-5.6-luna', ['high']);
     const manualModel = `${current.id}-manual`;
@@ -1519,6 +1535,9 @@ describe('interactive TUI', () => {
 
     await press(stdin, '\u001B');
     expect(lastFrame()).toContain('Choose explorer model');
+    expect(lastFrame()).toContain(
+      'Recommended: gpt-6.2-sol, claude-sonnet-5-6, gemini-helium',
+    );
     expect(lastFrame()).toContain(`> ${manualModel}`);
     expect(lastFrame()).not.toContain('> Manual entry');
 
@@ -1856,8 +1875,8 @@ describe('restore defaults menu', () => {
     expect(ops.applied).toHaveLength(1);
     expect(ops.applied[0]?.items).toHaveLength(4);
     await press(stdin, 'c');
-    expect(lastFrame()).toContain('designer: openai/gpt-6-luna');
-    expect(lastFrame()).toContain('oracle: openai/gpt-6.2-sol');
+    expect(lastFrame()).toContain('designer: openai/gpt-6.3-astra');
+    expect(lastFrame()).toContain('oracle: openai/gpt-6.3-astra');
     expect(lastFrame()).not.toContain('*oracle');
   });
 
@@ -1878,7 +1897,7 @@ describe('restore defaults menu', () => {
     expect(lastFrame()).toContain('Restore failed');
     await press(stdin, 'c');
     expect(lastFrame()).toContain('*explorer');
-    expect(lastFrame()).not.toContain('oracle: gpt-6.2-sol');
+    expect(lastFrame()).not.toContain('oracle: gpt-6.3-astra');
   });
 
   test('blocked Claude restore never applies', async () => {

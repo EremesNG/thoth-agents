@@ -85,8 +85,9 @@ describe('OpenCode v0.3 defaults', () => {
   test('preserves the established specialist and root defaults', () => {
     expect(getAgentConfigs()).toMatchObject({
       orchestrator: { model: 'openai/gpt-6.2-sol', variant: 'high' },
-      oracle: { model: 'openai/gpt-6.2-sol', variant: 'xhigh' },
-      worker: { model: 'openai/gpt-6-luna', variant: 'max' },
+      designer: { model: 'openai/gpt-6.3-astra', variant: 'medium' },
+      oracle: { model: 'openai/gpt-6.3-astra', variant: 'high' },
+      worker: { model: 'openai/gpt-6.3-astra', variant: 'low' },
     });
   });
 
@@ -115,7 +116,7 @@ describe('OpenCode v0.3 defaults', () => {
         },
       }),
     ).toMatchObject({
-      oracle: { variant: 'xhigh', temperature: 0.2 },
+      oracle: { variant: 'high', temperature: 0.2 },
       orchestrator: { variant: 'high', steps: 35 },
     });
   });

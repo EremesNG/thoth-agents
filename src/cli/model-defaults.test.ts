@@ -19,22 +19,22 @@ describe('shipped model previews per harness', () => {
   test.each([
     'pi',
     'opencode',
-  ] as const)('defaults Designer to Luna max on %s', (harness) => {
+  ] as const)('defaults Designer to Astra medium on %s', (harness) => {
     expect(
       getShippedModelRoles(harness).find(({ role }) => role === 'designer'),
     ).toMatchObject({
-      model: expect.stringMatching(/\/gpt-6-luna$/),
-      effort: { kind: 'effort', value: 'max' },
+      model: expect.stringMatching(/\/gpt-6\.3-astra$/),
+      effort: { kind: 'effort', value: 'medium' },
     });
   });
 
-  test('restores the v0.21.0 Pi Explorer default', () => {
+  test('ships Explorer only on Pi with its own default', () => {
     expect(
       getShippedModelRoles('pi').find(({ role }) => role === 'explorer'),
     ).toEqual({
       role: 'explorer',
-      model: 'openai-codex/gpt-6-luna',
-      effort: { kind: 'effort', value: 'max' },
+      model: 'openai-codex/gpt-6.2-sol',
+      effort: { kind: 'effort', value: 'low' },
     });
   });
 });

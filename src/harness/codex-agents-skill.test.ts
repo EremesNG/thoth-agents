@@ -24,16 +24,16 @@ function field(name: string): string {
 // Exact TOML values the skill must write; root and payloads stay authoritative.
 const ROLES = {
   'thoth-explorer': {
-    family: 'luna',
-    effort: 'max',
+    family: 'sol',
+    effort: 'low',
     description:
       'Thoth read-only discovery: repository flow and vendor or web research.',
     instructions:
       "You are thoth-explorer, Thoth's read-only discovery role. Follow the Thoth role instructions, scope and skills in your assignment. Do not edit files.",
   },
   'thoth-worker': {
-    family: 'sol',
-    effort: 'medium',
+    family: 'astra',
+    effort: 'low',
     description:
       'Thoth bounded implementation: design, logic, implementation and tests.',
     instructions:

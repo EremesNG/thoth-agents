@@ -36,13 +36,13 @@ Every canonical dispatch MUST support `none`, `recall`, or `observe` authorizati
 
 ### Requirement: Root delegates when worthwhile
 
-Root MUST work directly by default, including web/vendor discovery, delegating for useful parallelism, context isolation, necessary capability, independent judgment or user direction, preferring the harness's read-only explorer for delegated read-only discovery; required gates and explicit limits prevail.
+Root MUST do small, sequential or tightly coupled work directly. When a request or plan holds two or more independent parts worth several minutes each, root SHOULD run them at the same time by delegating the parts it is not doing, provided the whole finishes sooner than direct work including the child's start-up and hand-off. Parts are independent only when none needs another's output and none writes the same file, generated artifact or shared state. Discovery, including web and vendor research, starts with root and its remainder SHOULD go to the harness's read-only explorer once it turns broad or noisy or would delay several minutes of other ready work. Root MUST NOT repeat a delegated search and SHOULD limit itself to one spot check of its result. No minimum child count, size, price, domain or phase MUST force delegation; similar small edits stay in one assignment. User direction, required gates and explicit limits prevail.
 
 #### Scenario: Root delegates when worthwhile
 
-- **GIVEN** one documentation lookup
-- **WHEN** root has access
-- **THEN** no child is required
+- **GIVEN** a request with bug fixes worth several minutes and a broad catalog study
+- **WHEN** root starts
+- **THEN** the study runs in a read-only explorer while root fixes the bugs, and neither a quick fix beside slow research nor a single documentation lookup needs a child
 
 ### Requirement: Planning authorship stays with root on every harness
 
@@ -73,3 +73,13 @@ Root MUST retain feature integration and acceptance. A Worker MUST take one inde
 - **GIVEN** a payment feature with accepted contracts and two independent parts
 - **WHEN** the plan is implemented
 - **THEN** root can run bounded writers alongside its own work and waits for accepted outputs before integration
+
+### Requirement: Launch together and keep working
+
+Root MUST launch ready independent assignments in one message where the harness allows it, continue with work that does not overlap them, and end its turn only when nothing else is ready, without polling. Shipped prompts and tool guidance MUST NOT instruct root to launch one child per message or stop merely because a child is running.
+
+#### Scenario: Launch together and keep working
+
+- **GIVEN** three ready independent parts
+- **WHEN** root delegates two
+- **THEN** both launches share one message and root works on the third before waiting for native completion

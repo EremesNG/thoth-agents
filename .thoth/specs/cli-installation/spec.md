@@ -72,13 +72,13 @@ Applying any valid OpenCode model configuration plan MUST materialize a complete
 
 ### Requirement: Materialize the complete effective roster
 
-Where a harness has managed role activation, it MUST resolve its existing managed roles (OpenCode orchestrator, Worker and Oracle; Pi Explorer, Worker and Oracle) by field precedence from the selected profile, config and defaults, preserving operator choices without transferring retired privileges except the scoped additive Pi Designer tool migration.
+Where a harness has managed role activation, it MUST resolve its existing managed roles (OpenCode orchestrator, Designer, Worker and Oracle; Pi Explorer, Designer, Worker and Oracle) by field precedence from the selected profile, config and defaults, preserving operator choices without transferring privileges between roles.
 
 #### Scenario: Materialize the complete effective roster
 
-- **GIVEN** a retired Pi Designer model and tool selection
+- **GIVEN** a v0.21.0 Pi Designer model, tool selection and project overlay
 - **WHEN** upgrading
-- **THEN** only positive tools merge into Worker without changing its model or overriding denials, and Explorer keeps its own selection
+- **THEN** Designer keeps them and Worker is unchanged
 
 ### Requirement: Recognize the managed agents profile
 

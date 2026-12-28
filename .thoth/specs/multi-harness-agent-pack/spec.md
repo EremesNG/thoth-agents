@@ -10,17 +10,17 @@ Support MUST remain limited to OpenCode (default), Codex, Claude Code and Pi wit
 
 - **GIVEN** Pi
 - **WHEN** installed
-- **THEN** one ambient root and three shipped children (Explorer, Worker, Oracle) are available
+- **THEN** one ambient root and four shipped children (Explorer, Designer, Worker, Oracle) are available
 
-### Requirement: Use three shared roles and a Pi Explorer
+### Requirement: Use shared roles with harness-specific specialists
 
-Canonical responsibilities MUST be orchestrator, Worker and independent read-only Oracle on every harness, plus a read-only Explorer shipped only in Pi; Claude Code, Codex and OpenCode use their native read-only explorers; no built-in Designer, librarian, tier aliases or Pi orchestrator child; preserve ownership, memory, effort and result contracts.
+Canonical responsibilities MUST be orchestrator, Worker and independent read-only Oracle on every harness, a read-only Explorer shipped only in Pi, and a write-capable Designer with its own model shipped only in Pi and OpenCode; Claude Code, Codex and OpenCode use their native read-only explorers; Claude Code and Codex prompts MUST NOT name Designer; no built-in librarian, tier aliases or Pi orchestrator child; preserve ownership, memory, effort and result contracts.
 
-#### Scenario: Use three shared roles and a Pi Explorer
+#### Scenario: Use shared roles with harness-specific specialists
 
-- **GIVEN** a Pi research assignment
-- **WHEN** delegated
-- **THEN** thoth-explorer receives it without edit or write tools
+- **GIVEN** a Pi or OpenCode part whose visual result decides success
+- **WHEN** root delegates it
+- **THEN** Designer receives it with its own configured model, and on Claude Code or Codex Worker receives it
 
 ### Requirement: Use adaptive-root delegation
 
@@ -44,13 +44,13 @@ The Pi extension and specialist definitions MUST apply the strongest native root
 
 ### Requirement: Publish a native Pi package with runtime-autonomous assets
 
-The Pi npm package MUST declare one compiled extension and six owned skills, ship Explorer, Worker and Oracle to the effective scope and inject one ambient root without duplicate APPEND_SYSTEM.md or runtime CLI/network dependencies.
+The Pi npm package MUST declare one compiled extension and six owned skills, ship Explorer, Designer, Worker and Oracle to the effective scope and inject one ambient root without duplicate APPEND_SYSTEM.md or runtime CLI/network dependencies.
 
 #### Scenario: Publish a native Pi package with runtime-autonomous assets
 
 - **GIVEN** a clean offline runtime
 - **WHEN** loaded
-- **THEN** all three definitions and packaged skills resolve
+- **THEN** all four definitions and packaged skills resolve
 
 ### Requirement: Publish shared plugin bundles
 
@@ -94,7 +94,7 @@ Pi installation MUST install and verify the exact executing thoth-agents package
 
 ### Requirement: Distinguish capability gaps from generation failure
 
-Pi MUST distinguish missing, conflicting, configured, loadable, observed-at-install, unobserved and unavailable evidence, requiring a real subprocess observing expected source, skills, all three effective specialist definitions and runtime for observed success.
+Pi MUST distinguish missing, conflicting, configured, loadable, observed-at-install, unobserved and unavailable evidence, requiring a real subprocess observing expected source, skills, all four effective specialist definitions and runtime for observed success.
 
 #### Scenario: Distinguish capability gaps from generation failure
 
@@ -110,7 +110,7 @@ evidence as supported, degraded, or unsupported.
 
 ### Requirement: Use OpenAI as the only OpenCode built-in profile
 
-OpenCode MUST keep only openai built in with orchestrator, Worker and Oracle in the chosen scope, preserving user profiles and supported overrides; generated agents MUST NOT set a default sampling temperature.
+OpenCode MUST keep only openai built in with orchestrator, Designer, Worker and Oracle in the chosen scope, preserving user profiles and supported overrides; generated agents MUST NOT set a default sampling temperature.
 
 #### Scenario: Use OpenAI as the only OpenCode built-in profile
 
@@ -194,7 +194,7 @@ Native wait and status operations MUST remain scoped to collecting a nonterminal
 
 ### Requirement: Native lifecycle translation
 
-Pi root guidance MUST use one direct subagent_run with explicit canonical agent and bounded task per fresh assignment; omitted mode MUST run in background for both subagent_run and subagent_continue, task mode MUST occur only when the invocation explicitly passes `mode: "task"`, and agent definitions, subagent configuration and previous attempts MUST NOT select the execution mode. Native status/result/cancel or supported live messaging MUST be used only for a known task ID. Queued delivery, nonterminal state and cancellation requests MUST NOT prove termination or acceptance. New objectives, phases, mutable surfaces and first independent judgments MUST receive fresh assignments; a same-gate Oracle retry MAY use subagent_continue on that Oracle scoped to its findings ledger. Thoth MUST NOT use subagent orchestration APIs or claim instruction-only policy is runtime enforcement. Terminal notifications drive collection without polling; children MUST remain scoped to the parent Pi lifetime. The adopted delegation runtime MUST support Pi `>=1.5.0` through the `1.6.0` development pin with its registry and model-only exposure semantics, restrict child registered tools to the selected permitted implementations, and distinguish queued, extension-handled, rejected, and model-consumed live input. Updating this runtime MUST preserve its responsibility for LLM subagent delegation; non-LLM background task execution remains external.
+Pi root guidance MUST use one direct subagent_run with explicit canonical agent and bounded task per fresh assignment and place ready independent launches in the same message; omitted mode MUST run in background for both subagent_run and subagent_continue, task mode MUST occur only when the invocation explicitly passes `mode: "task"`, and agent definitions, subagent configuration and previous attempts MUST NOT select the execution mode. Native status/result/cancel or supported live messaging MUST be used only for a known task ID. Queued delivery, nonterminal state and cancellation requests MUST NOT prove termination or acceptance. New objectives, phases, mutable surfaces and first independent judgments MUST receive fresh assignments; a same-gate Oracle retry MAY use subagent_continue on that Oracle scoped to its findings ledger. Thoth MUST NOT use subagent orchestration APIs or claim instruction-only policy is runtime enforcement. Terminal notifications drive collection without polling; children MUST remain scoped to the parent Pi lifetime. The adopted delegation runtime MUST support Pi `>=1.5.0` through the `1.6.0` development pin with its registry and model-only exposure semantics, restrict child registered tools to the selected permitted implementations, and distinguish queued, extension-handled, rejected, and model-consumed live input. Updating this runtime MUST preserve its responsibility for LLM subagent delegation; non-LLM background task execution remains external.
 
 #### Scenario: Native lifecycle translation
 
@@ -204,7 +204,7 @@ Pi root guidance MUST use one direct subagent_run with explicit canonical agent 
 
 ### Requirement: Expose routable role contracts
 
-Root MUST explain direct execution, optional read-only exploration (Pi Explorer or the host-native explorer), useful bounded Worker assignments and fresh non-writing Oracle judgment; size, domain and SDD phase alone MUST NOT trigger delegation.
+Root MUST explain direct execution, read-only exploration (Pi Explorer or the host-native explorer), bounded Worker assignments, Designer assignments on Pi and OpenCode when the visual or creative result decides success, and fresh non-writing Oracle judgment; size, domain and SDD phase alone MUST NOT trigger delegation.
 
 #### Scenario: Expose routable role contracts
 
@@ -424,7 +424,7 @@ The OpenCode plugin MUST expose `/subagents-model` from its `./tui` entry using 
 
 ### Requirement: Manage OpenCode subagent tool permissions
 
-OpenCode ./tui MUST expose /subagents-tools through native dialogs for Worker and Oracle. Preserve ordered allow/ask/deny name and wildcard overrides from global thoth/tools.json then project .opencode/thoth/tools.json, with empty project rules inheriting global. Apply effective resource:* overrides after shipped rules before non-editable subagent denial, preserving Oracle write restrictions. Without overrides keep shipped permissions exactly. Reload after save without affecting Root. Retired entries MUST be preserved and reported, never merged.
+OpenCode ./tui MUST expose /subagents-tools through native dialogs for Designer, Worker and Oracle. Preserve ordered allow/ask/deny name and wildcard overrides from global thoth/tools.json then project .opencode/thoth/tools.json, with empty project rules inheriting global. Apply effective resource:* overrides after shipped rules before non-editable subagent denial, preserving Oracle write restrictions. Without overrides keep shipped permissions exactly. Reload after save without affecting Root. Retired entries MUST be preserved and reported, never merged.
 
 #### Scenario: Manage OpenCode subagent tool permissions
 
@@ -434,13 +434,13 @@ OpenCode ./tui MUST expose /subagents-tools through native dialogs for Worker an
 
 ### Requirement: Keep cohesive implementation with one owner
 
-Root or Worker MUST own visual and logic work together unless sizeable independent behaviors have an agreed interface and disjoint edits. Locate unknown causes before repair, retain user/root authority over rules and balance, use available creative capabilities and report gaps without hardcoding tools.
+One owner MUST keep visual and logic work of a cohesive part together, chosen by what decides success: Designer for the visual or creative result where it ships, otherwise Worker or root. Split only when both sides are sizeable, independent and have an agreed interface with disjoint edits. Locate unknown causes before repair, retain user/root authority over rules and balance, use available creative capabilities and report gaps without hardcoding tools.
 
 #### Scenario: Keep cohesive implementation with one owner
 
 - **GIVEN** a timeline combining layout and domain limits
 - **WHEN** delegated
-- **THEN** Worker owns both with no forced design handoff
+- **THEN** one writer owns both with no forced design handoff
 
 ### Requirement: Root-optimized handoffs and concise output style
 
@@ -471,16 +471,6 @@ Default root and specialist instructions for every supported harness MUST state 
 - **GIVEN** the rendered root or any specialist prompt for OpenCode, Codex, Claude Code or Pi
 - **WHEN** it is inspected
 - **THEN** it contains the same-message tool-call dependency guidance
-
-### Requirement: Merge retired Designer tool grants by scope
-
-Pi MUST append unique positive tool entries of identifiable live Thoth Designer definitions and overlays to Worker in their own scope, preserving Worker restrictions, backing up and verifying the result before retirement. Explorer is live and never merged or retired. Preserve unrelated settings, ambiguous or invalid inputs with diagnostics, avoid replay and recover from failed removal. No transfer of source denials, models, Librarian or OpenCode permissions. OpenCode MUST continue preserving and reporting retired settings without applying them.
-
-#### Scenario: Merge retired Designer tool grants by scope
-
-- **GIVEN** v0.21.0 Explorer and Designer with project grants
-- **WHEN** a project is activated twice
-- **THEN** only Designer grants extend the project Worker once and Explorer keeps its own overlay
 
 ### Requirement: Carry the user request to specialists
 

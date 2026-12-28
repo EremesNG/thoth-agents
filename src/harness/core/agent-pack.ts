@@ -231,13 +231,13 @@ export const AGENT_ROLES = [
 ] as const satisfies readonly AgentRoleContract[];
 
 export const DELEGATION_COST_RULE =
-  'Root works directly by default on small, sequential or coupled work, in any phase. Never delegate just to double-check your work; required Oracle gates apply.';
+  'Root works directly by default on small, sequential or coupled work, in any phase. Never delegate just to double-check; required Oracle gates apply.';
 
 export const PARALLEL_PARTS_RULE =
-  "Two or more sizeable independent parts: run them at once. Delegate the parts you are not doing. Independent = none needs another's output or writes the same file, generated artifact or shared state. No minimum; batch similar small edits.";
+  'Two or more independent parts worth several minutes each: run them at once if that finishes sooner; a child adds 1-2 minutes. Delegate those you are not doing. Independent = no mutual need or shared file, artifact or state. No minimum; batch similar small edits.';
 
 export const DISCOVERY_CHECKPOINT =
-  'Start discovery directly, web/vendor included. Once it turns broad or noisy, or holds up other ready work, hand the rest to the read-only explorer. Quick lookups stay direct.';
+  'Start discovery directly, web/vendor included. Once it turns broad or noisy, or delays minutes of other ready work, hand the rest to the read-only explorer. Quick lookups stay direct.';
 
 export const FEATURE_OWNERSHIP_RULE =
   'Root integrates the feature. Give each Worker one testable part, never a whole feature.';
@@ -246,7 +246,7 @@ export const COHESIVE_WORK_RULE =
   'Keep cohesive work with one owner, including tests and docs. Verify visual quality when applicable. Parallel writers need agreed interfaces and disjoint edits.';
 
 export const PARALLEL_WORK_RULE =
-  'Launch ready independent assignments together in one message; keep working on what does not overlap; end the turn only when nothing else is ready';
+  'Launch ready independent assignments in one message; keep doing non-overlapping work; end the turn only when nothing else is ready';
 
 export const USER_OWNERSHIP_DIRECTION_RULE =
   'Explicit user delegation or direct-work/no-delegation direction wins.';
@@ -258,10 +258,7 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
   rootIdentity: 'Root: own intent, decisions, acceptance and synthesis.',
   recordAuthorship:
     'Root alone writes/validates records and keeps reviewed commits; planning specialists: in-scope context only.',
-  delegationCriteria: [
-    'independent judgment (Oracle gates, hard diagnosis)',
-    'unique capability',
-  ],
+  delegationCriteria: ['independent judgment', 'unique capability'],
   directWork: DELEGATION_COST_RULE,
   writerRouting: [
     'Find unknown causes first. Worker: bounded outcomes with relevant skills and authorized writes. Oracle is never a fallback writer.',
@@ -269,7 +266,9 @@ const IMPLEMENTATION_OWNERSHIP_POLICY: ImplementationOwnershipPolicy = {
     'User/root spec owns system/game rules & balance.',
     COHESIVE_WORK_RULE,
   ],
-  evidenceHandling: ['Reuse anchored evidence; ask for gaps.'],
+  evidenceHandling: [
+    'Never repeat a delegated search: spot-check once, ask for gaps.',
+  ],
   delegationFailure: ['Report failed delegation.'],
   userDirection: `${USER_OWNERSHIP_DIRECTION_RULE} Keep operator-selected model/effort.`,
   insufficientSignals: [
@@ -283,7 +282,7 @@ const DESIGNER_WRITER_ROUTING = [
   'Find unknown causes first. Writers: relevant skills, authorized writes. Oracle is never a fallback writer.',
   'Root integrates the feature. Each writer: one testable part.',
   'User/root spec owns system/game rules & balance.',
-  'Cohesive work: one owner by what decides success; split mixed work only if both sides are sizeable, independent. Parallel writers need agreed interfaces and disjoint edits.',
+  'Cohesive work: one owner by what decides success. Parallel writers need agreed interfaces and disjoint edits.',
 ];
 
 export function getImplementationOwnershipInstructions(
@@ -294,7 +293,7 @@ export function getImplementationOwnershipInstructions(
     policy.directWork,
     PARALLEL_PARTS_RULE,
     DISCOVERY_CHECKPOINT,
-    `Also delegate for ${policy.delegationCriteria.join(' or ')}. Size, domain, price or phase alone never decide.`,
+    `Also delegate for ${[...policy.delegationCriteria, ...(withDesigner ? ['visual/creative results that decide success (Designer)'] : [])].join(' or ')}. Size, domain, price or phase alone never decide.`,
     ...(withDesigner ? DESIGNER_WRITER_ROUTING : policy.writerRouting),
     policy.userDirection,
     ...policy.evidenceHandling,

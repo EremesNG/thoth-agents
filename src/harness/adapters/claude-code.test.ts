@@ -43,7 +43,9 @@ describe('Claude Code adapter v0.3', () => {
     expect(root).toMatch(
       /Root: own intent, decisions, acceptance and synthesis/i,
     );
-    expect(block).toMatch(/two or more sizeable independent parts/i);
+    expect(block).toMatch(
+      /two or more independent parts worth several minutes each/i,
+    );
     expect(block).toMatch(
       /root works directly by default on small, sequential or coupled work/i,
     );
@@ -137,7 +139,9 @@ describe('Claude Code adapter v0.3', () => {
     expect(instructions.length).toBeLessThanOrEqual(9_600);
     expect(instructions).toContain('Root:');
     expect(instructions).toContain('<implementation-ownership>');
-    expect(instructions).toMatch(/two or more sizeable independent parts/i);
+    expect(instructions).toMatch(
+      /two or more independent parts worth several minutes each/i,
+    );
     expect(instructions).not.toMatch(/Direct micro-action/i);
     expect(instructions).not.toMatch(/Artifact-backed implement follows/i);
     expect(instructions).toContain('.thoth/changes/<id>.md');

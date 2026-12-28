@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
 - Version change: 15.0.0 -> 16.0.0
-- Modified principles: 3 runs sizeable independent parts together and adds Designer on Pi and OpenCode.
+- Modified principles: 3 runs independent parts together when that finishes sooner and adds Designer on Pi and OpenCode.
 - Added sections: None
 - Removed sections: None
 - Templates: updated the constitution and change templates, skill guidance, prompts, docs and generated bundles.
@@ -74,12 +74,15 @@ secrets and exclude injected instructions.
 The pack contains `orchestrator` (Root), `worker` and `oracle` on every harness; a read-only `explorer` shipped only on Pi because Pi has no native explorer, while Claude Code, Codex and OpenCode use their native read-only explorers; and a write-capable `designer` with its own model shipped only on Pi and OpenCode. Use the read-only explorer for delegated discovery and research, Designer where it ships when the visual or creative result decides success, Worker for other bounded design and implementation, and a fresh independent read-only Oracle for initial gate judgments. A part mixing visual and logic work has one owner, chosen by what decides success.
 
 Root works directly by default on small, sequential or coupled work, in any phase.
-When a request or plan holds two or more sizeable independent parts, root SHOULD
-run them at the same time, delegating the parts it is not doing. Parts are
+When a request or plan holds two or more independent parts worth several minutes each,
+root SHOULD run them at the same time when that finishes sooner than direct
+work, a child's start-up and hand-off included, delegating the parts it is not
+doing. Parts are
 independent only when none needs another's output and none writes the same file,
 generated artifact or shared state. Discovery starts with root; once it turns
-broad or noisy, or holds up other ready work, its remainder SHOULD go to the
-read-only explorer. Root launches ready independent assignments together and
+broad or noisy, or would delay several minutes of other ready work, its
+remainder SHOULD go to the read-only explorer. Root does not repeat a delegated
+search and spot-checks its result once. Root launches ready independent assignments together and
 keeps working on what does not overlap. Also delegate for independent judgment,
 a required capability or user direction. Size, domain, price or phase alone
 never decide, and no minimum number of children applies.

@@ -132,7 +132,7 @@ test.each(
     'web and vendor discovery starts with root':
       /start discovery directly, web\/vendor included/i,
     'broad, noisy or blocking discovery moves to the explorer':
-      /broad or noisy, or holds up other ready work, hand the rest to the read-only explorer/i,
+      /broad or noisy, or delays minutes of other ready work, hand the rest to the read-only explorer/i,
     'small work stays direct in every phase':
       /root works directly by default on small, sequential or coupled work, in any phase/i,
     'quick lookups stay direct': /quick lookups stay direct/i,
@@ -151,12 +151,12 @@ test.each(
 )('%s runs sizeable independent parts together without a quota', (_harness, render) => {
   const root = render();
   for (const rule of [
-    /two or more sizeable independent parts: run them at once/i,
-    /delegate the parts you are not doing/i,
-    /none needs another's output or writes the same file, generated artifact or shared state/i,
+    /two or more independent parts worth several minutes each: run them at once if that finishes sooner; a child adds 1-2 minutes/i,
+    /delegate those you are not doing/i,
+    /independent = no mutual need or shared file, artifact or state/i,
     /no minimum; batch similar small edits/i,
-    /launch ready independent assignments together in one message/i,
-    /keep working on what does not overlap; end the turn only when nothing else is ready/i,
+    /launch ready independent assignments in one message/i,
+    /keep doing non-overlapping work; end the turn only when nothing else is ready/i,
     /read-only research: only question, relevant verbatim request, scope, starting points, return, SKILLS, MEMORY/i,
   ])
     expect.soft(root).toMatch(rule);
@@ -694,14 +694,14 @@ describe('AI-first prompt rendering', () => {
       .soft(prompt.match(/<role>\n([\s\S]*?)\n<\/role>/)?.[1])
       .toMatch(/root.*own intent, decisions, acceptance and synthesis/i);
     for (const criterion of [
-      /two or more sizeable independent parts/i,
+      /two or more independent parts worth several minutes each/i,
       /broad or noisy/i,
-      /also delegate for independent judgment.*Oracle gates.*(?:hard|difficult) diagnosis/i,
+      /also delegate for independent judgment/i,
       /unique capability/i,
       /root works directly by default on small, sequential or coupled work/i,
       /keep cohesive work with one owner|one owner by what decides success/i,
-      /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
-      /reuse anchored evidence.*ask for gaps/i,
+      /never delegate (?:just|merely) to double-check[^\n]*required Oracle gates/i,
+      /never repeat a delegated search: spot-check once, ask for gaps/i,
     ])
       expect.soft(block).toMatch(criterion);
     for (const obsolete of [
@@ -800,9 +800,7 @@ describe('AI-first prompt rendering', () => {
       expect(prompt).toMatch(
         /worker.*logic or correctness.*authoritative.*UI/i,
       );
-      expect(prompt).toMatch(
-        /one owner by what decides success.*split mixed work only.*sizeable.*independent/i,
-      );
+      expect(prompt).toMatch(/one owner by what decides success/i);
     } else {
       expect(prompt).not.toMatch(/designer/i);
       expect(prompt).toMatch(
@@ -878,7 +876,9 @@ describe('AI-first prompt rendering', () => {
     expect(prompt).toMatch(
       /substantial ready: show.*parallel work and dependencies/i,
     );
-    expect(prompt).toMatch(/launch ready independent assignments together/i);
+    expect(prompt).toMatch(
+      /launch ready independent assignments in one message/i,
+    );
     expect(prompt).toContain('if concurrency unproven, report; run serially');
     expect(prompt).toContain(
       'Dependent work awaits accepted fresh upstream results',
@@ -1533,7 +1533,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "opencode",
         [
-          "b9936cac1372473f9d2b02719e58d80f93439327b21bad2fc881b7ba6f52cdcc",
+          "cfdbb3fcc1074c822e625a1e5de87f8c18ab0d679747b720503d8f82592f5ad0",
           "a98b8faa76110c6024c4024d59527efff4dfd01f34377eb53c74acb0b26f307f",
           "12f9b6422716466e40f81cad9189e406984e46021b7237c75f623cc60c59d51f",
           "2f03d5289ca84f07dba82fcbbbcf3c4aefb3eba55be6bc01a7b30ad815a56de5",
@@ -1542,7 +1542,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "codex",
         [
-          "8bb99cc293f3c8fc3cc524f425161f5fc298c7f74f852c245351e5148c5e6d2f",
+          "fe6396f24130b67d3f31585d83b08d759ea2976603755d6c792e6014b562c62c",
           "718fd8e856895b246ae94d05baca25463136b1b0a3a6c53fdb202743edd92f23",
           "2986c4c7d6e21150e2fc6be998269fe043a51ce4ee766aabd5dd23cda7525a4f",
         ],
@@ -1550,7 +1550,7 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
       [
         "claude",
         [
-          "1d20c23921a0fee5f88f8ac7e0eddba3699bce4fec5280f87f9776298a215966",
+          "9761ce13b1d056d45a8692e6c821b77612054bda572f825b363e02667e37d154",
           "d2b5b9375171499bdcce77282849aab6838293ca2ad827913e3d68cf456ded63",
           "ea3954feca11b52dedfd6c1c71618ed447472b0e19eb83dd8acffe7201454970",
         ],
@@ -1563,15 +1563,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '2b37a8a036e023d56f5a2a42747cee1671c546fac5639392f7ba3510d0a48ec0',
+    '5f91656314f0f3e3e53598dd694d50db7a48f7dcf56e8ed585a59ef7c56ed8cc',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'ca26069f7c3bab6da6f196bffec528b81f0f45171c8f9f439679c835d77d2a10',
+    'e0e6ea1b1e4e43771a854547632332b28cd29e218c60769b03b18f20cf25bece',
   ],
   [
     PI_PROMPT_DIALECT,
-    '9437788034262d4d44290178ca77267db4d409818427be40cdd75a2648e4dbf5',
+    '4900019e96d351f7ab433cd7e241356aaae16c5e9eca3d6e4955328ca8410bf2',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>

@@ -48,7 +48,9 @@ describe('Codex adapter v0.3', () => {
     expect(root).toMatch(
       /Root: own intent, decisions, acceptance and synthesis/i,
     );
-    expect(block).toMatch(/two or more sizeable independent parts/i);
+    expect(block).toMatch(
+      /two or more independent parts worth several minutes each/i,
+    );
     expect(block).toMatch(/root works directly by default/i);
   });
   test('reports Codex capabilities and instruction-level boundaries', () => {
@@ -97,7 +99,9 @@ describe('Codex adapter v0.3', () => {
     // for thoth-* custom-agent routing (codex-agent-skill), 2026-12-17.
     expect(root.length).toBeLessThanOrEqual(9_750);
     expect(root).toContain('Root:');
-    expect(root).toMatch(/two or more sizeable independent parts/i);
+    expect(root).toMatch(
+      /two or more independent parts worth several minutes each/i,
+    );
     expect(root).toContain('<implementation-ownership>');
     expect(root).toMatch(
       /spawn subagents for independent parts, discovery handoffs and required gates/i,

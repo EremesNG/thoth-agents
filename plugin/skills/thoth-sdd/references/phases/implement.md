@@ -44,8 +44,9 @@ fresh final judgment.
   commit. Push, PR creation, and merge require separate explicit user
   authorization.
 - Root works directly by default on small, sequential or coupled work, in any
-  phase. When a request or plan holds two or more sizeable independent parts,
-  run them at the same time: delegate the parts you are not doing. Parts are
+  phase. When a request or plan holds two or more independent parts worth
+  several minutes each, run them at the same time when that finishes sooner; a
+  child adds 1-2 minutes. Delegate the parts you are not doing. Parts are
   independent when none needs another's output and none writes the same file,
   generated artifact or shared state. There is no minimum count; similar small
   edits go together in one assignment. Size, domain, price or phase alone never
@@ -55,7 +56,7 @@ fresh final judgment.
   use available native agents under the same criteria.
   Keep behavior, tests and docs together. Verify visual quality when applicable.
   Keep cohesive work with one owner. Also delegate for independent judgment or a
-  unique capability.
+  unique capability, faster or not.
 - Locate unknown causes first. When delegating, give Worker the relevant
   skills for the bounded outcome: design, visual quality, logic or correctness
   (including authoritative rules in UI code), implementation and tests. On Pi

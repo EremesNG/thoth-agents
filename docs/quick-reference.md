@@ -66,7 +66,7 @@ orchestration without a CLI bootstrap. Use native model and effort controls.
 | `designer` | bounded assignment (Pi and OpenCode only) | Work whose visual or creative result decides success |
 | `oracle` | non-writing | Independent advice, optional plan review and mandatory substantial final judgment |
 
-Delegate when requested, when sizeable independent parts can run together, when
+Delegate when requested, when independent parts worth several minutes each finish sooner together, when
 discovery turns broad or noisy, or for independent judgment. Keep
 one behavior with its tests and docs. Parallel writers need independent interfaces
 and disjoint edits. Read-only instructions are not a sandbox; if enforced
@@ -92,7 +92,7 @@ outcome, then run `archive.mjs`, which validates before archiving. See the
 [SDD guide](sdd-pipeline.md) for unanswered decisions, gates, and retries.
 
 Root works directly on small, sequential or coupled work. When two or more
-sizeable parts are independent, it launches the ones it is not doing in one
+independent parts are worth several minutes each and finish sooner together, it launches the ones it is not doing in one
 message and keeps working on the rest. There is no minimum number of agents. Accept
 only terminal native results and start dependent work after accepting the
 upstream results. Keep one writer per mutable surface. Material choices require

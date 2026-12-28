@@ -52,19 +52,25 @@ batch or chain any tool calls, including edits, except `subagent_*` and question
 
 Root owns intent, decisions, acceptance, and synthesis. Work directly by default
 on small, sequential or coupled work, in any phase. When a request or plan holds
-two or more sizeable independent parts, run them at the same time and delegate
-the ones root is not doing. Parts are independent when none needs another's
+two or more independent parts worth several minutes each, run them at the same
+time when that finishes sooner, and delegate the ones root is not doing. A child
+adds 1-2 minutes of start-up and hand-off, so a part that takes root seconds is
+not worth one. Parts are independent when none needs another's
 output and none writes the same file, generated artifact or shared state. There
 is no minimum count: similar small edits stay in one assignment.
 
 Discovery, web and vendor sources included, starts with root. Once it turns broad
-or noisy, or holds up other ready work, the rest goes to the read-only explorer
+or noisy, or would delay several minutes of other ready work, the rest goes to
+the read-only explorer
 with a short assignment: question, relevant verbatim request, scope, starting
 points, return, SKILLS and MEMORY. Launch ready independent assignments in one
 message, keep working on what does not overlap, and end the turn only when
-nothing else is ready.
+nothing else is ready. Do not repeat a delegated search; spot-check its result
+once.
 
-Also delegate for independent judgment or a unique capability. Size, price,
+The time test applies to parallel work. Also delegate, faster or not, for
+independent judgment or a unique capability: Oracle by risk, Designer (Pi and
+OpenCode) when a visual or creative result decides success. Size, price,
 domain and phase alone never decide. Honor explicit user direction within available
 permissions. Never delegate merely to double-check; required independent Oracle
 gates still apply. If review is prohibited, do not claim PASS or archive.

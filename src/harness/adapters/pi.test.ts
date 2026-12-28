@@ -23,7 +23,9 @@ describe('Pi adapter', () => {
     expect(root).toMatch(
       /Root: own intent, decisions, acceptance and synthesis/i,
     );
-    expect(block).toMatch(/two or more sizeable independent parts/i);
+    expect(block).toMatch(
+      /two or more independent parts worth several minutes each/i,
+    );
     expect(block).toMatch(/root works directly by default/i);
   });
   test.each([

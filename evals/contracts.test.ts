@@ -62,11 +62,11 @@ describe.each(
     ],
     [
       'broad discovery',
-      /broad or noisy, or holds up other ready work, hand the rest to the read-only explorer/i,
+      /broad or noisy, or delays minutes of other ready work, hand the rest to the read-only explorer/i,
     ],
     [
       'independent feature parts',
-      /two or more sizeable independent parts: run them at once/i,
+      /two or more independent parts worth several minutes each: run them at once if that finishes sooner; a child adds 1-2 minutes/i,
     ],
     ['payment gateway integration', /root integrates the feature/i],
     [

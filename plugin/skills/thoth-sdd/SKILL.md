@@ -134,8 +134,9 @@ Implementation writers start only after authorization and never write
 Root owns user intent, scope, material decisions, understanding, classification,
 integration and final acceptance. Root works directly by default on
 small, sequential or coupled work, in any phase. When a request or plan holds
-two or more sizeable independent parts, run them at the same time: delegate the
-parts you are not doing and keep working on yours. Parts are independent when
+two or more independent parts worth several minutes each, run them at the same
+time when that finishes sooner; a child adds 1-2 minutes. Delegate the parts you
+are not doing and keep working on yours. Parts are independent when
 none needs another's output and none writes the same file, generated artifact or
 shared state. There is no minimum count; similar small edits go together in one
 assignment. Size, domain, price or phase alone never decide.
@@ -146,7 +147,9 @@ Keep behavior, tests and docs together. Verify visual quality when applicable.
 Keep cohesive work with one owner. Concurrent writers require
 agreed interfaces and disjoint edits.
 
-Also delegate for independent judgment or a unique capability. Never delegate just to
+Also delegate for independent judgment or a unique capability, including Designer
+(Pi and OpenCode) when a visual or creative result decides success, even if that
+is not faster. Never delegate just to
 double-check your work; required Oracle gates apply. Root keeps reviewed commits.
 Preserve operator-selected model and effort, including max. Keep one writer per
 mutable surface.

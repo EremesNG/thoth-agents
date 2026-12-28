@@ -915,7 +915,7 @@
         "(worker.*design, visual quality|designer[^:]*: visual or creative result.*sprites)",
         "worker.*(logic, implementation and tests|logic or correctness)",
         "parallel writers need agreed interfaces and disjoint edits",
-        "launch ready independent assignments together in one message",
+        "launch ready independent assignments in one message",
         "User/root spec owns system/game rules & balance"
       ],
       "input": {
@@ -1016,7 +1016,7 @@
         "unique capability",
         "no checkpoint: read-only answers/quick lookups",
         "explicit user delegation or direct-work/no-delegation direction wins",
-        "two or more sizeable independent parts: run them at once",
+        "two or more independent parts worth several minutes each: run them at once if that finishes sooner",
         "root works directly by default on small, sequential or coupled work, in any phase",
         "(keep cohesive work with one owner|cohesive work: one owner by what decides success)",
         "never delegate (just|merely) to double-check[^\\n]*required Oracle gates"

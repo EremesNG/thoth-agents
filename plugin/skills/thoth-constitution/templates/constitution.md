@@ -53,12 +53,15 @@ Provider memory is independent of project records.
 ### III. Bounded ownership and verification
 
 Root works directly by default on small, sequential or coupled work, in any phase.
-When a request or plan holds two or more sizeable independent parts, root SHOULD
-run them at the same time, delegating the parts it is not doing. Parts are
+When a request or plan holds two or more independent parts worth several minutes each,
+root SHOULD run them at the same time when that finishes sooner than direct
+work, a child's start-up and hand-off included, delegating the parts it is not
+doing. Parts are
 independent only when none needs another's output and none writes the same file,
 generated artifact or shared state. Discovery starts with root; once it turns
-broad or noisy, or holds up other ready work, its remainder SHOULD go to the
-read-only explorer. Root launches ready independent assignments together and
+broad or noisy, or would delay several minutes of other ready work, its
+remainder SHOULD go to the read-only explorer. Root does not repeat a delegated
+search and spot-checks its result once. Root launches ready independent assignments together and
 keeps working on what does not overlap. Also delegate for independent judgment,
 a required capability or user direction. Size, domain, price or phase alone
 never decide, and no minimum number of children applies.

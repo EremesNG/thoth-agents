@@ -264,7 +264,7 @@ describe('canonical agent routing', () => {
         'Dependent work awaits accepted fresh upstream results',
       );
       expect(surface.root).toMatch(
-        /launch ready independent assignments together in one message/i,
+        /launch ready independent assignments in one message/i,
       );
     }
   });

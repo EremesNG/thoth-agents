@@ -183,7 +183,7 @@ describe('proportional SDD phase protocols', () => {
     expect(implement).toMatch(/one writer per mutable surface/i);
     expect(implement).toMatch(/record path.*task.*S-n.*evidence/i);
     expect(implement).toMatch(
-      /two or more sizeable independent parts: run them at once/i,
+      /two or more independent parts worth several minutes each: run them at once if that finishes sooner; a child adds 1-2 minutes/i,
     );
     expect(implement).toMatch(
       /delegate read-only discovery to the explorer and bounded design, implementation and verification to Worker/i,
@@ -196,7 +196,7 @@ describe('proportional SDD phase protocols', () => {
       /parallel writers need agreed interfaces and disjoint edits/i,
     );
     expect(implement).toMatch(
-      /launch ready independent assignments together in one message; keep working on what does not overlap/i,
+      /launch ready independent assignments in one message; keep doing non-overlapping work/i,
     );
     expect(implement).toMatch(
       /before accepting a delegated result, check the behavior and its wiring, not only that files exist/i,
@@ -225,7 +225,7 @@ describe('proportional SDD phase protocols', () => {
     const explore = instructions('explore');
     for (const rule of [
       /start discovery directly, web\/vendor included/i,
-      /broad or noisy, or holds up other ready work, hand the rest to the read-only explorer/i,
+      /broad or noisy, or delays minutes of other ready work, hand the rest to the read-only explorer/i,
       /quick lookups stay direct/i,
       /explicit user delegation or direct-work\/no-delegation direction wins/i,
     ])
@@ -247,7 +247,7 @@ describe('proportional SDD phase protocols', () => {
       const guidance = instructions(phase);
       for (const rule of [
         /root works directly by default on small, sequential or coupled work, in any phase/i,
-        /never delegate (?:just|merely) to double-check your work[^\n]*required Oracle gates/i,
+        /never delegate (?:just|merely) to double-check[^\n]*required Oracle gates/i,
       ])
         expect.soft(guidance, phase).toMatch(rule);
       expect(guidance).not.toMatch(

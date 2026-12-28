@@ -128,7 +128,9 @@ describe('bundled thoth-init', () => {
       expect(governance).toMatch(/independent read-only Oracle/);
       expect(governance).toMatch(/Pi\s+ships Explorer/);
       expect(governance).toMatch(/Designer on Pi and OpenCode/);
-      expect(governance).toMatch(/two or more sizeable independent parts/);
+      expect(governance).toMatch(
+        /two or more independent parts worth several minutes each/,
+      );
 
       const second = runInit(script, project, unrelatedCwd);
       expect(second.status, second.stderr).toBe(0);
@@ -631,7 +633,7 @@ Check the expected line in the source fixture.
         /root works directly by default on small, sequential or coupled work, in any phase/i,
       );
       expect(guidance).toMatch(
-        /two or more sizeable independent parts, run them at the same time/i,
+        /two or more independent parts worth several minutes each, run them at the same time when that finishes sooner/i,
       );
       expect(guidance).toMatch(
         /none needs another's output and none writes the same file, generated artifact or shared state/i,
@@ -673,7 +675,7 @@ Check the expected line in the source fixture.
     expect(sdd).toContain('[explore phase](references/phases/explore.md)');
     for (const rule of [
       /start discovery directly, web and dependency\/vendor sources included/i,
-      /broad or noisy, or holds up other ready work, hand the rest to the read-only explorer/i,
+      /broad or noisy, or would delay several minutes of other ready work, hand the rest to the read-only explorer/i,
       /quick lookups stay direct/i,
       /explicit direct-work or no-delegation instructions win/i,
       /question, the relevant verbatim request.*scope, starting points, what to return, required `SKILLS` or `none`, and `MEMORY`/i,

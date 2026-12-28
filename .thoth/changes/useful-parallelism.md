@@ -84,7 +84,8 @@ No delegation quota, minimum wave size, aggressive mode, runtime admission or fo
 - D-4: Measure S-2/S-3 before Designer lands so the comparison isolates the parallel rule. Run both versions from separate Git worktrees so implementation can continue.
 - D-5: The parallel trigger is worded as a recipe. Remaining prohibitions protect gates, authorization or single-writer rules.
 - D-6: Designer returns to live contracts instead of being an alias of Worker, so profiles and tools stay independent.
-- D-7: Delegate a part only when it is worth several minutes and the whole finishes sooner; never repeat a delegated search and spot-check it once. Taken from gentle-shell (a subagent costs one to two minutes before it writes; one spot check) and oh-my-openagent (a subagent is for a track that runs beside yours and lands the task sooner; never duplicate a running search). gentle-shell's short cited handoff needs no change: specialists already aim for 2k characters with anchors.
+- D-7: Delegate a part only when it is worth several minutes and the whole finishes sooner; never repeat a delegated search and spot-check it once. Taken from gentle-shell (a subagent costs one to two minutes before it writes; one spot check) and oh-my-openagent (a subagent is for a track that runs beside yours and lands the task sooner; never duplicate a running search). gentle-shell's short cited handoff needs no change: specialists already aim for 2k characters with anchors. The time test governs parallel work only: Designer is chosen when the visual or creative result decides success and Oracle by risk, faster or not, as slim and oh-my-openagent do for visual work.
+  The control runs use the complete product at this point, Designer included, instead of the S-2/S-3 worktree of D-4.
 
 **Review base tree**: cc66e1fe3cd02a9c3b87194c58961f64a5639c93
 

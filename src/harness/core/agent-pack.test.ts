@@ -101,7 +101,7 @@ describe('agent-pack contract', () => {
     const ownership =
       getAgentPackContract().orchestrationPolicy.implementationOwnership;
     expect(ownership.evidenceHandling.join(' ')).toMatch(
-      /reuse anchored evidence.*ask for gaps/i,
+      /never repeat a delegated search: spot-check once, ask for gaps/i,
     );
     expect(ownership.delegationFailure.join(' ')).toMatch(
       /report failed delegation/i,
@@ -115,7 +115,7 @@ describe('agent-pack contract', () => {
       /dependent work awaits accepted fresh upstream results/i,
     );
     expect(decisions.readyDispatch).toMatch(
-      /launch ready independent assignments together in one message/i,
+      /launch ready independent assignments in one message/i,
     );
   });
 

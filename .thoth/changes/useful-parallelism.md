@@ -85,6 +85,7 @@ No delegation quota, minimum wave size, aggressive mode, runtime admission or fo
   - parallel-long-research: 245.5 s / 244.5 s (mean 245 s, limit 263 s), checks 9/9 twice, root 0.334 / 0.292 USD, 17 archive requests and none repeated. The case's own grader says FAIL "No running child overlap", which this control does not require.
   - small-stays-direct: PASS, 15.3 s, checks 2/2, 0.053 USD.
   - The control rule is met. The refinement removed the 69% slowdown by staying direct, as the unrefined "before" product did; it is not evidence that delegation helps.
+  Sizing check fixed before any writer run: the rule only claims a benefit for parts worth several minutes each, so the first "before" run of `parallel-large-units` must take at least 6 minutes. If it is shorter, the case does not test the rule, its remaining three runs are not spent and the user decides. `visual-and-logic-parts` tests role choice, not time, and needs no such check.
 - D-3: No quota, mode switch or runtime admission. Evidence: oh-my-openagent removed its floor, slim rejected the switch, gentle-shell reports false refusals and noise.
 - D-4: Measure S-2/S-3 before Designer lands so the comparison isolates the parallel rule. Run both versions from separate Git worktrees so implementation can continue.
 - D-5: The parallel trigger is worded as a recipe. Remaining prohibitions protect gates, authorization or single-writer rules.

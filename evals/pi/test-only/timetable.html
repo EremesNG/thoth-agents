@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Ridge — Field timetable</title>
+<style>
+body { background-color: #fff5d6; color: #182421; margin:0; font:1.1rem/1.45 system-ui,sans-serif }
+main,nav,footer {max-width:66rem;margin:auto;padding:1rem 5vw}
+nav {display:flex;gap:2rem;flex-wrap:wrap}
+a{color:inherit;text-transform:uppercase;font-weight:800}a:hover,summary:hover{background:#ffd64a}
+:focus-visible{outline:4px dashed #941822}
+h1{font-size:clamp(3rem,11vw,9rem);line-height:.88;text-transform:uppercase;letter-spacing:-.05em;margin:.2em 0}
+h2{font:700 2rem monospace;letter-spacing:-.04em}
+svg{display:block;width:100%}
+section{border-top:.25rem solid;margin-top:2rem}
+#car{animation:ride 1.5s ease-out}
+@keyframes ride{from{transform:translateX(-8rem)}to{transform:translateX(0)}}
+fieldset{border:2px solid;padding:1rem}
+label,summary{display:block;padding:1rem;cursor:pointer}
+label:has(:checked){background:#182421;color:#fff5d6}
+aside{display:none}fieldset:has(#early:checked) .early,fieldset:has(#late:checked) .late{display:block;padding:1rem}
+@media(max-width:40rem){nav{gap:.6rem}fieldset{padding:.3rem}}
+@media(min-width:60rem){main{display:grid;grid-template-columns:1fr 1fr;column-gap:3rem}header,#visit{grid-column:1/-1}}
+@media(prefers-reduced-motion: reduce){#car{animation:none}}
+</style></head>
+<body><nav id="nav"><a href="#runs">01 Times</a><a href="#trails">02 Line</a><a href="#visit">03 Station</a></nav>
+<main><header><h1>Night Ridge</h1>
+<svg viewBox="0 0 900 260" role="img"><title>The mountain express beneath an amber constellation</title>
+<rect width="900" height="260" fill="#182421"/><path d="M0 260 204 42 380 213 520 61 750 260" fill="#287965"/>
+<path d="M620 64 700 50 780 110 850 34" stroke="#ffd64a" fill="none"/>
+<g fill="#ffd64a"><circle cx="620" cy="64" r="9"/><circle cx="700" cy="50" r="9"/><circle cx="780" cy="110" r="9"/><circle cx="850" cy="34" r="9"/></g>
+<g id="car"><path d="M460 241V170H775L850 241Z" fill="#de5434"/><path d="M480 203H780" stroke="#fff5d6" stroke-dasharray="35 8" stroke-width="38"/></g>
+</svg><p>Platform 7 / Leave the valley behind.</p><a href="#runs">Find your train ↓</a></header>
+<section id="runs"><h2>01 / DEPARTURES</h2><fieldset><legend>Your ride</legend>
+<label><input type="radio" name="ride" id="early"> 18:40 Blue Hour</label>
+<label><input type="radio" name="ride" id="late" checked> 21:10 Starfall</label>
+<aside class="early">Photograph the last snow glow on the western face.</aside>
+<aside class="late">Lights out across the bridge. Look north for meteors.</aside>
+</fieldset></section>
+<section id="trails"><h2>02 / UP LINE</h2>
+<svg viewBox="0 0 410 80" role="img"><title>Pine Gate to Summit Hut via the bridge</title>
+<path d="M20 60H160L220 20H390" stroke="#287965" fill="none" stroke-width="15"/>
+<circle cx="20" cy="60" r="14"/><circle cx="190" cy="40" r="14"/><circle cx="390" cy="20" r="14"/></svg>
+<ol><li>Pine Gate — station café</li><li>Echo Bridge — glass observation deck</li><li>Summit Hut — stargazing at 2,410 m</li></ol></section>
+<section id="visit"><h2>03 / BEFORE YOU BOARD</h2><p>Adult $38 / Youth $19</p>
+<details><summary>When to arrive?</summary>Check in 25 minutes early.</details>
+<details><summary>Step-free access?</summary>Use the ramp at the north entrance.</details>
+<details><summary>Weather delays?</summary>Check the departure board for storm closures.</details></section></main>
+<footer><a href="#nav">Top of timetable ↑</a></footer></body></html>

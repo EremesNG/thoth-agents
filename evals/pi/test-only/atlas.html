@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night Ridge / The moon line</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{color:#f6f1de;background-color:#101820;margin:0 auto;max-width:78rem;padding:0 5vw;font:1.15rem/1.6 Georgia,serif}
+nav,footer{display:flex;gap:1.5rem;align-items:center;flex-wrap:wrap;padding:1rem 0;border-bottom:1px solid}
+a{color:#ffce8b}a:hover,summary:hover{color:white}
+:focus-visible{outline:3px solid orange;outline-offset:5px}
+h1{font:italic clamp(3rem,9vw,9rem)/.96 Georgia,serif;margin:.5em 0}
+h2{font:normal 2.7rem Georgia,serif;margin:.2em 0}
+section{padding:3rem 0;border-top:1px solid #60748a}
+svg{width:100%;display:block}
+#moon{animation:rise 4s ease-out}
+@keyframes rise{from{transform:translateY(50px);opacity:.2}to{transform:translateY(0)}}
+label{display:inline-block;padding:.8rem;cursor:pointer;border-radius:3rem}
+input:checked+label{background:#f6f1de;color:#101820}
+.choice{display:none}
+#blue:checked~.blue,#star:checked~.star{display:block}
+summary{padding:.9rem 0;cursor:pointer}
+@media (min-width: 48rem){header{display:grid;grid-template-columns:3fr 4fr;align-items:center}#trails{display:grid;grid-template-columns:1fr 1fr;gap:2rem}}
+@media (prefers-reduced-motion: reduce){#moon{animation:none}}
+</style></head>
+<body id="top">
+<nav><strong>Night Ridge</strong><a href="#runs">Ride</a><a href="#trails">Route</a><a href="#visit">Visit</a></nav>
+<main>
+<header><div><h1>Follow the moon.</h1><p>Trade the city glow for a window full of stars.</p><a href="#runs">Choose a departure →</a></div>
+<svg viewBox="0 0 600 470" role="img"><title>Moon rising over the Night Ridge train</title>
+<circle id="moon" cx="380" cy="165" r="114" fill="#ffce8b"/>
+<path d="M0 370L210 60 264 157 321 100 600 410Z" fill="#436080"/>
+<path d="M128 181L210 60 263 157 216 121 195 157 185 130Z" fill="#f6f1de"/>
+<path d="M0 410L390 211 600 364V440H0" fill="#20364a"/>
+<path d="M0 410L600 350" stroke="#ffce8b" stroke-width="5"/>
+<g transform="translate(240 348) rotate(-6)"><rect width="172" height="34" rx="10" fill="#bd5947"/><path d="M12 13H158" stroke="#ffce8b" stroke-width="11" stroke-dasharray="14 6"/></g></svg></header>
+<section id="runs"><h2>Pick your sky</h2>
+<input id="blue" name="ride" type="radio" checked><label for="blue">Blue Hour · 18:40</label>
+<input id="star" name="ride" type="radio"><label for="star">Starfall · 21:10</label>
+<p class="choice blue">Watch the last coral light slip from the glacier. An early return for small explorers.</p>
+<p class="choice star">Ride in a darkened cabin. The summit telescope comes out after nine.</p></section>
+<section id="trails"><div><h2>2,410 m above it all</h2><p>Board beneath the cedars at Pine Gate. Tiptoe over Echo Bridge in a glass carriage. At Summit Hut, warm up with spiced tea.</p></div>
+<svg viewBox="0 0 400 200" role="img"><title>Three stops to the summit</title><path d="M20 170Q70 70 200 120T380 30" stroke="#ffce8b" stroke-width="6" fill="none"/><g fill="#f6f1de"><circle cx="20" cy="170" r="10"/><circle cx="200" cy="120" r="10"/><circle cx="380" cy="30" r="10"/></g></svg></section>
+<section id="visit"><h2>At the station</h2><p>Adult $38 · Youth $19</p>
+<details><summary>Arrival</summary>Be on the platform 20 minutes before departure.</details>
+<details><summary>Access</summary>A level platform connects to the first coach.</details>
+<details><summary>Weather</summary>Bring a windproof layer. High winds can close the line.</details></section></main>
+<footer><a href="#top">Back to the moon ↑</a></footer>
+</body></html>

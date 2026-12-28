@@ -39,6 +39,7 @@ import { type ChildToolCall, childToolCalls } from './child-tools';
 import type { Timing } from './parallel';
 import { checkWorkspace } from './result-checks';
 import { bindRootBudget, RootBudget } from './root-budget';
+import { retainVisual } from './visual-checks';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 let environmentLeased = false;
@@ -114,6 +115,7 @@ export interface EvaluationResult {
   elapsedMs: number;
   timing?: Timing;
   thinkingLevel?: string;
+  visualFile?: string;
   checks?: { passed: number; total: number };
   specialistModels: Record<string, string>;
   modelsUsed: string[];
@@ -865,6 +867,14 @@ export async function runEvaluation(
         history.close();
       }
       if (fs.existsSync(cwd)) capturePaths();
+      if (options.benchmark === 'visual-and-logic-parts') {
+        try {
+          result.visualFile = retainVisual(cwd, path.dirname(root));
+        } catch (error) {
+          result.status = 'INCONCLUSIVE';
+          result.reasons.push(`Could not retain visual: ${String(error)}`);
+        }
+      }
       if (options.benchmark)
         result.checks = checkWorkspace(options.benchmark, cwd);
       for (const release of off) release();

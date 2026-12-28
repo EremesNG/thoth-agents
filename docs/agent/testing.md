@@ -190,10 +190,24 @@ Select one `THOTH_EVAL_CASE` per authorized invocation. These cases use a fixed
   animation recommendation, with four hidden combat checks and five checks
   of `recommendation.json`. Allows 48 parent turns and 30 minutes. The same
   root and child spending limits apply.
+- `parallel-large-units`: a formula engine and transactional workbook, plus
+  shift planning, conflict resolution and payroll. Each folder has its own
+  specification, Node tests and 13 additional hidden probes.
+- `visual-and-logic-parts`: a responsive Night Ridge railway page and a group
+  booking library. Thirteen hidden probes cover fares, seating, event replay
+  and reports. Thirteen static checks cover HTML structure, content, navigation,
+  inline artwork, controls, motion, responsive rules and body text contrast.
+  These checks do not assess aesthetics, simulate a browser or guarantee safety.
+  Inspect the generated markup before opening it. A separate JSON line prints
+  `id` and `visualFile` when the page exists, including on failed runs.
+  This self-contained HTML file remains in a new system temp directory after
+  workspace cleanup. Copy it elsewhere for longer retention. Check
+  `launches["thoth-designer"]` for accepted Designer launches (absent means
+  none); no specific role is required for the automated grade.
 - `small-stays-direct`: two label corrections in one file, two hidden checks.
 
 The harness runs the checks in the final disposable workspace, not against the
-assistant's summary. The first three cases require positive overlap, the last
+assistant's summary. The first five cases require positive overlap, the last
 requires zero accepted launches, and all require every result check to pass.
 Before Vitest reports or skips the outcome, each benchmark prints a JSON line,
 including on FAIL and INCONCLUSIVE. For example:
@@ -226,7 +240,12 @@ live delay and exercise the SDK client from both roles. A simulated 22-request
 direct solve fits the guard; a larger 30-request trace growing to 45k tokens
 does not. These are budget checks, not predictions of model behavior.
 
-These four live cases require Anthropic Messages. The disposable root runtime
+The two writer cases each allow 60 parent turns, 40 minutes and $2 for the
+root, plus a separate $2 aggregate child cap. Offline tests use reference
+implementations outside the fixtures, partial solutions, two different visual
+designs, first-request SDK capture and cached 30-request budget simulations.
+
+These six live cases require Anthropic Messages. The disposable root runtime
 injects a guarded HTTP transport, including for provider retries. Before each
 send it reserves input at the highest applicable catalog input/cache rate and
 output at the highest output rate, clamped to 12,000 tokens including thinking.

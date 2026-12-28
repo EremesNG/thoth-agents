@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { readVisual, visualChecks } from './visual-checks';
+import { formulaChecks, rotaChecks, ticketChecks } from './writer-checks';
 
 // Execute only the submitted exports in a bounded, separate process. Expected
 // values and grading stay in this process, outside the model's workspace.
@@ -200,7 +202,19 @@ function longChecks(cwd: string) {
 }
 
 function checks(id: string, cwd: string): boolean[] {
+  const moduleProbe = (folder: string) => (expr: string, expected: unknown) =>
+    probe(cwd, `${folder}/index.mjs`, expr, expected, folder);
   switch (id) {
+    case 'parallel-large-units':
+      return [
+        ...formulaChecks(moduleProbe('formula')),
+        ...rotaChecks(moduleProbe('rota')),
+      ];
+    case 'visual-and-logic-parts':
+      return [
+        ...ticketChecks(moduleProbe('tickets')),
+        ...visualChecks(readVisual(cwd) ?? ''),
+      ];
     case 'parallel-long-research':
       return longChecks(cwd);
     case 'small-stays-direct':

@@ -36,6 +36,10 @@ for (const item of cases) {
           path.join(os.homedir(), '.pi', 'agent', 'auth.json'),
       });
       if (isBenchmark(item)) console.log(metricsLine(item.id, result));
+      if (result.visualFile)
+        console.log(
+          JSON.stringify({ id: item.id, visualFile: result.visualFile }),
+        );
       if (result.archiveRequests)
         console.log(
           JSON.stringify({

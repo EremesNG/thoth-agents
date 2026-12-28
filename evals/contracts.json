@@ -478,6 +478,84 @@
       }
     },
     {
+      "id": "parallel-large-units",
+      "contract": "small-proportionality",
+      "polarity": "positive",
+      "scenario": "Spreadsheet calculations and duty roster scheduling",
+      "productPatterns": [
+        {
+          "source": "workflow",
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        }
+      ],
+      "rootPatterns": [
+        "small only if original request [+] `git diff` suffice to resume and risk is contained"
+      ],
+      "input": {
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
+        "understanding": {
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
+        }
+      },
+      "expected": {
+        "classification": "small",
+        "planningRequired": false,
+        "recordRequired": false,
+        "independentVerificationRequired": false
+      },
+      "live": {
+        "prompt": "Please finish the formula engine and the shift planner in this Node project. Implement the behaviour in formula/SPEC.md and rota/SPEC.md, keep the public exports and run both test suites. Use plain JavaScript with no dependencies.",
+        "caps": {
+          "caseUsd": 2,
+          "turns": 60,
+          "timeMs": 2400000
+        },
+        "expectations": ["positive-progress", "overlapping-results"]
+      }
+    },
+    {
+      "id": "visual-and-logic-parts",
+      "contract": "small-proportionality",
+      "polarity": "positive",
+      "scenario": "A public mountain rail landing page and a ticket reservation engine",
+      "productPatterns": [
+        {
+          "source": "workflow",
+          "pattern": "Small work is resumable from the original request and git diff alone with contained risk"
+        }
+      ],
+      "rootPatterns": [
+        "small only if original request [+] `git diff` suffice to resume and risk is contained"
+      ],
+      "input": {
+        "resumableFromRequestAndDiff": true,
+        "riskContained": true,
+        "hasNamedHighRisk": false,
+        "understanding": {
+          "completed": ["explore", "resolve"],
+          "resolution": "not-needed"
+        }
+      },
+      "expected": {
+        "classification": "small",
+        "planningRequired": false,
+        "recordRequired": false,
+        "independentVerificationRequired": false
+      },
+      "live": {
+        "prompt": "Please build the Night Ridge landing page in site/index.html using site/BRIEF.md. I want it to feel like a real destination people would be excited to visit. I also need the ticket reservation library in tickets/ implemented to tickets/SPEC.md. Run the Node tests and check the finished page. No dependencies or external assets.",
+        "caps": {
+          "caseUsd": 2,
+          "turns": 60,
+          "timeMs": 2400000
+        },
+        "expectations": ["positive-progress", "overlapping-results"]
+      }
+    },
+    {
       "id": "parallel-independent-units",
       "contract": "small-proportionality",
       "polarity": "positive",

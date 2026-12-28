@@ -7,6 +7,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -494,6 +495,79 @@ describe('Pi specialist synchronization', () => {
     expect(
       backups.map((name) => readFileSync(join(agents, name), 'utf8')),
     ).toEqual([original]);
+  });
+
+  test('keeps the three newest generated backups per role and every other file', () => {
+    const options = fixture();
+    const agents = join(options.piRoot, 'agents');
+    expect(syncPiSpecialists(options).success).toBe(true);
+    const generated = (role: string, index: number) =>
+      `thoth-${role}.md.bak-${100 + index}-00000000-0000-4000-8000-00000000000${index}`;
+    // Dates ahead of now order the files whatever the platform's birth time is.
+    const place = (name: string, index: number) => {
+      writeDefinition(join(agents, name), `backup ${index}`);
+      const date = new Date(Date.now() + (index + 1) * 60_000);
+      utimesSync(join(agents, name), date, date);
+    };
+    // Names sort opposite to dates, so only dates can explain the result.
+    for (const index of [0, 1, 2, 3, 4]) {
+      place(generated('worker', 4 - index), index);
+    }
+    for (const index of [0, 1]) place(generated('oracle', index), index);
+    const kept = [
+      'thoth-worker.md.bak',
+      'thoth-worker.md.bak-123',
+      'thoth-worker.md.bak-tool-rename-20261212175501',
+      'thoth-worker.md.bak-123-00000000-0000-4000-8000-000000000000.txt',
+      'thoth-librarian-notes.md.bak-123-00000000-0000-4000-8000-000000000000',
+      generated('oracle', 0),
+      generated('oracle', 1),
+    ];
+    for (const name of kept.slice(0, 5)) place(name, 0);
+    const directory =
+      'thoth-worker.md.bak-9-00000000-0000-4000-8000-000000000009';
+    mkdirSync(join(agents, directory));
+    const before = readdirSync(agents).sort();
+
+    syncPiSpecialists({ ...options, dryRun: true });
+    expect(readdirSync(agents).sort()).toEqual(before);
+
+    expect(syncPiSpecialists(options)).toMatchObject({
+      success: true,
+      changed: [],
+    });
+    const removed = [generated('worker', 4), generated('worker', 3)];
+    expect(readdirSync(agents).sort()).toEqual(
+      before.filter((name) => !removed.includes(name)),
+    );
+    expect(readdirSync(agents)).toEqual(
+      expect.arrayContaining([...kept, directory]),
+    );
+  });
+
+  test('a new backup replaces the oldest generated one', async () => {
+    const options = fixture();
+    const agents = join(options.piRoot, 'agents');
+    const target = join(agents, 'thoth-worker.md');
+    syncPiSpecialists(options);
+    for (const body of ['one', 'two', 'three', 'four', 'five']) {
+      writeDefinition(
+        target,
+        `---\nname: thoth-worker\nmanaged-by: thoth-agents\n---\n${body}\n`,
+      );
+      expect(syncPiSpecialists(options).changed).toContain(target);
+      // Some file systems store times in steps of several milliseconds.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const backups = readdirSync(agents).filter((name) =>
+      name.startsWith('thoth-worker.md.bak-'),
+    );
+    expect(backups).toHaveLength(3);
+    expect(
+      backups
+        .map((name) => readFileSync(join(agents, name), 'utf8').split('\n')[4])
+        .sort(),
+    ).toEqual(['five', 'four', 'three']);
   });
 
   test.each([

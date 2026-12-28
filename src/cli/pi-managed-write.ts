@@ -4,12 +4,13 @@ import {
   copyFileSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, parse, resolve } from 'node:path';
+import { basename, dirname, join, parse, resolve } from 'node:path';
 
 interface FileSnapshot {
   exists: boolean;
@@ -81,6 +82,40 @@ export function assertSafePiManagedPath(path: string): void {
     throw new Error(`Managed Pi target is a symlink: ${absolute}`);
   if (!target.isFile())
     throw new Error(`Managed Pi target is not a regular file: ${absolute}`);
+}
+
+/** Suffix writePiManagedText gives its backups; other names are the operator's. */
+const GENERATED_BACKUP_SUFFIX =
+  /^\.bak-\d+-[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/;
+
+/**
+ * Delete all but the newest generated backups of one managed file. Best effort:
+ * a backup that cannot be read or removed stays and never fails the caller.
+ */
+export function prunePiManagedBackups(path: string, keep: number): void {
+  try {
+    assertSafePiManagedPath(path);
+    const root = dirname(path);
+    const prefix = basename(path);
+    const backups = readdirSync(root)
+      .filter(
+        (name) =>
+          name.startsWith(prefix) &&
+          GENERATED_BACKUP_SUFFIX.test(name.slice(prefix.length)),
+      )
+      .map((name) => {
+        const backup = join(root, name);
+        const stat = lstatSync(backup);
+        // Windows copies keep the source's modification time.
+        const time = Math.max(stat.mtimeMs, stat.birthtimeMs);
+        return { backup, file: stat.isFile(), time };
+      })
+      .filter(({ file }) => file)
+      .sort((left, right) => right.time - left.time);
+    for (const { backup } of backups.slice(keep)) rmSync(backup);
+  } catch {
+    // The next synchronization retries.
+  }
 }
 
 export function writePiManagedText(

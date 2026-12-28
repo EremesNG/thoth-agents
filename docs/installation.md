@@ -520,6 +520,13 @@ commits `${XDG_CONFIG_HOME:-~/.config}/thoth-agents/pi-package.json`. The native
 extension supplies one bounded root block per turn; it and the CLI share one
 safe synchronizer for Explorer, Designer, Worker and Oracle under `~/.pi/agent/agents/` (user scope)
 or `.pi/agents/` (project scope).
+
+Each Pi session start refreshes those definitions from the installed package. It
+replaces their instructions and keeps your model, effort, tools and skills; only
+an exact earlier default model and effort advances. The previous file is saved
+beside it as `<name>.md.bak-<process>-<id>`, and only the three newest of these
+per specialist are kept. Rename a backup to keep it for good.
+
 Pi discovers the six owned skills from the package manifest. The CLI installs
 only the four external skills with `--agent pi --global --yes --copy`. No
 orchestrator child is created. Status, previews, and applied results attribute

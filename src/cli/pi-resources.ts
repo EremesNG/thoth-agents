@@ -18,6 +18,7 @@ import {
 import { PI_EFFORT_VALUES } from './pi-effort';
 import {
   assertSafePiManagedPath,
+  prunePiManagedBackups,
   writePiManagedText,
 } from './pi-managed-write';
 import { projectToolRemovals } from './pi-project-tools';
@@ -39,6 +40,9 @@ import {
 export const PI_RETIRED_MIGRATION_PLANNED =
   'Planned migration for retired role ';
 // @migration-sunset 2027-03-17 pi-obsolete
+/** Each package update can add one backup per specialist. */
+const KEPT_SPECIALIST_BACKUPS = 3;
+
 const OBSOLETE_PI_SPECIALIST_NAMES = ['thoth-quick', 'thoth-deep'] as const;
 
 interface PiRetiredSource {
@@ -740,6 +744,11 @@ function synchronize(
         changed.push(item.target);
       }
       retirePiSources(retired, changed, diagnostics, options);
+      for (const name of PI_SPECIALIST_NAMES)
+        prunePiManagedBackups(
+          join(agentsRoot, `${name}.md`),
+          KEPT_SPECIALIST_BACKUPS,
+        );
     }
     return { success: true, changed, conflicts, diagnostics };
   } catch (error) {

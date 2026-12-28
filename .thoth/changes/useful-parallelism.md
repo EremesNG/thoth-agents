@@ -73,6 +73,13 @@ No delegation quota, minimum wave size, aggressive mode, runtime admission or fo
   - The S-4 rule is not met: 0 of 4 parallel "after" runs overlapped. All FAIL results are "No running child overlap". An offline probe confirmed the new wording only in the "after" prompt and subagent_run available on both sides, so the harness is not the cause.
   - Reading: root finished every parallel case directly with all checks passing (4 parent turns in the "after" second runs), so these cases do not show a benefit from delegation. They neither prove nor refute an effect on longer work. S-2 is reopened and no further run happens without the user's approval.
   The user approved six more runs of one long case (2 before, 4 after) with the same 1 USD root cap each, 6 USD at most. The rule in S-4 was fixed before the case was written.
+  Result of the six long runs (2026-12-27, claude-opus-5-6, thinking high, root 2.04 USD in total), `parallel-long-research`, checks 9/9 in every run:
+  - before: FAIL "No running child overlap" twice; no child; 241 s / 236 s; root 0.387 / 0.287 USD; 17 archive requests each.
+  - after: PASS four times; one thoth-explorer each; overlap 1.0 / 5.9 / 6.5 / 5.3 s; 391 / 438 / 385 / 394 s; root 0.287 / 0.384 / 0.332 / 0.360 USD, child 0.005-0.006 USD; 27 / 27 / 20 / 24 archive requests.
+  - The amended S-4 rule is met literally: 4 of 4 "after" runs overlap against 0 of 2 "before", with equal checks.
+  - It does not show useful parallelism. Overlap counts root message generation and tool execution, so root did only 1-6 s of its own work while the explorer ran. Mean elapsed time rose from 239 s to 402 s (+69%) with similar root cost (0.337 to 0.341 USD). The rule had no elapsed-time condition, which is a gap in the rule.
+  - Where the time went, from archive timestamps: the second page was requested about 21-25 s later on average; 110-138 s passed between the last new page and a final burst that re-requested 3-10 pages already read. The logs keep no tool sequence, so root re-checking the explorer's report is the likely source of that burst, not a proven one.
+  - Acceptance of S-2 and S-4 is left to the user because the literal pass and the practical result disagree.
 - D-3: No quota, mode switch or runtime admission. Evidence: oh-my-openagent removed its floor, slim rejected the switch, gentle-shell reports false refusals and noise.
 - D-4: Measure S-2/S-3 before Designer lands so the comparison isolates the parallel rule. Run both versions from separate Git worktrees so implementation can continue.
 - D-5: The parallel trigger is worded as a recipe. Remaining prohibitions protect gates, authorization or single-writer rules.

@@ -248,8 +248,10 @@ designs, first-request SDK capture and cached 30-request budget simulations.
 These six live cases require Anthropic Messages. The disposable root runtime
 injects a guarded HTTP transport, including for provider retries. Before each
 send it reserves input at the highest applicable catalog input/cache rate and
-output at the highest output rate, clamped to 12,000 tokens including thinking.
-For text requests it budgets one token per UTF-8 byte plus framing allowance;
+output at the highest output rate, clamped to 12,000 tokens including thinking,
+or 32,000 when the root cap is above $1. It budgets one token per UTF-8 byte plus
+framing allowance, and 5,000 tokens per base64 image (Anthropic documents a
+4,784 maximum). Other media and image URLs are refused;
 when a complete prompt prefix matches, its reported input including cache reads
 and writes replaces the byte estimate for that prefix. Changed prefixes revert
 to the full estimate. Cache warming, long retention and server-side continuation
@@ -258,7 +260,8 @@ attempts retain their holds. If reported root cost plus outstanding holds and
 the new reservation would exceed the root case cap, the request is not sent and
 run status is INCONCLUSIVE. Reaching `max_tokens` is also INCONCLUSIVE. For
 these benchmarks only, all specialists together have a separate reported-cost
-cap of the same size. For example, $0.60 of root usage and $0.65 of child usage
+cap of the same size. A second `timeline` line shows when the root and each child
+worked; it never affects grading. For example, $0.60 of root usage and $0.65 of child usage
 are each under a $1 case cap. The cumulative run cap still counts both costs.
 Reported-usage limits are best-effort: they do not reserve specialist requests.
 

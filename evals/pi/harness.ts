@@ -558,7 +558,12 @@ export async function runEvaluation(
         throw new Error(
           'The benchmark requires an Anthropic Messages root for transport-level budgeting',
         );
-      bindRootBudget(runtime, new RootBudget(model, caps.caseUsd, breach));
+      // Large parts can fill one long message; the bigger cap leaves room for it.
+      const outputTokens = caps.caseUsd > 1 ? 32000 : 12000;
+      bindRootBudget(
+        runtime,
+        new RootBudget(model, caps.caseUsd, breach, undefined, outputTokens),
+      );
     }
     const loader = new DefaultResourceLoader({
       cwd,

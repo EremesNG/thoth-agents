@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { prepareCatalog } from './catalog';
 import type { EvaluationResult, ToolCall } from './harness';
 import { evaluateCase, gradeEvaluation, liveCases } from './live-cases';
-import { metricsLine, type Timing } from './parallel';
+import { metricsLine, type Timing, timelineLine } from './parallel';
 import { checkWorkspace } from './result-checks';
 import { syntheticProvider } from './synthetic-provider';
 
@@ -93,6 +93,9 @@ it.each([
     overlapSeconds: id === small ? 0 : 2,
     checks: { passed: 3, total: 3 },
   });
+  const timeline = JSON.parse(timelineLine(id, pass));
+  expect(timeline.children).toHaveLength(id === small ? 0 : 1);
+  expect(timeline.tools).toHaveLength(pass.tools.length);
   const wrong = gradeEvaluation(entry, {
     ...trace(id),
     checks: { passed: 2, total: 3 },

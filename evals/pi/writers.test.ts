@@ -172,8 +172,8 @@ it.each(
   });
   expect(send, result.reasons.join(';')).toHaveBeenCalledOnce();
   const body = String(send.mock.calls[0][1]?.body);
-  expect(JSON.parse(body).max_tokens).toBe(12000);
-  const usd = ((Buffer.byteLength(body) + 2048) * 5 + 12000 * 20) / 1e6;
+  expect(JSON.parse(body).max_tokens).toBe(32000);
+  const usd = ((Buffer.byteLength(body) + 2048) * 5 + 32000 * 20) / 1e6;
   console.log(id, 'first request USD', usd);
   expect(usd).toBeLessThan(2);
 }, 90000);
@@ -204,7 +204,7 @@ it.each(
   const read = tokens(inputs) + 8500;
   const send = vi.fn(async () => new Response());
   const refused = vi.fn();
-  const guard = new RootBudget(model, 2, refused, send);
+  const guard = new RootBudget(model, 2, refused, send, 32000);
   let prefix = 0,
     spent = 0,
     margin = 2,
@@ -219,7 +219,7 @@ it.each(
     messages.push(message);
     const body = JSON.stringify({
       model: model.id,
-      max_tokens: 12000,
+      max_tokens: 32000,
       messages,
     });
     const bound =
@@ -227,7 +227,7 @@ it.each(
         2048 +
         Buffer.byteLength(turn ? JSON.stringify([message]) : body)) *
         5 +
-        12000 * 20) /
+        32000 * 20) /
       1e6;
     margin = Math.min(margin, 2 - spent - bound);
     const req = guard.request();

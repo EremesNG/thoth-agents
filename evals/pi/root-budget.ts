@@ -28,13 +28,26 @@ function messageKey(message: { role: string; content: unknown }) {
     content: content.map(({ cache_control: _, ...block }) => block),
   });
 }
+// Anthropic downsizes images; its documented maximum is 4,784 tokens each.
+const IMAGE_TOKENS = 5000;
+/** One token per UTF-8 byte, except encoded images, which have a known cap. */
+function tokenBound(value: unknown) {
+  let images = 0;
+  const text = JSON.stringify(value, (_key, entry) => {
+    if (entry?.type !== 'image') return entry;
+    images++;
+    return { ...entry, source: undefined };
+  });
+  return Buffer.byteLength(text) + images * IMAGE_TOKENS;
+}
 function inputBound(body: string, previous?: Prefix) {
   const { messages, ...header } = JSON.parse(body, (key, value) => {
     if (
       (key === 'type' &&
-        ['image', 'document', 'audio', 'video', 'container_upload'].includes(
-          value,
-        )) ||
+        ['document', 'audio', 'video', 'container_upload'].includes(value)) ||
+      (value?.type === 'image' &&
+        (value.source?.type !== 'base64' ||
+          typeof value.source.data !== 'string')) ||
       (key === 'cache_control' && value?.ttl === '1h')
     )
       throw new Error('unsupported media or long cache write');
@@ -51,16 +64,13 @@ function inputBound(body: string, previous?: Prefix) {
     previous &&
     previous.header === prefix.header &&
     previous.messages.every((value, index) => value === prefix.messages[index]);
-  // One token per UTF-8 byte, not the SDK's chars/4 estimate. Leave extra
-  // room for provider framing and tool formatting on every request.
+  // Not the SDK's chars/4 estimate. Leave extra room for provider framing and
+  // tool formatting on every request.
   const tokens =
     2048 +
     (matches
-      ? previous.tokens +
-        Buffer.byteLength(
-          JSON.stringify(messages.slice(previous.messages.length)),
-        )
-      : Buffer.byteLength(body));
+      ? previous.tokens + tokenBound(messages.slice(previous.messages.length))
+      : tokenBound({ ...header, messages }));
   return { prefix, tokens };
 }
 

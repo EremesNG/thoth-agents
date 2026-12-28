@@ -161,6 +161,30 @@ export function gradeParallel(result: EvaluationResult, direct: boolean) {
     result.reasons.push('Read-only catalog modified');
 }
 
+/** Diagnostic only: who worked when, in seconds from the first root message. */
+export function timelineLine(id: string, result: EvaluationResult) {
+  const { messages = [], children = [] } = result.timing ?? {};
+  const origin = messages[0]?.startMs ?? 0;
+  const at = (ms: number | undefined) =>
+    ms === undefined ? null : Math.round((ms - origin) / 1000);
+  const runs = new Map(
+    children.map((task) => [
+      `${task.id}:${task.startedAt}`,
+      [task.id, task.status, at(task.startedAt), at(task.endedAt)],
+    ]),
+  );
+  return JSON.stringify({
+    timeline: id,
+    children: [...runs.values()],
+    messages: messages.map(({ startMs, endMs }) => [at(startMs), at(endMs)]),
+    tools: result.tools.map((tool) => [
+      tool.name,
+      at(tool.startMs),
+      at(tool.endMs),
+    ]),
+  });
+}
+
 export function metricsLine(id: string, result: EvaluationResult) {
   return JSON.stringify({
     id,

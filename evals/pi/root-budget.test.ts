@@ -121,6 +121,45 @@ it('keeps the full reservation for unknown usage and rejects unsupported inputs'
   expect(other.transport).not.toHaveBeenCalled();
 });
 
+it('reserves the documented image maximum instead of the encoded bytes', async () => {
+  const image = (source: object) => ({
+    ...request(''),
+    body: JSON.stringify({
+      model: model.id,
+      max_tokens: 1000,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'shot',
+              content: [{ type: 'image', source }],
+            },
+          ],
+        },
+      ],
+    }),
+  });
+  const png = (data: string) => image({ type: 'base64', data });
+  // $0.02 output + about $0.036 for 5000 image and 2048 framing tokens.
+  const tight = fixture(0.05);
+  await expect(
+    tight.budget.request().fetch(url, png('A'.repeat(200000))),
+  ).rejects.toThrow(/root cost cap/);
+  const enough = fixture(0.06);
+  const turn = enough.budget.request();
+  await turn.fetch(url, png('A'.repeat(200000)));
+  expect(enough.transport).toHaveBeenCalledOnce();
+  const remote = fixture();
+  await expect(
+    remote.budget
+      .request()
+      .fetch(url, image({ type: 'url', url: 'https://fixture.invalid/a.png' })),
+  ).rejects.toThrow(/unsupported media/);
+  expect(remote.transport).not.toHaveBeenCalled();
+});
+
 it.each([
   { child: 0.65, reason: undefined },
   { child: 1, reason: 'child cost cap' },

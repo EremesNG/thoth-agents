@@ -3,7 +3,7 @@ import path from 'node:path';
 import { it } from 'vitest';
 import { evaluationCaps } from './harness';
 import { evaluateCase, isBenchmark, liveCases } from './live-cases';
-import { metricsLine } from './parallel';
+import { metricsLine, timelineLine } from './parallel';
 import { reportEvaluationStatus, reportVerboseEvaluation } from './reporting';
 
 const configured = process.env.THOTH_EVAL_MODEL?.trim() ?? '';
@@ -36,6 +36,7 @@ for (const item of cases) {
           path.join(os.homedir(), '.pi', 'agent', 'auth.json'),
       });
       if (isBenchmark(item)) console.log(metricsLine(item.id, result));
+      if (isBenchmark(item)) console.log(timelineLine(item.id, result));
       if (result.visualFile)
         console.log(
           JSON.stringify({ id: item.id, visualFile: result.visualFile }),

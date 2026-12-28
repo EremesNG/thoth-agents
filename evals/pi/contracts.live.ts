@@ -37,6 +37,15 @@ for (const item of cases) {
       });
       if (isBenchmark(item)) console.log(metricsLine(item.id, result));
       if (isBenchmark(item)) console.log(timelineLine(item.id, result));
+      // A failed child leaves no other trace once the temporary home is gone.
+      for (const call of result.tools)
+        if (isBenchmark(item) && call.name === 'subagent_result')
+          console.log(
+            JSON.stringify({ id: item.id, childResult: call.result }).slice(
+              0,
+              2500,
+            ),
+          );
       if (result.visualFile)
         console.log(
           JSON.stringify({ id: item.id, visualFile: result.visualFile }),

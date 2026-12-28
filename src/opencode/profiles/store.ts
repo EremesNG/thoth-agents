@@ -89,6 +89,7 @@ export function parseRoleProfile(value: unknown): RoleProfile {
 export function parseNamedModelProfile(
   value: unknown,
   warn?: (message: string) => void,
+  persisted = false,
 ): NamedModelProfile {
   if (!object(value) || !object(value.agents))
     throw new Error('Profile must contain an agents object');
@@ -101,7 +102,14 @@ export function parseNamedModelProfile(
     }
     const canonical = PROFILE_ROLES.find((name) => name === role);
     if (!canonical) throw new Error(`Unknown profile role: ${role}`);
-    agents[canonical] = parseRoleProfile(override);
+    try {
+      agents[canonical] = parseRoleProfile(override);
+    } catch (error) {
+      // A stored Designer used to be inert, so a broken one must not disable
+      // the other roles. Editors still reject it.
+      if (!persisted || canonical !== 'designer') throw error;
+      warn?.(`Ignored invalid designer profile: ${String(error)}`);
+    }
   }
   return { agents };
 }
@@ -110,6 +118,7 @@ export function parseNamedModelProfile(
 export function parseModelProfilesDocument(
   raw: unknown,
   warn?: (message: string) => void,
+  persisted = false,
 ): ModelProfilesDocument {
   if (!object(raw) || raw.version !== 1 || !object(raw.profiles))
     throw new Error('Expected version 1 and a profiles object');
@@ -118,8 +127,10 @@ export function parseModelProfilesDocument(
     const name = validateProfileName(key, true);
     if (Object.hasOwn(profiles, name))
       throw new Error(`Duplicate profile: ${name}`);
-    profiles[name] = parseNamedModelProfile(value, (message) =>
-      warn?.(`${message} (profile: ${name})`),
+    profiles[name] = parseNamedModelProfile(
+      value,
+      (message) => warn?.(`${message} (profile: ${name})`),
+      persisted,
     );
   }
   return {
@@ -152,7 +163,8 @@ export class ProfileConflictError extends Error {
 
 interface ProfileEdit {
   document: ModelProfilesDocument;
-  retired: Map<string, unknown>;
+  /** Raw retired or invalid role values, by profile. */
+  inactive: Map<string, Record<string, unknown>>;
   before?: Buffer;
 }
 
@@ -179,20 +191,20 @@ export class ModelProfileStore {
         edit.before = bytes;
       }
       const raw = JSON.parse(bytes.toString('utf8'));
-      const document = parseModelProfilesDocument(raw, (message) =>
-        warn?.(`${message} (${scope}: ${this.paths[scope]})`),
+      const document = parseModelProfilesDocument(
+        raw,
+        (message) => warn?.(`${message} (${scope}: ${this.paths[scope]})`),
+        true,
       );
       if (edit)
         for (const name of Object.keys(raw.profiles)) {
-          const { agents } = raw.profiles[name];
-          const inactive = Object.entries(agents).filter(([role]) =>
-            isRetiredRole(role),
+          const key = validateProfileName(name, true);
+          const active = document.profiles[key].agents;
+          const inactive = Object.entries(raw.profiles[name].agents).filter(
+            ([role]) => !Object.hasOwn(active, role),
           );
           if (inactive.length)
-            edit.retired.set(
-              validateProfileName(name, true),
-              Object.fromEntries(inactive),
-            );
+            edit.inactive.set(key, Object.fromEntries(inactive));
         }
       return document;
     } catch (error) {
@@ -233,22 +245,31 @@ export class ModelProfileStore {
     return undefined;
   }
 
-  // Keep retired values outside runtime snapshots and editor baselines. Only
+  /** Roles stored with a value that is kept on disk but never used. */
+  inactiveRoles(scope: ProfileScope, name: string): string[] {
+    return Object.keys(this.edit(scope).inactive.get(name) ?? {});
+  }
+
+  // Keep inactive values outside runtime snapshots and editor baselines. Only
   // the same file's write may reattach them to the same profile.
   private edit(scope: ProfileScope): ProfileEdit {
-    const edit: ProfileEdit = { document: emptyDocument(), retired: new Map() };
+    const edit: ProfileEdit = {
+      document: emptyDocument(),
+      inactive: new Map(),
+    };
     edit.document = this.load(scope, this.options.warn, edit);
     return edit;
   }
 
   private write(
     scope: ProfileScope,
-    { document, retired, before }: ProfileEdit,
+    { document, inactive, before }: ProfileEdit,
   ): void {
     const validated = parseModelProfilesDocument(document);
-    for (const [name, value] of retired) {
+    for (const [name, value] of inactive) {
       const profile = validated.profiles[name];
-      if (profile) Object.assign(profile.agents, value);
+      // A valid value saved for the same role replaces the invalid one.
+      if (profile) profile.agents = { ...value, ...profile.agents };
     }
     const file = this.paths[scope];
     const root =
@@ -315,7 +336,8 @@ export class ModelProfileStore {
     if (Object.hasOwn(document.profiles, to))
       throw new Error(`Profile already exists: ${to}`);
     const followPin = scope === 'global' && this.projectPointsToGlobal(from);
-    if (edit.retired.has(from)) edit.retired.set(to, edit.retired.get(from));
+    const inactive = edit.inactive.get(from);
+    if (inactive) edit.inactive.set(to, inactive);
     document.profiles[to] = document.profiles[from];
     delete document.profiles[from];
     if (document.active === from) document.active = to;

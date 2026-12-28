@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Plugin } from '@opencode/plugin';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { writeLiteConfig } from '../cli/config-io';
 import { registerAgents } from './agents';
 import { loadOpenCodeDependencies } from './context';
 import {
@@ -78,6 +79,103 @@ describe('OpenCode agent registration', () => {
       expect(store.paths.global).toBe(join(root, 'thoth', file));
       expect(store.paths.project).toBe(join(root, '.opencode', 'thoth', file));
     }
+  });
+
+  test.each([
+    ['openai', { designer: { variant: 'low' } }],
+    ['agents', { designer: { variant: 'low' } }],
+    ['openai', {}],
+    ['openai', undefined],
+  ] as const)('sync keeps configured models effective behind the active %s profile %j', async (active, agents) => {
+    mkdirSync(join(root, 'thoth'));
+    const config = {
+      agents: {
+        designer: { model: 'custom/art', variant: 'high' },
+        worker: { model: ['custom/first', 'custom/backup'] },
+      },
+    };
+    writeFileSync(join(root, 'thoth-agents.json'), JSON.stringify(config));
+    if (agents)
+      writeFileSync(
+        join(root, 'thoth/profiles.json'),
+        JSON.stringify({
+          version: 1,
+          active,
+          profiles: { [active]: { agents } },
+        }),
+      );
+    const models = async () => {
+      const { ctx, deps, registered } = fixture(root);
+      await registerAgents(ctx, deps);
+      return Object.fromEntries(
+        Object.entries(registered).map(([name, agent]) => [name, agent.model]),
+      );
+    };
+    const before = await models();
+    expect(before.designer).toMatchObject({ providerID: 'custom', id: 'art' });
+    for (let sync = 0; sync < 2; sync++) {
+      expect(writeLiteConfig({ reset: false }).success).toBe(true);
+      expect(await models()).toMatchObject({
+        designer: before.designer,
+        worker: before.worker,
+      });
+    }
+  });
+
+  test.each([
+    { designer: { model: 'bare' }, worker: { model: 'bare' } },
+    { designer: { model: 7, variant: 'low' } },
+    { designer: false },
+  ])('sync accepts configured values that a profile cannot store: %j', async (agents) => {
+    writeFileSync(join(root, 'thoth-agents.json'), JSON.stringify({ agents }));
+    const models = async () => {
+      const { ctx, deps, registered } = fixture(root);
+      await registerAgents(ctx, deps);
+      return [registered.designer.model, registered.worker.model];
+    };
+    const before = await models();
+    expect(writeLiteConfig({ reset: false }).success).toBe(true);
+    expect(await models()).toEqual(before);
+  });
+
+  test.each([
+    false,
+    null,
+    { model: 'no-provider' },
+  ])('a malformed Designer profile entry %j never drops other active models or blocks sync', async (designer) => {
+    mkdirSync(join(root, 'thoth'));
+    const file = join(root, 'thoth/profiles.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        active: 'mine',
+        profiles: {
+          mine: {
+            agents: {
+              worker: { model: 'custom/worker' },
+              oracle: { model: 'custom/oracle' },
+            },
+          },
+          idle: { agents: { designer, worker: { model: 'idle/worker' } } },
+          openai: { agents: { designer } },
+        },
+      }),
+    );
+    for (let sync = 0; sync < 2; sync++) {
+      const { ctx, deps, registered } = fixture(root);
+      await registerAgents(ctx, deps);
+      expect(registered.worker.model).toMatchObject({ id: 'worker' });
+      expect(registered.oracle.model).toMatchObject({ id: 'oracle' });
+      expect(writeLiteConfig({ reset: false }).success).toBe(true);
+      const { profiles } = JSON.parse(readFileSync(file, 'utf8'));
+      expect(profiles.idle.agents.designer).toEqual(designer);
+      expect(profiles.openai.agents.designer).toEqual(designer);
+    }
+    expect(writeLiteConfig({ reset: true }).success).toBe(true);
+    const { profiles } = JSON.parse(readFileSync(file, 'utf8'));
+    expect(profiles.openai.agents.designer).toHaveProperty('variant');
+    expect(profiles.idle.agents.designer).toEqual(designer);
   });
 
   test('without override files preserves the shipped permission arrays for all four roles', async () => {

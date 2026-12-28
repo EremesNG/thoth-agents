@@ -384,7 +384,7 @@ function preserveOverrides(
 }
 
 // @migration-sunset 2027-03-17 pi-tool-aliases
-const RENAMED_TOOLS = new Map([
+export const RENAMED_TOOLS: ReadonlyMap<string, string> = new Map([
   ['bg_task_spawn', 'bg_tasks__spawn'],
   ['bg_task_watch', 'bg_tasks__watch'],
   ['bg_task_list', 'bg_tasks__list'],

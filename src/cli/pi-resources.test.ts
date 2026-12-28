@@ -13,7 +13,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { loadSubagents } from '../../pi-packages/pi-subagents/src/config';
-import { resolveEffectiveToolSelection } from '../../pi-packages/pi-subagents/src/tool-patterns';
+import { mcpToolExclusions } from '../../pi-packages/pi-subagents/src/runner/mcp-discovery';
+import {
+  EARLIER_TOOL_NAMES,
+  resolveEffectiveToolSelection,
+} from '../../pi-packages/pi-subagents/src/tool-patterns';
 import {
   readToolsConfig,
   saveProjectToolsConfig,
@@ -21,9 +25,18 @@ import {
 import { piAdapter } from '../harness/adapters/pi';
 import { mergePiSubagentsConfig } from './pi-install';
 import { readPiModelConfig, savePiModelConfig } from './pi-model-config';
-import { PI_SPECIALIST_NAMES, syncPiSpecialists } from './pi-resources';
+import {
+  PI_SPECIALIST_NAMES,
+  RENAMED_TOOLS,
+  syncPiSpecialists,
+} from './pi-resources';
 
-import { readPiToolConfig, savePiToolConfig } from './pi-tool-config';
+import {
+  CONTEXT7_PROXY,
+  RETIRED_CONTEXT7_GRANTS,
+  readPiToolConfig,
+  savePiToolConfig,
+} from './pi-tool-config';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -239,6 +252,72 @@ describe('Pi specialist synchronization', () => {
         expect(readFileSync(overlay, 'utf8')).toBe(original);
       }
     });
+  });
+
+  describe.each([
+    'designer',
+    'worker',
+  ] as const)('%s project removals of earlier tool names', (role) => {
+    const name = `thoth-${role}`;
+    test.each([
+      { grants: queryAlias, remove: queryAlias },
+      { grants: queryAlias, remove: 'mcp__context7__*' },
+      { grants: 'mem_get', remove: 'mem_get' },
+      { grants: 'mem_get', remove: 'mem_*' },
+      { grants: 'bg_task_spawn', remove: 'bg_task_spawn' },
+      { grants: 'bg_task_spawn', remove: 'bg_task_*' },
+      { grants: 'AskCodex', remove: 'Ask*' },
+    ])('survive any sync order (grant $grants, remove $remove)', ({
+      grants,
+      remove,
+    }) => {
+      const options = fixture();
+      const project = join(options.packageRoot, '.pi');
+      const other = join(options.piRoot, 'other', '.pi');
+      writeDefinition(
+        join(options.piRoot, 'agents', `${name}.md`),
+        workerText
+          .replace('thoth-worker', name)
+          .replace('tools: read', `tools: read, ${grants}`),
+      );
+      writeDefinition(
+        join(project, 'subagents.json'),
+        JSON.stringify({ agents: { [name]: { tools: { remove: [remove] } } } }),
+      );
+      const activate = (root: string) => ({
+        ...options,
+        activeProjectRoot: root,
+        projectRoots: [join(root, 'agents')],
+      });
+      // The CLI syncs without a project; Pi may open another project first.
+      for (const sync of [
+        options,
+        activate(other),
+        activate(project),
+        activate(project),
+      ]) {
+        expect(syncPiSpecialists(sync).success).toBe(true);
+        expect(nativeTools(options, name)).toEqual(['read']);
+      }
+    });
+  });
+
+  test('pi-subagents knows every tool name that synchronization replaces', () => {
+    const replaced = [
+      ...RENAMED_TOOLS,
+      ...[...RETIRED_CONTEXT7_GRANTS].map(
+        (alias) => [alias, CONTEXT7_PROXY] as const,
+      ),
+    ];
+    expect(
+      Object.entries(EARLIER_TOOL_NAMES)
+        .flatMap(([current, names]) => names.map((old) => [old, current]))
+        .sort(),
+    ).toEqual(replaced.map((pair) => [...pair]).sort());
+    // The runner keeps raw MCP selectors, so the proxy needs its own exclusion.
+    for (const alias of RETIRED_CONTEXT7_GRANTS)
+      expect(mcpToolExclusions([alias])).toEqual([alias, CONTEXT7_PROXY]);
+    expect(mcpToolExclusions(['mcp__other__*'])).toEqual(['mcp__other__*']);
   });
 
   test('refreshes direct-first Explorer without retiring it or transferring grants', () => {

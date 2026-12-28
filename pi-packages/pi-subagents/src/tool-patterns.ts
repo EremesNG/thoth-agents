@@ -1,5 +1,38 @@
 import type { SubagentToolOverlay } from './types.js';
 
+// @migration-sunset 2027-03-17 pi-tool-aliases
+/** Current tools and the earlier names that project removals may still use. */
+export const EARLIER_TOOL_NAMES: Readonly<Record<string, readonly string[]>> = {
+  bg_tasks__spawn: ['bg_task_spawn'],
+  bg_tasks__watch: ['bg_task_watch'],
+  bg_tasks__list: ['bg_task_list'],
+  bg_tasks__status: ['bg_task_status'],
+  bg_tasks__log: ['bg_task_log'],
+  bg_tasks__stop: ['bg_task_stop'],
+  bg_tasks__clear: ['bg_task_clear'],
+  agy__ask: ['AskAntigravity'],
+  agy__web_search: ['agy_web_search'],
+  agy__read_url: ['agy_read_url'],
+  codex__ask: ['AskCodex'],
+  thoth_mem__mem_recall: ['mem_recall'],
+  thoth_mem__mem_get: ['mem_get'],
+  // The proxy dispatches both operations, so removing either one removes it.
+  mcp__context7: [
+    'mcp__context7__query_docs',
+    'mcp__context7__resolve_library_id',
+  ],
+};
+
+/** A removal keeps denying a tool after its rename, whatever the sync order. */
+export function matchesToolRemoval(toolName: string, pattern: string): boolean {
+  const earlier = Object.hasOwn(EARLIER_TOOL_NAMES, toolName)
+    ? EARLIER_TOOL_NAMES[toolName]
+    : [];
+  return [toolName, ...earlier].some((name) =>
+    matchesToolPattern(name, pattern),
+  );
+}
+
 /** Compose project patterns before orchestrator injection and permission filtering. */
 export function composeToolSelection(
   patterns: readonly string[],
@@ -12,7 +45,7 @@ export function composeToolSelection(
   );
   const removals = overlay?.remove ?? [];
   return expanded.filter(
-    (name) => !removals.some((pattern) => matchesToolPattern(name, pattern)),
+    (name) => !removals.some((pattern) => matchesToolRemoval(name, pattern)),
   );
 }
 

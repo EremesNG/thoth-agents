@@ -5,6 +5,10 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+### Fixed
+
+- Project tool removals written with a tool's earlier name (background tasks, Antigravity, Codex, thoth-mem and direct Context7 tools) keep applying to its replacement, whatever order projects are opened or synchronized in.
+
 ## [0.21.0] - 2026-12-15
 
 ### Changed

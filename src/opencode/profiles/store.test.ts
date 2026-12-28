@@ -115,6 +115,49 @@ it('keeps retired overrides only in their original scope through save, rename an
   });
 });
 
+it('isolates a malformed persisted Designer without accepting one from an editor', () => {
+  const worker = { model: 'custom/worker' };
+  const designer = { model: 'custom/art' };
+  write('global', {
+    version: 1,
+    active: 'mine',
+    profiles: {
+      mine: { agents: { designer: false, worker } },
+      idle: { agents: { designer: { variant: 7 }, worker } },
+    },
+  });
+  expect(store.resolve()).toMatchObject({
+    name: 'mine',
+    profile: { agents: { worker } },
+    warnings: expect.arrayContaining([
+      expect.stringMatching(/invalid designer.*mine/i),
+      expect.stringMatching(/invalid designer.*idle/i),
+    ]),
+  });
+  const saved = () =>
+    JSON.parse(fs.readFileSync(store.paths.global, 'utf8')).profiles;
+  store.rename('global', 'idle', 'renamed');
+  store.setGlobalActive('renamed');
+  expect(saved()).toEqual({
+    mine: { agents: { designer: false, worker } },
+    renamed: { agents: { designer: { variant: 7 }, worker } },
+  });
+  // An explicit valid choice for the same profile replaces the broken value.
+  store.save('global', 'mine', { agents: { designer, worker } });
+  expect(saved().mine.agents).toEqual({ designer, worker });
+  expect(() =>
+    store.save('global', 'mine', { agents: { designer: false } }),
+  ).toThrow();
+  // Only Designer used to be inert; other malformed roles still fail closed.
+  write('global', {
+    version: 1,
+    profiles: { mine: { agents: { worker: false } } },
+  });
+  expect(() => store.save('global', 'new', { agents: {} })).toThrow(
+    /Cannot read model profiles/,
+  );
+});
+
 it('refuses to save through a linked project profile directory', () => {
   const outside = path.join(root, 'outside');
   const linked = path.dirname(store.paths.project);

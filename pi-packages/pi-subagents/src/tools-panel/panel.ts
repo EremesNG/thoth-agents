@@ -14,6 +14,7 @@ import {
   composeToolSelection,
   hasToolGlob,
   matchesToolPattern,
+  matchesToolRemoval,
 } from '../tool-patterns.js';
 import type {
   ToolsConfigSnapshot,
@@ -308,7 +309,7 @@ export function createToolsPanel(options: ToolsPanelOptions) {
       if (effective(role).includes(name)) overlay.remove.push(name);
     } else {
       const blocking = overlay.remove.find(
-        (pattern) => pattern !== name && matchesToolPattern(name, pattern),
+        (pattern) => pattern !== name && matchesToolRemoval(name, pattern),
       );
       if (blocking) {
         blocked = `Blocked by remove pattern: ${blocking}`;

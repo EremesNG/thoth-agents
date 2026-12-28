@@ -1,6 +1,11 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { hasToolGlob, matchesToolPattern } from '../tool-patterns.js';
+import {
+  EARLIER_TOOL_NAMES,
+  hasToolGlob,
+  matchesToolPattern,
+  matchesToolRemoval,
+} from '../tool-patterns.js';
 
 export const MCP_ADAPTER_PACKAGE = 'pi-mcp-adapter';
 const MCP_PREFIX = 'mcp__';
@@ -49,7 +54,15 @@ export function mcpToolExclusions(
 ): string[] {
   return [
     ...new Set(
-      overlayRemovals.flatMap((pattern) => inNamespace(pattern, MCP_PREFIX)),
+      overlayRemovals.flatMap((pattern) => [
+        ...inNamespace(pattern, MCP_PREFIX),
+        ...Object.keys(EARLIER_TOOL_NAMES).filter(
+          (name) =>
+            isMcpSelector(name) &&
+            !matchesToolPattern(name, pattern) &&
+            matchesToolRemoval(name, pattern),
+        ),
+      ]),
     ),
   ];
 }

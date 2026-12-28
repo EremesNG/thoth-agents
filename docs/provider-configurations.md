@@ -227,7 +227,9 @@ profile and activate it only when there is no valid global selection. Applying
 from the CLI's Ink model editor materializes a complete three-role `agents`
 profile and activates it globally, even if no role is dirty. Status and readback
 recognize that managed profile; update and shipped-default restore operate on
-profiles and preserve valid operator overrides during update. A project pin or
+profiles and preserve valid operator overrides during update. Missing
+fields are completed from `thoth-agents.json` before the shipped defaults, and an
+invalid stored Designer entry is ignored with a warning and kept on disk. A project pin or
 session selection still takes precedence over a CLI global activation.
 
 ## Policy

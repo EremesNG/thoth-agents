@@ -251,7 +251,11 @@ export function writeLiteConfig(
     }
 
     config = withoutLegacyPresets(config);
-    syncOpenCodeProfile(installConfig.reset, target);
+    syncOpenCodeProfile(
+      installConfig.reset,
+      target,
+      configObject(config.agents),
+    );
 
     // Atomic write for lite config too
     const tmpPath = `${configPath}.tmp`;

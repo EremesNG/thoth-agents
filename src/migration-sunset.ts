@@ -192,8 +192,10 @@ export const MIGRATION_UNITS: readonly MigrationUnit[] = [
     id: 'pi-tool-aliases',
     files: {
       'src/cli/pi-resources.ts': ['RENAMED_TOOLS', 'migrateManagedTools'],
+      'pi-packages/pi-subagents/src/tool-patterns.ts': ['EARLIER_TOOL_NAMES'],
     },
-    handles: 'Renamed background, Antigravity, Codex and memory tool grants.',
+    handles:
+      'Renamed background, Antigravity, Codex and memory tool grants, and project removals that still use the earlier names.',
   },
   {
     id: 'pi-context7',

@@ -57,6 +57,7 @@ Final answer on the measured result: "Aceptar y cerrar", with Designer still cho
   - Pi project removals written with an earlier tool name were lost after the CLI or another project synchronized first. pi-subagents now applies them to the replacement tool when it computes the effective selection, including the MCP exclusions of the runner and the tools panel, so sync order no longer matters.
   - OpenCode sync completed partial profiles from shipped defaults over the operator's configured model. It now completes them from the configuration first. A configured value that a profile cannot store stays inherited.
   - A malformed stored Designer profile entry disabled every other role and blocked sync. It is now ignored with a warning and its raw value is kept; editors still reject it and other roles still fail closed.
+- Final verification round 2 FAIL (same task). The three original reproductions pass; two R-2 blockers remain in the OpenCode profile completion: it read one raw file, so a project lost a model inherited from the global config, and its own validity check disagreed with the runtime schema. Repair: sync, status, detection and the model editor now take the roster from the runtime loader (loadPluginConfig, which can load only the user config). A test compares the registered Designer and Worker models before and after two syncs for ten configurations, five project layers, three stored profiles and both scopes. Completing the global profile still does not read one project's overrides, as for every other role in v0.21.0.
   - S-5 also writes pi-packages/pi-subagents (tool-patterns.ts, runner/mcp-discovery.ts, tools-panel/panel.ts, README.md, CHANGELOG.md) and docs/provider-configurations.md for this repair.
 
 ## Specs
@@ -136,7 +137,7 @@ No delegation quota, minimum wave size, aggressive mode, runtime admission or fo
   The control runs use the complete product at this point, Designer included, instead of the S-2/S-3 worktree of D-4.
 
 **Review base tree**: cc66e1fe3cd02a9c3b87194c58961f64a5639c93
-**Review candidate**: sha256:5f93ddfb5d9cb9a1c1eeb93d44c5cb15e2c812f9ee79ebace246cd6d60ce6bed
+**Review candidate**: sha256:a74af2bacfd4a75e2f4e8626936082010571946e6a00e429acd709f587f6fcca
 
 ## Risks
 

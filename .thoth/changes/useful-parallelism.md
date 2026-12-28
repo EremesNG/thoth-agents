@@ -127,6 +127,7 @@ No delegation quota, minimum wave size, aggressive mode, runtime admission or fo
   The control runs use the complete product at this point, Designer included, instead of the S-2/S-3 worktree of D-4.
 
 **Review base tree**: cc66e1fe3cd02a9c3b87194c58961f64a5639c93
+**Review candidate**: sha256:9614db9f30412c45a099814222679c5db32b1f03157d47814dd05a55dc4616d7
 
 ## Risks
 

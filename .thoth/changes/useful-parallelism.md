@@ -222,15 +222,86 @@ OKAY in round 2 of the same Oracle; the user's choice "Revisar el plan y, si pas
 **Oracle envelope**:
 
 ```thoth-result
-PENDING
+{
+  "schemaVersion": 1,
+  "role": "oracle",
+  "status": "complete",
+  "conclusion": "PASS: both round 2 R-2 findings are resolved. No blocking regression was found in the scoped repair diff.",
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "binding",
+      "locator": "HEAD 723c239be0566e7484641b3f85d30cceab6a3a7a; .thoth/changes/useful-parallelism.md",
+      "claim": "Verify succeeded with candidate a74af2bacfd4a75e2f4e8626936082010571946e6a00e429acd709f587f6fcca. The digest helper and independent byte hashing matched the assigned record prefix. Base tree matched 06e13397. The final commit changes only the record; status and diff checks were clean.",
+      "basis": "observed",
+      "uncertainty": "The existing nonblocking specification-overlap warning remains."
+    },
+    {
+      "id": "E2",
+      "kind": "reproduction",
+      "locator": "src/cli/opencode-profiles.ts:62-98; src/config/loader.ts:193-218",
+      "claim": "Reran E5 in disposable directories. Both project syncs retained custom/art#low when the project supplied only a variant or omitted Designer, and retained local/art#low with an explicit local model. Worker registration and user configuration bytes remained unchanged. Global completion correctly ignored the project override.",
+      "basis": "observed",
+      "uncertainty": "Actual registration and persistence helpers were exercised without a live host."
+    },
+    {
+      "id": "E3",
+      "kind": "reproduction",
+      "locator": "src/cli/opencode-profiles.ts:62-86; src/config/loader.ts:65-98",
+      "claim": "Reran E6 through two syncs. A numeric variant retained the accepted custom/art model without effort. Invalid steps and malformed model arrays remained ignored instead of becoming active. Bare-model inheritance and valid custom model controls remained stable.",
+      "basis": "observed",
+      "uncertainty": "Disposable configuration fixtures only."
+    },
+    {
+      "id": "E4",
+      "kind": "tests",
+      "locator": "src/opencode/agents.test.ts; src/cli/opencode-profiles.test.ts; src/cli/operations/opencode.test.ts; src/config/loader.test.ts; src/cli/tui/operations.test.ts",
+      "claim": "Independent single-file Vitest runs passed 46, 3, 30, 49 and 5 focused tests respectively. Inspected the changed synchronization, reset, status, model-application and TUI readback paths.",
+      "basis": "observed",
+      "uncertainty": "The TUI filter excluded 18 unrelated tests. Full suites, builds and live evaluations were not repeated."
+    }
+  ],
+  "verification": [
+    {
+      "check": "Committed candidate and record binding",
+      "method": "Verify validator, independent prefix hashes, Git history, status and repair diff",
+      "outcome": "pass",
+      "evidenceIds": ["E1"],
+      "reason": "All assigned binding values matched."
+    },
+    {
+      "check": "Round 2 E5 layered project configuration",
+      "method": "Compare actual registered models, effective CLI profiles and user configuration bytes across repeated syncs",
+      "outcome": "pass",
+      "evidenceIds": ["E2", "E4"],
+      "reason": "Project completion preserves the effective inherited model and explicit project choices."
+    },
+    {
+      "check": "Round 2 E6 runtime schema agreement and repair regressions",
+      "method": "Replay malformed and valid configurations through registration and synchronization; inspect affected callers and rerun focused tests",
+      "outcome": "pass",
+      "evidenceIds": ["E3", "E4"],
+      "reason": "The shared runtime loader eliminates the observed normalization disagreement without a blocking regression."
+    }
+  ],
+  "risks": [],
+  "openQuestions": [],
+  "nextAction": "Root: validate the unchanged PASS envelope and complete the remaining verification and archive checks.",
+  "review": {
+    "kind": "final-verification",
+    "verdict": "PASS",
+    "reviewedRecord": ".thoth/changes/useful-parallelism.md",
+    "reviewedRecordSha256": "903d3a3ee6acd731c520de15a75394d0576afa2c08ee8d39b18cf013cab685f4"
+  }
+}
 ```
 
-- S-1: PENDING | check | evidence
-- S-2: PENDING | check | evidence
-- S-3: PENDING | check | evidence
-- S-4: PENDING | check | evidence
-- S-5: PENDING | check | evidence
-- S-6: PENDING | check | evidence
+- S-1: PASS | Live cases, fixtures and offline graders | evals suite 576 passed at ac450879; 6589c1da and 5363448a hold the same harness; every live run printed its metrics line
+- S-2: PASS | Prompt rendering, routing and pack tests; Oracle round 1 found no R-1 blocker | prompts within caps; the control runs kept small and long direct work without a child
+- S-3: PASS | SDD protocol and bundled skill tests, integration:sync without drift | src suite 3605 of 3608, the three 5000 ms timeouts in sdd-archive.test.ts pass alone (67/67)
+- S-4: PASS | Every live run judged against its rule fixed beforehand, results in Decisions | control passed; Designer positive with claude-sonnet-5-6; Worker never chosen unprompted, stated as unproven; the user answered 'Aceptar y cerrar'
+- S-5: PASS | Roster, profile, tool, upgrade and repeated-sync tests; Oracle rounds 1 to 3 | PASS envelope above after two repairs at 4b2b5976 and 6b777260
+- S-6: PASS | typecheck, check:ci, integration:sync, build and verify-pi-package | all exit 0 at 6b777260; pi-subagents 2961 passed before the repair, its config, panel and runner tests 820 passed after it
 - Source: .thoth/specs/agent-delegation/spec.md | sha256:3d652be1b6db1fc5b4c6b27157210c8abb227d817dd1073f6e0e302e67d73d9a
 - Source: .thoth/specs/adaptive-sdd/spec.md | sha256:41467234ea820d81760b20873d43ac4157d0fedf4e55bac3ff2499348d6c6e9e
 - Source: .thoth/specs/multi-harness-agent-pack/spec.md | sha256:c311d97770946c9c8fa072d8f54824e593038d4d4c2ff3fb0808eb6bc2b05ae7
@@ -238,4 +309,4 @@ PENDING
 - Source: .thoth/specs/external-required-skills/spec.md | sha256:52a81a2f1cabc3dca19a255abd37839e19b504846ee45ead7a0e4889808b93d0
 - Source: .thoth/specs/model-catalog/spec.md | sha256:7805961472c84242bdd4e565b73bd8bef8df7d154dbe579eace9b16d24c6a6e1
 
-**Archive**: PENDING
+**Archive**: READY

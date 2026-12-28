@@ -114,7 +114,7 @@ function roleText(template: string): RoleTextSection {
 }
 
 const RESPONSE_BUDGET_RULE =
-  'For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty; omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.';
+  'For root LLM: terse key: value; answer first. Keep uncertainty and evidence anchors; copy references, paths and URLs whole so root can open them. Omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.';
 
 const TOOL_EXECUTION_RULE =
   'Same-message tool calls may run concurrently; emit dependent calls in a later message after the needed result or side effect.';

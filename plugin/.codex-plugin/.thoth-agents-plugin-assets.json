@@ -17,7 +17,7 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/oracle.md",
       "reference": "./codex-hooks/payloads/oracle.md",
-      "sha256": "sha256:218e5036dd6e105b9cec80e87e0189b7d8a69f18aa9bb8830e00ff7ad7e1c84b"
+      "sha256": "sha256:942122dba267f4613eef64778abef3757564a0226b0a28a5e782ec79d8466974"
     },
     {
       "field": "hooks",
@@ -29,7 +29,7 @@
       "field": "hooks",
       "path": ".codex-plugin/codex-hooks/payloads/worker.md",
       "reference": "./codex-hooks/payloads/worker.md",
-      "sha256": "sha256:cded64a3694e91f6c36bb74fc8afc7fc5daa6d7898d5c031df393218e92872f1"
+      "sha256": "sha256:b7939450e8b229771760948c3441ea7ada67a254a9a77a63f5f83e24cf5e5770"
     },
     {
       "field": "skills",

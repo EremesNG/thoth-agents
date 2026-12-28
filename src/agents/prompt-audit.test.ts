@@ -144,6 +144,10 @@ describe('spec-required prompt rules survive the audit', () => {
     // Root-optimized handoffs.
     expect(prompt).toMatch(/terse/i);
     expect(prompt).toMatch(/evidence anchors/i);
+    // A shortened reference cannot be opened, so root repeats the search.
+    expect(prompt).toMatch(
+      /references, paths and URLs whole so root can open them/i,
+    );
     expect(prompt).toMatch(/uncertainty/i);
     expect(prompt).toMatch(/omit\b[^.\n]*empty/i);
     expect(prompt).toMatch(/completeness wins/i);

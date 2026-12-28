@@ -73,7 +73,7 @@ openQuestions:{question:s,owner:s,options:s[],facts:s[]}[]
 nextAction:s|null
 review:{kind:plan-review|final-verification,verdict:s,reviewedRecord?:s+,reviewedRecordSha256?:hex64}
 plan-review: OKAY|REJECT; final-verification: PASS|FAIL|BLOCKED; OKAY|PASS: complete status, no blocking risks. Final-verification: record assigned → require reviewedRecord and reviewedRecordSha256; else omit both.
-For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty; omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.
+For root LLM: terse key: value; answer first. Keep uncertainty and evidence anchors; copy references, paths and URLs whole so root can open them. Omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.
 </return-contract>
 
 <role-operational-contract>

@@ -63,7 +63,7 @@ Do not open a user dialog. Continue safe non-blocked work, then return each unre
 
 <return-contract>
 Markdown: conclusion, evidence, verification?, risks?, openQuestions?. Omit empty ?; absent≠safe/none: not supplied. Note unknowns/unrun checks
-For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty; omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.
+For root LLM: terse key: value; answer first. Keep uncertainty and evidence anchors; copy references, paths and URLs whole so root can open them. Omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.
 </return-contract>
 
 <role-operational-contract>

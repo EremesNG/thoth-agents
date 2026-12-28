@@ -44,7 +44,7 @@ const DIALECTS = [
 const TURN_END_RULE =
   'Nothing wakes you after your turn ends: run checks in the foreground and finish all work before ending your turn.';
 const ROOT_READER_HANDOFF_RULE =
-  'For root LLM: terse key: value; answer first. Keep evidence anchors/uncertainty; omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.';
+  'For root LLM: terse key: value; answer first. Keep uncertainty and evidence anchors; copy references, paths and URLs whole so root can open them. Omit repeats, logs, empty non-gate fields. Aim ≤2k chars; completeness wins. Gates: unchanged JSON.';
 const DEPENDENT_TOOL_CALL_RULE =
   'Same-message tool calls may run concurrently; emit dependent calls in a later message after the needed result or side effect.';
 const WRITER_REPORT_RULE =
@@ -1534,25 +1534,25 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
         "opencode",
         [
           "cfdbb3fcc1074c822e625a1e5de87f8c18ab0d679747b720503d8f82592f5ad0",
-          "a98b8faa76110c6024c4024d59527efff4dfd01f34377eb53c74acb0b26f307f",
-          "12f9b6422716466e40f81cad9189e406984e46021b7237c75f623cc60c59d51f",
-          "2f03d5289ca84f07dba82fcbbbcf3c4aefb3eba55be6bc01a7b30ad815a56de5",
+          "d92fd19576234d057f092ea5797ff323d71e0526427a1a6e07404a53c5f4276d",
+          "a5f5eb2aa055b176d9ac40c4e83aa9b487fe2e674f28f8514fee32d930153ba8",
+          "65c446794fd6f8e81377f138043e16af3c62a93afa8b032f97c109c563dcde3e",
         ],
       ],
       [
         "codex",
         [
           "fe6396f24130b67d3f31585d83b08d759ea2976603755d6c792e6014b562c62c",
-          "718fd8e856895b246ae94d05baca25463136b1b0a3a6c53fdb202743edd92f23",
-          "2986c4c7d6e21150e2fc6be998269fe043a51ce4ee766aabd5dd23cda7525a4f",
+          "4694a753fcd0d69fb8112252f9058beaa7aad6f58d4e5afed4e2a6c853332eff",
+          "0c4f6792193f5d0430e5ec85087aa0d53a48f1452a6f53a3e15ce5dd0b4e5fde",
         ],
       ],
       [
         "claude",
         [
           "9761ce13b1d056d45a8692e6c821b77612054bda572f825b363e02667e37d154",
-          "d2b5b9375171499bdcce77282849aab6838293ca2ad827913e3d68cf456ded63",
-          "ea3954feca11b52dedfd6c1c71618ed447472b0e19eb83dd8acffe7201454970",
+          "641469abc06a4f8666d415a00b99b5bffc76ce61a0a280847a419b0629f01718",
+          "542a9c846ddbb819da067bec243d1f0fcf8fc32273d07d03a944b286a38a240b",
         ],
       ],
     ]
@@ -1563,15 +1563,15 @@ test('pins non-Pi gate-only result prompt snapshots', () => {
 test.each([
   [
     OPENCODE_PROMPT_DIALECT,
-    '5f91656314f0f3e3e53598dd694d50db7a48f7dcf56e8ed585a59ef7c56ed8cc',
+    '614541812fd3d5fa15e68377ba20744a5243f05fbedbf50585fc161aa22d955c',
   ],
   [
     CLAUDE_CODE_PROMPT_DIALECT,
-    'e0e6ea1b1e4e43771a854547632332b28cd29e218c60769b03b18f20cf25bece',
+    '48ad6828f279f47c8e41e4ad2d1982b55e122835ffac2430cd344ad16a04d6df',
   ],
   [
     PI_PROMPT_DIALECT,
-    '4900019e96d351f7ab433cd7e241356aaae16c5e9eca3d6e4955328ca8410bf2',
+    'b31ea8f31f192f4a391eababde3e420796276c42d96b39b81d2c9ca2907f410e',
   ],
 ] as const)('preserves %s prompts byte-for-byte', (dialect, digest) => {
   const prompts = getShippedAgentRoles(dialect.harness).map(({ name }) =>

@@ -14,11 +14,11 @@ export interface PowerShellRegistrationHint { executable: string; unverified: tr
 
 /** Registration discovers paths only; edition/version are validated at launch. */
 export function resolvePowerShellConfigForRegistration(): PowerShellRegistrationHint {
-  for (const executable of powerShellCandidates()) {
+  for (const executable of powerShellCandidates(findOnPath)) {
     if (existsSync(executable)) return { executable, unverified: true };
     // Bare overrides are resolved by the OS on launch; discover their path here.
     if (!/[\\/:]/.test(executable)) {
-      const path = lookupPowerShell(executable).find(existsSync);
+      const path = findOnPath(executable).find(existsSync);
       if (path) return { executable: path, unverified: true };
     }
   }
@@ -31,13 +31,22 @@ function lookupPowerShell(name: string): string[] {
   return lookup.status === 0 ? String(lookup.stdout || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean) : [];
 }
 
-function powerShellCandidates(): string[] {
+/** Registration runs on every startup: search PATH in process, since where.exe costs about 0.1 s there. */
+function findOnPath(name: string): string[] {
+  if (process.platform !== 'win32') return lookupPowerShell(name);
+  const extensions = (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').toLowerCase().split(';').filter(Boolean);
+  const names = extensions.some(extension => name.toLowerCase().endsWith(extension)) ? [name] : extensions.map(extension => name + extension);
+  return (process.env.PATH || '').split(';').map(directory => directory.trim().replace(/^"|"$/g, '')).filter(Boolean)
+    .flatMap(directory => names.map(file => join(directory, file))).filter(existsSync);
+}
+
+function powerShellCandidates(lookup = lookupPowerShell): string[] {
   const windows = process.platform === 'win32';
   const override = process.env.PI_BACKGROUND_TASKS_PWSH;
   const candidates: string[] = [];
   if (override) candidates.push(override);
   else {
-    candidates.push(...lookupPowerShell(windows ? 'pwsh.exe' : 'pwsh'));
+    candidates.push(...lookup(windows ? 'pwsh.exe' : 'pwsh'));
     if (windows) {
       const standard = [join(process.env.ProgramFiles || 'C:/Program Files', 'PowerShell', '7', 'pwsh.exe'),
         ...(process.env.LOCALAPPDATA ? [join(process.env.LOCALAPPDATA, 'Microsoft', 'WindowsApps', 'pwsh.exe')] : [])];

@@ -12,12 +12,14 @@ const timedResult=(stdout:string,elapsedMs:number,timeout?:number):ReturnType<ty
   timeout && elapsedMs > timeout
     ? {...result(''),status:null,signal:'SIGTERM',error:Object.assign(new Error('spawnSync ETIMEDOUT'),{code:'ETIMEDOUT'})}
     : result(stdout);
+const slashes=(file:unknown)=>String(file).replaceAll('\\','/');
 describe('PowerShell discovery',()=>{
-  it('finds an unverified registration candidate without spawning a version probe',()=>{
-    vi.mocked(existsSync).mockImplementation(file=>String(file)==='D:/PATH/pwsh.exe');
-    vi.mocked(spawnSync).mockReturnValue(result('D:/PATH/pwsh.exe\r\n'));
-    expect(resolvePowerShellConfigForRegistration()).toEqual({executable:'D:/PATH/pwsh.exe',unverified:true});
-    expect(vi.mocked(spawnSync).mock.calls.every(([,args])=>!args?.includes('-EncodedCommand'))).toBe(true);
+  it('finds an unverified registration candidate on PATH without spawning any process on Windows',()=>{
+    vi.stubEnv('PATH','D:/Empty;;"D:/PATH"');
+    vi.mocked(existsSync).mockImplementation(file=>slashes(file)==='D:/PATH/pwsh.exe');
+    const hint=resolvePowerShellConfigForRegistration();
+    expect({...hint,executable:slashes(hint.executable)}).toEqual({executable:'D:/PATH/pwsh.exe',unverified:true});
+    expect(spawnSync).not.toHaveBeenCalled();
   });
   it.each([
     {override:'D:/override/pwsh.exe',existing:['D:/override/pwsh.exe','D:/PATH/pwsh.exe'],expected:'D:/override/pwsh.exe'},
@@ -30,11 +32,10 @@ describe('PowerShell discovery',()=>{
     vi.stubEnv('SystemRoot','C:/Windows');
     vi.stubEnv('ProgramFiles','C:/Programs');
     vi.stubEnv('LOCALAPPDATA','C:/Local');
-    vi.mocked(existsSync).mockImplementation(file=>existing.includes(String(file).replaceAll('\\','/')));
-    vi.mocked(spawnSync).mockReturnValue(result('D:/PATH/pwsh.exe\n'));
+    vi.stubEnv('PATH','D:/PATH');
+    vi.mocked(existsSync).mockImplementation(file=>existing.includes(slashes(file)));
     expect(resolvePowerShellConfigForRegistration().executable.replaceAll('\\','/')).toBe(expected);
-    expect(vi.mocked(spawnSync).mock.calls.every(([,args])=>!args?.includes('-EncodedCommand'))).toBe(true);
-    if(override) expect(spawnSync).not.toHaveBeenCalled();
+    expect(spawnSync).not.toHaveBeenCalled();
   });
   it.each(['linux','win32'] as const)('reports missing registration paths on %s without version probes',platform=>{
     vi.spyOn(process,'platform','get').mockReturnValue(platform);
@@ -44,10 +45,17 @@ describe('PowerShell discovery',()=>{
   });
   it('resolves a bare override on PATH without probing or discovering other pwsh candidates',()=>{
     vi.stubEnv('PI_BACKGROUND_TASKS_PWSH','custom-pwsh');
-    vi.mocked(spawnSync).mockReturnValue(result('D:/Tools/custom-pwsh.exe\n'));
-    vi.mocked(existsSync).mockImplementation(file=>String(file)==='D:/Tools/custom-pwsh.exe');
-    expect(resolvePowerShellConfigForRegistration()).toEqual({executable:'D:/Tools/custom-pwsh.exe',unverified:true});
-    expect(spawnSync).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/where\.exe$/),['custom-pwsh'],expect.objectContaining({timeout:5000}));
+    vi.stubEnv('PATH','D:/Tools');vi.stubEnv('PATHEXT','.COM;.EXE');
+    vi.mocked(existsSync).mockImplementation(file=>slashes(file)==='D:/Tools/custom-pwsh.exe');
+    expect(slashes(resolvePowerShellConfigForRegistration().executable)).toBe('D:/Tools/custom-pwsh.exe');
+    expect(spawnSync).not.toHaveBeenCalled();
+  });
+  it('keeps the which lookup for registration on POSIX',()=>{
+    vi.spyOn(process,'platform','get').mockReturnValue('linux');
+    vi.mocked(existsSync).mockImplementation(file=>String(file)==='/usr/bin/pwsh');
+    vi.mocked(spawnSync).mockReturnValue(result('/usr/bin/pwsh\n'));
+    expect(resolvePowerShellConfigForRegistration()).toEqual({executable:'/usr/bin/pwsh',unverified:true});
+    expect(spawnSync).toHaveBeenCalledExactlyOnceWith('which',['pwsh'],expect.objectContaining({timeout:5000}));
   });
   it.each([
     {platform:'win32' as const,edition:'Desktop',major:5,minor:1,version:'5.1.19041'},

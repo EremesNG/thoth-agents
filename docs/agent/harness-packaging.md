@@ -176,8 +176,9 @@
   assets beside `dist/index.ts`, like Antigravity. It is not in `PI_PACKAGE_SPECS`.
   The workspace `@thoth-agents/pi-openai-fast` (`pi-packages/pi-openai-fast`,
   operator-installed, not in `PI_PACKAGE_SPECS`) adds `<id>-fast` virtual models
-  under every provider with `openai-responses`/`openai-codex-responses` models
-  (including extension providers such as `openai-codex-2`); agent-loop requests
+  under every credentialed provider with `openai-responses`/`openai-codex-responses`
+  models (including extension providers such as `openai-codex-2`). Each virtual-model
+  registration triggers a full Pi catalog refresh, so keep the count low; agent-loop requests
   routed through them send `service_tier: "priority"`, while compaction and
   other direct requests keep the standard tier.
   The optional/manual [`@thoth-agents/pi-image-gen`](../../pi-packages/pi-image-gen/README.md)

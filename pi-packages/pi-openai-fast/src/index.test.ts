@@ -28,6 +28,7 @@ type Handler = (event: any, ctx: ExtensionContext) => unknown;
 
 function setup(initial: Model<Api>[]) {
   let models = initial;
+  const unconfigured = new Set<string>();
   const handlers = new Map<string, Handler>();
   const virtuals = new Map<string, ExtensionVirtualModel>();
   const pi = {
@@ -48,11 +49,13 @@ function setup(initial: Model<Api>[]) {
       getAll: () => models,
       find: (provider: string, id: string) =>
         models.find((m) => m.provider === provider && m.id === id),
+      hasConfiguredAuth: (m: Model<Api>) => !unconfigured.has(m.provider),
     },
   } as unknown as ExtensionContext;
   openAiFast(pi);
   return {
     virtuals,
+    unconfigured,
     ctx,
     setModels: (next: Model<Api>[]) => {
       models = next;
@@ -800,6 +803,24 @@ describe('openai fast extension', () => {
       contextWindow: 272_000,
       maxTokens: 128_000,
     });
+  });
+
+  it('registers variants only for providers with credentials', async () => {
+    const h = setup(catalog());
+    h.unconfigured.add('openai');
+    await h.start();
+    expect([...h.virtuals.keys()].sort()).toEqual([
+      'openai-codex-2/gpt-5-codex-fast',
+      'openai-codex/gpt-5-codex-fast',
+    ]);
+    // Logging in, or out, takes effect at the next session_start.
+    h.unconfigured.clear();
+    h.unconfigured.add('openai-codex-2');
+    await h.start();
+    expect([...h.virtuals.keys()].sort()).toEqual([
+      'openai-codex/gpt-5-codex-fast',
+      'openai/gpt-5-fast',
+    ]);
   });
 
   it('is idempotent and unregisters variants whose base disappeared', async () => {

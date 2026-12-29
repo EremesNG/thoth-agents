@@ -53,7 +53,12 @@ export default function openAiFast(pi: ExtensionAPI) {
   }
 
   pi.on('session_start', (_event, ctx) => {
-    const plan = planVariantSync(ctx.modelRegistry.getAll(), tracked);
+    // Pi refreshes its whole catalog on every registration, which dominates
+    // startup. Skip providers whose variants could not be selected anyway.
+    const usable = ctx.modelRegistry
+      .getAll()
+      .filter((model) => ctx.modelRegistry.hasConfiguredAuth(model));
+    const plan = planVariantSync(usable, tracked);
     for (const { provider, id } of plan.unregister) {
       pi.unregisterVirtualModel(provider, id);
       tracked.delete(variantKey(provider, id));

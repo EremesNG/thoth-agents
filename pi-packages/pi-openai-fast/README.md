@@ -4,7 +4,7 @@ Pi extension that adds `-fast` and eligible `-ultrafast` variants of OpenAI mode
 served through the Responses APIs.
 
 For each physical model whose `api` is `openai-responses` or
-`openai-codex-responses`, the extension lists `<provider>/<id>-fast` inside the
+`openai-codex-responses` and whose provider has credentials, the extension lists `<provider>/<id>-fast` inside the
 same provider. This covers the built-in `openai` and `openai-codex` providers and
 providers added by other extensions (for example `openai-codex-2`), without naming
 any of them. Selecting a fast variant sends the request to the physical
@@ -27,8 +27,11 @@ Requires Pi `>=1.5.0` and Node `>=22.19.0`.
 - On every `session_start` (startup, reload, new, resume, fork) the extension reads
   the model registry and registers Pi virtual models for the eligible variants.
   The sync is idempotent and unregisters only variants it registered that are no
-  longer eligible: the base model disappeared, moved to an unsupported API, or a
-  physical model now occupies the variant ID.
+  longer eligible: the base model disappeared, moved to an unsupported API, its
+  provider lost its credentials, or a physical model now occupies the variant ID.
+- Providers without credentials are skipped because each registration makes Pi
+  refresh its whole model catalog. After `/login` to a new provider, run `/reload`
+  or start a new session to get its variants.
 - A variant mirrors its base model's name (suffixed ` (fast)` or ` (ultrafast)`),
   thinking levels, context window, max tokens and input types.
 - Pi calls the variant's `route()` for each agent-loop request. It resolves the

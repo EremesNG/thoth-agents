@@ -1,6 +1,6 @@
 {
   "name": "thoth-agents",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "Work skills, MCP and native task guidance. Automatic root instructions require trusted SessionStart hooks and Node.",
   "skills": "./codex-skills/",
   "mcpServers": "./codex.mcp.json",

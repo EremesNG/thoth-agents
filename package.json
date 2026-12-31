@@ -1,6 +1,6 @@
 {
   "name": "thoth-agents",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "Native orchestration for Codex, Claude Code, OpenCode and Pi with direct execution, a generalist Worker and independent Oracle review.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

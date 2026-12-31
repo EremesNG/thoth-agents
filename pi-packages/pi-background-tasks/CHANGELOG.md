@@ -4,6 +4,8 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-30
+
 ### Changed
 
 - Speed up startup on Windows by finding the PowerShell candidate on `PATH` without launching `where.exe`.

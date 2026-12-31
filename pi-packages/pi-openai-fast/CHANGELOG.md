@@ -4,6 +4,8 @@ All notable changes to this Thoth package are documented here in Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-30
+
 ### Changed
 
 - Speed up Pi startup by registering variants only for providers with credentials. After logging in to a new provider, run `/reload` or start a new session to get its variants.

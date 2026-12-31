@@ -5,6 +5,8 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-30
+
 ### Added
 
 - Offer the `xhigh` thinking level on models that list it (Gemini Helium, Hydrogen and Neon); other models use their highest level. `/agy thinking` and `AGY_DEFAULT_THINKING` accept it too.

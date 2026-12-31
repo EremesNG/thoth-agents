@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-30
+
 ### Fixed
 
 - Show the sticky prompt again on Pi 1.11, which changed its private child-line cache. The Pi 1.9 layout still works.

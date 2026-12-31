@@ -5,6 +5,16 @@ Upstream history, including the former mixed local notes, is preserved unchanged
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-30
+
+### Added
+
+- Add optional `model_family_openai`, `model_family_claude` and `model_family_gemini` definition fields. The runner appends only the one matching the model that serves each attempt, including fallbacks.
+
+### Changed
+
+- Tell the parent to launch independent subagents together and continue ready work instead of replying right after a background launch.
+
 ### Fixed
 
 - Project tool removals written with a tool's earlier name (background tasks, Antigravity, Codex, thoth-mem and direct Context7 tools) keep applying to its replacement, whatever order projects are opened or synchronized in.
